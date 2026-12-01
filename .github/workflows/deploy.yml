@@ -6,31 +6,45 @@
 # REVISED: 2026-10-12 (ticket #96) — the firmware of the products: served from Pages for ESP Launchpad
 # REVISED: 2026-10-12 (ticket #101) — ESP Launchpad gone: ESP Web Tools manifest, .hex and .img.xz
 #
-# THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github, src/lib/catalog/): the sheets
+# THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github, zurp-o-matic/catalog/): the sheets
 # 9_Assets/zurp.yml and the releases of the public repositories of zUrp-Astronomics, with this job's
 # GITHUB_TOKEN (1000 requests per hour; every read goes through api.github.com). The site publishes
 # what it discovers (ticket #72): a repository whose sheet or poster is invalid is skipped, with a
 # warning, and the rest is published; no list of products is kept by hand. If GitHub cannot be read,
 # the build fails and Pages keeps serving the previous deployment. The catalog found — each product, its origin, its « Source »
 # link — and what was skipped, with the reason, are in the build log and in the job summary of
-# `build` (src/lib/catalog/report.mjs, through GITHUB_STEP_SUMMARY).
+# `build` (zurp-o-matic/catalog/report.mjs, through GITHUB_STEP_SUMMARY).
 #
 # TRIGGERS: a push to main of this repository; a `repository_dispatch` of type `zurp-catalog`, sent
 # by each product repository when a release is published, unpublished or deleted, or when its
 # 9_Assets/ changes on main (that workflow lives in the product repositories, with an org secret) —
 # and once more by a product's release workflow once its release carries its files (the build of
-# `release: published` may run before they are attached); a manual run (Actions → Run workflow).
+# `release: published` may run before they are attached); a manual run (Actions → Run workflow);
+# and a rebuild once a day (`schedule`, at an off-peak hour UTC). The daily rebuild catches up a
+# missed signal: a member's signal depends on the org secret ZURP_SITE_DISPATCH and on its workflow
+# zurp-site.yml, and an expired token or a member without that workflow would otherwise leave the
+# site on a stale catalog, with no warning — and with a report and a comparison to the published
+# snapshot that are no longer true. Once a day and no more: every build spends requests of the
+# GITHUB_TOKEN, and a higher frequency adds nothing the signal does not give. It queues behind a
+# running deployment (`concurrency: pages`); without a change it commits nothing to `.github` (the
+# report carries no date, and `org-readme` commits only a difference). GitHub disables the scheduled
+# workflows of a public repository after 60 days without activity: re-enable it in Actions then.
 #
-# WHAT A PRODUCT INSTALLS (ticket #101, src/lib/catalog/install.mjs): the latest release carrying an
-# installable file. Its ESP Web Tools manifest.json and the files it names are downloaded through the
-# API with the same token and published as <slug>/firmware/<id>/ for the product page's install
-# button; its .hex and .img.xz are only linked where GitHub serves them. An invalid manifest leaves
-# the product without its ESP install, in the job summary.
+# WHAT A PRODUCT INSTALLS (ticket #101): the latest release carrying an installable file
+# (zurp-o-matic.yml `artifacts`, read by zurp-o-matic/catalog/artifacts.mjs, interpreted by
+# src/lib/install.mjs). Its manifest.json, *.bin and *_bench.html are downloaded through the API with
+# the same token; the manifest and the files it names are published as <slug>/firmware/<id>/ for the
+# product page's install button; its .hex and .img.xz are only linked where GitHub serves them. An
+# invalid manifest leaves the product without its ESP install, in the job summary.
 #
 # THE README KIT follows EVERY deployment (job `org-readme`): generated from the catalog this build
-# used (scripts/readme-kit.mjs reads the build's snapshot, never GitHub again), it replaces
+# used (zurp-o-matic/readme-kit.mjs reads the build's snapshot, never GitHub again), it replaces
 # profile/README.md (the organisation README) and readme-kit/ (product README headers, user guide)
-# in zUrp-Astronomics/.github. This job used to be .github/workflows/org-readme.yml, triggered by a
+# in zUrp-Astronomics/.github, with the snapshot of the catalog this build used and its report
+# (zurp-o-matic/snapshot.json, zurp-o-matic/report.md: the next build compares itself with that
+# snapshot, zurp-o-matic/catalog/compare.mjs). Before anything is published, in `build`, every URL of the site the
+# kit cites must be a file of dist/ (zurp-o-matic/kit-urls.mjs): `deploy` and `org-readme` need it.
+# This job used to be .github/workflows/org-readme.yml, triggered by a
 # committed kit; nothing is committed in THIS repository any more (it is published by the fleet,
 # which requires its published branch to stay an ancestor of what it publishes: a commit pushed here
 # would stop the next publication). Token: README_SYNC_TOKEN, a fine-grained PAT of the org,
@@ -43,6 +57,8 @@ on:
   repository_dispatch:
     types: [zurp-catalog]
   workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
 
 permissions:
   contents: read
@@ -53,9 +69,26 @@ concurrency:
   group: pages
   cancel-in-progress: false
 
+# INERT OUTSIDE zUrp-Astronomics: every job runs only in a repository owned by the organisation
+# zUrp-Astronomics. A copy of this site in a repository of another owner (a fork, or a repository
+# that carries it as one of its folders and one day puts it at its root) would otherwise, at its
+# first push, build the site of Astronomics, deploy it to that repository's Pages and push the README
+# kit to zUrp-Astronomics/.github.
+# - The condition reads `github.repository_owner`, a value GitHub provides — never a secret or a
+#   variable, a guard that would depend on a setting someone has to remember.
+# - The organisation is written here as a literal although zurp-o-matic.yml (`org`) holds it: a job's
+#   `if:` is evaluated before any checkout, so the configuration cannot be read there. Keep the two
+#   in step by hand.
+# - Each job carries it, not only `build`: no job relies on a skipped `needs` to stay inert.
+# - In zUrp-Astronomics nothing changes: an `if:` without a status function implies `success()`,
+#   which is what a job without `if:` already runs on.
 jobs:
   build:
+    if: github.repository_owner == 'zUrp-Astronomics'
     runs-on: ubuntu-latest
+    outputs:
+      # The repository of the organisation README (zurp-o-matic.yml, `orgReadmeRepo`), for `org-readme`.
+      org-readme-repo: ${{ steps.config.outputs.org-readme-repo }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -68,8 +101,20 @@ jobs:
           node-version: 24
           cache: npm
 
+      # The engine's folder is the version installed, untouched (zurp-o-matic/integrity.mjs, against
+      # its manifest zurp-o-matic/SHA256SUMS): an engine edited in place, or a file added to it, stops
+      # here, before anything is built or deployed — the engine is updated by replacing its folder.
+      - name: Engine integrity (zurp-o-matic/ as installed)
+        run: node zurp-o-matic/integrity.mjs
+
       - name: Install dependencies
         run: npm ci
+
+      - name: Organisation configuration (zurp-o-matic.yml)
+        id: config
+        run: |
+          repo=$(node zurp-o-matic/config.mjs org-readme-repo)
+          echo "org-readme-repo=${repo}" >> "$GITHUB_OUTPUT"
 
       - name: Build site (catalog read on GitHub)
         env:
@@ -83,6 +128,17 @@ jobs:
 
       - name: README kit (from the catalog of this build)
         run: npm run readme-kit
+
+      # Every URL of the site the kit cites is a file of this build's dist/ (zurp-o-matic/kit-urls.mjs):
+      # a URL missing stops here, before Pages is deployed and before the kit reaches the organisation.
+      - name: README kit URLs (each a file of dist/)
+        run: node zurp-o-matic/kit-urls.mjs
+
+      # Only a catalog read on GitHub is published (zurp-o-matic/publish-gate.mjs): the gate reads the
+      # snapshot of this build, and one read from any other source (the simulator) stops here,
+      # before Pages is deployed and before the kit reaches the organisation.
+      - name: Publication gate (a catalog read on GitHub only)
+        run: node zurp-o-matic/publish-gate.mjs
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
@@ -98,8 +154,22 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      # The snapshot of this build and its report (zurp-o-matic/catalog/compare.mjs): published with the
+      # kit in the repository of the organisation README, where the next build compares itself with them.
+      - name: Upload catalog snapshot and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog
+          path: |
+            .zurp-catalog/remote.json
+            .zurp-catalog/report.md
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
   deploy:
     needs: build
+    if: github.repository_owner == 'zUrp-Astronomics'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
@@ -110,7 +180,8 @@ jobs:
         uses: actions/deploy-pages@v4
 
   org-readme:
-    needs: deploy
+    needs: [build, deploy]
+    if: github.repository_owner == 'zUrp-Astronomics'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -124,10 +195,16 @@ jobs:
           name: readme-kit
           path: kit
 
+      - name: Catalog snapshot and report (this deployment)
+        uses: actions/download-artifact@v4
+        with:
+          name: catalog
+          path: catalog
+
       - name: Organisation repository
         uses: actions/checkout@v4
         with:
-          repository: zUrp-Astronomics/.github
+          repository: ${{ needs.build.outputs.org-readme-repo }}
           token: ${{ secrets.README_SYNC_TOKEN }}
           path: org
 
@@ -139,14 +216,24 @@ jobs:
           rm -rf org/readme-kit
           cp -R kit/readme-kit org/readme-kit
 
+      # Where the engine reads them back (zurp-o-matic/catalog/compare.mjs, PUBLISHED_SNAPSHOT and
+      # PUBLISHED_REPORT): the snapshot the next build compares itself with, and the report of this one.
+      - name: Copy the catalog snapshot and its report
+        run: |
+          test -s catalog/remote.json
+          test -s catalog/report.md
+          mkdir -p org/zurp-o-matic
+          cp catalog/remote.json org/zurp-o-matic/snapshot.json
+          cp catalog/report.md org/zurp-o-matic/report.md
+
       - name: Commit if changed
         env:
           SOURCE: ${{ github.repository }}@${{ github.sha }} (${{ github.event_name }})
         working-directory: org
         run: |
-          git add -A profile/README.md readme-kit
-          if git diff --cached --quiet; then echo "README kit already up to date"; exit 0; fi
+          git add -A profile/README.md readme-kit zurp-o-matic
+          if git diff --cached --quiet; then echo "README kit, snapshot and report already up to date"; exit 0; fi
           git -c user.name="github-actions[bot]" \
               -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-              commit -q -m "docs: README de l'org et kit README, depuis le déploiement ${SOURCE}"
+              commit -q -m "docs: README de l'org, kit README, snapshot et rapport du catalogue, depuis le déploiement ${SOURCE}"
           git push -q

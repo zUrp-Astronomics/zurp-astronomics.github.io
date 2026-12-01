@@ -1,15 +1,15 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-10-06 (ticket #66 : plus de badges ni de phrase de licence — la licence d'un projet est le LICENSE de son dépôt)
+Dernière révision: 2026-11-29
 Statut: actif — gabarit du README de l'organisation (zUrp-Astronomics/.github → profile/README.md), régénéré à chaque déploiement
-Référencé par: scripts/readme-kit.mjs
-Marqueurs: voir content/README.md — {{x}} échappé pour le HTML, {{{x}}} tel quel ; {{#badge}}libellé|message|couleur{{/badge}} = un badge shields.io ; {{> projects}} = le tableau de projects-table.md
+Référencé par: zurp-o-matic/readme-kit.mjs
+Marqueurs: voir content/README.md — siteUrl (le site, sans `/` final : les adresses du site s'écrivent ici, dans les gabarits) ; {{x}} échappé pour le HTML, {{{x}}} tel quel ; {{#badge}}libellé|message|couleur{{/badge}} = un badge shields.io ; {{> projects}} = le tableau de projects-table.md
 ---
 
 <!-- zUrp-Astronomics/.github → profile/README.md — {{{generated}}}. Copy the whole file. -->
 <div align="center">
 
-<img src="{{{panelUrl}}}" alt="{{panelAlt}}" width="480">
+<img src="{{{siteUrl}}}/brand/low-tech-diy.webp" alt="{{panelAlt}}" width="480">
 
 # {{{name}}}
 

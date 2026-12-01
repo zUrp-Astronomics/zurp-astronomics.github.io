@@ -1,0 +1,332 @@
+// The natures of a project (catalog/natures.mjs): the four fields of the base that declare them and
+// what they require (`kinds`, `custom`, `url`, `docs`: catalog/fields.mjs, catalog/schema.mjs), the
+// engine's natures and the organisation's (`natures` of zurp-o-matic.yml), the evaluation — a pure
+// function of a product as the snapshot keeps it —, and the build, which publishes the natures as
+// written and only notes what their declaration gets wrong.
+//
+// On Acme-Tools' configuration (the data set, support.mjs: its manual in hardware/manual/, its status
+// published `done`, the file of the root it reads NOTICE.txt): a case its simulator does not hold is
+// built in a temporary simulator (makeSim).
+//
+// Run with `node --test zurp-o-matic/test/*.test.mjs` from the site's root (support.mjs).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, rmSync } from 'node:fs';
+import { join } from 'node:path';
+
+import { parseConfig } from '../config.mjs';
+import { BASE_SHEET_FIELDS, engineField } from '../catalog/fields.mjs';
+import { CUSTOM_NATURE, DEFAULT_NATURES, NATURE_REASONS, NATURE_SEVERITIES, REQUIREMENT_FORMS, evaluateNatures, manualNamesRequired } from '../catalog/natures.mjs';
+import { readAndSnapshot, readSnapshot, SNAPSHOT_FILE } from '../catalog/loader.mjs';
+import { KINDS, STRICT_KINDS, failsStrict } from '../catalog/problems.mjs';
+import { catalogReport } from '../catalog/report.mjs';
+import { ACME, ACME_SHEET, DATA, SIMULATOR, acmeConfig, acmeRepo, acmeRoot, buildSim, makeSim, md } from './support.mjs';
+
+/** Acme-Tools' configuration, its `natures` (and more) edited by `edit(raw)`. */
+const acmeWith = (edit = () => {}) => {
+  const raw = structuredClone(ACME);
+  edit(raw);
+  return parseConfig(raw, { root: DATA });
+};
+/** Acme-Tools' sheet, with `more` (YAML lines) after its fields. */
+const sheet = (more = '') => `${ACME_SHEET}${more}`;
+/** The problems of `kind` of a snapshot, as [repo, field, message]. */
+const of = (snapshot, kind) => snapshot.problems.filter((p) => p.kind === kind).map((p) => [p.repo, p.field, p.message]);
+/** A product as the snapshot keeps it, of what the evaluation reads: `more` over a product with nothing. */
+const product = (more = {}) => ({ slug: 'p', status: 'draft', manual: null, repoFiles: { 'NOTICE.txt': null }, ...more });
+/** A manual as the snapshot keeps it: per name, its files, each `[lang, markdown]`. */
+const manual = (byName) => ({
+  tabs: Object.entries(byName).map(([id, files]) => ({ id, files: files.map(([lang, markdown]) => ({ lang, file: `hardware/manual/${id}.${lang}.md`, markdown, images: [] })) })),
+  images: [],
+});
+/** The evaluation, as [reason, severity, nature, field] per finding. */
+const evaluated = (p, natures = DEFAULT_NATURES, released = 'done') => evaluateNatures(p, natures, released).map((f) => [f.reason, f.severity, f.nature, f.field]);
+
+// 1 -------------------------------------------------------------------------------------------------
+test('1. the four fields of the base: `kinds` a list of texts (empty included), `custom` a text, `url` and `docs` https:// URLs — optional, read and in the snapshot; a wrong type, an empty text or a URL not https:// skips the product, naming the field; none may be an organisation\'s field', async () => {
+  assert.deepEqual(BASE_SHEET_FIELDS.slice(-4), ['kinds', 'custom', 'url', 'docs']);
+  for (const name of ['kinds', 'custom', 'url', 'docs']) assert.match(engineField(name), /a field of the engine's base/, name);
+
+  const sim = makeSim({
+    full: acmeRepo(sheet('kinds: [hardware, custom]\ncustom: lens kit\nurl: https://full.example.org/\ndocs: https://docs.example.org/full\n')),
+    empty: acmeRepo(sheet('kinds: []\n')),
+    none: acmeRepo(),
+    trimmed: acmeRepo(sheet("kinds: [' web ']\nurl: ' https://trimmed.example.org '\n")),
+    // Each fault of type: the product is skipped, the field named.
+    kindsText: acmeRepo(sheet('kinds: hardware\n')),
+    kindsEmptyItem: acmeRepo(sheet("kinds: [hardware, '']\n")),
+    kindsNumber: acmeRepo(sheet('kinds: [3]\n')),
+    customEmpty: acmeRepo(sheet("kinds: [custom]\ncustom: ''\n")),
+    customNull: acmeRepo(sheet('kinds: [custom]\ncustom:\n')),
+    customList: acmeRepo(sheet('kinds: [custom]\ncustom: [a]\n')),
+    urlHttp: acmeRepo(sheet('kinds: [web]\nurl: http://http.example.org/\n')),
+    urlRelative: acmeRepo(sheet('url: /page\n')),
+    docsFtp: acmeRepo(sheet('docs: ftp://docs.example.org/\n')),
+    docsNumber: acmeRepo(sheet('docs: 12\n')),
+  });
+  const { snapshot, root } = await buildSim(sim);
+  const by = Object.fromEntries(snapshot.products.map((p) => [p.slug, p]));
+  assert.deepEqual(Object.keys(by).sort(), ['empty', 'full', 'none', 'trimmed']);
+  assert.deepEqual([by.full.kinds, by.full.custom, by.full.url, by.full.docs], [['hardware', 'custom'], 'lens kit', 'https://full.example.org/', 'https://docs.example.org/full']);
+  assert.deepEqual(by.empty.kinds, [], 'an empty list is a list: the product is published');
+  assert.deepEqual([by.trimmed.kinds, by.trimmed.url], [['web'], 'https://trimmed.example.org'], 'texts trimmed');
+  // Not written, a field is absent from the product, never null.
+  for (const k of ['kinds', 'custom', 'url', 'docs']) assert.ok(!(k in by.none), `none: no \`${k}\``);
+  for (const k of ['custom', 'url', 'docs']) assert.ok(!(k in by.empty), `empty: no \`${k}\``);
+  // The order of the base: the sheet's fields, then the organisation's.
+  const keys = Object.keys(by.full);
+  assert.deepEqual(keys.slice(keys.indexOf('status'), keys.indexOf('status') + 5), ['status', 'kinds', 'custom', 'url', 'docs']);
+
+  // In the snapshot, read back by the scripts after the build: as read.
+  const back = Object.fromEntries(readSnapshot(join(root, SNAPSHOT_FILE), acmeConfig()).products.map((p) => [p.slug, p]));
+  assert.deepEqual(back.full, by.full);
+  assert.deepEqual(back.empty.kinds, []);
+
+  const skipped = of(snapshot, 'product-skipped');
+  const at = (repo, field, text) => [repo, field, `repository ${repo} (hardware/product.yml): field \`${field}\`: ${text}`];
+  assert.deepEqual(
+    skipped.sort((a, b) => a[0].localeCompare(b[0])),
+    [
+      at('customEmpty', 'custom', 'must be a non-empty text (the label of the nature custom)'),
+      at('customList', 'custom', 'must be a non-empty text (the label of the nature custom)'),
+      at('customNull', 'custom', 'must be a non-empty text (the label of the nature custom)'),
+      at('docsFtp', 'docs', '"ftp://docs.example.org/" is not an https:// URL'),
+      at('docsNumber', 'docs', '12 is not an https:// URL'),
+      at('kindsEmptyItem', 'kinds[1]', 'must be a non-empty text (a nature)'),
+      at('kindsNumber', 'kinds[0]', 'must be a non-empty text (a nature)'),
+      at('kindsText', 'kinds', 'must be a list of natures ([] for none)'),
+      at('urlHttp', 'url', '"http://http.example.org/" is not an https:// URL'),
+      at('urlRelative', 'url', '"/page" is not an https:// URL'),
+    ].sort((a, b) => a[0].localeCompare(b[0])),
+  );
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 2 -------------------------------------------------------------------------------------------------
+test('2. the engine\'s natures: hardware a file of the manual `assembly`, firmware `setup`, software `docs` or the field `docs`, web the field `url`, custom nothing — a file of the manual counts delivered and not empty without its front matter, in one language', async () => {
+  assert.deepEqual(DEFAULT_NATURES, {
+    hardware: { requires: [{ manual: 'assembly' }] },
+    firmware: { requires: [{ manual: 'setup' }] },
+    software: { requires: [{ anyOf: [{ manual: 'docs' }, { field: 'docs' }] }] },
+    web: { requires: [{ field: 'url' }] },
+    custom: { requires: [] },
+  });
+  assert.deepEqual(manualNamesRequired(DEFAULT_NATURES), ['assembly', 'setup', 'docs']);
+  assert.ok(Object.isFrozen(DEFAULT_NATURES.software.requires[0].anyOf[0]), 'the engine\'s natures are never changed by a caller');
+  assert.deepEqual([...REQUIREMENT_FORMS], ['manual', 'field', 'repoFile', 'anyOf']);
+
+  // Through the read: what the snapshot carries is what the requirements see.
+  const all = 'kinds: [hardware, firmware, software, web]\n';
+  const sim = makeSim({
+    // Every requirement met: each manual in one language (French for setup), docs by its file.
+    met: acmeRepo(sheet(`${all}url: https://met.example.org/\n`), {
+      'hardware/manual/assembly.en.md': md('## Build it'),
+      'hardware/manual/setup.fr.md': md('## Flasher'),
+      'hardware/manual/docs.en.md': md('## Docs'),
+    }),
+    // software by its field `docs`, no file.
+    linked: acmeRepo(sheet('kinds: [software]\ndocs: https://docs.example.org/linked\n')),
+    // Nothing met: an assembly that is only a front matter, a setup not UTF-8 (not delivered), docs blank.
+    hollow: acmeRepo(sheet(all), {
+      'hardware/manual/assembly.en.md': md(''),
+      'hardware/manual/setup.en.md': Buffer.from([0x23, 0x20, 0xff, 0xfe]),
+      'hardware/manual/docs.en.md': '   \n\n',
+    }),
+    custom: acmeRepo(sheet('kinds: [custom]\ncustom: lens kit\n')),
+    // firmware alone: a setup in one language meets it; without a setup it is not met, a file of
+    // another name (the flash it once was) counting for nothing.
+    flashed: acmeRepo(sheet('kinds: [firmware]\n'), { 'hardware/manual/setup.en.md': md('## Flash it') }),
+    unset: acmeRepo(sheet('kinds: [firmware]\n'), { 'hardware/manual/flash.en.md': md('## Flash it') }),
+  });
+  const { snapshot, root } = await buildSim(sim);
+  const by = Object.fromEntries(snapshot.products.map((p) => [p.slug, p]));
+  assert.deepEqual(Object.keys(by).sort(), ['custom', 'flashed', 'hollow', 'linked', 'met', 'unset']);
+  assert.deepEqual(evaluated(by.met), []);
+  assert.deepEqual(evaluated(by.linked), []);
+  assert.deepEqual(evaluated(by.custom), [], 'custom requires nothing');
+  assert.deepEqual(evaluated(by.flashed), [], 'firmware met by its setup');
+  assert.deepEqual(
+    evaluateNatures(by.unset, DEFAULT_NATURES, 'done').map((f) => [f.nature, f.requirement]),
+    [['firmware', { manual: 'setup' }]],
+    'firmware without a setup: not met, its flash file delivered and counting for nothing',
+  );
+  assert.ok(by.unset.manual.tabs.some((t) => t.id === 'flash'), 'the flash file is delivered');
+  assert.deepEqual(
+    evaluateNatures(by.hollow, DEFAULT_NATURES, 'done').map((f) => [f.nature, f.requirement]),
+    [
+      ['hardware', { manual: 'assembly' }],
+      ['firmware', { manual: 'setup' }],
+      ['software', { anyOf: [{ manual: 'docs' }, { field: 'docs' }] }],
+      ['web', { field: 'url' }],
+    ],
+  );
+  assert.ok(!by.hollow.manual.tabs.some((t) => t.id === 'setup'), 'the unreadable setup is not delivered');
+  // Neither a missing requirement nor a declaration that is right is a problem of the build.
+  assert.deepEqual(of(snapshot, 'nature-notice'), []);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 3 -------------------------------------------------------------------------------------------------
+test('3. `natures` of the configuration: optional — the engine\'s then —; a nature added, a definition replaced, of every form of requirement (a file of the manual, a field, a file of `repoFiles`, one of several); a fault refused naming its key — an unknown form, a file of the root not read, `custom` redefined…', async () => {
+  assert.deepEqual(acmeConfig().natures, DEFAULT_NATURES, 'no `natures`: the engine\'s');
+  assert.deepEqual(acmeWith((c) => (c.natures = {})).natures, DEFAULT_NATURES);
+  const robot = { requires: [{ manual: 'build' }, { repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'tagline' }, { field: 'docs' }, { manual: 'howto' }] }] };
+  const natures = acmeWith((c) => (c.natures = { hardware: { requires: [{ manual: 'setup' }] }, robot })).natures;
+  assert.deepEqual(Object.keys(natures), ['hardware', 'firmware', 'software', 'web', 'custom', 'robot'], 'the engine\'s, in their order, then the organisation\'s');
+  assert.deepEqual(natures.hardware, { requires: [{ manual: 'setup' }] }, 'replaced');
+  assert.deepEqual(natures.robot, robot, 'added');
+  assert.deepEqual(DEFAULT_NATURES.hardware, { requires: [{ manual: 'assembly' }] }, 'the engine\'s definition is not changed');
+  assert.deepEqual(acmeWith((c) => (c.natures = { kit: { requires: [] } })).natures.kit, { requires: [] }, 'a nature that requires nothing');
+
+  const nat = (n) => (c) => (c.natures = n);
+  for (const [edit, error] of [
+    [nat([]), /`natures`: must be a mapping of natures to their definition/],
+    [nat(null), /`natures`: must be a mapping/],
+    [nat({ custom: { requires: [{ manual: 'intro' }] } }), /`natures\.custom`: the nature of a project not encoded yet, requiring nothing but its label \(`custom` of the sheet\) — the engine's, never redefined/],
+    [nat({ custom: { requires: [] } }), /`natures\.custom`: .*never redefined/],
+    [nat({ Robot: { requires: [] } }), /`natures\.Robot`: not an identifier/],
+    [nat({ robot: [{ manual: 'build' }] }), /`natures\.robot`: must be a mapping \(requires\)/],
+    [nat({ robot: {} }), /`natures\.robot\.requires`: missing/],
+    [nat({ robot: { requires: { manual: 'build' } } }), /`natures\.robot\.requires`: must be a list of requirements \(manual, field, repoFile, anyOf\)/],
+    [nat({ robot: { requires: [], label: 'x' } }), /`natures\.robot\.label`: unknown key \(expected one of: requires\)/],
+    [nat({ robot: { requires: ['build'] } }), /`natures\.robot\.requires\[0\]`: must be a mapping of one requirement/],
+    [nat({ robot: { requires: [{ file: 'build' }] } }), /`natures\.robot\.requires\[0\]\.file`: unknown form of requirement \(expected one of: manual, field, repoFile, anyOf\)/],
+    [nat({ robot: { requires: [{}] } }), /`natures\.robot\.requires\[0\]`: must hold one requirement \(manual, field, repoFile, anyOf\), not 0/],
+    [nat({ robot: { requires: [{ manual: 'build', field: 'url' }] } }), /`natures\.robot\.requires\[0\]`: must hold one requirement .*, not 2 \(manual, field\) — several of which one is enough: `anyOf`/],
+    [nat({ robot: { requires: [{ manual: 'build.en' }] } }), /`natures\.robot\.requires\[0\]\.manual`: "build\.en" is not the name of a file of the manual/],
+    [nat({ robot: { requires: [{ manual: '' }] } }), /`natures\.robot\.requires\[0\]\.manual`: "" is not the name/],
+    [nat({ robot: { requires: [{ field: 'colour' }] } }), /`natures\.robot\.requires\[0\]\.field`: "colour" is not a field of the sheet \(one of: name, section, status, poster, kinds, custom, url, docs, tagline, description, basedOn, accent\)/],
+    [nat({ robot: { requires: [{ repoFile: 'LICENSE' }] } }), /`natures\.robot\.requires\[0\]\.repoFile`: "LICENSE" is not a file of `repoFiles` — the engine reads no other file of a member's root \(`repoFiles`: NOTICE\.txt\)/],
+    [nat({ robot: { requires: [{ anyOf: [{ manual: 'build' }] }] } }), /`natures\.robot\.requires\[0\]\.anyOf`: must be a list of two requirements or more/],
+    [nat({ robot: { requires: [{ anyOf: [{ manual: 'build' }, { file: 'x' }] }] } }), /`natures\.robot\.requires\[0\]\.anyOf\[1\]\.file`: unknown form of requirement/],
+  ]) {
+    assert.throws(() => acmeWith(edit), error, edit.toString());
+  }
+  // Without `repoFiles`, no file of the root can be required.
+  assert.throws(() => acmeWith((c) => ((c.repoFiles = []), (c.natures = { robot: { requires: [{ repoFile: 'NOTICE.txt' }] } }))), /`natures\.robot\.requires\[0\]\.repoFile`: "NOTICE\.txt" is not a file of `repoFiles` .*\(`repoFiles`, none\)/);
+  // Every fault in one message, as the rest of the configuration.
+  assert.throws(() => acmeWith(nat({ custom: { requires: [] }, robot: { requires: [{ repoFile: 'LICENSE' }] } })), /`natures\.custom`: .*; `natures\.robot\.requires\[0\]\.repoFile`: /);
+  // Through the build: the read of the catalog fails before any product is read.
+  await assert.rejects(readAndSnapshot({ root: acmeRoot(nat({ custom: { requires: [] } })), env: SIMULATOR }), /zurp-o-matic: .*zurp-o-matic\.yml: `natures\.custom`: /);
+});
+
+// 4 -------------------------------------------------------------------------------------------------
+test('4. the evaluation, a pure function of a product as the snapshot keeps it, the natures resolved and the status published: the faults of declaration an error whatever the status, no nature a warning whatever the status, a requirement not met an error at the status published and a warning otherwise — always a warning without a status published; an organisation\'s nature and definition included', () => {
+  assert.deepEqual([...NATURE_SEVERITIES], ['error', 'warning']);
+  assert.deepEqual([...NATURE_REASONS], ['declaration', 'undeclared', 'requirement']);
+  for (const status of ['draft', 'done']) {
+    // A nature unknown, one listed twice, custom without its label, a label without custom: errors.
+    assert.deepEqual(evaluated(product({ status, kinds: ['robto'] })), [['declaration', 'error', 'robto', 'kinds']], status);
+    assert.deepEqual(evaluated(product({ status, kinds: ['custom', 'custom'], custom: 'lens kit' })), [['declaration', 'error', 'custom', 'kinds']], status);
+    assert.deepEqual(evaluated(product({ status, kinds: ['custom'] })), [['declaration', 'error', 'custom', 'custom']], status);
+    assert.deepEqual(evaluated(product({ status, kinds: ['web'], url: 'https://x.example.org', custom: 'lens kit' })), [['declaration', 'error', 'custom', 'custom']], status);
+    // No nature: absent, or empty — a warning; a label without a nature at all, an error too.
+    assert.deepEqual(evaluated(product({ status })), [['undeclared', 'warning', null, 'kinds']], status);
+    assert.deepEqual(evaluated(product({ status, kinds: [] })), [['undeclared', 'warning', null, 'kinds']], status);
+    assert.deepEqual(evaluated(product({ status, custom: 'lens kit' })), [['declaration', 'error', 'custom', 'custom'], ['undeclared', 'warning', null, 'kinds']], status);
+  }
+  // A requirement not met: its severity is the status's.
+  const bare = { kinds: ['hardware', 'web'] };
+  assert.deepEqual(evaluated(product({ ...bare, status: 'done' })), [['requirement', 'error', 'hardware', null], ['requirement', 'error', 'web', null]], 'published: errors');
+  assert.deepEqual(evaluated(product({ ...bare, status: 'draft' })), [['requirement', 'warning', 'hardware', null], ['requirement', 'warning', 'web', null]], 'not published: warnings');
+  assert.deepEqual(evaluated(product({ ...bare, status: 'done' }), DEFAULT_NATURES, null), [['requirement', 'warning', 'hardware', null], ['requirement', 'warning', 'web', null]], 'no status published: never an error');
+  // custom with other natures: their requirements hold, custom adds none.
+  assert.deepEqual(evaluated(product({ status: 'done', kinds: ['custom', 'web'], custom: 'lens kit' })), [['requirement', 'error', 'web', null]]);
+  // A fault of declaration does not hide the requirements of the natures that are right.
+  assert.deepEqual(evaluated(product({ status: 'done', kinds: ['web', 'robto'] })), [['declaration', 'error', 'robto', 'kinds'], ['requirement', 'error', 'web', null]]);
+
+  // Each finding: its product, its reason, its severity, its message.
+  const [finding] = evaluateNatures(product({ slug: 'widget', status: 'done', kinds: ['hardware'] }), DEFAULT_NATURES, 'done');
+  assert.deepEqual(finding, {
+    product: 'widget',
+    reason: 'requirement',
+    severity: 'error',
+    nature: 'hardware',
+    field: null,
+    requirement: { manual: 'assembly' },
+    message: 'nature hardware: requires a file of the manual named `assembly` (`assembly.<lang>.md`, readable and not empty)',
+  });
+  assert.equal(evaluateNatures(product({ kinds: ['robto'] }), DEFAULT_NATURES, 'done')[0].message, 'field `kinds`: unknown nature "robto" (expected one of: hardware, firmware, software, web, custom)');
+  assert.equal(evaluateNatures(product({ kinds: ['custom'] }), DEFAULT_NATURES, 'done')[0].message, 'field `custom`: `kinds` holds custom, and the sheet has no label for it (`custom: <what it is>`)');
+  assert.equal(evaluateNatures(product({ kinds: ['web'], url: 'https://x.example.org', custom: 'lens kit' }), DEFAULT_NATURES, 'done')[0].message, 'field `custom`: the label "lens kit" is written, and `kinds` does not hold custom');
+
+  // An organisation's natures: one added (every form of requirement), one replaced.
+  const natures = acmeWith((c) => (c.natures = { hardware: { requires: [{ manual: 'setup' }] }, robot: { requires: [{ manual: 'build' }, { repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'basedOn' }, { manual: 'howto' }] }] } })).natures;
+  const robot = product({ status: 'done', kinds: ['robot', 'hardware'] });
+  assert.deepEqual(
+    evaluateNatures(robot, natures, 'done').map((f) => [f.reason, f.severity, f.nature, f.requirement]),
+    [
+      ['requirement', 'error', 'robot', { manual: 'build' }],
+      ['requirement', 'error', 'robot', { repoFile: 'NOTICE.txt' }],
+      ['requirement', 'error', 'robot', { anyOf: [{ field: 'basedOn' }, { manual: 'howto' }] }],
+      ['requirement', 'error', 'hardware', { manual: 'setup' }],
+    ],
+  );
+  assert.deepEqual(evaluated(robot, DEFAULT_NATURES), [['declaration', 'error', 'robot', 'kinds'], ['requirement', 'error', 'hardware', null]], 'unknown to the engine\'s natures alone');
+  const met = product({
+    status: 'done',
+    kinds: ['robot', 'hardware'],
+    manual: manual({ build: [['fr', '## Construire']], howto: [['en', 'x']], setup: [['en', '## Setup']] }),
+    repoFiles: { 'NOTICE.txt': 'Notice.' },
+  });
+  assert.deepEqual(evaluated(met, natures), [], 'every requirement met, the replaced definition\'s');
+  assert.deepEqual(evaluated({ ...met, manual: manual({ build: [['fr', 'x']], setup: [['en', 'x']] }), basedOn: 'Widget' }, natures), [], 'one of several: the field');
+  assert.deepEqual(evaluated({ ...met, manual: manual({ assembly: [['en', 'x']], build: [['fr', 'x']], howto: [['en', 'x']] }) }, natures), [['requirement', 'error', 'hardware', null]], 'replaced: `assembly` no longer meets hardware');
+  // The manual: a file blank once its front matter is removed is no file; another language is one.
+  assert.deepEqual(evaluated(product({ status: 'done', kinds: ['hardware'], manual: manual({ assembly: [['en', ' \n\n']] }) })), [['requirement', 'error', 'hardware', null]]);
+  assert.deepEqual(evaluated(product({ status: 'done', kinds: ['hardware'], manual: manual({ assembly: [['en', ''], ['de', 'Bauen.']] }) })), []);
+  // software: the file `docs`, or the field.
+  assert.deepEqual(evaluated(product({ status: 'done', kinds: ['software'], manual: manual({ docs: [['en', 'x']] }) })), []);
+  assert.deepEqual(evaluated(product({ status: 'done', kinds: ['software'], docs: 'https://docs.example.org' })), []);
+
+  // Pure: its arguments frozen, nothing changed, the same answer twice.
+  const freeze = (v) => (v && typeof v === 'object' ? (Object.values(v).forEach(freeze), Object.freeze(v)) : v);
+  const frozen = freeze(structuredClone(robot));
+  const frozenNatures = freeze(structuredClone(natures));
+  const once = evaluateNatures(frozen, frozenNatures, 'done');
+  assert.deepEqual(evaluateNatures(frozen, frozenNatures, 'done'), once);
+  assert.equal(once.length, 4);
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. the build publishes the natures as written: a fault of their declaration is a notice of the report (`nature-notice`), never a skip nor a failure, strict mode included; no nature, or a requirement not met, is not reported', async () => {
+  assert.equal(KINDS['nature-notice'], 'notice');
+  assert.ok(!STRICT_KINDS.includes('nature-notice') && !failsStrict({ kind: 'nature-notice' }));
+  const sim = makeSim({
+    typo: acmeRepo(sheet('status: done\nkinds: [hardwre, web, web]\n').replace('status: draft\n', '')),
+    unlabelled: acmeRepo(sheet('kinds: [custom]\n')),
+    labelled: acmeRepo(sheet('kinds: [hardware]\ncustom: lens kit\n')),
+    // No nature, and a released product that requires what it lacks: published, nothing said by the build.
+    plain: acmeRepo(),
+    lacking: acmeRepo(sheet('kinds: [hardware, firmware]\n').replace('status: draft', 'status: done')),
+  });
+  for (const strict of [false, true]) {
+    const { snapshot, root } = await buildSim(sim, { ...acmeConfig(), strict });
+    const by = Object.fromEntries(snapshot.products.map((p) => [p.slug, p]));
+    assert.deepEqual(Object.keys(by).sort(), ['labelled', 'lacking', 'plain', 'typo', 'unlabelled'], `strict ${strict}: every product published`);
+    assert.deepEqual(by.typo.kinds, ['hardwre', 'web', 'web'], 'the natures as written');
+    assert.deepEqual(by.unlabelled.kinds, ['custom']);
+    const where = (repo) => `repository ${repo} (hardware/product.yml)`;
+    assert.deepEqual(of(snapshot, 'nature-notice'), [
+      ['labelled', 'custom', `${where('labelled')}: field \`custom\`: the label "lens kit" is written, and \`kinds\` does not hold custom`],
+      ['typo', 'kinds', `${where('typo')}: field \`kinds\`: unknown nature "hardwre" (expected one of: hardware, firmware, software, web, custom)`],
+      ['typo', 'kinds', `${where('typo')}: field \`kinds\`: nature "web" listed twice`],
+      ['unlabelled', 'custom', `${where('unlabelled')}: field \`custom\`: \`kinds\` holds custom, and the sheet has no label for it (\`custom: <what it is>\`)`],
+    ]);
+    assert.deepEqual(
+      snapshot.problems.filter((p) => p.kind === 'nature-notice').map((p) => [p.severity, p.file, p.release]),
+      Array(4).fill(['notice', 'hardware/product.yml', null]),
+    );
+    assert.deepEqual(snapshot.problems.filter((p) => ['plain', 'lacking'].includes(p.repo)), [], 'no nature, a requirement not met: nothing in the report yet');
+    // The report: one warning each, a section of its own.
+    const report = catalogReport(snapshot);
+    for (const [, , message] of of(snapshot, 'nature-notice')) assert.ok(report.warnings.includes(`natures declared wrong (product published) — ${message}`), message);
+    assert.match(report.markdown, /\n### Natures declared wrong \(the product is published with them as written\)\n\n- repository labelled /);
+    // The snapshot written is read back, its notices of the model.
+    assert.deepEqual(readSnapshot(join(root, SNAPSHOT_FILE), acmeConfig()).problems, snapshot.problems);
+    assert.ok(JSON.parse(readFileSync(join(root, SNAPSHOT_FILE), 'utf8')).problems.some((p) => p.kind === 'nature-notice'));
+    rmSync(root, { recursive: true, force: true });
+  }
+  assert.equal(CUSTOM_NATURE, 'custom');
+});

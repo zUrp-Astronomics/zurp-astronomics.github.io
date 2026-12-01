@@ -1,4 +1,4 @@
-// SOURCE: zurp-astronomics-site — what a product's page and its manual/ folder must be in dist/ after the build: the manual's tabs as the catalog says, the Install block in the Setup tab, the images in place; nothing of a manual without one
+// SOURCE: zurp-astronomics-site — what a product's page must be in dist/ after the build: the manual's tabs as the catalog says, the Install block in the Setup tab, the images in place as the site's variants, never an original; nothing of a manual without one
 // AUTHOR: engineer
 // DATE: 2026-10-20
 // STATUS: active — ticket #111
@@ -26,21 +26,23 @@
 //     same order, only the first one without `hidden`; a panel with a file has its text
 //     ([data-manual-text]) in the file's language (`lang`); the Install block ([data-install]),
 //     when the product has one, inside the Setup panel; no « About » section when there is an
-//     Overview tab, one when there is none; every image of a panel served from dist/;
+//     Overview tab, one when there is none; every image of a panel a file of dist/, those of its
+//     text the site's variants: WebP, at most MANUAL_IMAGE_WIDTH wide (src/lib/manual.mjs);
 //   - THE GITHUB LINK (ticket #117), on every product page: exactly one <a data-repo-link> to the
 //     product's repository, in a new tab (target="_blank", rel="noopener"), saying content/site.yml
 //     `product.repoLink` then `product.newTabArrow`, no role; with a manual, after the tab list
 //     (out of it: not a tab, out of the arrow keys) and before the first panel; without one, after
 //     the pitch (the « lead » section), before « About » and the #install block;
-//   - THE manual/ FOLDER (dist/<slug>/manual/): exactly the images of the catalog, each at the size
-//     it gives, byte for byte (SHA-256); no folder without one.
+//   - THE ORIGINALS: no file of dist/ is the original of an image of a manual, byte for byte
+//     (SHA-256): the site serves its variants only, never what the engine delivered as is; and no
+//     dist/<slug>/manual/ folder (the engine no longer has a route of the site).
 // The weight of every image of dist/ (600 KB) is checked by scripts/check-dist.mjs, on every image.
 // Found by attributes (`role`, `data-…`), never by a class: a class is styling.
 
 import { createHash } from 'node:crypto';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
-import { join, relative, sep } from 'node:path';
-import { manualImagePath, manualTabs } from '../../src/lib/manual.mjs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { join } from 'node:path';
+import { MANUAL_IMAGE_WIDTH, manualTabs } from '../../src/lib/manual.mjs';
 import { MANUAL_INSTALL_TAB } from '../../src/lib/content.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
 
@@ -58,7 +60,7 @@ const markedAt = (html, marker) =>
 /**
  * The problems of the manual on the page of `product`.
  * @param {string} html the page, dist/<slug>/index.html
- * @param {{ slug: string, install?: unknown, manual?: null | { tabs: Array<{ id: string, lang: string }>, images: Array<{ name: string }> } }} product from the built catalog
+ * @param {{ slug: string, install?: unknown, manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string, markdown: string }> }>, images: Array<{ name: string }> } }} product from the built catalog
  * @param {{ texts: { tabs: Record<string, string>, aboutTab: string | null }, distDir: string }} options `texts`: src/lib/manual.mjs manualTexts(content/site.yml)
  * @returns {string[]}
  */
@@ -97,7 +99,7 @@ export function manualPageProblems(html, product, { texts, distDir }) {
     if (('hidden' in panel.attrs) === first) problems.push(`${where}: the ${want.id} panel is ${first ? 'hidden' : 'shown'} at load, expected ${first ? 'shown (the first tab)' : 'hidden'}`);
     const segment = html.slice(panel.at, panels[i + 1]?.at ?? html.length);
     const text = markedAt(segment, 'data-manual-text');
-    if (want.html === null) {
+    if (want.file === null) {
       if (text.length) problems.push(`${where}: the ${want.id} panel has a text, the catalog holds no file for it (Install only)`);
     } else if (text.length !== 1) {
       problems.push(`${where}: the ${want.id} panel has ${text.length} text(s), expected 1`);
@@ -123,11 +125,24 @@ export function manualPageProblems(html, product, { texts, distDir }) {
   if (replaced && about) problems.push(`${where}: an « About » section beside the ${aboutTitle} tab, which replaces it`);
   if (!replaced && !about) problems.push(`${where}: no « About » section, and no ${aboutTitle} tab to replace it`);
 
-  // Every image of the panels (and of what follows them on the page), served from dist/.
-  for (const [, attrs] of html.slice(panels[0].at).matchAll(/<img\b([^>]*)>/gi)) {
-    const src = attributesOf(attrs).src ?? '';
+  // Every image of the panels (and of what follows them on the page), served from dist/; those of
+  // the manual's texts, the site's variants: WebP, at most MANUAL_IMAGE_WIDTH wide.
+  const textsAt = markedAt(html, 'data-manual-text').map((t) => t.at);
+  for (const m of html.slice(panels[0].at).matchAll(/<img\b([^>]*)>/gi)) {
+    const img = attributesOf(m[1]);
+    const src = img.src ?? '';
     const file = src.startsWith('/') ? join(distDir, decodeURIComponent(src.slice(1).split(/[?#]/)[0])) : null;
-    if (!file || !existsSync(file)) problems.push(`${where}: an image of the manual, ${JSON.stringify(src)}, is not a file of dist/`);
+    if (!file || !existsSync(file)) {
+      problems.push(`${where}: an image of the manual, ${JSON.stringify(src)}, is not a file of dist/`);
+      continue;
+    }
+    const at = panels[0].at + m.index;
+    const inText = textsAt.some((t) => t < at && html.lastIndexOf('</div>', at) < t);
+    if (!inText) continue;
+    if (!/\.webp$/i.test(file)) problems.push(`${where}: an image of the manual, ${JSON.stringify(src)}, is not a WebP variant of the site`);
+    if (!(Number(img.width) > 0 && Number(img.width) <= MANUAL_IMAGE_WIDTH)) {
+      problems.push(`${where}: an image of the manual, ${JSON.stringify(src)}, is ${JSON.stringify(img.width ?? null)} px wide, expected at most ${MANUAL_IMAGE_WIDTH}`);
+    }
   }
   return problems;
 }
@@ -169,41 +184,25 @@ export function repoLinkProblems(html, product, { texts }) {
   return problems;
 }
 
-function walk(dir) {
-  const out = [];
-  for (const entry of readdirSync(dir, { withFileTypes: true })) {
-    const p = join(dir, entry.name);
-    if (entry.isDirectory()) out.push(...walk(p));
-    else out.push(p);
-  }
-  return out;
-}
-
 /**
- * The problems of dist/<slug>/manual/ for `product`: exactly the images of its manual, byte for byte
- * (size, SHA-256); no folder when it has none.
+ * The problems of dist/ for the images of the manual of `product`: no file of `files` is one of them
+ * as the engine delivered it, byte for byte (the site serves its own variants, never an original),
+ * and no dist/<slug>/manual/ folder.
+ * @param {Array<{ rel: string, abs: string }>} files every file of dist/
+ * @param {{ slug: string, manual?: null | { images: Array<{ source: string, size: number, sha256: string }> } }} product
  * @param {string} distDir
- * @param {{ slug: string, manual?: null | { images: Array<{ name: string, size: number, sha256: string }> } }} product
  * @returns {string[]}
  */
-export function manualDirProblems(distDir, product) {
-  const dir = join(distDir, product.slug, 'manual');
-  const where = `dist/${product.slug}/manual/`;
-  const images = product.manual?.images ?? [];
-  if (!images.length) return existsSync(dir) ? [`${where} exists, the catalog holds no image of a manual for ${product.slug}`] : [];
-  if (!existsSync(dir) || !statSync(dir).isDirectory()) return [`${where} is missing, the catalog holds ${images.length} image(s) of its manual`];
-  const expected = new Map(images.map((i) => [manualImagePath(product.slug, i), i]));
-  const found = walk(dir).map((abs) => relative(distDir, abs).split(sep).join('/'));
-  const problems = found.filter((rel) => !expected.has(rel)).map((rel) => `dist/${rel}: not an image of the manual of ${product.slug} in the catalog`);
-  for (const [rel, image] of expected) {
-    const file = join(distDir, rel);
-    if (!existsSync(file)) {
-      problems.push(`dist/${rel} is missing (${image.source})`);
-      continue;
+export function manualOriginalProblems(files, product, distDir) {
+  const problems = [];
+  if (existsSync(join(distDir, product.slug, 'manual'))) problems.push(`dist/${product.slug}/manual/ exists: the site publishes no folder of manual images, only its variants`);
+  for (const image of product.manual?.images ?? []) {
+    for (const f of files) {
+      if (statSync(f.abs).size !== image.size) continue;
+      if (createHash('sha256').update(readFileSync(f.abs)).digest('hex') === image.sha256) {
+        problems.push(`dist/${f.rel} is the original of ${image.source} (manual of ${product.slug}), served as is: the site serves its own variants only`);
+      }
     }
-    const bytes = readFileSync(file);
-    if (bytes.length !== image.size) problems.push(`dist/${rel} is ${bytes.length} bytes, the catalog gives ${image.size}`);
-    else if (createHash('sha256').update(bytes).digest('hex') !== image.sha256) problems.push(`dist/${rel} is not the image of the catalog byte for byte`);
   }
   return problems;
 }

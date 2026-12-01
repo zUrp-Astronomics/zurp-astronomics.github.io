@@ -1,0 +1,333 @@
+// SOURCE: zurp-astronomics-site — reads the product repositories: the sheet 9_Assets/zurp.yml, its poster, the GitHub releases, the artifacts of a release and the files of its root the organisation declares, interpreted by the organisation; validates the sheet
+// AUTHOR: engineer
+// DATE: 2026-10-06
+// STATUS: active
+// REVISED: 2026-10-06 (ticket #62) — the status is the sheet's, never deduced from a release (the
+//   human: « repo public != projet releasé »); a release gives the version, the rank, a rebuild
+// REVISED: 2026-10-06 (ticket #66) — each product carries `license`, its repository's licence as the
+//   backend lists it (GitHub's detection of the LICENSE file; null when there is none)
+// REVISED: 2026-10-06 (ticket #72) — full discovery: an invalid product is SKIPPED (reported, never
+//   thrown: a repository's product is left out, the others are published); the poster is
+//   decoded (sharp); a release with an unreadable `published_at` is ignored, reported
+// REVISED: 2026-10-06 (ticket #75) — the hardware licence: LICENSE-HARDWARE at the root of a product's
+//   repository, its first non-empty line (`hardwareLicense`), the one file read outside 9_Assets/
+// REVISED: 2026-10-10 (ticket #92) — the products folder of content/ and its backend are gone:
+//   every backend is a set of repositories, and every product's hardware licence is read from its
+//   repository
+// REVISED: 2026-10-12 (ticket #96) — the firmware: the manifest zurp-firmware.json of ONE release and
+//   the files it names, the second exception to the rule below (arbitrated by the human); each
+//   product carries `firmware`, the release rejected in `firmwareRejected`
+// REVISED: 2026-10-12 (ticket #101) — the ESP Launchpad publication is gone: what a release publishes
+//   to install (ESP Web Tools manifest.json, .hex, .img.xz) is `install`, a rejected manifest in
+//   `installRejected`; the second exception below is rewritten
+// REVISED: 2026-10-16 (ticket #107) — the web bench of the release selected (`install.bench`),
+//   downloaded beside an install only; its problems in `benchProblems`, a key of their own
+// REVISED: 2026-10-20 (ticket #111) — the manual: 9_Assets/manual/<tab>.<lang>.md and the images it
+//   shows (manual.mjs), each product's `manual`, its problems in `manualProblems` (never a skip)
+// REVISED: 2026-10-21 (ticket #119) — <tab> is a tab of the vocabulary (content/site.yml,
+//   `manualTabIds`); 9_Assets/manual/ is listed (the backend's listDir), a .md outside the
+//   vocabulary is in `manualProblems`
+//
+// THE RULES (the human's, 2026-10-06 — see the workshop's plans/catalogue-dynamique.md):
+//   - the site reads ONLY 9_Assets/ of a product repository, plus its GitHub releases, plus the files
+//     at its root the organisation declares (`repoFiles` of zurp-o-matic.yml: for zUrp Astronomics
+//     its hardware licence, ticket #75 — an exception arbitrated by the human), each delivered as its
+//     text, null when absent. Never the README, never the docs, no other file, no other directory
+//     for the catalog: the README.md and the signal workflow of a published member are read by the
+//     loader for the README kit only, never given to the catalog (member-kit.mjs).
+//     9_Assets/manual/ is in 9_Assets/: the manual's files, by their names, and the images they show
+//     (ticket #111, manual.mjs);
+//   - of the files attached to the releases, it reads ONLY those of ONE release — the latest
+//     published one carrying a file of a kind that selects a release — and of the kinds the
+//     organisation declares (`artifacts` of zurp-o-matic.yml): the files of a `download` kind are
+//     downloaded, those of a `link` kind only LISTED (their name, size and browser_download_url,
+//     from the list of releases); nothing else attached is read (artifacts.mjs). What they mean is
+//     the organisation's interpretation (interpretation.mjs), a module of its site: for zUrp
+//     Astronomics, src/lib/catalog-interpretation.mjs;
+//   - the sheet is 9_Assets/zurp.yml. A repository without it is not in the catalog (that leaves out
+//     `.github`, the site's own repository, drafts);
+//   - its fields are those of a product's schema (schema.mjs) minus what is deduced: the engine's
+//     base (name, section, status, poster: fields.mjs) and the organisation's own (`sheetFields` of
+//     zurp-o-matic.yml), checked by their declaration; any other field is unknown (a typo), and
+//     skips the product. What is deduced:
+//       slug      the repository name in lower case (`Kraken` → `kraken`)
+//       repo      the repository's URL (the « Source » link)
+//       release   the latest release: its tag, as is (the version shown), and its `published_at`
+//                 (the moment it appears on the Releases page; it ranks the product in its section)
+//       license   the SOFTWARE licence: the one GitHub detects in the repository's LICENSE file, as
+//                 the list of the organisation's repositories gives it (no other request, LICENSE is
+//                 never read); null when there is none — never an error
+//       artifacts null, or the files of the kinds the organisation declares of the release that
+//                 carries them (its tag, its `published_at` — it may be older than `release`):
+//                 artifacts.mjs; each marked `published` as the organisation's interpretation says
+//       repoFiles each file of the root the organisation declares (`repoFiles`), its text (UTF-8, as
+//                 written), null when the file is absent (a 404) — never an error. Any other failure
+//                 of the read is the backend's, and fails the build like any other
+//       manual    null, or the product's manual (ticket #111, manual.mjs): its tabs, each the
+//                 Markdown of every file of it as written, in every language it is written in, and
+//                 the images they show, in their original bytes; what is wrong in it is a problem
+//                 (`manual-left-out`), the product is published all the same
+//       posterPath
+//                 the poster as the repository holds it, 9_Assets/<the file `poster:` names>: the
+//                 README header shows it (readme-kit.mjs)
+//     The poster is the file of 9_Assets/ named by `poster:`;
+//   - the status (`wip`, `future`, `released`) is WRITTEN in the sheet: the human decides it. It is
+//     never deduced from the releases — an alpha release of a firmware does not make the product
+//     released (« repo public != projet releasé »);
+//   - a release gives the version shown, the rank in the section, a rebuild — and, when it carries
+//     a file of a selecting kind, the artifacts (above) — nothing else. NO
+//     analysis of a release's name, tag or pre-release box: « tant que ça pop ça update ». A
+//     prerelease counts like any other. Only drafts are left out: they are not on the Releases page
+//     (no `published_at`, and invisible without push access anyway);
+//   - the sheets come from elsewhere, so they are validated here (schema.mjs). An invalid product
+//     (missing, unknown, deduced or ill-typed field, unknown section or status, unreadable YAML,
+//     slug reserved by the configuration (`reservedSlugs`), poster absent, of a refused
+//     extension, or whose bytes do not decode as an image) is SKIPPED: each of its problems is a
+//     `product-skipped`, naming the repository and the field, and the others are read (ticket #72,
+//     the human: « le site publie ce qu'il découvre »): the loader leaves it out of the catalog
+//     with a warning (loader.mjs);
+//   - a release whose `published_at` cannot be read is IGNORED (`release-ignored`), the product is
+//     read with its other releases;
+//   - the natures a sheet declares (`kinds`, natures.mjs) are published as written: an unknown one,
+//     one listed twice, `custom` without its label or a label without `custom` is a notice
+//     (`nature-notice`), never a skip — only the types of `kinds` and `custom` are the sheet's;
+//   - what the organisation's interpretation finds wrong never skips the product: its problems are
+//     of the kinds the engine gives an organisation (`org-left-out`, `org-notice`: problems.mjs),
+//     each naming the repository and the place the organisation gives;
+//   - only what was READ and is wrong, or is absent (a 404), skips a product: an error of the
+//     backend itself (GitHub answering badly, source.mjs) is never caught here, it fails the build.
+// Every gap is ONE list of problems of one model (problems.mjs: the repository, the release, the
+// file, the field, the severity — what is not published — and the message).
+//
+// The backends are the two of source.mjs, the simulator and GitHub (ticket #92: the third one, for
+// the products folder of content/, is gone with that folder).
+//
+// THE ORGANISATION'S VALUES ARE ITS CONFIGURATION (zurp-o-matic.yml, ../config.mjs): the folder of
+// a member's assets (9_Assets above), the name of its sheet (zurp.yml), its manual's folder, the
+// sections and the statuses a sheet may declare. Every function below that needs one is given the
+// configuration.
+
+import yaml from 'js-yaml';
+import sharp from 'sharp';
+import { readArtifacts } from './artifacts.mjs';
+import { interpretProduct, loadInterpretation } from './interpretation.mjs';
+import { readManual } from './manual.mjs';
+import { evaluateNatures } from './natures.mjs';
+import { fieldOf, problem } from './problems.mjs';
+import { POSTER_EXT, readSheet } from './schema.mjs';
+import { SLUG } from '../config.mjs';
+
+/**
+ * YAML's floats but those that are not finite: `.inf`, `-.inf`, `+.inf`, `.nan`, in every case YAML
+ * writes them (`.Inf`, `.NAN`...), are not resolved as numbers, so an unquoted one is the text
+ * written. Every other float is read as YAML's own type reads it. Written with the explicit tag
+ * (`!!float .inf`), one is a YAML error: no number can be built of it.
+ */
+const FINITE_FLOAT = new yaml.Type(yaml.types.float.tag, {
+  kind: yaml.types.float.kind,
+  resolve: (data) => yaml.types.float.resolve(data) && Number.isFinite(yaml.types.float.construct(data)),
+  construct: yaml.types.float.construct,
+  predicate: yaml.types.float.predicate,
+  represent: yaml.types.float.represent,
+  defaultStyle: yaml.types.float.defaultStyle,
+});
+
+/**
+ * The YAML of a sheet: the core schema of YAML (mappings, lists, texts, numbers, booleans, null) and
+ * its merge keys (`<<`), without its other types. A sheet is read as written, so that a value is
+ * the same in the catalog and in its snapshot (JSON), and an opaque field (fields.mjs) is passed on
+ * to the organisation's interpretation as the snapshot keeps it:
+ *   - an unquoted date or timestamp is its text, never a Date;
+ *   - an unquoted `.inf` or `.nan` (FINITE_FLOAT) is its text, never Infinity or NaN, which JSON
+ *     cannot carry: no number that is not finite reaches a product, whatever its field (a field
+ *     of type number written `.inf` is a text where a number is due: its product is skipped);
+ *   - no binary, set or ordered map either: their values are not JSON's.
+ * The integers and the finite floats are YAML's (`1e3`, `0x1F`, `-0`, `3.3`).
+ */
+const SHEET_SCHEMA = yaml.CORE_SCHEMA.extend({ implicit: [FINITE_FLOAT, yaml.types.merge] });
+
+/** What sharp reports for the formats of POSTER_EXT (AVIF is a HEIF container). */
+const POSTER_FORMATS = new Set(['png', 'jpeg', 'webp', 'heif']);
+
+/**
+ * The latest release of a list as GitHub returns it, by `published_at`; null when there is none.
+ * Drafts (not on the Releases page) are left out; nothing else is looked at. A release whose
+ * `published_at` cannot be read is left out too, and described in `ignored` (when given).
+ * @param {Array<{ tag_name?: string, published_at?: string | null, draft?: boolean }>} releases
+ * @param {Array<{ tag: string, message: string }>} [ignored] receives, per release left out for an
+ *   unreadable date, its tag and the message
+ * @returns {{ tag: string, publishedAt: string } | null}
+ */
+export function latestRelease(releases, ignored = []) {
+  let best = null;
+  for (const r of releases) {
+    if (r.draft || !r.published_at) continue;
+    const t = Date.parse(r.published_at);
+    if (Number.isNaN(t)) {
+      ignored.push({ tag: String(r.tag_name), message: `release ${JSON.stringify(r.tag_name)}: unreadable published_at ${JSON.stringify(r.published_at)} — release ignored` });
+      continue;
+    }
+    if (!best || t > best.t) best = { t, tag: String(r.tag_name), publishedAt: new Date(t).toISOString() };
+  }
+  return best && { tag: best.tag, publishedAt: best.publishedAt };
+}
+
+/**
+ * The files of the root of repository `repo` the organisation declares (`repoFiles`), each its text
+ * (UTF-8, as written) or null when it is absent. A failed read (anything but a 404) is not caught:
+ * it throws.
+ * @param {{ readFile(repo: string, path: string): Promise<Buffer | null> }} backend
+ * @param {string} repo
+ * @param {readonly string[]} paths
+ * @returns {Promise<Record<string, string | null>>}
+ */
+export async function readRepoFiles(backend, repo, paths) {
+  const out = {};
+  for (const path of paths) {
+    const raw = await backend.readFile(repo, path);
+    out[path] = raw === null ? null : raw.toString('utf8');
+  }
+  return out;
+}
+
+/**
+ * Why `bytes` cannot be a poster, or null when they decode as a PNG, JPEG, WebP or AVIF image.
+ * Decoded in full here, so that a corrupt file is a problem of its product, not a failure of Astro's
+ * image pipeline later in the build.
+ * @param {Buffer} bytes
+ */
+export async function posterImageProblem(bytes) {
+  try {
+    const meta = await sharp(bytes).metadata();
+    if (!POSTER_FORMATS.has(meta.format) || !meta.width || !meta.height) {
+      return `is not a PNG, JPEG, WebP or AVIF image (read as ${JSON.stringify(meta.format ?? null)})`;
+    }
+    await sharp(bytes).stats();
+    return null;
+  } catch (e) {
+    return `does not decode as an image (${String(e?.message ?? e).split('\n')[0]})`;
+  }
+}
+
+/**
+ * Reads every repository of the backend and returns the products it holds, in repository-name
+ * order, with the problems found (problems.mjs), in the same order — never throws for a product:
+ * an invalid one is skipped, each of its problems a `product-skipped` whose message is prefixed by
+ * its place. An error of the backend (a failed request) is not caught: it throws.
+ * The files of its root the organisation declares (`repoFiles`) and the artifacts of its release
+ * (artifacts.mjs) are read once the product is valid, then given to the organisation's
+ * interpretation (interpretation.mjs), whose problems join the list (`org-left-out`, `org-notice`)
+ * and which says which artifacts it publishes; what is wrong in its manual is a `manual-left-out`.
+ * @param {{ listRepos(): Promise<Array<{name: string, url: string, license?: { spdx_id: string | null, name: string | null } | null}>>, readFile(repo: string, path: string): Promise<Buffer | null>, listDir(repo: string, path: string): Promise<null | Array<{ name: string, type: string }>>, listReleases(repo: string): Promise<any[]>, downloadAsset(repo: string, release: any, asset: any): Promise<Buffer>, describe?: string }} backend
+ * @param {{ config: ReturnType<typeof import('../config.mjs').parseConfig> }} options the engine's
+ *   configuration: the organisation's folders and names in a member repository, its sections,
+ *   statuses and manual tabs
+ * @returns {Promise<{ products: any[], problems: Array<ReturnType<typeof problem>> }>}
+ */
+export async function readRepoProducts(backend, { config }) {
+  const { assets, sheet: sheetPath } = config.members;
+  const interpretation = await loadInterpretation(config);
+  const products = [];
+  const problems = [];
+  for (const { name: repoName, url, license } of await backend.listRepos()) {
+    const raw = await backend.readFile(repoName, sheetPath);
+    if (raw === null) continue; // no sheet: not in the catalog
+    const where = `repository ${repoName} (${sheetPath})`;
+    const origin = `repository ${repoName}`;
+    // A problem of the sheet is in its file (a field of it, when it names one); the slug's is of the repository's name.
+    let slugProblem = null;
+    const skip = (texts) => {
+      for (const text of texts) {
+        const file = text === slugProblem ? null : sheetPath;
+        problems.push(problem('product-skipped', { repo: repoName, file, field: fieldOf(text), message: `${where}: ${text}` }));
+      }
+    };
+    let sheet;
+    try {
+      sheet = yaml.load(raw.toString('utf8'), { filename: `${repoName}/${sheetPath}`, schema: SHEET_SCHEMA });
+    } catch (e) {
+      skip([`not valid YAML — ${e.message.split('\n')[0]}`]);
+      continue;
+    }
+    const slug = repoName.toLowerCase();
+    const { problems: own, fields } = readSheet(sheet, config);
+    // The slugs the site reserves are its configuration's (`reservedSlugs`): the engine has none.
+    if (!SLUG.test(slug) || config.reservedSlugs.includes(slug)) {
+      const reserved = config.reservedSlugs.length ? `; not ${config.reservedSlugs.join(', ')}` : '';
+      slugProblem = `repository name: slug ${JSON.stringify(slug)} cannot be a page of the site (lower-case letters, digits, - and _ only${reserved})`;
+      own.push(slugProblem);
+    }
+    let posterBytes = null;
+    // Read when the sheet names it well, even if other fields are wrong: every problem is reported.
+    if (sheet !== null && typeof sheet === 'object' && !Array.isArray(sheet) && !own.some((p) => p.startsWith('field `poster`'))) {
+      const path = `${assets}/${sheet.poster}`;
+      posterBytes = await backend.readFile(repoName, path);
+      if (posterBytes === null) {
+        own.push(`field \`poster\`: ${path} does not exist in the repository`);
+      } else {
+        const bad = await posterImageProblem(posterBytes);
+        if (bad) own.push(`field \`poster\`: ${path} ${bad}`);
+      }
+    }
+    if (own.length) {
+      skip(own);
+      continue;
+    }
+    const ignored = [];
+    const releases = await backend.listReleases(repoName);
+    const release = latestRelease(releases, ignored);
+    for (const { tag, message } of ignored) {
+      problems.push(problem('release-ignored', { repo: repoName, release: tag, field: 'published_at', message: `${origin}: ${message}` }));
+    }
+    const repoFiles = await readRepoFiles(backend, repoName, config.repoFiles);
+    const { artifacts, files: artifactFiles } = await readArtifacts(backend, repoName, releases, config);
+    const { manual, problems: manualOwn, files: manualFiles } = await readManual(backend, repoName, { origin }, config);
+    const { poster, ...sheetFields } = fields;
+    const ext = poster.match(POSTER_EXT)[0].toLowerCase();
+    const product = {
+      slug,
+      origin,
+      // The sheet's fields, the base's and the organisation's, in the order of the schema.
+      ...sheetFields,
+      repo: url,
+      release,
+      license: license ?? null,
+      artifacts,
+      repoFiles,
+      manual,
+      // The poster as the member repository holds it, the file its sheet names: the path the
+      // README header shows, relative to the repository's root.
+      posterPath: `${assets}/${poster}`,
+      // Named after the slug, not after the sheet's file: Astro names the optimised variants after
+      // the source file (_astro/<name>.<hash>.webp).
+      posterFile: `${slug}${ext}`,
+    };
+    // The organisation's reading of the product, as the snapshot will keep it: its problems, and
+    // which of its artifacts it publishes.
+    if (interpretation) {
+      const bytes = (sha256) => {
+        if (!artifactFiles.has(sha256)) throw new Error(`zurp-o-matic: ${interpretation.file}: interpret() of ${slug} asks for the bytes of ${sha256}, no artifact downloaded`);
+        return artifactFiles.get(sha256);
+      };
+      const { problems: own, published } = interpretProduct(interpretation, product, { repo: repoName, bytes });
+      problems.push(...own);
+      if (published) for (const file of artifacts?.files ?? []) file.published = published.has(file.name);
+    }
+    problems.push(...manualOwn);
+    // The natures it declares are published as written: what its declaration gets wrong (an unknown
+    // nature, one listed twice, `custom` and its label at odds) is a notice, never a skip, strict
+    // mode included (natures.mjs). What its natures require and it lacks is not said here.
+    for (const f of evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null)) {
+      if (f.reason === 'declaration') problems.push(problem('nature-notice', { repo: repoName, file: sheetPath, field: f.field, message: `${where}: ${f.message}` }));
+    }
+    products.push({
+      ...product,
+      posterBytes,
+      // sha256 → bytes of each artifact downloaded: written beside the snapshot, never in it.
+      artifactFiles,
+      // local file name → original bytes of each image of the manual: written beside the snapshot, never in it.
+      manualFiles,
+    });
+  }
+  return { products, problems };
+}

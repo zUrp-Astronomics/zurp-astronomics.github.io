@@ -1,0 +1,9 @@
+name: Anvil
+tagline: A bench anvil you bolt down.
+section: tools
+status: done
+description:
+  - Forged, then ground flat.
+  - Its horn takes a bend; its face takes a blow.
+poster: anvil.png
+accent: '#8a4b2a'

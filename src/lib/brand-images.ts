@@ -55,11 +55,11 @@
 //                                                 (composition: src/lib/social-card.ts)
 //   src/pages/brand/zurp-plate.webp.ts          ← src/assets/header/zurp-astronomics-plate.webp
 //   src/pages/brand/signature.png.ts            ← content/site.yml (src/lib/signature-image.mjs)
-// The README kit (scripts/readme-kit.mjs → readme-kit/) links these URLs; it mirrors the paths
+// The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs; it mirrors the paths
 // below — change both together, or never.
 // The pixels go through Astro's own configured image service (sharp), the one the pages use.
 // scripts/check-dist.mjs fails the build when one of these files is missing from dist/, with the
-// slugs of the full catalog built (scripts/lib/catalog.mjs): a broken README link turns CI red.
+// slugs of the full catalog built (zurp-o-matic/catalog/built.mjs): a broken README link turns CI red.
 // A poster read from a product repository is a local file too (.zurp-catalog/posters/<slug>.<ext>,
 // imported by the content layer's image()): it has the same `fsPath`, and the same rule holds.
 

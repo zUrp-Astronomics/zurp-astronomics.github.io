@@ -1,9 +1,9 @@
 # content/ — les textes et les ressources du site
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-10-21 (ticket #119 : le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, seule source des onglets) — 2026-10-20 (ticket #115 : le pied de page des README produit, `readme-kit/product-footer.md` et `kit.yml` `footer` ; la signature, dessinée en image depuis `site.yml`) — 2026-10-20 (ticket #111 : les onglets du manuel d'un produit, leurs titres dans `site.yml` `product.manual` ; la norme du manuel, § 7 de `readme-kit/guide.md`) — 2026-10-16 (ticket #107 : le banc web d'un produit dans le bloc « Install », `site.yml` `product.install.bench`) — 2026-10-12 (ticket #101 : le bloc « Install » des pages produit remplace le bloc « Flash » d'ESP Launchpad, `site.yml` ; la norme de publication d'un logiciel, § 6 de `readme-kit/guide.md`)
+**Dernière révision** : 2026-11-30
 **Statut** : actif — tout texte destiné au lecteur vit ici ; le code (`src/`, `scripts/`) ne fait que le placer
-**Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `scripts/readme-kit.mjs`, `CLAUDE.md`
+**Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `zurp-o-matic/readme-kit.mjs`, `CLAUDE.md`
 
 Une structure fixe d'un côté (`src/`, `scripts/`), les ressources de l'autre : ce dossier. Pour
 changer un mot du site ou du README de l'organisation, on édite un fichier d'ici, jamais du code. Le
@@ -56,8 +56,14 @@ titre officiel à `hardware.titles`.
   valeur telle quelle (dans du Markdown). `{{#liste}}…{{/liste}}` se répète pour chaque élément (et
   s'affiche si la valeur existe), `{{^x}}…{{/x}}` s'affiche quand `x` est absent ou vide.
   `{{> projects}}` insère `readme-kit/projects-table.md`. Dans les gabarits du kit,
-  `{{#badge}}libellé|message|couleur{{/badge}}` écrit un badge shields.io. Ce que chaque gabarit
-  reçoit est listé dans son en-tête (`Marqueurs`).
+  `{{#badge}}libellé|message|couleur{{/badge}}` écrit un badge shields.io, et
+  `{{#urlencode}}…{{/urlencode}}` encode une adresse pour la passer dans une autre. Ce que chaque
+  gabarit reçoit est listé dans son en-tête (`Marqueurs`).
+- **Les adresses du site** que montrent les README s'écrivent dans les gabarits du kit, depuis
+  `{{{siteUrl}}}` (le site, sans `/` final) et le `{{{slug}}}` du produit : le code n'en écrit
+  aucune. Au build, chaque adresse du site que cite le kit doit être un fichier du site construit
+  (`zurp-o-matic/kit-urls.mjs`), sinon le déploiement s'arrête en la nommant ; une adresse d'exemple
+  porte un emplacement `<produit>` ou `<slug>` à la place du slug.
 
 ## Les produits : dans leur dépôt, pas ici
 

@@ -61,7 +61,7 @@ import { licenseStamps } from '../../lib/license-stamp.mjs';
 import { benchUrlPath, espManifestUrlPath } from '../../lib/install.mjs';
 import EspInstallButton from '../../components/v2/EspInstallButton.astro';
 import ManualTabs from '../../components/v2/ManualTabs.astro';
-import { manualTabs, manualTexts } from '../../lib/manual.mjs';
+import { manualImageOptions, manualImagesShown, manualTabs, manualTexts, renderManualText } from '../../lib/manual.mjs';
 
 export async function getStaticPaths() {
   return (await getCatalog()).map((p) => ({
@@ -77,7 +77,7 @@ const { statuses } = catalogContent();
 const licenses = licenseStamps(product, licenseContent());
 
 // The #install block (ticket #101): present only when the product's install release carries a valid
-// installable file (src/lib/catalog/install.mjs). ESP: one button for all the chips of the manifest
+// installable file (src/lib/install.mjs). ESP: one button for all the chips of the manifest
 // (ESP Web Tools detects the chip). .hex / .img.xz: links where GitHub serves them, grouped by kind,
 // each group followed by its notice. The section's `data-install`, the button's `manifest` and each
 // link's `data-download` are what scripts/check-dist.mjs reads (scripts/lib/check-install.mjs): keep them.
@@ -103,8 +103,19 @@ const install = product.install && {
 // The manual (ticket #111): its tabs in order (null without a manual: the page as it was), the
 // #install block given to ManualTabs, which places it in the Setup tab — or, without a manual, right
 // where it was. The tab marked `replacesAbout` in the vocabulary (content/site.yml: Overview)
-// replaces « About ».
-const tabs = manualTabs(product);
+// replaces « About ». The engine delivers the Markdown as written and the images in their original
+// bytes: the page renders each text (src/lib/manual.mjs, renderManualText) and produces the variant
+// of each image a text shows with Astro's getImage — its `image` is given to getImage only, never
+// read (a property read copies the original into dist/).
+const manualTabsRead = manualTabs(product);
+const shownImages = new Set(manualTabsRead?.flatMap((t) => (t.file === null ? [] : manualImagesShown(product, t))) ?? []);
+const variants = new Map();
+for (const image of product.manual?.images ?? []) {
+  if (!shownImages.has(image.source)) continue;
+  const variant = await getImage({ src: image.image, ...manualImageOptions(image) });
+  variants.set(image.source, { src: variant.src, width: Number(variant.attributes.width), height: Number(variant.attributes.height) });
+}
+const tabs = manualTabsRead?.map((t) => ({ ...t, html: t.file === null ? null : renderManualText(product, t, { variants }) })) ?? null;
 const manualSite = manualTexts(site);
 const manual = tabs && manualSite;
 const about = !tabs?.some((t) => t.id === manualSite.aboutTab);

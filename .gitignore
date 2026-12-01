@@ -4,8 +4,11 @@ dist/
 # catalog read by the build (posters, snapshot, README kit) — src/lib/catalog/loader.mjs
 .zurp-catalog/
 
-# deps
-node_modules/
+# deps (node_modules without a trailing /: the Gitea CI makes it a link)
+node_modules
+
+# Astro's and Vite's caches (astro.config.mjs)
+.cache/
 
 # env
 .env

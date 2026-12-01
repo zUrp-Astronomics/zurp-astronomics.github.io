@@ -1,12 +1,12 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-10-21 (ticket #119 : dans le manuel de Basilisk, `api.en.md`, `Overview.md` et `notes.en.md`, hors du vocabulaire des onglets, une image à la racine de `manual/` et un sous-dossier `drafts/`) — 2026-10-20 (ticket #111 : les manuels de démonstration de Basilisk et de Cyclops, `9_Assets/manual/`) — 2026-10-16 (ticket #107 : un banc web dans chacune des deux releases de Basilisk, seul celui de `v0.1.0` est retenu) — 2026-10-12 (ticket #101 : `browser_download_url` des fichiers attachés ; Basilisk publie un manifeste ESP Web Tools, Maelstrom un `.hex`, Cyclops un `.img.xz` — ticket #96 : les fichiers attachés aux releases)
+**Dernière révision** : 2026-11-30
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
-**Référencé par** : `src/lib/catalog/source.mjs`, `src/lib/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
+**Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
 Des dépôts produit imités, pour construire le site sans réseau ni jeton GitHub. Ils sont lus par le
-même code que les dépôts de l'organisation (`src/lib/catalog/source.mjs`) : seul le « backend » change.
+même code que les dépôts de l'organisation (`zurp-o-matic/catalog/source.mjs`) : seul le « backend » change.
 
 ```
 repos/<nom>/…            l'arbre du dépôt <nom> : 9_Assets/zurp.yml et son affiche, 9_Assets/manual/, LICENSE-HARDWARE
@@ -43,12 +43,14 @@ démonstration, pas ceux des produits :
   bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
   hors de `9_Assets/` : trois avertissements du rapport du catalogue.
   Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
-  `api.en.md` (un onglet qui n'existe pas), `Overview.md` (un nom d'onglet, mais avec une majuscule
-  et sans langue) et `notes.en.md` — un avertissement chacun, et aucun n'est publié ;
+  `api.en.md` (un onglet qui n'existe pas) et `notes.en.md`, livrés par le moteur, affichés nulle
+  part et signalés par l'interprétation du site (`org-notice`) ; `Overview.md` (un nom d'onglet,
+  mais avec une majuscule et sans langue), qui n'est pas nommé `<nom>.<langue>.md` : signalé par le
+  moteur (`manual-left-out`), jamais lu — un avertissement chacun, et aucun n'est publié ;
   `wiring-diagram.png`, une image à la racine de `manual/` qu'aucun fichier ne montre, et
   `drafts/assembly.en.md`, dans un sous-dossier : ni signalés, ni publiés. Chacun de ces `.md` porte
-  le marqueur `ZURP-NOT-PUBLISHED`, que `scripts/check-dist.mjs` ne doit trouver dans aucun fichier
-  de `dist/`.
+  le marqueur `ZURP-NOT-PUBLISHED`, qu'aucun onglet de la page ne doit contenir
+  (`test/manual.test.mjs`, test 7).
 - **Cyclops** (`repos/cyclops/9_Assets/manual/`) a un manuel sans `setup.*.md` et une installation
   (son `.img.xz`) : sa page a un onglet Setup qui ne porte que le bloc Install.
 - Les autres produits n'ont pas de manuel : leur page est sans onglets (Maelstrom, par exemple, garde
@@ -59,5 +61,6 @@ images, ni des bancs** (les deux pages de banc ne pilotent rien).
 
 Les noms de dossier sont en minuscules : ils font l'URL du dépôt, donc le lien « Source ».
 
-**Il n'est jamais déployé** : sur GitHub Actions, d'où le site est déployé, `ZURP_CATALOG=simulator`
-est refusé.
+**Il n'est jamais publié** : il se construit partout, GitHub Actions compris, mais la porte de
+publication du moteur (`zurp-o-matic/publish-gate.mjs`, que `.github/workflows/deploy.yml` passe
+avant tout envoi) refuse un snapshot dont la source est `simulator`.

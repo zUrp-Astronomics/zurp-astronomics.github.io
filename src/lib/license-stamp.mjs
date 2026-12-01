@@ -8,12 +8,14 @@
 //
 // THE RULES (the human's, 2026-10-06):
 //   - the software licence is `LICENSE` at the root of the product's repository, as GitHub detects it
-//     (`license` of the catalog: { spdx_id, name }, src/lib/catalog/source.mjs): its SPDX id
+//     (`license` of the catalog: { spdx_id, name }, zurp-o-matic/catalog/source.mjs): its SPDX id
 //     (`GPL-3.0`), its full name as the stamp's title; a LICENSE GitHub does not recognise
 //     (`spdx_id: "NOASSERTION"`, name « Other ») → the generic label of content/licences.yml
 //     (`software.unrecognised`), no name invented;
-//   - the hardware licence is `LICENSE-HARDWARE` at the root of the same repository (`hardwareLicense`
-//     of the catalog: { title }, its first non-empty line, src/lib/catalog/read.mjs), looked up in the
+//   - the hardware licence is `LICENSE-HARDWARE` at the root of the same repository, which the engine
+//     reads because zurp-o-matic.yml declares it (`repoFiles`: its text, null when absent); the site
+//     makes of it the product's `hardwareLicense` ({ title }, its first non-empty line: hardwareLicenseOf,
+//     through src/lib/catalog-interpretation.mjs), looked up in the
 //     titles of content/licences.yml (`hardware.titles`), case and spaces aside: a known title → its
 //     short label, its full name as the title; an unknown one → the generic label
 //     (`hardware.unrecognised`), the line as written as the title;
@@ -27,6 +29,22 @@
 // the same stamps from the same catalog.
 
 import { fill, licenseTitleKey } from './content.mjs';
+
+/** The file at the root of a product's repository that declares its hardware licence (ticket #75), one of `repoFiles` of zurp-o-matic.yml. */
+export const HARDWARE_LICENSE_FILE = 'LICENSE-HARDWARE';
+
+/**
+ * The hardware licence a LICENSE-HARDWARE file declares: its first non-empty line, trimmed (a byte
+ * order mark dropped), as { title }; null for a file absent (null) or without any text (equivalent
+ * to no licence).
+ * @param {string | null | undefined} text the file's text, as the engine delivers it
+ * @returns {{ title: string } | null}
+ */
+export function hardwareLicenseOf(text) {
+  if (typeof text !== 'string') return null;
+  const title = text.replace(/^\uFEFF/, '').split(/\r\n|\r|\n/).map((l) => l.trim()).find((l) => l !== '');
+  return title ? { title } : null;
+}
 
 /** GitHub's `spdx_id` for a LICENSE file it found but could not identify. */
 export const UNRECOGNISED = 'NOASSERTION';

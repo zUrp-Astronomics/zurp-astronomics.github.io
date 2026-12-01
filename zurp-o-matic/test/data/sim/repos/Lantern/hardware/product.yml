@@ -1,0 +1,9 @@
+name: Lantern
+tagline: A lantern that runs on anything.
+section: lamps
+status: draft
+description:
+  - One wick, one glass, one hook.
+basedOn: The lantern of old.
+poster: poster.png
+accent: '#e0b030'

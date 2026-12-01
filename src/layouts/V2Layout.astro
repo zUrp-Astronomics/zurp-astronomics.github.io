@@ -44,8 +44,10 @@ const {
   home = false,
 } = Astro.props;
 
-const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? 'https://zurp-astronomics.github.io').toString();
-const ogImageURL = new URL(ogImage, Astro.site ?? 'https://zurp-astronomics.github.io').toString();
+// The fall-back of Astro's `site`: the `site` of astro.config.mjs, the site's URL of zurp-o-matic.yml.
+const siteUrl = import.meta.env.SITE;
+const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? siteUrl).toString();
+const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
 const commitHash = import.meta.env.PUBLIC_COMMIT_HASH;
 const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
 ---

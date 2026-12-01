@@ -1,0 +1,868 @@
+// The README kit (readme-kit.mjs) and its coherence with the site (kit-urls.mjs): every URL of the
+// site a file of the kit cites is a file of the built site — read in the kit's output, never in a
+// list; a URL added to a template is checked, a file gone from dist/ is caught. The guard of the
+// kit: a name a template shows that its view does not have fails the kit. The engine's own
+// templates (readme-kit/): the kit of an organisation that gives none, each replaced by the
+// organisation's file of the same name; its guide, the contract of a member drawn from the
+// configuration. The signal workflow of the kit, and its target (the site's repository: deduced,
+// declared or unknown); the members against the kit after it (catalog/member-kit.mjs): notices,
+// never a failure. The check of a member the kit publishes, with the configuration, and the line of
+// CI that fetches and runs them — played on member repositories, the kit served on 127.0.0.1.
+//
+// The kits are written in temporary site roots: Acme-Tools' (the data set) and Gizmo-Works'
+// (support.mjs); their dist/ is written by the test. The signal workflow's names are the engine's
+// (SIGNAL_WORKFLOW, SIGNAL_EVENT, SIGNAL_SECRET of catalog/member-kit.mjs), named here by them.
+//
+// Run with `node --test zurp-o-matic/test/*.test.mjs` from the site's root (support.mjs).
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { exec, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import yaml from 'js-yaml';
+
+import { CONFIG_FILE, parseConfig, readConfig } from '../config.mjs';
+import { SNAPSHOT_DIR, SNAPSHOT_FILE, readAndSnapshot } from '../catalog/loader.mjs';
+import { loadBuiltCatalog } from '../catalog/built.mjs';
+import { POSTER_EXT } from '../catalog/schema.mjs';
+import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../kit-urls.mjs';
+import { githubBackend } from '../catalog/source.mjs';
+import { KINDS, failsStrict, problem } from '../catalog/problems.mjs';
+import { bundleCheck } from '../member-check/bundle.mjs';
+import {
+  CHECK_CONFIG,
+  CHECK_DIR,
+  CHECK_SCRIPT,
+  CHECK_STEP,
+  MEMBER_CI,
+  MEMBER_FILES_NAME,
+  SIGNAL_EVENT,
+  SIGNAL_SECRET,
+  SIGNAL_WORKFLOW,
+  blockState,
+  checkLine,
+  checkSource,
+  holdsCheckLine,
+  memberKitProblems,
+  readMemberFiles,
+} from '../catalog/member-kit.mjs';
+import { ACME_SHEET, ENGINE, GIZMO, OTHER, SIMULATOR, acmeRepo, acmeRoot, built, kindByRepo, md, png, put } from './support.mjs';
+
+/** The signal workflow's path in a member, its file in the kit, its event and its secret: the engine's names. */
+const WORKFLOW = SIGNAL_WORKFLOW;
+const FILE = basename(SIGNAL_WORKFLOW);
+const EVENT = SIGNAL_EVENT;
+const SECRET = SIGNAL_SECRET;
+/** The check of a member and the configuration, in the kit; the step of CI, its name in readme-kit/. */
+const SCRIPT = `${CHECK_DIR}/${CHECK_SCRIPT}`;
+const PUBLISHED_CONFIG = `${CHECK_DIR}/${CHECK_CONFIG}`;
+const STEP = basename(CHECK_STEP);
+
+/** A temporary dist/: a file at each path. */
+function makeDist(dir, paths) {
+  for (const p of paths) {
+    mkdirSync(dirname(join(dir, p)), { recursive: true });
+    writeFileSync(join(dir, p), 'x');
+  }
+  return dir;
+}
+
+/** A site root of Acme-Tools whose folder of templates, kit/, holds a copy of each of the engine's templates and `kitYml` (its kit.yml); its catalog read. */
+async function acmeWithTemplates(kitYml = null) {
+  const root = acmeRoot((c) => (c.files.readmeKitTemplates = 'kit'));
+  mkdirSync(join(root, 'kit'));
+  for (const f of readdirSync(join(ENGINE, 'readme-kit'))) writeFileSync(join(root, 'kit', f), readFileSync(join(ENGINE, 'readme-kit', f)));
+  if (kitYml !== null) writeFileSync(join(root, 'kit', 'kit.yml'), kitYml);
+  await readAndSnapshot({ root, env: SIMULATOR });
+  return root;
+}
+
+// 1 -------------------------------------------------------------------------------------------------
+test('1. the URLs of the site in a text: written as is (Markdown, HTML, a sentence), or encoded in another URL; a folder is its index.html; a placeholder makes an example; another host is not the site', () => {
+  const site = 'https://example.org';
+  const text = [
+    '<a href="https://example.org/"><img src="https://example.org/brand/a.webp" alt="A"></a>',
+    '[**🌐 example.org**](https://example.org)',
+    '![status](https://img.shields.io/endpoint?url=https%3A%2F%2Fexample.org%2Fbrand%2Fstatus%2Fgizmo.json)',
+    '- The plate, https://example.org/brand/plate.webp, the photo.',
+    'Its anchors: `https://example.org/gizmo/#setup`.',
+    '`https://example.org/brand/status/<produit>.json` and the [page](https://example.org/<slug>/).',
+    'https://example.org.evil.test/x https://other.test/example.org/y https://example.organic/z http://example.org/w',
+    '<https://example.org/caf%C3%A9.png?v=2>',
+  ].join('\n');
+  assert.deepEqual(siteUrlsIn(text, site), [
+    { url: 'https://example.org/', path: 'index.html', example: false },
+    { url: 'https://example.org/brand/a.webp', path: 'brand/a.webp', example: false },
+    { url: 'https://example.org', path: 'index.html', example: false },
+    { url: 'https://example.org/brand/status/gizmo.json', path: 'brand/status/gizmo.json', example: false },
+    { url: 'https://example.org/brand/plate.webp', path: 'brand/plate.webp', example: false },
+    { url: 'https://example.org/gizmo/#setup', path: 'gizmo/index.html', example: false },
+    { url: 'https://example.org/brand/status/<produit>.json', path: null, example: true },
+    { url: 'https://example.org/<slug>/', path: null, example: true },
+    { url: 'https://example.org/caf%C3%A9.png?v=2', path: 'café.png', example: false },
+  ]);
+
+  const paths = ['index.html', 'brand/a.webp', 'brand/status/gizmo.json', 'brand/plate.webp', 'gizmo/index.html', 'café.png'];
+  const kit = new Map([['kit.md', text]]);
+  const dist = makeDist(mkdtempSync(join(tmpdir(), 'engine-dist-')), paths);
+  assert.deepEqual(kitUrlProblems(kit, { site, distDir: dist }), { problems: [], checked: 7, examples: 2, files: 1 });
+  // Each file gone is caught, naming the URL and the file of the kit that cites it.
+  for (const path of paths) {
+    rmSync(join(dist, path));
+    const { problems } = kitUrlProblems(kit, { site, distDir: dist });
+    const urls = siteUrlsIn(text, site).filter((u) => u.path === path).map((u) => u.url);
+    assert.deepEqual(problems, urls.map((u) => `kit.md: ${u} is not a file of the built site (dist/${path})`), path);
+    writeFileSync(join(dist, path), 'x');
+  }
+  // A folder where the URL names a file is not one; a path out of dist/ is no file of it.
+  rmSync(join(dist, 'brand', 'a.webp'));
+  mkdirSync(join(dist, 'brand', 'a.webp'));
+  assert.deepEqual(kitUrlProblems(kit, { site, distDir: dist }).problems, ['kit.md: https://example.org/brand/a.webp is not a file of the built site (dist/brand/a.webp)']);
+  assert.deepEqual(kitUrlProblems(new Map([['k.md', 'https://example.org/a/../../etc/passwd']]), { site, distDir: dist }).problems, [
+    'k.md: https://example.org/a/../../etc/passwd is not a file of the built site (not a path of a file)',
+  ]);
+  rmSync(dist, { recursive: true, force: true });
+});
+
+// 2 -------------------------------------------------------------------------------------------------
+test('2. the kit of a built catalog, through the command: every file it writes cites the site and is checked; a file gone from dist/, a URL added to a template — even encoded in another — fail, naming the URL and the file of the kit', async () => {
+  const root = await acmeWithTemplates();
+  const config = readConfig(root);
+  const kitCmd = () => spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+  const check = () => spawnSync(process.execPath, [join(ENGINE, 'kit-urls.mjs'), '--root', root], { encoding: 'utf8' });
+
+  // Without the kit, or without dist/: a failure that says what to run.
+  let run = check();
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /no README kit at .* — generate the kit first \(node zurp-o-matic\/readme-kit\.mjs\)/);
+  assert.doesNotMatch(run.stderr, /npm run/, 'the engine names no script of the site');
+  assert.equal(kitCmd().status, 0);
+  run = check();
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /no built site at .*\/public_html — run the build first/);
+
+  // Every file the kit writes cites the site; dist/ gets a file at each path cited.
+  const kit = readKit(join(root, KIT_DIR));
+  assert.ok(kit.size >= 10 && kit.has('profile/README.md') && kit.has('readme-kit/README.md') && kit.has('readme-kit/footer.md') && kit.has('readme-kit/repos/anvil.md') && kit.has(`readme-kit/${FILE}`));
+  assert.ok(kit.has(CHECK_STEP) && kit.has(SCRIPT) && kit.has(PUBLISHED_CONFIG), 'the step of CI, the check and the configuration');
+  // Every file the kit writes cites the site, but the check: the engine's code, bundled, names no site.
+  const cited = new Set();
+  for (const [name, text] of kit) {
+    const urls = siteUrlsIn(text, config.site).filter((u) => !u.example);
+    if (name === SCRIPT) {
+      assert.deepEqual(urls, [], `${name} cites no site`);
+      continue;
+    }
+    assert.ok(urls.length > 0, `${name} cites the site`);
+    for (const u of urls) cited.add(u.path);
+  }
+  assert.ok(cited.has('index.html'), 'the site\'s root: cited by the kit');
+  assert.ok(![...cited].some((p) => p === null || p.includes('<')), 'no example is a path');
+  const dist = makeDist(config.files.dist, cited);
+  run = check();
+  assert.equal(run.status, 0, run.stderr);
+  const { checked } = kitUrlProblems(kit, { site: config.site, distDir: dist });
+  assert.ok(run.stdout.startsWith(`OK: ${checked} URL(s) of https://acme-tools.github.io cited by ${kit.size - 1} of the ${kit.size} file(s) of the README kit, every one a file of public_html`), run.stdout);
+
+  // A file gone from dist/: every file of the kit citing it says so.
+  rmSync(join(dist, 'index.html'));
+  run = check();
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, new RegExp(`^FAIL: ${checked} problem\\(s\\)`));
+  for (const name of kit.keys()) {
+    if (name === SCRIPT) continue;
+    assert.ok(run.stderr.includes(`  - ${name}: https://acme-tools.github.io`) && run.stderr.includes('is not a file of the built site (dist/index.html)\n'), `${name}\n${run.stderr}`);
+  }
+  writeFileSync(join(dist, 'index.html'), 'x');
+  assert.equal(check().status, 0);
+
+  // A URL of the site added to a template, with no file behind it: caught the day it is added.
+  const footer = join(root, 'kit', 'product-footer.md');
+  const original = readFileSync(footer, 'utf8');
+  const END = '<!-- readme-kit:footer:end -->';
+  assert.ok(original.includes(END));
+  writeFileSync(footer, original.replace(END, `<p><img src="{{{siteUrl}}}/brand/added-by-this-test.svg"></p>\n${END}`));
+  assert.equal(kitCmd().status, 0);
+  run = check();
+  assert.equal(run.status, 1);
+  // The footer and the guide, which shows the footer block to paste.
+  assert.equal(
+    run.stderr,
+    'FAIL: 2 problem(s) of the README kit against the built site\n' +
+      '  - readme-kit/README.md: https://acme-tools.github.io/brand/added-by-this-test.svg is not a file of the built site (dist/brand/added-by-this-test.svg)\n' +
+      '  - readme-kit/footer.md: https://acme-tools.github.io/brand/added-by-this-test.svg is not a file of the built site (dist/brand/added-by-this-test.svg)\n',
+  );
+  writeFileSync(footer, original);
+
+  // The same, encoded in another URL (a shields.io endpoint), in every product's header.
+  const header = join(root, 'kit', 'product-header.md');
+  writeFileSync(header, readFileSync(header, 'utf8').replace('</div>', '![x](https://img.shields.io/endpoint?url={{#urlencode}}{{{siteUrl}}}/brand/added/{{{slug}}}.json{{/urlencode}})\n</div>'));
+  assert.equal(kitCmd().status, 0);
+  run = check();
+  assert.equal(run.status, 1);
+  const slugs = [...kit.keys()].filter((n) => n.startsWith('readme-kit/repos/')).map((n) => n.slice('readme-kit/repos/'.length, -'.md'.length));
+  assert.deepEqual(slugs, ['anvil', 'compass', 'lantern']);
+  assert.match(run.stderr, new RegExp(`^FAIL: ${slugs.length} problem\\(s\\)`));
+  for (const slug of slugs) {
+    assert.ok(run.stderr.includes(`  - readme-kit/repos/${slug}.md: https://acme-tools.github.io/brand/added/${slug}.json is not a file of the built site (dist/brand/added/${slug}.json)\n`), slug);
+  }
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 3 -------------------------------------------------------------------------------------------------
+test('3. a template naming a value its view does not have fails the kit, nothing written, naming the template file and every absent name — a variable or a section, in every form, a partial too; a value present but empty (null, \'\', false, an empty list) and the helpers are names of the view', async () => {
+  const root = await acmeWithTemplates('header:\n  label: the product\n');
+  const out = join(root, KIT_DIR);
+  const kitCmd = () => spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+  const templates = join(root, 'kit');
+  /** `from` replaced by `to` in a file of the templates; returns what puts it back. */
+  const edit = (file, from, to) => {
+    const path = join(templates, file);
+    const text = readFileSync(path, 'utf8');
+    assert.ok(text.includes(from), `${file}: ${from}`);
+    writeFileSync(path, text.replace(from, to));
+    return () => writeFileSync(path, text);
+  };
+
+  // The templates as they are name only values of their views.
+  let run = kitCmd();
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(readKit(out).has('readme-kit/repos/anvil.md'));
+
+  // Names the engine's views do not hold, in every form: escaped, as is (both ways), a section, an
+  // inverted one, a name in a section (not found there nor higher), a dotted name, a partial not
+  // given; one also in a partial. `slug`, in the section, is found higher in the context: not
+  // absent. Twice the same: named once.
+  const backHeader = edit(
+    'product-header.md',
+    '</div>',
+    '{{plateUrl}} {{{pageUrl}}} {{&posterUrl}} {{#statusBadgeUrl}}x{{/statusBadgeUrl}} {{^placeholders}}y{{/placeholders}} {{#header}}{{socialUrl}} {{slug}}{{/header}} {{header.avatarUrl}} {{plateUrl}} {{> placeholderSize}}\n</div>',
+  );
+  // `homepage`: no field of a product (`url` is one, of the engine's base: catalog/natures.mjs).
+  const backTable = edit('projects-table.md', '</tr>', '<td>{{homepage}}</td>\n</tr>');
+  run = kitCmd();
+  assert.equal(run.status, 1, run.stdout);
+  assert.ok(
+    run.stderr.includes(
+      'readme-kit: the templates name 9 value(s) their view does not have — Mustache would show them empty; nothing is written.\n' +
+        '  - kit/projects-table.md: homepage\n' +
+        '  - kit/product-header.md: plateUrl, pageUrl, posterUrl, statusBadgeUrl, placeholders, socialUrl, header.avatarUrl, {{> placeholderSize}}\n',
+    ),
+    run.stderr,
+  );
+  rmSync(out, { recursive: true, force: true });
+  run = kitCmd();
+  assert.equal(run.status, 1);
+  assert.equal(existsSync(out), false, 'nothing is written');
+  backHeader();
+  backTable();
+
+  // Present but empty is not absent: null, '', false, an empty list — named directly, dotted, or in a
+  // section of the object that holds them; and the helpers of the view, `badge` and `urlencode`.
+  const backValues = edit('kit.yml', '  label: the product\n', "  label: the product\n  nothing: null\n  emptyText: ''\n  shown: false\n  none: []\n");
+  edit(
+    'product-header.md',
+    '</div>',
+    '[{{header.nothing}}{{{header.emptyText}}}{{#header.shown}}x{{/header.shown}}{{#header.none}}y{{/header.none}}]' +
+      '[{{#header}}{{&nothing}}{{emptyText}}{{^shown}}{{^none}}z{{/none}}{{/shown}}{{/header}}]' +
+      '{{#badge}}label|message|blue{{/badge}} {{#urlencode}}{{{siteUrl}}}/{{/urlencode}}\n</div>',
+  );
+  run = kitCmd();
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(
+    readFileSync(join(out, 'readme-kit', 'repos', 'anvil.md'), 'utf8').includes('[][z]![label: message](https://img.shields.io/badge/label-message-blue) https%3A%2F%2Facme-tools.github.io%2F\n</div>'),
+  );
+  backValues();
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 4 -------------------------------------------------------------------------------------------------
+// Gizmo-Works (support.mjs): an organisation without a kit of its own — no `readmeKit`, no
+// `files.readmeKit*`. Its members keep a card in Assets/, their manual in Assets/docs/.
+const PNG = await png('#345678');
+
+/** A site root of Gizmo Works, its configuration edited by `edit`, and its catalog read (the snapshot written). */
+async function gizmoRoot(edit = () => {}) {
+  const root = mkdtempSync(join(tmpdir(), 'engine-gizmo-'));
+  const config = structuredClone(GIZMO);
+  edit(config);
+  writeFileSync(join(root, CONFIG_FILE), yaml.dump(config));
+  const write = (path, content) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  };
+  for (const [name, section, status] of [['Widget', 'tools', 'draft'], ['Sprocket', 'toys', 'done'], ['Anvil', 'tools', 'done']]) {
+    write(`sim/repos/${name}/Assets/card.yml`, yaml.dump({ name, section, status, poster: 'pic.png', pages: 12, code: 'GW-0042' }));
+    write(`sim/repos/${name}/Assets/pic.png`, PNG);
+  }
+  // Where Other-Org keeps its templates (its `files.readmeKitTemplates`): never read without a key that names it.
+  write(`${OTHER.files.readmeKitTemplates}/product-header.md`, '---\nx: 1\n---\nGUESSED {{{slug}}}\n');
+  write(`${OTHER.files.readmeKitTemplates}/guide.md`, '---\nx: 1\n---\nGUESSED\n');
+  await readAndSnapshot({ root, env: SIMULATOR });
+  return root;
+}
+const kitOf = (root) => spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+
+test('4. an organisation without a kit of its own (no `readmeKit`, no `files.readmeKit*`): the kit is written from the engine\'s templates, in English — the organisation README by section in the catalog\'s order, the guide, a header per product, the footer —, every URL of the site it cites a file of any built site; no path of the site guessed', async () => {
+  const root = await gizmoRoot();
+  const config = readConfig(root);
+  assert.equal(config.readmeKit, null);
+  const run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const kit = readKit(join(root, KIT_DIR));
+  const { products } = await loadBuiltCatalog({ root, config });
+  assert.deepEqual(products.map((p) => p.slug), ['anvil', 'widget', 'sprocket'], 'the catalog: by section, then by name');
+  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/README.md', SCRIPT, PUBLISHED_CONFIG, 'readme-kit/footer.md', CHECK_STEP, 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md']);
+
+  // The organisation README: its name, then each section and its products, in the catalog's order.
+  const org = kit.get('profile/README.md');
+  assert.ok(org.startsWith('<!-- Generated by zurp-o-matic at each deployment of the site'), org);
+  assert.ok(org.includes('# Gizmo-Works\n'));
+  const at = (text) => {
+    const i = org.indexOf(text);
+    assert.ok(i > -1, text);
+    return i;
+  };
+  const order = ['## tools\n', '>Anvil</a></b>', '>Widget</a></b>', '## toys\n', '>Sprocket</a></b>'].map(at);
+  assert.deepEqual(order, [...order].sort((a, b) => a - b), 'by section, in the catalog\'s order');
+  for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="${p.repo}/raw/HEAD/Assets/pic.png" alt="${p.name}" width="100"></a>`), p.slug);
+
+  // A header per product: the poster by its path in the repository, a release badge; no text of the sheet.
+  for (const p of products) {
+    const header = kit.get(`readme-kit/repos/${p.slug}.md`);
+    assert.ok(header.startsWith('<!-- readme-kit:header:begin — paste this block once'), header);
+    assert.ok(header.trimEnd().endsWith('<!-- readme-kit:header:end -->'));
+    assert.ok(header.includes('<img src="Assets/pic.png" alt="Poster" width="420">'));
+    assert.ok(header.includes(`[![Latest release](https://img.shields.io/github/v/release/Gizmo-Works/${p.name}?include_prereleases&sort=date)](${p.repo}/releases)`), header);
+    assert.equal(p.repo, `https://github.com/Gizmo-Works/${p.name}`);
+    // The repository's name is in its URLs only: no text of the sheet.
+    const text = header.replace(/https:\/\/[^\s")]+/g, '');
+    assert.ok(!text.includes(p.name) && !text.includes('GW-0042') && !text.includes('12'), `${p.slug}: no text of the sheet\n${text}`);
+  }
+  // The footer: the same for every product, the site and the organisation.
+  assert.equal(
+    kit.get('readme-kit/footer.md'),
+    '<!-- readme-kit:footer:begin — paste this block once, at the end of the README, and never again. Do not edit it. -->\n' +
+      '<p align="center"><a href="https://gizmo-works.example.org/">gizmo-works.example.org</a> · <a href="https://github.com/Gizmo-Works">Gizmo-Works on GitHub</a></p>\n' +
+      '<!-- readme-kit:footer:end -->\n',
+  );
+  // The guide, in English.
+  const guide = kit.get('readme-kit/README.md');
+  assert.ok(guide.includes('# The guide of a member of Gizmo-Works\n') && guide.includes('## 2. The sheet\n'));
+  // Nothing of the files where Other-Org keeps its templates: no key names them.
+  for (const [name, text] of kit) assert.ok(!text.includes('GUESSED'), `${name}: a template the configuration does not name`);
+
+  // The URLs of the site the engine's templates cite: its root only, a file of any built site.
+  const cited = new Set([...kit.values()].flatMap((t) => siteUrlsIn(t, config.site).filter((u) => !u.example).map((u) => u.path)));
+  assert.deepEqual([...cited], ['index.html']);
+  makeDist(join(root, 'public_html'), ['index.html']);
+  const check = spawnSync(process.execPath, [join(ENGINE, 'kit-urls.mjs'), '--root', root], { encoding: 'utf8' });
+  assert.equal(check.status, 0, check.stderr);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. an organisation replaces one template, the product header, by a file of that name in its folder of templates: its header, the engine\'s other templates; its kit.yml reaches every template; a folder named and absent fails', async () => {
+  const root = await gizmoRoot((c) => (c.files.readmeKitTemplates = 'kit'));
+  // Nothing in the folder yet but kit.yml: the engine's templates, every one.
+  mkdirSync(join(root, 'kit'));
+  let run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const engines = readKit(join(root, KIT_DIR));
+  assert.ok(engines.get('readme-kit/repos/anvil.md').startsWith('<!-- readme-kit:header:begin'));
+
+  writeFileSync(join(root, 'kit', 'kit.yml'), 'header:\n  label: Le produit\n');
+  writeFileSync(join(root, 'kit', 'product-header.md'), '---\nTemplate: our header\n---\n\n<!-- our header -->\n[{{{header.label}}}]({{{repo}}}) {{{slug}}}\n');
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const kit = readKit(join(root, KIT_DIR));
+  assert.deepEqual([...kit.keys()], [...engines.keys()]);
+  for (const name of ['Anvil', 'Sprocket', 'Widget']) {
+    const slug = name.toLowerCase();
+    assert.equal(kit.get(`readme-kit/repos/${slug}.md`), `<!-- our header -->\n[Le produit](https://github.com/Gizmo-Works/${name}) ${slug}\n`, slug);
+  }
+  for (const name of ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md']) assert.equal(kit.get(name), engines.get(name), `${name}: the engine's`);
+
+  // A key of kit.yml the engine gives a view itself: refused, naming it.
+  writeFileSync(join(root, 'kit', 'kit.yml'), 'slug: nope\n');
+  run = kitOf(root);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: kit\/kit\.yml: `slug` is a value the engine gives the template product-header/);
+  rmSync(join(root, 'kit'), { recursive: true });
+  run = kitOf(root);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: missing folder kit \(named by zurp-o-matic\.yml, `files\.readmeKitTemplates`\)/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 6 -------------------------------------------------------------------------------------------------
+test('6. the engine\'s guide is the contract of a member, from the configuration: where its sheet is, each field — the engine\'s and the organisation\'s — with its type, whether it is required, its meaning and pattern; the sections and statuses; the poster\'s formats; the manual\'s tabs and files; the header and the footer to paste — a field added to `sheetFields` is in it', async () => {
+  const root = await gizmoRoot();
+  assert.equal(kitOf(root).status, 0);
+  const guide = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
+  const has = (text) => assert.ok(guide.includes(text), `${text}\n---\n${guide}`);
+  // Where the sheet is (`members`).
+  has('holds its sheet, `Assets/card.yml`. What the site reads of it is in `Assets/`');
+  // Every field, the engine's base then the organisation's, in order.
+  const fields = [
+    '- **`name`** — required; text.',
+    '- **`section`** — required; text: one of `tools`, `toys`.',
+    '- **`status`** — required; text: one of `draft`, `done`.',
+    '- **`poster`** — required; text: the path of the poster in `Assets/` (§ 3).',
+    // The natures of the base (catalog/natures.mjs), optional, the natures the configuration resolves named.
+    '- **`kinds`** — optional; list of text: the natures of the project, each one of `hardware`, `firmware`, `software`, `web`, `custom` — an empty list declares none.',
+    '- **`custom`** — optional; text: what the project is, the label of the nature `custom`: written when `kinds` holds `custom`, and only then.',
+    '- **`url`** — optional; text: an https:// URL, the page of the project.',
+    '- **`docs`** — optional; text: an https:// URL, the documentation of the project where it lives.',
+    '- **`pages`** — required; number.',
+    '- **`tags`** — optional; list of text.',
+    '- **`code`** — required; text: a part number GW-nnnn — it matches the regular expression `^GW-[0-9]{4}$`.',
+  ];
+  has(`${fields.join('\n')}\n\n`);
+  has('```yaml\nname: …\nsection: …\nstatus: …\nposter: …\nkinds: …  # optional\ncustom: …  # optional\nurl: …  # optional\ndocs: …  # optional\npages: …\ntags: …  # optional\ncode: …\n```');
+  // The sections, in their order, and the statuses.
+  has('- `tools`\n- `toys`\n');
+  has('`status:` is one of `draft`, `done`.');
+  // The poster's formats: those the engine accepts (catalog/schema.mjs).
+  const formats = guide.match(/of one of these formats: ([^\n]+)\./)[1].split(', ').map((f) => f.replace(/^`\.|`$/g, ''));
+  assert.deepEqual(formats, ['png', 'jpg', 'jpeg', 'webp', 'avif']);
+  for (const f of formats) assert.ok(POSTER_EXT.test(`poster.${f}`), f);
+  // The manual: the name of a file, every name delivered; the tabs the site shows, in order.
+  has('holds Markdown files named `Assets/docs/<name>.<lang>.md`, one\nper name and per language. Every file of that form is read and given to the site, whatever its\nname.');
+  has('in this order:\n\n- `Assets/docs/intro.<lang>.md`\n- `Assets/docs/howto.<lang>.md`\n');
+  has('A file of another name is\ndelivered to the site all the same');
+  has('A `.md` file of\n`Assets/docs/` that is not named `<name>.<lang>.md` is left out, and the report of the\nbuild says so.');
+  assert.doesNotMatch(guide, /named otherwise is left out/, 'a file of another name is no longer said to be left out');
+  // The header and the footer, how to paste them: each product's header file, the footer block as written.
+  has('[Anvil](repos/anvil.md) · [Widget](repos/widget.md) · [Sprocket](repos/sprocket.md).');
+  has(`\`\`\`\`markdown\n${readFileSync(join(root, KIT_DIR, 'readme-kit', 'footer.md'), 'utf8').trim()}\n\`\`\`\`\n`);
+  assert.doesNotMatch(guide, /release a file of a kind|LICENSE-HARDWARE/, 'no artifacts nor root files declared: none said');
+
+  // A field added to the configuration (optional: the products read stay valid) is in the guide.
+  assert.ok(!guide.includes('`weight`'));
+  const file = join(root, CONFIG_FILE);
+  const config = yaml.load(readFileSync(file, 'utf8'));
+  config.sheetFields.weight = { type: 'number', optional: true };
+  config.artifacts = { kinds: { crate: { match: '*.crate', fetch: 'download' }, notes: { match: 'NOTES.txt', fetch: 'link' } }, select: ['crate'] };
+  config.repoFiles = ['CHANGELOG.md'];
+  // A nature the organisation adds (`natures`): named among those `kinds` may hold.
+  config.natures = { robot: { requires: [{ manual: 'assembly' }] } };
+  writeFileSync(file, yaml.dump(config));
+  await readAndSnapshot({ root, env: SIMULATOR });
+  const run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const after = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
+  const withRobot = fields.map((f) => f.replace('`web`, `custom`', '`web`, `custom`, `robot`'));
+  assert.notDeepEqual(withRobot, fields);
+  assert.ok(after.includes(`${withRobot.join('\n')}\n- **\`weight\`** — optional; number.\n\n`), after);
+  assert.ok(after.includes('- `*.crate` — read by the site; selects the release\n- `NOTES.txt` — linked where GitHub serves it\n'), after);
+  assert.ok(after.includes('when they are there:\n`CHANGELOG.md`.'), after);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 7 -------------------------------------------------------------------------------------------------
+test('7. a field absent from a product is empty in the README kit: never the value of a key of the same name higher in the context — the site\'s tagline in the organisation README', async () => {
+  // A site whose `tagline` is optional, and a Lantern without one: the org README's table shows
+  // `{{tagline}}` for each product, inside a view that holds the site's `tagline`.
+  const root = acmeRoot(
+    (c) => {
+      c.sheetFields.tagline.optional = true;
+      Object.assign(c.files, { readmeKitTemplates: 'kit', readmeKitSiteTexts: 'texts/site.yml' });
+    },
+    (sim) => {
+      const sheet = join(sim, 'repos', 'Lantern', 'hardware', 'product.yml');
+      const text = readFileSync(sheet, 'utf8');
+      assert.match(text, /\ntagline: [^\n]+\n/);
+      writeFileSync(sheet, text.replace(/\ntagline: [^\n]+\n/, '\n'));
+    },
+  );
+  const siteTagline = 'Tools that outlast their owners.';
+  mkdirSync(join(root, 'texts'));
+  writeFileSync(join(root, 'texts', 'site.yml'), yaml.dump({ name: 'Acme-Tools', tagline: siteTagline }));
+  mkdirSync(join(root, 'kit'));
+  writeFileSync(join(root, 'kit', 'org-readme.md'), '---\nTemplate: ours\n---\n\n# {{{org}}}\n\n*{{{tagline}}}*\n\n{{#sections}}\n{{> projects}}\n{{/sections}}\n');
+  writeFileSync(join(root, 'kit', 'projects-table.md'), '---\nTemplate: ours\n---\n\n<table>\n{{#products}}\n<tr><td><b><a href="{{{repo}}}">{{name}}</a></b> — {{tagline}} <a href="{{{repo}}}">source</a></td></tr>\n{{/products}}\n</table>\n');
+  const { products, problems } = await built(root);
+  const skipped = kindByRepo(problems, 'product-skipped');
+  assert.deepEqual(skipped, []);
+  const lantern = products.find((p) => p.slug === 'lantern');
+  assert.ok(lantern && !('tagline' in lantern), 'Lantern has no tagline');
+  const run = spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  const org = readFileSync(join(root, KIT_DIR, 'profile', 'README.md'), 'utf8');
+  assert.ok(org.includes(`*${siteTagline}*`), 'the site’s tagline is in the view, at the top of the org README');
+  const row = (p) => org.split('<tr>').find((r) => r.includes(`>${p.name}</a></b>`));
+  assert.ok(row(lantern).includes(`>Lantern</a></b> —  <a href="${lantern.repo}">`), 'Lantern’s tagline: empty');
+  assert.ok(!row(lantern).includes(siteTagline), 'not the site’s');
+  const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  for (const p of products.filter((q) => q !== lantern)) assert.ok(row(p).includes(`</a></b> — ${html(p.tagline)} <a href=`), `${p.slug}: its own tagline`);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 8 ------------------------------------------------------------------------------------------------
+test(`8. the signal workflow: written from the engine's template when the site's repository is known — deduced from a site <org>.github.io, or declared (\`siteRepo\`) —, sending \`${EVENT}\` to it at a release and at a push to main touching the assets; not written, and said, when it is unknown; an organisation replaces it by a file of the same name`, async () => {
+  // Deduced: the site is the organisation's GitHub Pages site.
+  let root = await gizmoRoot((c) => (c.site = 'https://gizmo-works.github.io'));
+  assert.equal(readConfig(root).siteRepo, 'Gizmo-Works/gizmo-works.github.io');
+  let run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  let kit = readKit(join(root, KIT_DIR));
+  assert.deepEqual([...kit.keys()], ['profile/README.md', 'readme-kit/README.md', SCRIPT, PUBLISHED_CONFIG, 'readme-kit/footer.md', CHECK_STEP, 'readme-kit/repos/anvil.md', 'readme-kit/repos/sprocket.md', 'readme-kit/repos/widget.md', `readme-kit/${FILE}`]);
+  const workflow = kit.get(`readme-kit/${FILE}`);
+  assert.ok(workflow.includes(`        run: gh api repos/Gizmo-Works/gizmo-works.github.io/dispatches -f event_type=${EVENT}\n`), workflow);
+  assert.ok(workflow.includes(`          GH_TOKEN: \${{ secrets.${SECRET} }}\n`), 'GitHub\'s expression as written');
+  assert.ok(workflow.startsWith(`# ${WORKFLOW} — copied as is from readme-kit/${FILE} of Gizmo-Works/.github`), workflow);
+  const parsed = yaml.load(workflow);
+  assert.deepEqual(parsed.on, {
+    release: { types: ['published', 'unpublished', 'deleted'] },
+    push: { branches: ['main'], paths: ['Assets/**', WORKFLOW] },
+    workflow_dispatch: null,
+  });
+  assert.deepEqual(parsed.permissions, {});
+  assert.equal(parsed.jobs.signal.steps.length, 1);
+  // Every URL of the site it cites: the root (kit-urls.mjs checks it like the rest of the kit).
+  assert.deepEqual(siteUrlsIn(workflow, 'https://gizmo-works.github.io').map((u) => u.path), ['index.html']);
+  // The guide says to copy it, where, and what the build checks.
+  let guide = kit.get('readme-kit/README.md');
+  assert.ok(guide.includes(`- [\`${FILE}\`](${FILE}) — the workflow of every product repository that signals the site (§ 7).\n`), guide);
+  assert.ok(guide.includes(`Copy [\`${FILE}\`](${FILE}), as is, to \`${WORKFLOW}\` in the product repository`), guide);
+  assert.ok(guide.includes(`it sends the event \`${EVENT}\` to [Gizmo-Works/gizmo-works.github.io](https://github.com/Gizmo-Works/gizmo-works.github.io)`), guide);
+  assert.ok(guide.includes(`- \`${WORKFLOW}\` absent, or different from [\`${FILE}\`](${FILE}).\n`), guide);
+  rmSync(root, { recursive: true, force: true });
+
+  // Declared: a site served elsewhere, its repository in the configuration; with the files of the
+  // root the organisation reads, which a push must touch to signal too.
+  root = await gizmoRoot((c) => ((c.siteRepo = 'Gizmo-Works/www'), (c.repoFiles = ['CHANGELOG.md'])));
+  assert.equal(readConfig(root).siteRepo, 'Gizmo-Works/www');
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  kit = readKit(join(root, KIT_DIR));
+  assert.ok(kit.get(`readme-kit/${FILE}`).includes(`run: gh api repos/Gizmo-Works/www/dispatches -f event_type=${EVENT}\n`));
+  assert.deepEqual(yaml.load(kit.get(`readme-kit/${FILE}`)).on.push.paths, ['Assets/**', 'CHANGELOG.md', WORKFLOW]);
+  rmSync(root, { recursive: true, force: true });
+
+  // Unknown: a site served elsewhere, nothing declared — no workflow, the kit says so, the guide too.
+  root = await gizmoRoot();
+  assert.equal(readConfig(root).siteRepo, null);
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  kit = readKit(join(root, KIT_DIR));
+  assert.ok(!kit.has(`readme-kit/${FILE}`), 'no signal workflow');
+  assert.match(run.stdout, /README kit: no signal workflow written — the site's repository is unknown: https:\/\/gizmo-works\.example\.org is not Gizmo-Works's GitHub Pages site \(<org>\.github\.io\), and zurp-o-matic\.yml declares no `siteRepo`\n/);
+  guide = kit.get('readme-kit/README.md');
+  assert.ok(guide.includes('The kit writes no signal workflow: the repository of the site, <https://gizmo-works.example.org/>, is not known to it.'), guide);
+  assert.ok(!guide.includes(FILE), 'no workflow named');
+  rmSync(root, { recursive: true, force: true });
+
+  // A `siteRepo` that is no owner/name is refused, naming the key.
+  for (const bad of ['www', 'Gizmo-Works/', '/www', 'a/b/c', 42]) {
+    assert.throws(() => parseConfig({ ...structuredClone(GIZMO), siteRepo: bad }, { root: '/r' }), /`siteRepo`: .* is not a repository owner\/name/, String(bad));
+  }
+
+  // The organisation replaces it by a signal-workflow.md of its own: its delimiters, its text.
+  root = await gizmoRoot((c) => ((c.site = 'https://gizmo-works.github.io'), (c.files.readmeKitTemplates = 'kit')));
+  mkdirSync(join(root, 'kit'));
+  writeFileSync(join(root, 'kit', 'signal-workflow.md'), '---\nTemplate: ours\n---\n\n{{=<% %>=}}\n# ours <%&siteUrl%>/ → <%&siteRepo%> ${{ github.sha }}\n');
+  run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readKit(join(root, KIT_DIR)).get(`readme-kit/${FILE}`), '# ours https://gizmo-works.github.io/ → Gizmo-Works/gizmo-works.github.io ${{ github.sha }}\n');
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 9 ------------------------------------------------------------------------------------------------
+test('9. the members against the kit, after it: a signal workflow absent or different, a README absent, without a block or with a block edited — each a notice naming the repository and the file or the block; as is, nothing; in the log and the job summary; never a failure, strict included', async () => {
+  const root = await gizmoRoot((c) => ((c.site = 'https://gizmo-works.github.io'), (c.strict = true)));
+  const sim = join(root, 'sim', 'repos');
+  const summary = join(root, 'summary.md');
+  const kitRun = () =>
+    spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], {
+      encoding: 'utf8',
+      env: { ...process.env, GITHUB_ACTIONS: 'true', GITHUB_STEP_SUMMARY: summary },
+    });
+  const said = (stdout) => stdout.split('\n').filter((l) => l.startsWith('  member out of step with the README kit (product published) — ')).map((l) => l.slice(l.indexOf(' — ') + 3));
+
+  // No member holds anything yet: every one said, four times; the kit written, exit 0 (strict).
+  let run = kitRun();
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(
+    run.stdout.includes(
+      `\n3 member(s) checked against the README kit — the header and the footer blocks of their README.md, their signal workflow against readme-kit/${FILE}, and their CI for the line of the check of ${CHECK_STEP}: 12 notice(s), nothing left out of the publication\n`,
+    ),
+    run.stdout,
+  );
+  assert.deepEqual(said(run.stdout), ['Anvil', 'Sprocket', 'Widget'].flatMap((r) => [
+    `repository ${r}: no ${WORKFLOW} — the site is not signalled when the repository changes; copy readme-kit/${FILE} of the README kit there, as is`,
+    `repository ${r}: no ${MEMBER_CI} — the check of the organisation does not run in its CI; paste the line of ${CHECK_STEP} of the README kit in it, once, as is`,
+    `repository ${r}: no README.md — its header block (readme-kit/repos/${r.toLowerCase()}.md of the README kit) is not pasted`,
+    `repository ${r}: no README.md — its footer block (readme-kit/footer.md of the README kit) is not pasted`,
+  ]));
+  const ref = readKit(join(root, KIT_DIR));
+  const workflow = ref.get(`readme-kit/${FILE}`);
+  const footer = ref.get('readme-kit/footer.md');
+  const header = (slug) => ref.get(`readme-kit/repos/${slug}.md`);
+  const line = checkLine(checkSource('Gizmo-Works/.github'));
+  assert.ok(ref.get(CHECK_STEP).includes(`  run: |\n    ${line}\n`), 'the step of the kit shows the line');
+
+  // Anvil holds them as is; Sprocket edited its header and its workflow (a comment), and has no
+  // footer; Widget has no header and edited its footer, and no workflow.
+  const write = (repo, path, text) => {
+    mkdirSync(dirname(join(sim, repo, path)), { recursive: true });
+    writeFileSync(join(sim, repo, path), text);
+  };
+  write('Anvil', 'README.md', `${header('anvil')}\n# Anvil\n\nWritten by hand.\n\n${footer}`);
+  write('Anvil', WORKFLOW, workflow);
+  // Anvil's CI holds the line, in a block of its own steps; Sprocket's, the line edited; Widget has no CI.
+  write('Anvil', MEMBER_CI, `name: CI\non: [push]\njobs:\n  test:\n    runs-on: shell\n    steps:\n      - uses: actions/checkout@v4\n      - name: Suite\n        run: |\n          npm test\n          ${line}\n`);
+  write('Sprocket', MEMBER_CI, `jobs:\n  test:\n    steps:\n      - run: ${line.replace('60000', '6000')}\n`);
+  assert.ok(header('sprocket').includes('width="420"'));
+  write('Sprocket', 'README.md', `${header('sprocket').replace('width="420"', 'width="300"')}\n# Sprocket\n`);
+  write('Sprocket', WORKFLOW, workflow.replace('# ', '#  '));
+  assert.ok(footer.includes(' · '));
+  write('Widget', 'README.md', `# Widget\n\n${footer.replace(' · ', ' - ')}`);
+  const before = JSON.stringify([...readKit(sim)]);
+  // The build reads them again (strict: nothing of the catalog fails it), the kit compares.
+  const { snapshot, memberFiles } = await readAndSnapshot({ root, env: SIMULATOR });
+  assert.deepEqual(snapshot.problems, [], 'the read: no problem, nothing of the kit in the snapshot');
+  assert.ok(!readFileSync(join(root, SNAPSHOT_FILE), 'utf8').includes('Written by hand'), 'the READMEs are not in the snapshot');
+  assert.deepEqual(memberFiles.members.map((m) => [m.repo, m.files['README.md'] !== null, m.files[WORKFLOW] !== null, m.files[MEMBER_CI] !== null]), [['Anvil', true, true, true], ['Sprocket', true, true, true], ['Widget', true, false, false]]);
+  assert.deepEqual(JSON.parse(readFileSync(join(root, SNAPSHOT_DIR, MEMBER_FILES_NAME), 'utf8')), memberFiles, 'kept beside the snapshot');
+  rmSync(summary, { force: true });
+  run = kitRun();
+  assert.equal(run.status, 0, run.stderr);
+  const expected = [
+    `repository Sprocket: ${WORKFLOW} differs from readme-kit/${FILE} of the README kit — copy it again, as is`,
+    `repository Sprocket: ${MEMBER_CI} does not hold the line of the check of the organisation — paste the line of ${CHECK_STEP} of the README kit in it, once, as is`,
+    'repository Sprocket, README.md: its header block differs from readme-kit/repos/sprocket.md of the README kit — paste it again, as is',
+    'repository Sprocket, README.md: no footer block — paste readme-kit/footer.md of the README kit once, as is',
+    `repository Widget: no ${WORKFLOW} — the site is not signalled when the repository changes; copy readme-kit/${FILE} of the README kit there, as is`,
+    `repository Widget: no ${MEMBER_CI} — the check of the organisation does not run in its CI; paste the line of ${CHECK_STEP} of the README kit in it, once, as is`,
+    'repository Widget, README.md: no header block — paste readme-kit/repos/widget.md of the README kit once, as is',
+    'repository Widget, README.md: its footer block differs from readme-kit/footer.md of the README kit — paste it again, as is',
+  ];
+  // The log: the count, a line per notice, a `::warning::` annotation each; Anvil, as is, says nothing.
+  assert.match(run.stdout, /\n3 member\(s\) checked against the README kit — .*: 8 notice\(s\), nothing left out of the publication\n/);
+  assert.deepEqual(said(run.stdout), expected);
+  for (const m of expected) assert.ok(run.stdout.includes(`::warning title=catalog::member out of step with the README kit (product published) — ${m}\n`), m);
+  assert.ok(!run.stdout.includes('repository Anvil'), 'Anvil holds the kit as is');
+  // The job summary: the section, a line per notice.
+  const md = readFileSync(summary, 'utf8');
+  assert.ok(md.startsWith('## Members against the README kit\n\n3 member(s) checked against the README kit'), md);
+  assert.ok(md.includes(`### Members out of step with the README kit (the product is published)\n\n${expected.map((m) => `- ${m}`).join('\n')}\n`), md);
+  // The engine wrote nothing in the members.
+  assert.equal(JSON.stringify([...readKit(sim)]), before, 'the member repositories unchanged');
+
+  // A notice: nothing left out, never in the strict mode's kinds.
+  assert.equal(KINDS['member-kit'], 'notice');
+  assert.equal(failsStrict(problem('member-kit', { repo: 'x', message: 'm' })), false);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 10 -----------------------------------------------------------------------------------------------
+test('10. what the build reads of a member for the kit: its README.md, its signal workflow and its CI, three GET of the contents endpoint per member, a 404 absent; a block is the same, edited (its first or last line held) or absent; the line of the check is in a CI as written, anywhere, or not', async () => {
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    const path = decodeURIComponent(new URL(url).pathname);
+    calls.push([init.method ?? 'GET', path]);
+    return path.endsWith('/README.md') ? new Response('# x\n') : new Response('{"message":"Not Found"}', { status: 404 });
+  };
+  const read = await readMemberFiles(githubBackend({ org: 'Gizmo-Works', fetchImpl }), [
+    { slug: 'anvil', repo: 'https://github.com/Gizmo-Works/Anvil' },
+    { slug: 'widget', repo: 'https://github.com/Gizmo-Works/Widget' },
+  ]);
+  assert.deepEqual(calls, [
+    ['GET', '/repos/Gizmo-Works/Anvil/contents/README.md'],
+    ['GET', `/repos/Gizmo-Works/Anvil/contents/${WORKFLOW}`],
+    ['GET', `/repos/Gizmo-Works/Anvil/contents/${MEMBER_CI}`],
+    ['GET', '/repos/Gizmo-Works/Widget/contents/README.md'],
+    ['GET', `/repos/Gizmo-Works/Widget/contents/${WORKFLOW}`],
+    ['GET', `/repos/Gizmo-Works/Widget/contents/${MEMBER_CI}`],
+  ]);
+  assert.deepEqual(read, {
+    paths: ['README.md', WORKFLOW, MEMBER_CI],
+    members: [
+      { slug: 'anvil', repo: 'Anvil', files: { 'README.md': '# x\n', [WORKFLOW]: null, [MEMBER_CI]: null } },
+      { slug: 'widget', repo: 'Widget', files: { 'README.md': '# x\n', [WORKFLOW]: null, [MEMBER_CI]: null } },
+    ],
+  });
+  const failing = async () => new Response('boom', { status: 502 });
+  await assert.rejects(readMemberFiles(githubBackend({ org: 'Gizmo-Works', fetchImpl: failing }), [{ slug: 'anvil', repo: 'https://github.com/Gizmo-Works/Anvil' }]), /HTTP 502/, 'a failed read fails the build, like every read');
+
+  const block = '\n<!-- begin -->\n<p>a</p>\n<!-- end -->\n';
+  assert.equal(blockState('# T\n<!-- begin -->\n<p>a</p>\n<!-- end -->\ntext', block), 'same');
+  assert.equal(blockState('# T\n<!-- begin -->\n<p>b</p>\n<!-- end -->\n', block), 'edited');
+  assert.equal(blockState('# T\n<p>a</p>\n<!-- end -->\n', block), 'edited');
+  assert.equal(blockState('# T\n<!-- begin -->\n<p>a</p>\n', block), 'edited');
+  assert.equal(blockState('# T\n<p>a</p>\n', block), 'absent');
+  assert.equal(blockState('# T\r\n<!-- begin -->\r\n<p>a</p>\r\n<!-- end -->\r\n', block), 'edited', 'other line endings: not as is');
+
+  // The line of the check: anywhere in the CI, as written — a `run:` of one line, a line of a block,
+  // whatever the indentation and the line endings; edited, or another organisation's, it is not there.
+  const line = checkLine(checkSource('Gizmo-Works/.github'));
+  assert.equal(holdsCheckLine(`steps:\n  - run: ${line}\n`, line), true);
+  assert.equal(holdsCheckLine(`steps:\r\n  - run: |\r\n        echo go\r\n        ${line}   \r\n`, line), true);
+  assert.equal(holdsCheckLine(`steps:\n  - run: ${line.replace('Gizmo-Works', 'Other-Org')}\n`, line), false);
+  assert.equal(holdsCheckLine(`steps:\n  - run: ${line.slice(0, -1)}\n`, line), false);
+  assert.equal(holdsCheckLine('', line), false);
+  // Compared after the kit: a notice of `member-kit` per member without it, none with it.
+  const ci = (text) => ({ slug: 'anvil', repo: 'Anvil', files: { 'README.md': null, [WORKFLOW]: null, [MEMBER_CI]: text } });
+  const kit = { header: () => null, footer: null, workflow: null, check: { file: CHECK_STEP, line } };
+  assert.deepEqual(memberKitProblems([ci(`run: ${line}\n`)], kit), []);
+  assert.deepEqual(memberKitProblems([ci('run: npm test\n'), ci(null)], kit).map((p) => [p.kind, p.repo, p.file]), [['member-kit', 'Anvil', MEMBER_CI], ['member-kit', 'Anvil', MEMBER_CI]]);
+  assert.deepEqual(memberKitProblems([ci(null)], { ...kit, check: null }), [], 'no line to look for, nothing said');
+});
+
+// 11 -----------------------------------------------------------------------------------------------
+test('11. the kit publishes the check of a member — the file member-check/bundle.mjs writes, byte for byte — and the configuration of the organisation, its file as is, which the check reads; the step of CI shows the line, the same for every member, fetching from raw.githubusercontent.com; the guide says it, and the 5 minutes of the cache; a template of the step that does not show the line fails the kit', async () => {
+  // The configuration as an organisation writes it: its comments, which no reading keeps.
+  const root = acmeRoot();
+  writeFileSync(join(root, CONFIG_FILE), `# The configuration of Acme-Tools, as its site keeps it.\n${readFileSync(join(root, CONFIG_FILE), 'utf8')}`);
+  await readAndSnapshot({ root, env: SIMULATOR });
+  let run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const out = join(root, KIT_DIR);
+  const config = readConfig(root);
+
+  // The check: what bundle.mjs writes, byte for byte — from the folder this suite runs in, the one
+  // holding the engine (esbuild names each module by its path from there), as the kit runs it.
+  const box = mkdtempSync(join(tmpdir(), 'engine-bundle-'));
+  await bundleCheck(join(box, 'check.mjs'));
+  const script = readFileSync(join(out, SCRIPT));
+  assert.ok(script.length > 100_000 && script.equals(readFileSync(join(box, 'check.mjs'))), 'the check of #69, byte for byte');
+  assert.ok(script.toString('utf8').startsWith('// The check of a member of an organisation, by zurp-o-matic: one file, run by node alone.\n'));
+  // The configuration: the organisation's file as is — the form the check reads (`--config`).
+  assert.ok(readFileSync(join(out, PUBLISHED_CONFIG)).equals(readFileSync(join(root, CONFIG_FILE))), 'the configuration as is');
+  assert.equal(readConfig(join(out, CHECK_DIR), join(out, PUBLISHED_CONFIG)).org, 'Acme-Tools', 'read where it is published');
+  rmSync(box, { recursive: true, force: true });
+
+  // The step: the line in a `run: |` block, the same as checkLine of the organisation's address.
+  const step = readFileSync(join(out, CHECK_STEP), 'utf8');
+  const source = 'https://raw.githubusercontent.com/Acme-Tools/.github/HEAD/readme-kit/check/';
+  assert.equal(checkSource(config.orgReadmeRepo), source);
+  const line = checkLine(source);
+  assert.equal(line.split('\n').length, 1, 'one line');
+  assert.ok(line.startsWith('node --input-type=module -e \'') && line.includes(`"${source}"`), line);
+  assert.ok(!/api\.github\.com/.test(line), 'never the API');
+  for (const repo of ['Anvil', 'Compass', 'Lantern', 'anvil']) assert.ok(!line.includes(repo), `nothing of a member (${repo})`);
+  const steps = yaml.load(step);
+  assert.deepEqual(steps, [{ name: 'Check of Acme-Tools', run: `${line}\n` }], step);
+  assert.equal(yaml.load(`run: ${line}`).run, line, 'a plain scalar of YAML, as is');
+  assert.ok(step.startsWith('# The check of Acme-Tools — the step of readme-kit/member-check.yml of Acme-Tools/.github, pasted ONCE in\n# .gitea/workflows/ci.yml'), step);
+  assert.ok(step.includes('A change of the rules reaches it within 5 minutes'), step);
+  // The guide: the step to paste, where, what it does, and the 5 minutes.
+  const guide = readFileSync(join(out, 'readme-kit', 'README.md'), 'utf8');
+  for (const said of [
+    `- [\`${STEP}\`](${STEP}) — the step of CI of every product repository that runs the\n  check of a member (§ 8).\n`,
+    '## 8. The check in the CI of a member\n',
+    `Paste the step of [\`${STEP}\`](${STEP}) **once** in \`${MEMBER_CI}\``,
+    `\`\`\`yaml\n${step.trim()}\n\`\`\`\n`,
+    `from <${source}> (GitHub's raw files, never\nits API)`,
+    'it warns that **no check ran**,\n  and passes.',
+    '**A change of the rules takes up to 5 minutes** to reach the CI of the members',
+    `- \`${MEMBER_CI}\` absent, or without the line of [\`${STEP}\`](${STEP}) (§ 8).\n`,
+  ]) assert.ok(guide.includes(said), `${said}\n---\n${guide}`);
+
+  // The organisation replaces the step's template: its text, the engine's line; without the line, refused, nothing written.
+  const own = acmeRoot((c) => (c.files.readmeKitTemplates = 'kit'));
+  await readAndSnapshot({ root: own, env: SIMULATOR });
+  mkdirSync(join(own, 'kit'));
+  writeFileSync(join(own, 'kit', 'member-check.md'), '---\nTemplate: ours\n---\n\n{{=<% %>=}}\n# Le contrôle de <%&org%> (<%&siteUrl%>/)\n- run: <%&line%>\n');
+  run = kitOf(own);
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(readFileSync(join(own, KIT_DIR, CHECK_STEP), 'utf8'), `# Le contrôle de Acme-Tools (https://acme-tools.github.io/)\n- run: ${line}\n`);
+  writeFileSync(join(own, 'kit', 'member-check.md'), '---\nTemplate: ours\n---\n\n{{=<% %>=}}\n# Le contrôle de <%&org%> (<%&siteUrl%>/)\n- run: <%line%>\n');
+  rmSync(join(own, KIT_DIR), { recursive: true, force: true });
+  run = kitOf(own);
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /readme-kit: kit\/member-check\.md does not show the line of the check as is/);
+  assert.ok(!existsSync(join(own, KIT_DIR)), 'nothing written');
+  rmSync(own, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 12 -----------------------------------------------------------------------------------------------
+/**
+ * Runs the line as a member's CI runs it: a shell command, in the member's repository `cwd` — never
+ * in a site —, asynchronously (the kit is served by this process). Its exit code and its output.
+ */
+const shell = (command, { cwd, env }) =>
+  new Promise((done) => {
+    // node first on the PATH: the one running this suite, as a member's runner has its own.
+    const PATH = `${dirname(process.execPath)}:${process.env.PATH ?? ''}`;
+    exec(command, { cwd, env: { ...process.env, PATH, ...env }, shell: '/bin/sh' }, (error, stdout, stderr) => done({ code: error ? error.code : 0, stdout, stderr }));
+  });
+
+test('12. the line of CI, played as a member\'s CI plays it, the kit served on 127.0.0.1 in place of raw.githubusercontent.com: a sound repository passes; a repository in fault fails, the check\'s log in its output; the source unreachable, or the kit not there, warns that no check ran and passes', async () => {
+  const root = acmeRoot();
+  await readAndSnapshot({ root, env: SIMULATOR });
+  assert.equal(kitOf(root).status, 0);
+  const out = join(root, KIT_DIR);
+  const line = checkLine(checkSource('Acme-Tools/.github'));
+  assert.ok(readFileSync(join(out, CHECK_STEP), 'utf8').includes(line), 'the line of the kit');
+
+  // raw.githubusercontent.com/<owner>/<repo>/HEAD/<path>: the kit's file at <path>, as the deployment publishes it.
+  const served = [];
+  const server = createServer((req, res) => {
+    served.push(req.url);
+    const prefix = '/Acme-Tools/.github/HEAD/';
+    const path = req.url.startsWith(prefix) ? join(out, decodeURIComponent(req.url.slice(prefix.length))) : null;
+    if (path === null || !path.startsWith(out) || !existsSync(path)) {
+      res.writeHead(404).end('404: Not Found');
+      return;
+    }
+    res.writeHead(200).end(readFileSync(path));
+  });
+  await new Promise((done) => server.listen(0, '127.0.0.1', done));
+  // Closed whatever happens above: a server left listening would keep the suite running.
+  const close = () => new Promise((done) => (server.closeAllConnections(), server.close(() => done())));
+  const local = `http://127.0.0.1:${server.address().port}/`;
+  const RAW = 'https://raw.githubusercontent.com/';
+  const localLine = line.replace(RAW, local);
+
+  // Two member repositories, out of any site: nothing installed around them.
+  const box = mkdtempSync(join(tmpdir(), 'engine-members-'));
+  const member = (name, files) => {
+    for (const [path, content] of Object.entries(files)) put(join(box, name, path), content);
+    return join(box, name);
+  };
+  const sound = member('widget', acmeRepo(`${ACME_SHEET}kinds: [hardware]\n`, { 'hardware/manual/assembly.en.md': md('## Step 1\n\nDo it.') }));
+  const broken = member('broken', acmeRepo(ACME_SHEET.replace('section: tools', 'section: optics')));
+
+  let r;
+  try {
+    assert.ok(line.includes(RAW), 'the line fetches from raw.githubusercontent.com');
+    r = await shell(localLine, { cwd: sound, env: { GITHUB_REPOSITORY: 'Acme-Tools/widget' } });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.equal(
+      r.stdout,
+      'repository widget: Acme-Tools publishes at status `done`, and this project is `draft`: the requirements of its natures are warnings (blocking at `done`)\n0 errors, 0 warnings: the check passes\n',
+    );
+    assert.deepEqual(served, [SCRIPT, PUBLISHED_CONFIG].map((f) => `/Acme-Tools/.github/HEAD/${f}`), 'the check and the configuration, nothing else');
+
+    r = await shell(localLine, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/broken' } });
+    assert.equal(r.code, 1, 'it exits as the check: red');
+    assert.ok(r.stdout.includes('error: repository broken (hardware/product.yml): field `section`: unknown section "optics" (expected one of: tools, lamps, future)\n'), r.stdout);
+    assert.match(r.stdout, /\n\d+ errors?, \d+ warnings?: the check fails\n$/);
+    // Its name from GITHUB_REPOSITORY, not from its folder.
+    r = await shell(localLine, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/Lamp' } });
+    assert.equal(r.code, 1);
+    assert.ok(r.stdout.includes('error: repository Lamp (hardware/product.yml)'), r.stdout);
+
+    // The kit not there (an HTTP error): no check ran, said; the step passes.
+    const absent = line.replace(RAW, local).replace('/readme-kit/check/', '/readme-kit/none/');
+    r = await shell(absent, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/broken' } });
+    assert.equal(r.code, 0, r.stdout + r.stderr);
+    assert.match(r.stdout, /^::warning title=zurp-o-matic::NO CHECK RAN - the check of the organisation could not be fetched from http:\/\/127\.0\.0\.1:\d+\/Acme-Tools\/\.github\/HEAD\/readme-kit\/none\/ \(HTTP 404 for .*member-check\.mjs\) - this step passes without it\n$/);
+  } finally {
+    await close();
+  }
+  // The source unreachable: nothing listens any more. No check ran, said; the step passes, even on a repository in fault.
+  r = await shell(localLine, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/broken' } });
+  assert.equal(r.code, 0, r.stdout + r.stderr);
+  assert.match(r.stdout, /^::warning title=zurp-o-matic::NO CHECK RAN - the check of the organisation could not be fetched from http:\/\/127\.0\.0\.1:\d+\/Acme-Tools\/\.github\/HEAD\/readme-kit\/check\/ \(ECONNREFUSED\) - this step passes without it\n$/);
+  assert.ok(!r.stdout.includes('error:'), 'no check ran');
+  rmSync(box, { recursive: true, force: true });
+  rmSync(root, { recursive: true, force: true });
+});

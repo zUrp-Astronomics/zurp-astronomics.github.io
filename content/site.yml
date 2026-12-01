@@ -1,7 +1,7 @@
 # SOURCE: zurp-astronomics-site — the site's short texts: name, tagline, signature, titles, labels, alt texts
 # AUTHOR: engineer
 # DATE: 2026-10-06
-# STATUS: active — read by src/lib/content.mjs (site pages, layout, components, social cards) and by scripts/readme-kit.mjs
+# STATUS: active — read by src/lib/content.mjs (site pages, layout, components, social cards) and by zurp-o-matic/readme-kit.mjs
 # REVISED: 2026-10-06 (ticket #66) — `product.licenseOther`, the stamp of a licence GitHub does not recognise
 # REVISED: 2026-10-06 (ticket #75) — `product.licenseOther` moved to licences.yml (`software.unrecognised`),
 #   with the other texts of the two licences

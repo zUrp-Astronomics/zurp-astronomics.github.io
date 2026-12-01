@@ -19,7 +19,7 @@
 // the form of the message is the `statusBadge.message` template, not this code.
 //
 // Plain JavaScript, so that the site (src/pages/brand/status/[slug].json.ts), the README kit
-// (scripts/readme-kit.mjs), the post-build guard (scripts/check-dist.mjs) and the tests share it.
+// (zurp-o-matic/readme-kit.mjs), the post-build guard (scripts/check-dist.mjs) and the tests share it.
 
 import { fill } from './content.mjs';
 

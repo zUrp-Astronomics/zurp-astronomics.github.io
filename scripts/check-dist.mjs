@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// SOURCE: zurp-astronomics-site — post-build guard on dist/: the external contracts only — image weight ceiling, one page per product, the files at the stable URLs the READMEs consume, what each product page offers to install
+// SOURCE: zurp-astronomics-site — post-build guard on dist/: the rendering of zUrp Astronomics — image weight ceiling, what each product page offers to install, its manual, its GitHub link, the styles
 // AUTHOR: engineer
 // DATE: 2026-10-03
 // REVISED: 2026-10-10 (ticket #79) — cut down to the external contracts: what the human cannot see by
@@ -33,19 +33,15 @@
 // Runs after the build, in CI (.gitea/workflows/ci.yml) and in the deploy workflow
 // (.github/workflows/deploy.yml). Needs the catalog snapshot the build wrote
 // (.zurp-catalog/remote.json): the products are THE CATALOG THE SITE WAS BUILT WITH, assembled by
-// scripts/lib/catalog.mjs — never a hard-coded list.
+// zurp-o-matic/catalog/built.mjs — never a hard-coded list.
+//
+// The URLs of the site the READMEs cite are not checked here: zurp-o-matic/kit-urls.mjs checks every
+// one the README kit cites against dist/, after the kit (a page or a file of the site the READMEs do
+// not cite is no contract). Nor is the structure of dist/ (which pages it holds): the site's.
 //
 // Fails (exit 1) when:
+//   - the built catalog cannot be read, or holds no product (the checks that do not need it still run);
 //   - an image file in dist/ weighs more than 600 KB (614 400 bytes);
-//   - dist/ does not hold exactly `index.html` + `<slug>/index.html` per product of the built catalog;
-//   - a file is missing at a stable URL that the READMEs of the organisation and of the product
-//     repositories link (src/lib/brand-images.ts, src/lib/site-icons.ts — mirrored below):
-//       brand/low-tech-diy.webp, brand/avatar.png
-//       brand/zurp-plate.webp, brand/signature.png                       the footer (ticket #115)
-//       brand/posters/<slug>.webp, brand/social/<slug>.jpg              per product
-//       brand/status/<slug>.json                                          per product
-//       brand/badges/<slug>/software.svg, brand/badges/<slug>/hardware.svg per product
-//       favicon.ico, favicon-16.png, favicon-32.png, icon-192.png, apple-touch-icon.png
 //   - for a product whose built catalog holds an ESP Web Tools publication (ticket #101,
 //     src/lib/install.mjs): its manifest <slug>/firmware/<id>/manifest.json is missing, not of the
 //     size the catalog gives, or not JSON; a file it names is missing beside it or not of the size
@@ -65,11 +61,11 @@
 //     panels in the catalog's order, titled by content/site.yml, the first one shown, each text in
 //     its file's language, the #install block in the Setup tab, « About » only without the tab
 //     marked `replacesAbout` in content/site.yml (Overview),
-//     every image of the panels a file of dist/; dist/<slug>/manual/ is not exactly the catalog's
-//     images, byte for byte (no folder without one);
-//   - (ticket #119, scripts/lib/check-manual.mjs) a text file of dist/ holds ZURP-NOT-PUBLISHED, the
-//     marker of the simulator's manual files the site reports (outside the vocabulary) or does not
-//     walk (a sub-folder): one of them was published;
+//     every image of the panels a file of dist/, those of the texts the site's WebP variants at
+//     most 1600 px wide; a file of dist/ is the original of an image of the manual, byte for byte
+//     (the site serves its own variants only), or dist/<slug>/manual/ exists;
+//   - (scripts/lib/check-manual.mjs) a text file of dist/ holds ZURP-NOT-PUBLISHED, the marker of
+//     the simulator's manual files the site must not show: each such file is named;
 //   - for EVERY product (ticket #117, scripts/lib/check-manual.mjs): its page has not exactly one
 //     GitHub link to its repository, « GitHub ↗ » (content/site.yml) in a new tab, on the row of the
 //     manual's tabs after the tab list — without a manual, under the pitch, before « About »;
@@ -83,39 +79,18 @@ import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
-import { loadBuiltCatalog } from './lib/catalog.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
+import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { benchDirProblems, espDirProblems, installBlockProblems, strayBenchProblems } from './lib/check-install.mjs';
-import { manualDirProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
+import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
-import { LICENSE_KINDS, siteContent } from '../src/lib/content.mjs';
-import { licenseBadgePath } from '../src/lib/license-badge.mjs';
-import { statusBadgePath } from '../src/lib/status-badge.mjs';
-import { SIGNATURE_PATH } from '../src/lib/signature-image.mjs';
+import { siteContent } from '../src/lib/content.mjs';
 
 const MAX_IMAGE_BYTES = 600 * 1024; // 614 400
 const IMAGE_EXT = /\.(webp|jpe?g|png|avif|gif|svg|ico)$/i;
 const HOME_PAGE = 'index.html';
-// Stable URLs that do not depend on the catalog. Mirror of src/lib/brand-images.ts and src/lib/site-icons.ts.
-const FIXED_URLS = [
-  'brand/low-tech-diy.webp',
-  'brand/avatar.png',
-  // The footer block of the product READMEs (content/readme-kit/product-footer.md, ticket #115).
-  'brand/zurp-plate.webp',
-  SIGNATURE_PATH,
-  'favicon.ico',
-  'favicon-16.png',
-  'favicon-32.png',
-  'icon-192.png',
-  'apple-touch-icon.png',
-];
-// Stable URLs per product.
-const productUrls = (slug) => [
-  `brand/posters/${slug}.webp`,
-  `brand/social/${slug}.jpg`,
-  statusBadgePath(slug),
-  ...LICENSE_KINDS.map((kind) => licenseBadgePath(slug, kind)),
-];
 
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const distDir = resolve(process.argv[2] ?? join(repoRoot, 'dist'));
@@ -145,27 +120,24 @@ for (const img of images) {
 }
 console.log(`Images in dist/: ${images.length} (ceiling ${MAX_IMAGE_BYTES} bytes)`);
 
-// --- 2. One page per product of the built catalog, plus the home page ------------------------------
-const catalog = await loadBuiltCatalog();
+// --- 2. The catalog the site was built with ---------------------------------------------------------
+// What the pages read: each product with the site's interpretation (src/data/catalog.ts does the same).
+// A catalog that cannot be read is a problem of the verdict, not a crash: the checks of dist/ alone
+// (1., 4.'s marker, 6.) still say theirs.
+let catalog = { read: 'unread', products: [] };
+try {
+  const built = await loadBuiltCatalog();
+  catalog = { ...built, products: built.products.map((p) => withInterpretation(p, (sha256) => readFileSync(artifactFile(repoRoot, sha256)))) };
+} catch (e) {
+  errors.push(`the built catalog cannot be read (run the build first): ${e.message}`);
+}
 const slugs = catalog.products.map((p) => p.slug);
 if (slugs.length === 0) errors.push('the built catalog holds no product');
 console.log(`Catalog source of the build: ${catalog.read} — ${slugs.length} product(s): ${slugs.join(', ')}`);
+// The pages whose styles are read (6.): the home page and each product's.
+const readPages = new Set([HOME_PAGE, ...slugs.map((s) => `${s}/index.html`)]);
 
-const expected = new Set([HOME_PAGE, ...slugs.map((s) => `${s}/index.html`)]);
-const found = new Set(files.map((f) => f.rel).filter((rel) => rel.endsWith('index.html')));
-for (const page of expected) if (!found.has(page)) errors.push(`missing page: dist/${page}`);
-for (const page of found) if (!expected.has(page)) errors.push(`unexpected page (no product of the catalog): dist/${page}`);
-console.log(`Pages: ${found.size} found, ${expected.size} expected`);
-
-// --- 3. Files at the stable URLs the READMEs consume ----------------------------------------------
-const stable = [...FIXED_URLS, ...slugs.flatMap(productUrls)];
-for (const path of stable) {
-  const abs = join(distDir, path);
-  if (!existsSync(abs) || !statSync(abs).isFile()) errors.push(`missing file at a stable README URL: dist/${path}`);
-}
-console.log(`Stable README URLs: ${stable.length} expected`);
-
-// --- 4. What each product offers to install: its ESP folder, its page's #install block -------------
+// --- 3. What each product offers to install: its ESP folder, its page's #install block -------------
 const installTexts = siteContent(repoRoot).product.install;
 for (const p of catalog.products) {
   errors.push(...espDirProblems(distDir, p));
@@ -181,22 +153,24 @@ console.log(
     `ESP Web Tools manifest: ${withEsp.join(', ') || 'none'}; bench: ${withBench.join(', ') || 'none'}`,
 );
 
-// --- 5. The manual of each product: its tabs, the #install block in Setup, its images ---------------
+// --- 4. The manual of each product: its tabs, the #install block in Setup, its images ---------------
 const manualText = manualTexts(siteContent(repoRoot));
 for (const p of catalog.products) {
-  errors.push(...manualDirProblems(distDir, p));
+  errors.push(...manualOriginalProblems(files, p, distDir));
   const page = join(distDir, p.slug, 'index.html');
   if (existsSync(page)) errors.push(...manualPageProblems(readFileSync(page, 'utf8'), p, { texts: manualText, distDir }));
 }
-const unpublished = unpublishedProblems(files);
-errors.push(...unpublished);
-console.log(`Manual files not published: ${unpublished.length ? `${unpublished.length} file(s) of dist/` : 'no file of dist/'} hold ${UNPUBLISHED_MARKER}`);
 console.log(
   `Manual: ${catalog.products.filter((p) => manualTabs(p)).map((p) => `${p.slug} (${manualTabs(p).map((t) => t.id).join(', ')})`).join(', ') || 'none'}; ` +
     `${catalog.products.reduce((n, p) => n + (p.manual?.images.length ?? 0), 0)} image(s) of manuals`,
 );
+// Every file the engine delivers reaches the site, whatever its name (ticket #66): one it does not
+// show — outside the vocabulary of its tabs — carries, in the simulator, a marker no file of dist/ holds.
+const unpublished = unpublishedProblems(files);
+errors.push(...unpublished);
+console.log(`Manual files not published: ${unpublished.length ? `${unpublished.length} file(s) of dist/` : 'no file of dist/'} hold ${UNPUBLISHED_MARKER}`);
 
-// --- 6. The GitHub link of each product page, on the row of its tabs ------------------------------
+// --- 5. The GitHub link of each product page, on the row of its tabs ------------------------------
 const productTexts = siteContent(repoRoot).product;
 for (const p of catalog.products) {
   const page = join(distDir, p.slug, 'index.html');
@@ -204,10 +178,10 @@ for (const p of catalog.products) {
 }
 console.log(`GitHub link: checked on ${catalog.products.length} product page(s)`);
 
-// --- 7. The styles: straight but for the chosen exceptions, still under the pointer, ↗ for a new tab --
+// --- 6. The styles: straight but for the chosen exceptions, still under the pointer, ↗ for a new tab --
 const sheets = files.filter((f) => f.rel.startsWith('_astro/') && f.rel.endsWith('.css'));
 for (const f of sheets) errors.push(...styleProblems(readFileSync(f.abs, 'utf8'), `dist/${f.rel}`));
-const pages = files.filter((f) => expected.has(f.rel));
+const pages = files.filter((f) => readPages.has(f.rel));
 for (const f of pages) {
   const html = readFileSync(f.abs, 'utf8');
   errors.push(...styleProblems(inlineStyles(html), `dist/${f.rel} (inline)`));
@@ -221,4 +195,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, one page per product + home page, every stable README URL in place, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, every GitHub link on its row, every style straight and still but for the chosen exceptions.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, every style straight and still but for the chosen exceptions.');

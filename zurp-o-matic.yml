@@ -1,0 +1,112 @@
+# The organisation's configuration of its update engine, zurp-o-matic (the folder zurp-o-matic/
+# beside this file). Everything the engine knows of THIS organisation is here, and only here: the
+# engine is replaced by replacing its folder, this file stays the organisation's.
+# Read by zurp-o-matic/config.mjs, which says what each key is and refuses a malformed one,
+# naming it. Paths of the `files` section are relative to this file's folder (the site's root).
+
+# The GitHub organisation whose public repositories are its members (the products).
+org: zUrp-Astronomics
+
+# The site's absolute URL (Astro's `site`, astro.config.mjs; the URLs of the README kit).
+site: https://zurp-astronomics.github.io
+
+# The slugs no product may have: the folders of the site's own pages and files (a product's page is
+# /<slug>/). A member repository whose slug is one of them is skipped, the report says why.
+reservedSlugs: [brand]
+
+# The repository of the organisation README, in the organisation: the README kit, the snapshot of
+# the catalog and its report are published there after each deployment (.github/workflows/deploy.yml,
+# job `org-readme`); the next build compares itself with that snapshot.
+orgReadmeRepo: .github
+
+# The strict mode: true, and a build whose read of the catalog leaves something out (a product
+# skipped, a release ignored, a part of a manual, an ESP manifest rejected by the site's
+# interpretation…) fails, listing them: nothing is published. What the comparison with the last
+# deployment finds (a product gone, a release receded, a published snapshot unreadable) and a notice
+# of the interpretation never fail it: they are only reported (the kinds of
+# zurp-o-matic/catalog/problems.mjs, `fails` or `reported`). false (also when the key is left out):
+# the site publishes what it discovers, and the catalog report says what was left out.
+strict: false
+
+# Where a member repository keeps what the engine reads: the folder of its assets, its sheet in
+# that folder (a repository without it is not a member), the folder of its manual in that folder.
+members:
+  assets: 9_Assets
+  sheet: zurp.yml
+  manual: manual
+
+# The identifiers of the catalog. Their titles, labels and colours are the site's (content/).
+vocabulary:
+  # The sections of the catalog, in display order.
+  sections: [mounts, cameras, gadgets, future]
+  # The statuses a sheet may declare.
+  statuses: [wip, future, released]
+  # The tabs a product page shows, in their order: for the README kit's guide (the engine delivers
+  # every file of a manual, whatever its name; the site chooses what it shows).
+  manualTabs: [overview, assembly, setup, usage]
+
+# How the README kit groups the organisation README: the released products in a list of their own,
+# the products of the « future » section on their own.
+readmeKit:
+  releasedStatus: released
+  futureSection: future
+
+# The fields of a member's sheet that are this organisation's own, in the order of a product. The
+# engine's own fields (name, section, status, poster; kinds, custom, url, docs, the natures of a
+# project: zurp-o-matic/catalog/natures.mjs; and those it deduces: slug, release…) are not
+# declared here, and cannot be: zurp-o-matic/catalog/fields.mjs. A sheet holding a field that is
+# neither the engine's nor declared here is skipped (a typo is caught). Each field has a `type`:
+#   text    a non-empty text, trimmed; `pattern`: a regular expression the text as written matches,
+#           `means`: what it is, for the message;
+#   number  a number;
+#   list    a non-empty list, each item of the type `items` declares;
+# and is required unless `optional: true`.
+sheetFields:
+  tagline: { type: text }
+  slogan: { type: text }
+  category: { type: text }
+  description: { type: list, items: { type: text } }
+  basedOn: { type: text, optional: true }
+  posterAlt: { type: text }
+  accent: { type: text, pattern: '^#[0-9a-fA-F]{6}$', means: 'a #rrggbb colour' }
+
+# The files attached to a member's releases the engine reads (zurp-o-matic/catalog/artifacts.mjs),
+# by kind: `match`, a file name where `*` stands for one character or more (case included), and
+# `fetch`, `download` (its bytes, beside the snapshot) or `link` (its URL only). A file of no kind is
+# not read. Only ONE release is read: the latest published one (drafts left out, prereleases
+# included) carrying a file of a kind of `select`. What the files mean is the site's interpretation
+# (`files.interpretation`): the ESP Web Tools manifest and the images it names, the web bench (beside
+# an install only), the STM32 .hex and the Raspberry Pi .img.xz (src/lib/install.mjs).
+artifacts:
+  kinds:
+    esp-manifest: { match: manifest.json, fetch: download }
+    esp-image: { match: '*.bin', fetch: download }
+    bench: { match: '*_bench.html', fetch: download }
+    hex: { match: '*.hex', fetch: link }
+    img: { match: '*.img.xz', fetch: link }
+  # A bench alone does not make a release the one read: it follows an install.
+  select: [esp-manifest, hex, img]
+
+# The files at the root of a member repository the engine reads, each delivered as its text (null
+# when absent): the hardware licence (src/lib/license-stamp.mjs).
+repoFiles: [LICENSE-HARDWARE]
+
+# The files of the site the engine reads, and nothing else.
+files:
+  # The imitation repositories of the offline build (ZURP_CATALOG=simulator).
+  simulator: catalog-simulator
+  # The README kit: its templates and short texts (org-readme.md, projects-table.md,
+  # product-header.md, product-footer.md, guide.md, kit.yml), the texts it shows (the site's name,
+  # signature, organisation URL and the titles of the manual's tabs), the titles of the sections,
+  # the pitch of the organisation README.
+  readmeKitTemplates: content/readme-kit
+  readmeKitSiteTexts: content/site.yml
+  readmeKitSections: content/catalog.yml
+  readmeKitPitch: content/home/pitch.md
+  # The site as built: every URL of the site the README kit cites must be a file of it
+  # (zurp-o-matic/kit-urls.mjs, after the build and the kit).
+  dist: dist
+  # The site's interpretation of what the engine reads (zurp-o-matic/catalog/interpretation.mjs): what
+  # a product installs and its hardware licence, the problems of its release, the values of § 6 of
+  # the README kit's guide. The one module of the site the engine imports.
+  interpretation: src/lib/catalog-interpretation.mjs

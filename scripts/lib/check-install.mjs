@@ -45,9 +45,8 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
-import { BENCH_SUFFIX } from '../../src/lib/catalog/install.mjs';
 import { fill } from '../../src/lib/content.mjs';
-import { benchPath, benchUrlPath, espDirPath, espManifestUrlPath, espPublishedPaths } from '../../src/lib/install.mjs';
+import { BENCH_SUFFIX, benchPath, benchUrlPath, espDirPath, espManifestUrlPath, espPublishedPaths } from '../../src/lib/install.mjs';
 
 const ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' };
 const DEFINES_BUTTON = /customElements\.define\(\s*["'`]esp-web-install-button["'`]/;

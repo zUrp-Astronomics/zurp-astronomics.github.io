@@ -12,8 +12,11 @@
 //   publishes Basilisk's bench of v0.1.0, never the one of v0.2.0
 // STATUS: active
 //
-// Run with `npm test` (needs `npm ci`). The contract with the products (src/lib/catalog/install.mjs)
-// is external: a product builds its release workflow on it, so every rule of it is tested here. The
+// Run with `npm test` (needs `npm ci`). The contract with the products is external: a product builds
+// its release workflow on it, so every rule of it is tested here, on the side where it lives — the
+// engine reads the artifacts the configuration declares (zurp-o-matic/catalog/artifacts.mjs, the
+// release selected, what is downloaded or linked), the site interprets them (src/lib/install.mjs,
+// through src/lib/catalog-interpretation.mjs: the manifest, the bench, the .hex / .img.xz). The
 // chip families are compared with the ESP Web Tools package installed (its src/const.ts), and the
 // canonical manifest of its README (10.4.0) must pass. The GitHub backend is tested without the
 // network: a simulated fetch, and for the redirect two local HTTP servers (127.0.0.1, two ports: two
@@ -29,28 +32,70 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { createHash } from 'node:crypto';
 
-import { githubBackend, simulatorBackend } from '../src/lib/catalog/source.mjs';
-import { readRepoProducts } from '../src/lib/catalog/read.mjs';
+import yaml from 'js-yaml';
+import { CONFIG_FILE, parseConfig, readConfig } from '../zurp-o-matic/config.mjs';
+import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
+import { artifactKind } from '../zurp-o-matic/catalog/artifacts.mjs';
+import { SNAPSHOT_DIR, SNAPSHOT_FILE, artifactFile, readAndSnapshot, readSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
+import { ORGANISATION_KINDS, problem } from '../zurp-o-matic/catalog/problems.mjs';
 import {
+  ARTIFACT_KINDS,
+  BENCH_SUFFIX,
   ESP_CHIP_FAMILIES,
   ESP_MANIFEST,
   ESP_SERIAL_TYPES,
   ESP_WEB_TOOLS_VERSION,
+  benchPath,
+  benchUrlPath,
   espId,
+  espManifestPath,
   espManifestProblems,
+  espManifestUrlPath,
+  espPublishedPaths,
   isBareFileName,
-  isBench,
-  isInstallable,
-} from '../src/lib/catalog/install.mjs';
-import { readAndSnapshot, readSnapshot } from '../src/lib/catalog/loader.mjs';
-import { catalogReport } from '../src/lib/catalog/report.mjs';
-import { benchPath, benchUrlPath, espManifestPath, espManifestUrlPath, espPublishedPaths } from '../src/lib/install.mjs';
-import { catalogContent, fill, siteContent } from '../src/lib/content.mjs';
-import { loadBuiltCatalog } from '../scripts/lib/catalog.mjs';
+} from '../src/lib/install.mjs';
+import { interpret, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
+import { fill, siteContent } from '../src/lib/content.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { benchDirProblems, espDirProblems, installBlockProblems, strayBenchProblems } from '../scripts/lib/check-install.mjs';
 
+/**
+ * The problems of `kinds` (zurp-o-matic/catalog/problems.mjs), by repository in their order, the
+ * messages of each: what the snapshot listed per kind before its one list of problems.
+ */
+function kindByRepo(problems, ...kinds) {
+  const out = [];
+  for (const p of problems) {
+    if (!kinds.includes(p.kind)) continue;
+    let entry = out.find((e) => e.repo === p.repo);
+    if (!entry) out.push((entry = { repo: p.repo, problems: [] }));
+    entry.problems.push(p.message);
+  }
+  return out;
+}
+
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
-const sectionIds = catalogContent(ROOT).sections.map((s) => s.id);
+/** The engine's configuration of the site (zurp-o-matic.yml): its organisation, folders and vocabulary. */
+const config = readConfig(ROOT);
+const { org } = config;
+/** The kind of problem the site's interpretation reports for what it leaves out (zurp-o-matic/catalog/problems.mjs). */
+const LEFT_OUT = 'org-left-out';
+
+/** The products as the pages read them: each with the site's interpretation (src/data/catalog.ts), the bytes the engine read. */
+const asPages = (products) => products.map((p) => withInterpretation(p, (sha256) => p.artifactFiles.get(sha256)));
+/** The products of a build, as the pages read them: the bytes beside the snapshot of `root`. */
+const builtAsPages = (products, root) => products.map((p) => withInterpretation(p, (sha256) => readFileSync(artifactFile(root, sha256))));
+/** The catalog read by `backend` (the engine), its products as the pages read them. */
+async function readPages(backend) {
+  const { products, problems } = await readRepoProducts(backend, { config });
+  return { read: products, products: asPages(products), problems };
+}
+/** The problems of the site's interpretation of the file `file`, by repository. */
+const leftOut = (problems, test) => kindByRepo(problems.filter((p) => p.kind === LEFT_OUT && test(p)), LEFT_OUT);
+const ofManifest = (p) => p.file === ESP_MANIFEST;
+const ofBench = (p) => p.file?.endsWith(BENCH_SUFFIX);
 
 const SHEET = `name: Gizmo
 tagline: A gizmo.
@@ -108,7 +153,7 @@ function makeSim(repos, releases = {}) {
 
 /** The simulator backend of `dir`, every download recorded in `downloads` (`<tag>/<name>`) and in `byRepo` (`<repo>:<tag>/<name>`). */
 function spied(dir) {
-  const be = simulatorBackend(dir);
+  const be = simulatorBackend(dir, { org });
   const downloads = [];
   const byRepo = [];
   return {
@@ -126,9 +171,9 @@ function spied(dir) {
 }
 
 // 1 -------------------------------------------------------------------------------------------------
-test('1. the install is the latest published release carrying an installable file (manifest.json, .hex, .img.xz); a later release without one takes nothing away; only the manifest and the files it names are downloaded', async () => {
+test('1. the install is the latest published release carrying an installable file (manifest.json, .hex, .img.xz); a later release without one takes nothing away; only the files of the downloaded kinds of that release are downloaded (manifest.json, *.bin, *_bench.html)', async () => {
   const sim = makeSim(
-    { alpha: repo(), bravo: repo(), charlie: repo(), delta: repo() },
+    { alpha: repo(), bravo: repo(), charlie: repo(), delta: repo(), echo: repo(), foxtrot: repo() },
     {
       alpha: [
         rel('v1', '2026-09-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest([build('ESP32', 'old.bin')]), 'old.bin': 'old' } }),
@@ -152,7 +197,8 @@ test('1. the install is the latest published release carrying an installable fil
     },
   );
   const { backend, downloads } = spied(sim);
-  const { products, installRejected } = await readRepoProducts(backend, { sectionIds });
+  const { read, products, problems } = await readPages(backend);
+  const installRejected = kindByRepo(problems, LEFT_OUT);
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
 
   assert.equal(by.alpha.release.tag, 'v3', 'the version shown is still the latest release');
@@ -174,8 +220,21 @@ test('1. the install is the latest published release carrying an installable fil
   assert.equal(by.charlie.install, null, 'no installable file: nothing to install, and no error');
   assert.equal(by.delta.install, null, 'no release: nothing to install');
   assert.deepEqual(installRejected, []);
-  assert.deepEqual(downloads.sort(), ['v2-rc1/gizmo_1.2.0_esp32c3.bin', 'v2-rc1/gizmo_1.2.0_esp32s3.bin', `v2-rc1/${ESP_MANIFEST}`].sort(),
-    'only the manifest of ONE release and the files it names: never a .hex, an .img.xz or another file');
+  // The engine reads the files of the kinds zurp-o-matic.yml declares, of ONE release: downloaded
+  // (manifest.json, *.bin — unused.bin too, a .bin the manifest does not name), or linked (.hex,
+  // .img.xz); notes.txt is of no kind. The site publishes what it makes of them.
+  assert.deepEqual(downloads.sort(), ['v2-rc1/gizmo_1.2.0_esp32c3.bin', 'v2-rc1/gizmo_1.2.0_esp32s3.bin', `v2-rc1/${ESP_MANIFEST}`, 'v2-rc1/unused.bin'].sort(),
+    'only the files of the downloaded kinds of ONE release: never a .hex, an .img.xz or a file of no kind');
+  const alpha = read.find((p) => p.slug === 'alpha').artifacts;
+  assert.equal(alpha.tag, 'v2-rc1');
+  assert.deepEqual(alpha.files.map((f) => [f.kind, f.name, f.sha256 !== null, f.url !== null, f.published]), [
+    ['esp-image', 'gizmo_1.2.0_esp32c3.bin', true, true, true],
+    ['esp-image', 'gizmo_1.2.0_esp32s3.bin', true, true, true],
+    ['img', 'gizmo_1.2.0_rpi4.img.xz', false, true, true],
+    ['hex', 'gizmo_1.2.0_stm32f411.hex', false, true, true],
+    ['esp-manifest', ESP_MANIFEST, true, true, true],
+    ['esp-image', 'unused.bin', true, true, false],
+  ], 'by name; a link has no bytes; unused.bin, which no page shows, is not published');
 });
 
 // 2 -------------------------------------------------------------------------------------------------
@@ -216,74 +275,91 @@ test('2. the manifest is validated: the canonical manifests pass (serialType pai
   for (const path of ['dir/esp32.bin', '../esp32.bin', 'https://example.com/esp32.bin', 'esp32.bin?x', 'esp32.bin#x', 'a\\b.bin', '..', '']) {
     assert.match(problems(part({ path, offset: 0 })), /parts\[0\]\.path`: .* must be the bare name of a file attached to this release/, JSON.stringify(path));
   }
-  assert.match(problems(part({ path: 'gone.bin', offset: 0 })), /parts\[0\]\.path`: "gone\.bin" is not a file attached to this release/);
-  assert.match(problems(part({ path: ESP_MANIFEST, offset: 0 })), /parts\[0\]\.path`: "manifest\.json" is not a file attached to this release/, 'the manifest is not an image');
+  assert.match(problems(part({ path: 'gone.bin', offset: 0 })), /parts\[0\]\.path`: "gone\.bin" is not a file of this release the site downloads/);
+  assert.match(problems(part({ path: ESP_MANIFEST, offset: 0 })), /parts\[0\]\.path`: "manifest\.json" is not a file of this release the site downloads/, 'the manifest is not an image');
 
   assert.deepEqual(['esp32.bin', 'gizmo_1.2.0_esp32s3.bin', 'a b.bin', 'é.bin', 'x%20y.bin'].map(isBareFileName), [true, true, true, true, false],
     'a bare name is found under that very name relative to the manifest\'s URL (a % would be decoded)');
 });
 
 // 3 -------------------------------------------------------------------------------------------------
-test('3. an invalid manifest, or a file it names that is not attached: the ESP is NOT published, never an older one; the release\'s .hex stays; the report says why', async () => {
+test('3. an invalid manifest, or a file it names that is not delivered — not attached, or of no downloaded kind: the ESP is NOT published, never an older one; the release\'s .hex stays; the report says why', async () => {
   const older = rel('v1', '2026-09-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest(ESP), ...FILES } });
   const sim = makeSim(
-    { alpha: repo(), bravo: repo(), charlie: repo(), delta: repo() },
+    { alpha: repo(), bravo: repo(), charlie: repo(), delta: repo(), echo: repo(), foxtrot: repo() },
     {
       alpha: [older, rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest([build('ESP32-S9', 'gizmo_1.2.0_esp32s3.bin')]), ...FILES } })],
       bravo: [older, rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest(ESP), 'gizmo_1.2.0_esp32s3.bin': FILES['gizmo_1.2.0_esp32s3.bin'] } })],
       charlie: [rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: '{ "builds": ' } })],
       delta: [rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest([]), 'gizmo_2.0.0_stm32f411.hex': 'hex' } })],
+      // A file attached to the release, named by the manifest, of no kind the engine downloads (the
+      // decision of the generic artifacts: the configuration's patterns are the organisation's
+      // declaration): not delivered, the manifest is rejected.
+      echo: [rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest([build('ESP32-S3', 'gizmo_1.2.0_esp32s3.elf')]), 'gizmo_1.2.0_esp32s3.elf': 'elf' } })],
+      // A file of a kind the engine only links (a .hex): attached, but not delivered — the manifest is rejected, the .hex still linked.
+      foxtrot: [rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest([build('ESP32-S3', 'gizmo_2.0.0_stm32f411.hex')]), 'gizmo_2.0.0_stm32f411.hex': 'hex' } })],
     },
   );
-  const { products, skipped, installRejected } = await readRepoProducts(simulatorBackend(sim), { sectionIds });
+  const { backend, byRepo } = spied(sim);
+  const { read, products, problems } = await readPages(backend);
+  const skipped = kindByRepo(problems, 'product-skipped');
+  const installRejected = kindByRepo(problems, LEFT_OUT);
   assert.deepEqual(skipped, [], 'the products are not skipped');
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual([by.alpha.install, by.bravo.install, by.charlie.install], [null, null, null], 'no fall back to v1, nothing else installable');
+  assert.deepEqual([by.alpha.install, by.bravo.install, by.charlie.install, by.echo.install], [null, null, null, null], 'no fall back to v1, nothing else installable');
+  assert.deepEqual(byRepo.filter((d) => d.startsWith('echo:')), [`echo:v2/${ESP_MANIFEST}`], 'the .elf is of no kind: never downloaded');
+  assert.ok(problems.filter((p) => p.kind === LEFT_OUT).every((p) => p.file === ESP_MANIFEST && p.release === 'v2'), 'each problem in the manifest of v2');
   assert.equal(by.delta.install.tag, 'v2');
   assert.equal(by.delta.install.esp, null, 'the manifest is rejected…');
   assert.deepEqual(by.delta.install.downloads.map((d) => d.name), ['gizmo_2.0.0_stm32f411.hex'], '…the .hex of the same release is still linked');
   const rejected = Object.fromEntries(installRejected.map((r) => [r.repo, r.problems.join('\n')]));
-  assert.match(rejected.alpha, /^repository alpha, release "v2" \(manifest\.json\): field `builds\[0\]\.chipFamily`: "ESP32-S9" is not a chip family/);
-  assert.match(rejected.bravo, /repository bravo, release "v2" .*field `builds\[1\]\.parts\[0\]\.path`: "gizmo_1\.2\.0_esp32c3\.bin" is not a file attached to this release/);
+  assert.match(rejected.alpha, /^repository alpha, release "v2" \(manifest\.json\): ESP manifest rejected, the ESP install not published — field `builds\[0\]\.chipFamily`: "ESP32-S9" is not a chip family/);
+  assert.match(rejected.bravo, /repository bravo, release "v2" .*field `builds\[1\]\.parts\[0\]\.path`: "gizmo_1\.2\.0_esp32c3\.bin" is not a file of this release the site downloads/);
   assert.match(rejected.charlie, /repository charlie, release "v2" .*not valid JSON/);
   assert.match(rejected.delta, /repository delta, release "v2" .*field `builds`: must be a list of at least one build/);
+  assert.match(rejected.echo, /repository echo, release "v2" .*field `builds\[0\]\.parts\[0\]\.path`: "gizmo_1\.2\.0_esp32s3\.elf" is not a file of this release the site downloads/);
+  assert.match(rejected.foxtrot, /repository foxtrot, release "v2" .*field `builds\[0\]\.parts\[0\]\.path`: "gizmo_2\.0\.0_stm32f411\.hex" is not a file of this release the site downloads/);
+  assert.deepEqual([by.foxtrot.install.esp, by.foxtrot.install.downloads.map((d) => d.name)], [null, ['gizmo_2.0.0_stm32f411.hex']], 'no ESP; the .hex linked');
+  assert.deepEqual(problems.filter((p) => p.kind === LEFT_OUT).map((p) => [p.repo, p.field]).filter(([r]) => r === 'alpha'), [['alpha', 'builds[0].chipFamily']], 'the field named');
 
-  const report = catalogReport({ read: 'test', products: products.map((p) => ({ ...p, repo: 'r' })), skipped, ignoredReleases: [], installRejected });
-  assert.ok(report.warnings.some((w) => /^ESP manifest rejected — repository alpha, release "v2"/.test(w)), 'a warning (an annotation on GitHub Actions)');
-  assert.match(report.markdown, /### ESP manifests rejected \(ESP install not published\)/);
-  assert.match(report.lines.find((l) => l.includes('repository alpha')), /ESP manifest REJECTED, not published$/);
-  assert.match(report.lines.find((l) => l.includes('repository delta')), /install v2: download gizmo_2\.0\.0_stm32f411\.hex; ESP manifest REJECTED, not published$/);
+  // The report of the engine: what the site publishes of each release, and its problems.
+  const report = catalogReport({ read: 'test', products: read.map((p) => ({ ...p, repo: 'r' })), problems });
+  assert.ok(report.warnings.some((w) => /^left out by the organisation \(product published\) — repository alpha, release "v2" \(manifest\.json\): ESP manifest rejected/.test(w)), 'a warning (an annotation on GitHub Actions)');
+  assert.match(report.markdown, /### Parts left out by the organisation \(the product is published\)\n\n- repository alpha, release "v2" \(manifest\.json\): ESP manifest rejected/);
+  assert.match(report.lines.find((l) => l.includes('repository alpha')), /artifacts v2: not published gizmo_1\.2\.0_esp32c3\.bin, gizmo_1\.2\.0_esp32s3\.bin, manifest\.json; a part LEFT OUT \(problems below\)$/);
+  assert.match(report.lines.find((l) => l.includes('repository delta')), /artifacts v2: published gizmo_2\.0\.0_stm32f411\.hex; not published manifest\.json; a part LEFT OUT \(problems below\)$/);
 });
 
-// 3b ------------------------------------------------------------------------------------------------
-test('3b. the catalog report says, per product, what it publishes (version, ESP chip families, files to download), « nothing to install », or that its ESP manifest was rejected', () => {
-  const product = (slug, install) => ({ slug, name: slug, origin: `repository ${slug}`, repo: `https://github.com/zUrp-Astronomics/${slug}`, install });
-  const products = [
-    // Three builds, two of one chip by serialType: each family named once, in the manifest's order.
-    product('esp', { tag: 'v1.0.0', esp: { builds: [{ chipFamily: 'ESP32-S3', serialType: 'uart' }, { chipFamily: 'ESP32-S3', serialType: 'cdc' }, { chipFamily: 'ESP32-C3', serialType: null }] }, downloads: [] }),
-    product('files', { tag: 'v2.0.0', esp: null, downloads: [{ kind: 'hex', name: 'files_2.0.0_stm32f411.hex' }, { kind: 'img', name: 'files_2.0.0_rpi4.img.xz' }] }),
-    product('both', { tag: 'v3.0.0', esp: { builds: [{ chipFamily: 'ESP32', serialType: null }] }, downloads: [{ kind: 'hex', name: 'both_3.0.0_stm32f103.hex' }] }),
-    product('none', null),
-    product('refused', null),
-  ];
-  const installRejected = [{ repo: 'refused', origin: 'repository refused', problems: ['repository refused, release "v1" (manifest.json): field `builds`: missing'] }];
-  const report = catalogReport({ read: 'test', products, skipped: [], ignoredReleases: [], installRejected });
-  const line = (slug) => report.lines.find((l) => l.startsWith(`  ${slug} `));
+// 3c ------------------------------------------------------------------------------------------------
+test('3c. the strict mode on an invalid ESP manifest, through the real chain (readAndSnapshot, the configuration of zUrp Astronomics): strict, the build fails naming the repository, the release and manifest.json, nothing written; not strict, the product is published without its ESP', async () => {
+  const sim = makeSim(
+    { gizmo: repo() },
+    { gizmo: [rel('v2', '2026-10-01T00:00:00Z', { files: { [ESP_MANIFEST]: manifest([build('ESP32-S9', 'gizmo_1.2.0_esp32s3.bin')]), ...FILES, 'gizmo_2.0.0_stm32f411.hex': 'hex' } })] },
+  );
+  // zurp-o-matic.yml of the site as it is, but `strict`: its kinds, its interpretation (src/lib/catalog-interpretation.mjs).
+  const raw = yaml.load(readFileSync(join(ROOT, CONFIG_FILE), 'utf8'));
+  const strict = parseConfig({ ...raw, strict: true }, { root: ROOT });
+  assert.equal(strict.files.interpretation, config.files.interpretation, 'the site\'s interpretation');
+  const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+  await assert.rejects(
+    readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config: strict, backend: simulatorBackend(sim, { org }) }),
+    (e) => {
+      assert.match(e.message, /^catalog: 1 problem\(s\), and .*zurp-o-matic\.yml is strict \(`strict: true`\): the build fails, nothing is published —\n/);
+      assert.match(e.message, /\n {2}\[partial\] repository gizmo, release "v2" \(manifest\.json\): ESP manifest rejected, the ESP install not published — field `builds\[0\]\.chipFamily`: "ESP32-S9" is not a chip family/);
+      return true;
+    },
+  );
+  assert.ok(!existsSync(join(root, SNAPSHOT_FILE)) && !existsSync(join(root, SNAPSHOT_DIR)), 'nothing written: no snapshot, no artifact');
 
-  assert.match(line('esp'), /  install v1\.0\.0: ESP ESP32-S3, ESP32-C3$/, 'the version and the chip families of the ESP published');
-  assert.match(line('files'), /  install v2\.0\.0: download files_2\.0\.0_stm32f411\.hex, files_2\.0\.0_rpi4\.img\.xz$/, 'the files to download');
-  assert.match(line('both'), /  install v3\.0\.0: ESP ESP32; download both_3\.0\.0_stm32f103\.hex$/);
-  assert.match(line('none'), /  nothing to install$/, 'a product without anything installable');
-  assert.match(line('refused'), /  ESP manifest REJECTED, not published$/, 'a product whose manifest was rejected');
-  assert.match(report.lines[0], /5 product\(s\) published, .* 3 with something to install, 1 ESP manifest\(s\) rejected$/);
-  assert.deepEqual(report.warnings, ['ESP manifest rejected — repository refused, release "v1" (manifest.json): field `builds`: missing'], 'only the rejected manifest warns');
-
-  // The same in the job summary (GITHUB_STEP_SUMMARY): one row per product, its « Install » cell.
-  assert.match(report.markdown, /\| Product \| Slug \| Origin \| Source link \| Install \|/);
-  assert.match(report.markdown, /\| `esp` \| .* \| install v1\.0\.0: ESP ESP32-S3, ESP32-C3 \|/);
-  assert.match(report.markdown, /\| `none` \| .* \| nothing to install \|/);
-  assert.match(report.markdown, /\| `refused` \| .* \| ESP manifest REJECTED, not published \|/);
-  assert.match(report.markdown, /### ESP manifests rejected \(ESP install not published\)\n\n- repository refused, release "v1" \(manifest\.json\): field `builds`: missing/);
+  // Not strict (zUrp Astronomics' configuration): published, its .hex linked, its ESP left out, the problem in the list.
+  const { snapshot } = await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config, backend: simulatorBackend(sim, { org }) });
+  assert.equal(config.strict, false);
+  assert.deepEqual(snapshot.products.map((p) => p.slug), ['gizmo'], 'the product is published');
+  const [gizmo] = builtAsPages(snapshot.products, root);
+  assert.equal(gizmo.install.esp, null, 'without its ESP');
+  assert.deepEqual(gizmo.install.downloads.map((d) => d.name), ['gizmo_2.0.0_stm32f411.hex'], 'its .hex still linked');
+  assert.deepEqual(snapshot.problems.map((p) => [p.kind, p.severity, p.repo, p.release, p.file, p.field]), [['org-left-out', 'partial', 'gizmo', 'v2', ESP_MANIFEST, 'builds[0].chipFamily']]);
+  rmSync(root, { recursive: true, force: true });
 });
 
 // 4 -------------------------------------------------------------------------------------------------
@@ -316,15 +392,15 @@ test('4. GitHub: the manifest and its files downloaded through the API (200 with
   }));
   const calls = [];
   const answer = (id) => new Response(content[assets.find((a) => a.id === id).name]);
-  const read = (a = answer, list = assets) => readRepoProducts(githubBackend({ token: 'T', fetchImpl: mockGitHub({ assets: list, answer: a, calls }) }), { sectionIds });
-  const { products } = await read();
+  const read = (a = answer, list = assets) => readRepoProducts(githubBackend({ token: 'T', org, fetchImpl: mockGitHub({ assets: list, answer: a, calls }) }), { config });
+  const products = asPages((await read()).products);
   assert.equal(products[0].install.tag, 'v1');
   assert.deepEqual(products[0].install.esp.files.map((f) => [f.name, f.size]), [['gizmo_1.2.0_esp32c3.bin', 70]]);
   assert.deepEqual(products[0].install.downloads, [
     { kind: 'hex', name: 'gizmo_1.2.0_stm32f411.hex', size: 3, url: 'https://github.com/zUrp-Astronomics/Gizmo/releases/download/v1/gizmo_1.2.0_stm32f411.hex' },
   ]);
   const downloads = calls.filter((c) => c.url.includes('/releases/assets/'));
-  assert.deepEqual(downloads.map((c) => c.url.split('/').pop()), ['100', '101'], 'the manifest and the file it names; never the .hex nor other.zip; no request to list the assets');
+  assert.deepEqual(downloads.map((c) => c.url.split('/').pop()).sort(), ['100', '101'], 'the manifest and the .bin; never the .hex nor other.zip; no request to list the assets');
   for (const d of downloads) {
     assert.ok(d.url.startsWith('https://api.github.com/repos/zUrp-Astronomics/Gizmo/releases/assets/'), 'through the API, never the github.com download URL');
     assert.equal(d.accept, 'application/octet-stream');
@@ -359,8 +435,8 @@ test('4b. GitHub: an asset answered by a 302 to a storage host is followed, and 
     res.writeHead(404).end('{"message":"Not Found"}');
   });
   try {
-    const backend = githubBackend({ token: 'SECRET', api: `http://127.0.0.1:${api.address().port}` });
-    const { products } = await readRepoProducts(backend, { sectionIds });
+    const backend = githubBackend({ token: 'SECRET', org, api: `http://127.0.0.1:${api.address().port}` });
+    const products = asPages((await readRepoProducts(backend, { config })).products);
     assert.deepEqual(products[0].install.esp.files.map((f) => [f.name, f.size]), [['gizmo_1.2.0_esp32c3.bin', 70]]);
     const toStorage = seen.filter((s) => s.host === 'storage');
     assert.equal(toStorage.length, 2, 'both files fetched from the storage host');
@@ -395,12 +471,13 @@ test('6. the offline build: Basilisk installs the ESP and the bench of v0.1.0 (t
   cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
   cpSync(join(ROOT, 'catalog-simulator'), join(root, 'catalog-simulator'), { recursive: true });
   const { backend, byRepo } = spied(join(root, 'catalog-simulator'));
-  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, sectionIds, backend });
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config, backend });
   const snapshotFile = join(root, '.zurp-catalog', 'remote.json');
-  const { products, installRejected, benchProblems } = await loadBuiltCatalog({ snapshotFile, root });
+  const built = await loadBuiltCatalog({ snapshotFile, root, config });
+  const { problems } = built;
+  const products = builtAsPages(built.products, root);
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual(installRejected, []);
-  assert.deepEqual(benchProblems, []);
+  assert.deepEqual(kindByRepo(problems, LEFT_OUT), [], 'nothing left out by the site');
   assert.deepEqual(products.filter((p) => p.install).map((p) => p.slug).sort(), ['basilisk', 'cyclops', 'maelstrom'], 'the others install nothing (Unicorn runs TeenAstro)');
 
   assert.equal(by.basilisk.release.tag, 'v0.2.0');
@@ -412,13 +489,14 @@ test('6. the offline build: Basilisk installs the ESP and the bench of v0.1.0 (t
   assert.equal(by.maelstrom.install.esp, null);
 
   const text = readFileSync(snapshotFile, 'utf8');
-  assert.ok(!text.includes('installFiles') && !text.includes('NOT a firmware'), 'no bytes in the snapshot');
+  assert.ok(!text.includes('artifactFiles') && !text.includes('NOT a firmware'), 'no bytes in the snapshot');
+  assert.ok(!text.includes('"install"') && !text.includes('"hardwareLicense"'), 'no interpretation of the site in the snapshot: generic data');
   const esp = by.basilisk.install.esp;
   for (const f of [esp.manifest, ...esp.files]) {
-    const file = join(root, '.zurp-catalog', 'firmware', f.sha256);
+    const file = join(root, '.zurp-catalog', 'artifacts', f.sha256);
     assert.ok(existsSync(file) && readFileSync(file).length === f.size, `${f.name} written beside the snapshot`);
   }
-  assert.deepEqual(readFileSync(join(root, '.zurp-catalog', 'firmware', esp.manifest.sha256)),
+  assert.deepEqual(readFileSync(join(root, '.zurp-catalog', 'artifacts', esp.manifest.sha256)),
     readFileSync(join(ROOT, 'catalog-simulator', 'releases', 'basilisk', 'v0.1.0', ESP_MANIFEST)), 'the manifest as is, byte for byte');
 
   // The bench (ticket #107): v0.1.0's, the release installed; v0.2.0's, of a release with nothing
@@ -427,16 +505,30 @@ test('6. the offline build: Basilisk installs the ESP and the bench of v0.1.0 (t
   assert.equal(bench.name, 'basilisk_0.1.0_bench.html');
   const source = readFileSync(join(ROOT, 'catalog-simulator', 'releases', 'basilisk', 'v0.1.0', bench.name));
   assert.equal(bench.size, source.length);
-  assert.deepEqual(readFileSync(join(root, '.zurp-catalog', 'firmware', bench.sha256)), source, 'the bench as is, byte for byte');
+  assert.deepEqual(readFileSync(join(root, '.zurp-catalog', 'artifacts', bench.sha256)), source, 'the bench as is, byte for byte');
   assert.match(bench.id, /^[0-9a-f]{16}$/);
   assert.ok(!text.includes('simulator stand-in'), 'no bench bytes in the snapshot');
   const later = readFileSync(join(ROOT, 'catalog-simulator', 'releases', 'basilisk', 'v0.2.0', 'basilisk_0.2.0_bench.html'));
   assert.notDeepEqual(later, source, 'the two benches differ: the one kept proves the release');
-  assert.ok(readdirSync(join(root, '.zurp-catalog', 'firmware')).every((f) => !readFileSync(join(root, '.zurp-catalog', 'firmware', f)).equals(later)), 'v0.2.0\'s bench kept nowhere');
+  assert.ok(readdirSync(join(root, '.zurp-catalog', 'artifacts')).every((f) => !readFileSync(join(root, '.zurp-catalog', 'artifacts', f)).equals(later)), 'v0.2.0\'s bench kept nowhere');
   assert.deepEqual(byRepo.filter((d) => d.startsWith('basilisk:')).sort(),
     ['basilisk:v0.1.0/basilisk_0.1.0_bench.html', 'basilisk:v0.1.0/basilisk_0.1.0_esp32c3.bin', 'basilisk:v0.1.0/basilisk_0.1.0_esp32s3.bin', `basilisk:v0.1.0/${ESP_MANIFEST}`].sort(),
     'the manifest, its files and the bench of v0.1.0: nothing of v0.2.0');
   for (const slug of ['maelstrom', 'cyclops', 'unicorn']) assert.equal(by[slug].install?.bench ?? null, null, `${slug}: no bench`);
+
+  // One function on both sides: the site's interpretation of the snapshot's products, the bytes read
+  // beside it, says what the engine recorded while reading — the same problems, the same files published.
+  for (const p of built.products) {
+    const again = interpret(p, { bytes: (sha256) => readFileSync(artifactFile(root, sha256)) });
+    assert.deepEqual(again.problems.map((q) => ({ ...q, repo: p.slug })), problems.filter((q) => ORGANISATION_KINDS.includes(q.kind) && q.repo === p.slug).map(({ severity, ...q }) => q), p.slug);
+    assert.deepEqual([...again.published].sort(), (p.artifacts?.files ?? []).filter((f) => f.published).map((f) => f.name).sort(), `${p.slug}: published`);
+  }
+  assert.deepEqual(built.products.find((p) => p.slug === 'basilisk').artifacts.files.map((f) => [f.name, f.published]), [
+    ['basilisk_0.1.0_bench.html', true],
+    ['basilisk_0.1.0_esp32c3.bin', true],
+    ['basilisk_0.1.0_esp32s3.bin', true],
+    [ESP_MANIFEST, true],
+  ]);
 });
 
 // 7 -------------------------------------------------------------------------------------------------
@@ -541,15 +633,27 @@ test('8. the product page shows an #install block — the version, the ESP Web T
 // 9 -------------------------------------------------------------------------------------------------
 const BENCH = (v) => `<!doctype html><title>Gizmo bench ${v}</title>`;
 
-test('9. the web bench: recognised by the exact suffix _bench.html after a non-empty prefix, never installable', () => {
-  for (const name of ['basilisk_0.1.0_bench.html', 'x_bench.html', 'Gizmo_1.2.0_bench.html']) assert.equal(isBench(name), true, name);
+test('9. the kinds of zurp-o-matic.yml are the ones the site interprets: the web bench recognised by the exact suffix _bench.html after a non-empty prefix, never installable; the manifest by its exact name; the .hex and .img.xz linked', () => {
+  const { kinds, select } = config.artifacts;
+  const kindOf = (name) => artifactKind(name, kinds);
+  for (const name of ['basilisk_0.1.0_bench.html', 'x_bench.html', 'Gizmo_1.2.0_bench.html']) assert.equal(kindOf(name), ARTIFACT_KINDS.bench, name);
   for (const name of ['_bench.html', 'bench.html', 'x-bench.html', 'x_bench.htm', 'x_bench.HTML', 'x_BENCH.html', 'x_bench.html.bak', 'x_bench.html/', null, undefined]) {
-    assert.equal(isBench(name), false, String(name));
+    assert.equal(kindOf(name), null, String(name));
   }
-  assert.equal(isInstallable('gizmo_1.2.0_bench.html'), false, 'a bench does not make a release installable');
+  assert.equal(kinds[ARTIFACT_KINDS.bench].match, `*${BENCH_SUFFIX}`);
+  assert.ok(!select.includes(ARTIFACT_KINDS.bench), 'a bench does not make a release installable');
+  assert.deepEqual([...select].sort(), [ARTIFACT_KINDS.manifest, ARTIFACT_KINDS.hex, ARTIFACT_KINDS.img].sort(), 'manifest.json, a .hex or an .img.xz select the release');
+  assert.deepEqual(Object.keys(kinds).sort(), Object.values(ARTIFACT_KINDS).sort(), 'the kinds the site interprets, and no other');
+  assert.deepEqual(kinds[ARTIFACT_KINDS.manifest], { match: ESP_MANIFEST, fetch: 'download' });
+  assert.deepEqual(kinds[ARTIFACT_KINDS.image], { match: '*.bin', fetch: 'download' });
+  assert.deepEqual(kinds[ARTIFACT_KINDS.bench].fetch, 'download', 'served by the site: Web Serial needs its origin');
+  assert.deepEqual([kinds.hex, kinds.img], [{ match: '*.hex', fetch: 'link' }, { match: '*.img.xz', fetch: 'link' }], 'linked where GitHub serves them, never downloaded');
+  for (const [name, kind] of [[ESP_MANIFEST, 'esp-manifest'], ['xmanifest.json', null], ['a.hex', 'hex'], ['.hex', null], ['firmware.HEX', null], ['a.img.xz', 'img'], ['image.img', null], ['a.bin', 'esp-image']]) {
+    assert.equal(kindOf(name), kind, name);
+  }
 });
 
-test('9b. the bench is taken from the release selected and from no other; a bench alone selects no release; two benches, or an install not published: no bench, a problem of its own', async () => {
+test('9b. the bench is taken from the release selected and from no other; a bench alone selects no release; two benches, or an install not published: no bench, a problem per bench naming its file', async () => {
   const sim = makeSim(
     { alpha: repo(), bravo: repo(), charlie: repo(), delta: repo(), echo: repo(), foxtrot: repo(), golf: repo() },
     {
@@ -579,7 +683,9 @@ test('9b. the bench is taken from the release selected and from no other; a benc
     },
   );
   const { backend, byRepo } = spied(sim);
-  const { products, installRejected, benchProblems } = await readRepoProducts(backend, { sectionIds });
+  const { products, problems: all } = await readPages(backend);
+  const installRejected = leftOut(all, ofManifest);
+  const benchProblems = leftOut(all, ofBench);
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
   const of = (slug) => byRepo.filter((d) => d.startsWith(`${slug}:`)).map((d) => d.slice(slug.length + 1)).sort();
 
@@ -600,22 +706,30 @@ test('9b. the bench is taken from the release selected and from no other; a benc
 
   const problems = Object.fromEntries(benchProblems.map((r) => [r.repo, r.problems.join('\n')]));
   assert.deepEqual(Object.keys(problems).sort(), ['echo', 'foxtrot'], 'only the two cases are bench problems');
-  assert.match(problems.echo, /^repository echo, release "v1" \(bench\): 2 files ending in _bench\.html \(gizmo_1\.2\.0-alt_bench\.html, gizmo_1\.2\.0_bench\.html\) — a release carries one bench at most: none is published$/);
+  assert.match(problems.echo, /^repository echo, release "v1" \(bench\): gizmo_1\.2\.0-alt_bench\.html not published — 2 files ending in _bench\.html \(gizmo_1\.2\.0-alt_bench\.html, gizmo_1\.2\.0_bench\.html\) — a release carries one bench at most: none is published\nrepository echo, release "v1" \(bench\): gizmo_1\.2\.0_bench\.html not published — 2 files/);
   assert.match(problems.foxtrot, /^repository foxtrot, release "v1" \(bench\): gizmo_1\.2\.0_bench\.html not published — the release publishes nothing to install/);
-  assert.deepEqual(installRejected.map((r) => r.repo), ['foxtrot'], 'the manifest is rejected as before; the bench is never in installRejected');
+  // Each bench problem names its release and its file: two benches, two problems.
+  assert.deepEqual(all.filter((p) => p.kind === LEFT_OUT && ofBench(p)).map((p) => [p.repo, p.release, p.file, p.field]), [
+    ['echo', 'v1', 'gizmo_1.2.0-alt_bench.html', null],
+    ['echo', 'v1', 'gizmo_1.2.0_bench.html', null],
+    ['foxtrot', 'v1', 'gizmo_1.2.0_bench.html', null],
+  ]);
+  assert.deepEqual(installRejected.map((r) => r.repo), ['foxtrot'], 'the manifest is rejected as before; a bench problem is never in the manifest');
   assert.ok(installRejected.every((r) => r.problems.every((p) => !p.includes('bench'))));
 
+  // Downloaded: every file of a downloaded kind of the release selected (the decision of the generic
+  // artifacts), the benches of echo and foxtrot too — but published only as the rules say (above).
   assert.deepEqual(of('alpha'), ['v1/gizmo_1.2.0_bench.html', 'v1/gizmo_1.2.0_esp32c3.bin', 'v1/gizmo_1.2.0_esp32s3.bin', `v1/${ESP_MANIFEST}`].sort(), 'never the bench of v2');
   assert.deepEqual(of('bravo'), [], 'a .hex is linked, never downloaded; a bench of a release not selected neither');
   assert.deepEqual(of('charlie'), []);
   assert.deepEqual(of('delta'), []);
-  assert.deepEqual(of('echo'), ['v1/gizmo_1.2.0_esp32c3.bin', 'v1/gizmo_1.2.0_esp32s3.bin', `v1/${ESP_MANIFEST}`].sort(), 'two benches: none downloaded');
-  assert.deepEqual(of('foxtrot'), [`v1/${ESP_MANIFEST}`], 'an invalid manifest: the bench is not downloaded');
+  assert.deepEqual(of('echo'), ['v1/gizmo_1.2.0-alt_bench.html', 'v1/gizmo_1.2.0_bench.html', 'v1/gizmo_1.2.0_esp32c3.bin', 'v1/gizmo_1.2.0_esp32s3.bin', `v1/${ESP_MANIFEST}`].sort());
+  assert.deepEqual(of('foxtrot'), ['v1/gizmo_1.2.0_bench.html', 'v1/gizmo_1.2.0_esp32c3.bin', 'v1/gizmo_1.2.0_esp32s3.bin', `v1/${ESP_MANIFEST}`].sort());
   assert.deepEqual(of('golf'), ['v1/gizmo_1.0.0_bench.html']);
 });
 
 // 10 ------------------------------------------------------------------------------------------------
-test('10. a bench problem goes through the real chain of the report — readAndSnapshot, loadBuiltCatalog, catalogReport — apart from the ESP labels, the ESP of the same product reported as published', async () => {
+test('10. a bench problem goes through the real chain of the report — readAndSnapshot, loadBuiltCatalog, catalogReport — a warning per bench naming its file, the ESP of the same product reported as published', async () => {
   const sim = makeSim(
     { echo: repo(), foxtrot: repo(), golf: repo() },
     {
@@ -626,34 +740,47 @@ test('10. a bench problem goes through the real chain of the report — readAndS
   );
   const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
   cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
-  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, sectionIds, backend: simulatorBackend(sim) });
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' }, config, backend: simulatorBackend(sim, { org }) });
   const snapshotFile = join(root, '.zurp-catalog', 'remote.json');
-  const report = catalogReport(await loadBuiltCatalog({ snapshotFile, root }));
+  const catalog = await loadBuiltCatalog({ snapshotFile, root, config });
+  const report = catalogReport(catalog);
   const line = (slug) => report.lines.find((l) => l.startsWith(`  ${slug} `));
+  const label = 'left out by the organisation (product published) — ';
 
-  assert.deepEqual(report.warnings.filter((w) => w.startsWith('bench not published — ')).map((w) => w.split(',')[0]),
-    ['bench not published — repository echo', 'bench not published — repository foxtrot'], 'one warning per bench problem, labelled as a bench');
-  assert.match(line('echo'), /  install v1: ESP ESP32-S3, ESP32-C3; bench NOT published$/, 'the ESP of the same product published');
-  assert.match(line('foxtrot'), /  ESP manifest REJECTED, not published; bench NOT published$/);
-  assert.match(line('golf'), /  install v1: download gizmo_1\.0\.0_stm32f411\.hex; bench gizmo_1\.0\.0_bench\.html$/);
-  assert.match(report.lines[0], /, 1 bench\(es\) published, 2 bench\(es\) not published, 2 with something to install, 1 ESP manifest\(s\) rejected$/);
-  assert.ok(report.warnings.some((w) => /^ESP manifest rejected — repository foxtrot/.test(w)), 'the ESP warning as it was');
-  assert.ok(!report.warnings.some((w) => /^ESP manifest rejected — repository echo/.test(w)), 'two benches are no ESP problem');
-  assert.match(report.markdown, /### Benches not published\n\n- repository echo, release "v1" \(bench\): 2 files ending in _bench\.html/);
-  assert.match(report.markdown, /\| `echo` \| .* \| install v1: ESP ESP32-S3, ESP32-C3; bench NOT published \|/);
-  assert.match(report.markdown, /### ESP manifests rejected \(ESP install not published\)\n\n- repository foxtrot, release "v1" \(manifest\.json\)/);
+  assert.deepEqual(report.warnings.filter((w) => w.startsWith(label) && w.includes('(bench)')).map((w) => w.slice(label.length).split(' not published')[0]), [
+    'repository echo, release "v1" (bench): gizmo_1.2.0-alt_bench.html',
+    'repository echo, release "v1" (bench): gizmo_1.2.0_bench.html',
+    'repository foxtrot, release "v1" (bench): gizmo_1.2.0_bench.html',
+  ], 'one warning per bench not published, naming it');
+  assert.match(line('echo'), /  artifacts v1: published gizmo_1\.2\.0_esp32c3\.bin, gizmo_1\.2\.0_esp32s3\.bin, manifest\.json; not published gizmo_1\.2\.0-alt_bench\.html, gizmo_1\.2\.0_bench\.html; a part LEFT OUT \(problems below\)$/, 'the ESP of the same product published');
+  assert.match(line('foxtrot'), /  artifacts v1: not published gizmo_1\.2\.0_bench\.html, gizmo_1\.2\.0_esp32c3\.bin, gizmo_1\.2\.0_esp32s3\.bin, manifest\.json; a part LEFT OUT \(problems below\)$/);
+  assert.match(line('golf'), /  artifacts v1: published gizmo_1\.0\.0_bench\.html, gizmo_1\.0\.0_stm32f411\.hex$/);
+  assert.match(report.lines[0], /, 3 with release artifacts, 2 publishing some, 4 part\(s\) left out and 0 notice\(s\) of the organisation$/);
+  assert.ok(report.warnings.some((w) => w.startsWith(`${label}repository foxtrot, release "v1" (manifest.json): ESP manifest rejected`)), 'the manifest of foxtrot rejected');
+  assert.ok(!report.warnings.some((w) => w.startsWith(`${label}repository echo, release "v1" (manifest.json)`)), 'two benches are no ESP problem');
+  assert.match(report.markdown, /### Parts left out by the organisation \(the product is published\)\n\n- repository echo, release "v1" \(bench\): gizmo_1\.2\.0-alt_bench\.html not published — 2 files ending in _bench\.html/);
+  assert.match(report.markdown, /\| `echo` \| .* \| artifacts v1: published gizmo_1\.2\.0_esp32c3\.bin, gizmo_1\.2\.0_esp32s3\.bin, manifest\.json; not published .* \|/);
+  assert.match(report.markdown, /- repository foxtrot, release "v1" \(manifest\.json\): ESP manifest rejected/);
 
-  // The snapshot keeps the key; a snapshot without it is refused (rebuild), never read as « no problem ».
+  // The snapshot keeps the list; a snapshot without it is refused (rebuild), never read as « no problem ».
   const snapshot = JSON.parse(readFileSync(snapshotFile, 'utf8'));
-  assert.equal(snapshot.benchProblems.length, 2);
+  assert.equal(snapshot.problems.filter((p) => p.kind === LEFT_OUT && ofBench(p)).length, 3);
   const old = join(root, 'old.json');
-  const { benchProblems: _, ...rest } = snapshot;
+  const { problems: _, ...rest } = snapshot;
   writeFileSync(old, JSON.stringify(rest));
-  assert.throws(() => readSnapshot(old), /not a catalog snapshot .*benchProblems.* — rebuild/);
-  // The bytes of the bench published, and only those, are beside the snapshot.
-  const kept = readdirSync(join(root, '.zurp-catalog', 'firmware')).map((f) => readFileSync(join(root, '.zurp-catalog', 'firmware', f), 'utf8'));
-  assert.ok(kept.includes(BENCH('g')));
-  assert.ok(!kept.some((k) => [BENCH('a'), BENCH('b'), BENCH('f')].includes(k)), 'no bench of a problem is kept');
+  assert.throws(() => readSnapshot(old), /not a catalog snapshot .*problems.* — rebuild/);
+  // Every bench of a release selected is downloaded beside the snapshot (a downloaded kind), and the
+  // site publishes only golf's.
+  const kept = readdirSync(join(root, '.zurp-catalog', 'artifacts')).map((f) => readFileSync(join(root, '.zurp-catalog', 'artifacts', f), 'utf8'));
+  for (const b of ['a', 'b', 'f', 'g']) assert.ok(kept.includes(BENCH(b)), `bench ${b} beside the snapshot`);
+  const pages = builtAsPages(catalog.products, root);
+  assert.deepEqual(pages.filter((p) => p.install?.bench).map((p) => [p.slug, p.install.bench.name]), [['golf', 'gizmo_1.0.0_bench.html']], 'only the bench beside an install, alone in its release, is published');
+  // The site's interpretation of the snapshot, the bytes beside it: the very problems the engine recorded while reading.
+  for (const p of catalog.products) {
+    const again = interpret(p, { bytes: (sha256) => readFileSync(artifactFile(root, sha256)) });
+    assert.deepEqual(again.problems.map((q) => ({ ...q, repo: p.slug })), catalog.problems.filter((q) => ORGANISATION_KINDS.includes(q.kind) && q.repo === p.slug).map(({ severity, ...q }) => q), p.slug);
+  }
+  assert.equal(catalog.problems.filter((q) => q.kind === LEFT_OUT).length, 4, 'the four of echo and foxtrot');
   rmSync(root, { recursive: true, force: true });
 });
 

@@ -15,9 +15,10 @@
 // texts, labels, alt / title / aria-label, meta, the README templates) is in
 // content/, and the code only places it. content/README.md says what is where.
 //
-// Plain JavaScript, so that the site (Astro), the scripts that run after the build
-// (scripts/readme-kit.mjs, scripts/check-dist.mjs) and the tests read content/ through the SAME
-// functions. Read with node:fs from the repository root (the working directory of `npm run …`,
+// Plain JavaScript, so that the site (Astro), the script that runs after the build
+// (scripts/check-dist.mjs) and the tests read content/ through the SAME functions. The engine
+// (zurp-o-matic/) imports none of the site: its README kit reads the files of content/ that
+// zurp-o-matic.yml names, the way these functions do. Read with node:fs from the repository root (the working directory of `npm run …`,
 // like src/lib/social-card.ts and its font), never cached: `astro dev` sees an edit at the next
 // page load.
 //
@@ -136,10 +137,12 @@ const MANUAL_RESERVED_IDS = new Set(['install']);
  * `product.manual`: `label` (the tab list's name for screen readers) and `tabs`, the tabs a manual
  * may have, in the order of the page — each `{ id, title, holds }` — and `aboutTab`, the id of the
  * tab marked `replacesAbout: true` (at most one; null when none), which replaces the « About »
- * section of a page that has it. The ONE source of the tabs:
- * the files read in 9_Assets/manual/ (src/lib/catalog/manual.mjs), the order and titles of the
- * page (src/lib/manual.mjs), the schema of the catalog (src/content.config.ts) and the table of § 7
- * of the README kit guide (scripts/readme-kit.mjs) all come from it.
+ * section of a page that has it. The site's source of the tabs: the order and titles of the page
+ * (src/lib/manual.mjs) and the schema of the catalog (src/content.config.ts) come from it; the
+ * titles and what each tab holds, for the table of § 7 of the README kit guide, too. The same ids,
+ * in the same order, are in zurp-o-matic.yml (`vocabulary.manualTabs`, which the README kit reads —
+ * the engine delivers every file of 9_Assets/manual/, whatever its name): test/engine.test.mjs keeps
+ * them equal.
  * A malformed vocabulary is the site's fault, not a project's: it fails, with the key named.
  * @param {unknown} site content/site.yml, parsed
  * @returns {{ label: string, tabs: Array<{ id: string, title: string, holds: string }>, aboutTab: string | null }}

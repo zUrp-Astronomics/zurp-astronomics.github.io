@@ -31,23 +31,49 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
+import yaml from 'js-yaml';
+import Mustache from 'mustache';
 
-import { catalogSource, githubBackend, simulatorBackend } from '../src/lib/catalog/source.mjs';
-import { readRepoProducts } from '../src/lib/catalog/read.mjs';
-import { readAndSnapshot } from '../src/lib/catalog/loader.mjs';
-import { catalogContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { readConfig } from '../zurp-o-matic/config.mjs';
+import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.mjs';
+import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
+import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { LICENSE_KINDS, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
-import { loadBuiltCatalog } from '../scripts/lib/catalog.mjs';
-import { SIGNATURE_WIDTH, signaturePng, signatureTexts } from '../src/lib/signature-image.mjs';
+import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
+import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
+import { ESP_CHIP_FAMILIES, ESP_WEB_TOOLS_VERSION } from '../src/lib/install.mjs';
+import { licenseBadgePath } from '../src/lib/license-badge.mjs';
+import { shieldsEndpoint, statusBadgePath } from '../src/lib/status-badge.mjs';
+import { SIGNATURE_PATH, SIGNATURE_WIDTH, signaturePng, signatureTexts } from '../src/lib/signature-image.mjs';
+
+/**
+ * The problems of `kinds` (zurp-o-matic/catalog/problems.mjs), by repository in their order, the
+ * messages of each: what the snapshot listed per kind before its one list of problems.
+ */
+function kindByRepo(problems, ...kinds) {
+  const out = [];
+  for (const p of problems) {
+    if (!kinds.includes(p.kind)) continue;
+    let entry = out.find((e) => e.repo === p.repo);
+    if (!entry) out.push((entry = { repo: p.repo, problems: [] }));
+    entry.problems.push(p.message);
+  }
+  return out;
+}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SIM = join(ROOT, 'catalog-simulator');
-const sectionIds = catalogContent(ROOT).sections.map((s) => s.id);
+/** The engine's configuration of the site (zurp-o-matic.yml): its organisation, folders and vocabulary. */
+const config = readConfig(ROOT);
+const { org } = config;
 const SIMULATOR = { ZURP_CATALOG: 'simulator' };
 
 const VALID_SHEET = `name: Gizmo
@@ -80,11 +106,16 @@ function makeSim(repos, { releases = {}, licenses = {} } = {}) {
   for (const [name, license] of Object.entries(licenses)) write(join(dir, 'licenses', `${name}.json`), JSON.stringify(license));
   return dir;
 }
-const readSim = (dir) => readRepoProducts(simulatorBackend(dir), { sectionIds });
+const readSim = (dir) => readRepoProducts(simulatorBackend(dir, { org }), { config });
+/** The products read, as the pages read them: with the site's interpretation (src/data/catalog.ts), the bytes those read. */
+const asPages = (products) => products.map((p) => withInterpretation(p, (sha256) => p.artifactFiles.get(sha256)));
 
-/** A temporary site root: a copy of content/ and of the simulator, which `edit(simDir)` may change. */
+/** A temporary site root: a copy of zurp-o-matic.yml, of content/ and of the simulator, which `edit(simDir)` may change. */
 function tempRoot(edit = () => {}) {
   const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+  cpSync(join(ROOT, 'zurp-o-matic.yml'), join(root, 'zurp-o-matic.yml'));
+  // The site's interpretation (`files.interpretation`), where the configuration names it: the real one.
+  symlinkSync(join(ROOT, 'src'), join(root, 'src'));
   cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
   cpSync(SIM, join(root, 'catalog-simulator'), { recursive: true });
   edit(join(root, 'catalog-simulator'));
@@ -93,64 +124,10 @@ function tempRoot(edit = () => {}) {
 
 /** The build's snapshot of a temporary root, and the catalog the scripts after the build assemble from it. */
 async function built(root) {
-  await readAndSnapshot({ root, env: SIMULATOR, sectionIds });
+  await readAndSnapshot({ root, env: SIMULATOR });
   const snapshotFile = join(root, '.zurp-catalog', 'remote.json');
   return { snapshotFile, ...(await loadBuiltCatalog({ snapshotFile, root })) };
 }
-
-// 1 -------------------------------------------------------------------------------------------------
-test('1. the build fails without a named catalog source; `simulator` is refused on GitHub Actions', async () => {
-  assert.throws(() => catalogSource({}), /no source named/);
-  await assert.rejects(readAndSnapshot({ root: tempRoot(), env: {}, sectionIds }), /no source named/);
-  const onActions = { ZURP_CATALOG: 'simulator', GITHUB_SERVER_URL: 'https://github.com' };
-  assert.throws(() => catalogSource(onActions), /refused on GitHub Actions/);
-  await assert.rejects(readAndSnapshot({ root: tempRoot(), env: onActions, sectionIds }), /refused on GitHub Actions/);
-  assert.equal(catalogSource({ ZURP_CATALOG: 'github', GITHUB_SERVER_URL: 'https://github.com' }), 'github');
-});
-
-// 2 -------------------------------------------------------------------------------------------------
-test('2. an invalid repository sheet or an unreadable poster skips that product, the others are read', async () => {
-  const sim = makeSim({
-    alpha: gizmo(VALID_SHEET.replace('name: Gizmo\n', '')),
-    bravo: { ...gizmo(), '9_Assets/poster.png': 'not an image' },
-    charlie: gizmo(),
-  });
-  const { products, skipped } = await readSim(sim);
-  assert.deepEqual(products.map((p) => p.slug), ['charlie']);
-  assert.deepEqual(skipped.map((s) => s.repo), ['alpha', 'bravo']);
-  assert.match(skipped[0].problems.join('\n'), /repository alpha .*field `name`: missing/);
-  assert.match(skipped[1].problems.join('\n'), /repository bravo .*field `poster`/);
-});
-
-// 3 -------------------------------------------------------------------------------------------------
-test('3. a repository without 9_Assets/zurp.yml is not in the catalog, without an error', async () => {
-  const sim = makeSim({ '.github': { 'profile/README.md': '# org\n' }, docs: { 'README.md': '# docs\n', '9_Assets/notes.txt': 'x' }, charlie: gizmo() });
-  const { products, skipped } = await readSim(sim);
-  assert.deepEqual(products.map((p) => p.slug), ['charlie']);
-  assert.deepEqual(skipped, []);
-});
-
-// 4 -------------------------------------------------------------------------------------------------
-test('4. the status is the sheet’s, the version is the tag of the latest release; an unknown status skips the product', async () => {
-  const sheet = (status) => VALID_SHEET.replace('status: wip', `status: ${status}`);
-  const rel = (tag, at, more = {}) => ({ tag_name: tag, published_at: at, draft: false, prerelease: false, ...more });
-  const sim = makeSim(
-    { alpha: gizmo(sheet('released')), bravo: gizmo(sheet('wip')), charlie: gizmo(sheet('future')), delta: gizmo(sheet('beta')) },
-    {
-      releases: {
-        bravo: [rel('v1.0', '2026-09-01T00:00:00Z'), rel('v2.0-rc1', '2026-10-01T00:00:00Z', { prerelease: true }), rel('v3', '2026-10-05T00:00:00Z', { draft: true })],
-        delta: [rel('v1.0', '2026-09-01T00:00:00Z')],
-      },
-    },
-  );
-  const { products, skipped } = await readSim(sim);
-  const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual([by.alpha.status, by.alpha.release], ['released', null], 'released by its sheet, without any release');
-  assert.deepEqual([by.bravo.status, by.bravo.release?.tag], ['wip', 'v2.0-rc1'], 'a release does not change the status');
-  assert.equal(by.charlie.status, 'future');
-  assert.deepEqual(skipped.map((s) => s.repo), ['delta']);
-  assert.match(skipped[0].problems.join('\n'), /field `status`: "beta" is not one of/);
-});
 
 // 5 -------------------------------------------------------------------------------------------------
 test('5. licences: a recognised spdx_id gives its stamp, NOASSERTION the generic one, null none; the hardware licence is the first line of LICENSE-HARDWARE, none without the file', async () => {
@@ -169,7 +146,15 @@ test('5. licences: a recognised spdx_id gives its stamp, NOASSERTION the generic
       },
     },
   );
-  const { products } = await readSim(sim);
+  const read = (await readSim(sim)).products;
+  // The engine delivers the file the configuration declares (`repoFiles`) as written, or null; the site reads its first line.
+  assert.deepEqual(read.map((p) => [p.slug, p.repoFiles]), [
+    ['alpha', { 'LICENSE-HARDWARE': '\n  Open Community License (OCL v1.1)\n\nThe text of the licence.\n' }],
+    ['bravo', { 'LICENSE-HARDWARE': null }],
+    ['charlie', { 'LICENSE-HARDWARE': null }],
+  ]);
+  assert.ok(read.every((p) => !('hardwareLicense' in p)), 'no hardware licence in the engine: the site makes it');
+  const products = asPages(read);
   const stamps = Object.fromEntries(products.map((p) => [p.slug, { p, ...licenseStamps(p, texts) }]));
   assert.equal(stamps.alpha.software.text, 'Logiciel · GPL-3.0');
   assert.equal(stamps.bravo.software.label, texts.software.unrecognised);
@@ -200,10 +185,12 @@ function mockGitHub({ repos, files, fail }) {
 test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a poster or LICENSE-HARDWARE', async () => {
   const repos = ['Alpha', 'Bravo', 'Charlie'];
   const files = { 'Bravo/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/poster.png': PNG };
-  const read = (fail) => readRepoProducts(githubBackend({ fetchImpl: mockGitHub({ repos, files, fail }) }), { sectionIds });
+  const read = (fail) => readRepoProducts(githubBackend({ org, fetchImpl: mockGitHub({ repos, files, fail }) }), { config });
   // Alpha: no sheet (404); Bravo: no poster (404), skipped; Charlie: no LICENSE-HARDWARE (404).
-  const { products, skipped } = await read();
-  assert.deepEqual(products.map((p) => [p.slug, p.hardwareLicense]), [['charlie', null]]);
+  const { products, problems } = await read();
+  const skipped = kindByRepo(problems, 'product-skipped');
+  assert.deepEqual(products.map((p) => [p.slug, p.repoFiles]), [['charlie', { 'LICENSE-HARDWARE': null }]]);
+  assert.deepEqual(asPages(products).map((p) => [p.slug, p.hardwareLicense]), [['charlie', null]]);
   assert.deepEqual(skipped.map((s) => s.repo), ['Bravo']);
   for (const fail of [
     { match: '/orgs/', status: 502 },
@@ -217,7 +204,7 @@ test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a 
   const offline = async () => {
     throw new TypeError('fetch failed');
   };
-  await assert.rejects(readRepoProducts(githubBackend({ fetchImpl: offline }), { sectionIds }), /fetch failed/);
+  await assert.rejects(readRepoProducts(githubBackend({ org, fetchImpl: offline }), { config }), /fetch failed/);
 });
 
 // The product header of Kraken, exactly as campaign #81 fixed it (ticket #83); the others differ by the slug only.
@@ -249,7 +236,7 @@ test('7. the README kit is generated from the built catalog: one header per prod
   const root = tempRoot();
   const { snapshotFile, products } = await built(root);
   const out = join(root, 'kit');
-  execFileSync(process.execPath, [join(ROOT, 'scripts', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
   const headers = readdirSync(join(out, 'readme-kit', 'repos')).sort();
   assert.deepEqual(headers, products.map((p) => `${p.slug}.md`).sort(), 'one header per product of the built catalog');
   const files = ['profile/README.md', 'readme-kit/README.md', 'readme-kit/footer.md', ...headers.map((h) => `readme-kit/repos/${h}`)];
@@ -260,14 +247,30 @@ test('7. the README kit is generated from the built catalog: one header per prod
     assert.doesNotMatch(text, /="\s*"|\]\(\s*\)|!\[\s*\]|<a href="[^"]+">\s*<\/a>|<!--\s*—/, `${f}: a marker filled with nothing`);
   }
   assert.ok(products.some((p) => p.slug === 'kraken'), 'Kraken is in the built catalog (its header is checked as written)');
+  // Kraken's block, byte for byte the one its README carries (campaign #81): its sheet names kraken.webp.
+  assert.equal(readFileSync(join(out, 'readme-kit', 'repos', 'kraken.md'), 'utf8').trim(), KRAKEN_HEADER);
+  // The poster each sheet names (`poster:`), by its path in the product repository: Basilisk's
+  // poster.png and Unicorn's unicorn.png, not a <slug>.webp they do not have.
+  const posterOf = (p) => `9_Assets/${yaml.load(readFileSync(join(SIM, 'repos', p.slug, '9_Assets', 'zurp.yml'), 'utf8')).poster}`;
+  assert.deepEqual(
+    ['basilisk', 'unicorn', 'kraken'].map((slug) => products.find((p) => p.slug === slug).posterPath),
+    ['9_Assets/poster.png', '9_Assets/unicorn.png', '9_Assets/kraken.webp'],
+  );
   for (const p of products) {
     const header = readFileSync(join(out, 'readme-kit', 'repos', `${p.slug}.md`), 'utf8');
+    assert.equal(p.posterPath, posterOf(p), `${p.slug}: the poster its sheet names`);
     // Ticket #83: the poster by its relative path in the product repository; the badges stay absolute.
-    assert.ok(header.includes(`<img src="9_Assets/${p.slug}.webp"`) && header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
+    assert.ok(header.includes(`<img src="${posterOf(p)}"`) && header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
+    assert.ok(existsSync(join(SIM, 'repos', p.slug, posterOf(p))), `${p.slug}: the header's poster is a file of its repository`);
     assert.ok(!header.includes('/brand/posters/'), `${p.slug}: no poster URL in the product header`);
-    // Byte for byte, the block of the human's decision (campaign #81): the product READMEs carry it verbatim.
-    assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug), p.slug);
+    // Byte for byte, the block of the human's decision (campaign #81), its product's slug and poster in it.
+    assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(`9_Assets/${p.slug}.webp`, posterOf(p)), p.slug);
+    // The badge paths of the kit are the paths the site publishes them at (its modules; every URL of
+    // the site the kit cites is checked in dist/ by zurp-o-matic/kit-urls.mjs).
+    assert.ok(header.includes(`(${shieldsEndpoint(`${config.site}/${statusBadgePath(p.slug)}`)})`), `${p.slug}: the status JSON where the site publishes it`);
+    for (const kind of LICENSE_KINDS) assert.ok(header.includes(`(${config.site}/${licenseBadgePath(p.slug, kind)})`), `${p.slug}: the ${kind} badge where the site publishes it`);
   }
+  assert.ok(FOOTER.includes(`"${config.site}/${SIGNATURE_PATH}"`), 'the signature where the site publishes it');
   // Ticket #115: one footer block for every product, byte for byte, out of repos/ (it names no product).
   assert.equal(readFileSync(join(out, 'readme-kit', 'footer.md'), 'utf8').trim(), FOOTER);
   // The guide's § 6 (tickets #96, #101): the workflow extract keeps its expression, the dispatch names the site's repository.
@@ -289,6 +292,9 @@ test('7. the README kit is generated from the built catalog: one header per prod
   assert.ok(!guide.includes('(Chrome or Edge)'), 'no ESP Launchpad browser list left in the guide');
   assert.ok(guide.includes('Install it from your browser on the [product page](https://zurp-astronomics.github.io/<slug>/).\n'));
   assert.ok(guide.includes('## 6. Publier un logiciel'));
+  // The values of the site's domain in § 6 come from the site's interpretation (`readmeKitValues`), never the engine.
+  assert.ok(guide.includes("**qui porte au moins un fichier installable** : `manifest.json`, un `*.hex` ou un `*.img.xz`."), 'the manifest\'s exact name');
+  assert.ok(guide.includes(`  ${ESP_WEB_TOOLS_VERSION}, la version que charge le site : ${ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', ')}.\n`), 'the ESP Web Tools version and its chip families');
   assert.doesNotMatch(guide, /launchpad|zurp-firmware|flashConfigURL/i);
   // Ticket #119: § 7's table of the tabs and their anchors come from the vocabulary of
   // content/site.yml, in its order; the template lists no tab by hand; asking for a tab is said.
@@ -297,7 +303,15 @@ test('7. the README kit is generated from the built catalog: one header per prod
   assert.ok(guide.includes(`| onglet | fichier | ce qu'il porte |\n|---|---|---|\n${rows}\n\n`), 'the table of § 7, row by row from the vocabulary');
   assert.ok(guide.includes(`: ${tabs.map((t) => `\`https://zurp-astronomics.github.io/<slug>/#${t.id}\``).join(', ')}.\n`), 'the anchors of § 7');
   assert.ok(guide.includes('### Demander un onglet') && guide.includes("à l'architecte du site"), 'how to ask for a tab');
-  assert.ok(guide.includes('**signalé\n  au build**'), 'a name outside the vocabulary is reported');
+  // The languages of § 7 are those the site shows (src/lib/manual.mjs), given by its interpretation: the engine has none.
+  assert.equal(readmeKitValues.manualLangs, MANUAL_LANGS_SHOWN.map((l) => `\`${l}\``).join(', '));
+  assert.ok(guide.includes(`  onglets de ce vocabulaire, dans une langue parmi ${readmeKitValues.manualLangs}. `), 'the languages of § 7, the site\'s');
+  // Every file is delivered by the engine; the site shows its tabs only, and reports the others.
+  assert.ok(guide.includes('**Tout fichier est livré, seuls ces onglets sont affichés.**'), 'every file delivered, the tabs shown');
+  assert.ok(guide.includes("de `9_Assets/manual/` est lu et livré au site, quel que soit son nom ; la page n'en montre que les\n"), 'whatever its name');
+  assert.ok(guide.includes("n'est affiché nulle part, et il est **signalé au build**"), 'a name outside the vocabulary is shown nowhere, and reported');
+  assert.ok(!guide.includes("Aucun autre nom n'est publié"), 'no file of another name is said to be left out by the engine');
+  assert.ok(guide.includes("son fichier est livré mais signalé au build, et la page ne\nl'affiche pas"), 'asking for a tab: the file of a tab that does not exist, delivered, reported, not shown');
   const template = readFileSync(join(ROOT, 'content', 'readme-kit', 'guide.md'), 'utf8');
   for (const t of tabs) assert.ok(!template.includes(`\`${t.id}.en.md\``) && !template.includes(`#${t.id}\``), `${t.id}: not written by hand in the template`);
   const org = readFileSync(join(out, 'profile', 'README.md'), 'utf8');
@@ -311,7 +325,8 @@ test('7. the README kit is generated from the built catalog: one header per prod
 // 8 -------------------------------------------------------------------------------------------------
 test('8. the offline build publishes every product of the simulator — the eight of the organisation, Cyclops and Wraith included — each with its repository as « Source » link', async () => {
   const orgUrl = siteContent(ROOT).org.url.replace(/\/+$/, '');
-  const { products, skipped } = await built(tempRoot());
+  const { products, problems } = await built(tempRoot());
+  const skipped = kindByRepo(problems, 'product-skipped');
   assert.deepEqual(skipped, [], 'no sheet of the simulator is skipped');
   const repos = readdirSync(join(SIM, 'repos'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   assert.deepEqual(products.map((p) => p.slug).sort(), repos.map((r) => r.toLowerCase()).sort(), 'one product per repository of the simulator');
@@ -349,4 +364,124 @@ test('9. the signature image of the README footer is drawn from content/site.yml
   ]) {
     assert.ok(!original.equals(await image(editedSite(from, to))), `${to}: the image changes`);
   }
+});
+
+// 11 ------------------------------------------------------------------------------------------------
+test('11. a field absent from a product is empty in the README kit: never the value of a key of the same name higher in the context — the site’s tagline in the organisation README', async () => {
+  // A site whose `tagline` is optional, and a Kraken without one: the org README's table shows
+  // `{{tagline}}` for each product, inside a view that holds the site's `tagline`.
+  const root = tempRoot((sim) => {
+    const sheet = join(sim, 'repos', 'kraken', '9_Assets', 'zurp.yml');
+    const text = readFileSync(sheet, 'utf8');
+    assert.match(text, /\ntagline: [^\n]+\n/);
+    writeFileSync(sheet, text.replace(/\ntagline: [^\n]+\n/, '\n'));
+  });
+  const configFile = join(root, 'zurp-o-matic.yml');
+  const yml = readFileSync(configFile, 'utf8');
+  assert.ok(yml.includes('  tagline: { type: text }\n'));
+  writeFileSync(configFile, yml.replace('  tagline: { type: text }\n', '  tagline: { type: text, optional: true }\n'));
+  const { products, problems } = await built(root);
+  const skipped = kindByRepo(problems, 'product-skipped');
+  assert.deepEqual(skipped, []);
+  const kraken = products.find((p) => p.slug === 'kraken');
+  assert.ok(kraken && !('tagline' in kraken), 'Kraken has no tagline');
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--root', root], { stdio: 'pipe' });
+  const org = readFileSync(join(root, '.zurp-catalog', 'readme-kit', 'profile', 'README.md'), 'utf8');
+  const siteTagline = siteContent(ROOT).tagline.trim();
+  assert.ok(org.includes(`*${siteTagline}*`), 'the site’s tagline is in the view, at the top of the org README');
+  const row = (p) => org.split('<tr>').find((r) => r.includes(`>${p.name}</a></b>`));
+  assert.ok(row(kraken).includes(`>Kraken</a></b> —  <a href="${kraken.repo}">`), 'Kraken’s tagline: empty');
+  assert.ok(!row(kraken).includes(siteTagline), 'not the site’s');
+  const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${html(p.tagline)} <a href=`), `${p.slug}: its own tagline`);
+});
+
+// 12 ------------------------------------------------------------------------------------------------
+test('12. the guide of the kit says to copy the signal workflow as is, once, what sends it, to which repository and with which secret — each value from the view of its template —, and what the build compares in each member: a notice, never a failure, as is', async () => {
+  const root = tempRoot();
+  const { snapshotFile } = await built(root);
+  const out = join(root, 'kit');
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
+  const guide = readFileSync(join(out, 'readme-kit', 'README.md'), 'utf8');
+  /** The guide's § 8, to its end: the passage on the signal workflow and the comparison. */
+  const TITLE = '## 8. Le workflow de signal, et ce que le build compare\n';
+  const passage = (text) => {
+    assert.equal(text.split(TITLE).length, 2, 'one § 8');
+    return text.slice(text.indexOf(TITLE));
+  };
+  const s8 = passage(guide);
+  const has = (text, part, what) => assert.ok(text.includes(part), `${what}: ${part}\n---\n${text}`);
+
+  // The values of the engine and of the configuration, as the kit writes the workflow.
+  const file = basename(SIGNAL_WORKFLOW);
+  assert.equal(config.siteRepo, 'zUrp-Astronomics/zurp-astronomics.github.io', 'deduced from the site: the kit writes the workflow');
+  const workflow = readFileSync(join(out, 'readme-kit', file), 'utf8');
+  const { on } = yaml.load(workflow);
+
+  // Criterion 1: copy it as is, once, where; what sends it; its target; its secret.
+  has(s8, `[\`${file}\`](${file})`, 'the file of the kit, linked');
+  has(s8, `**Copie-le tel quel** dans le dépôt du produit, vers \`${SIGNAL_WORKFLOW}\`, **une seule fois**, et ne le\nretouche pas`, 'copied as is, once, where');
+  has(s8, `Il envoie l'évènement \`${SIGNAL_EVENT}\` au dépôt du site, [${config.siteRepo}](https://github.com/${config.siteRepo}),\n`, 'its target');
+  has(s8, `avec le secret de l'organisation \`${SIGNAL_SECRET}\``, 'its secret');
+  // What sends it: what the workflow written listens to, every case of it.
+  assert.deepEqual(on.release.types, ['published', 'unpublished', 'deleted']);
+  has(s8, '- une release du dépôt **publiée, dépubliée ou supprimée** ;\n', 'a release');
+  const pushed = on.push.paths.map((p) => `\`${p.replace(/\*\*$/, '')}\``);
+  assert.deepEqual(pushed, ['`9_Assets/`', '`LICENSE-HARDWARE`', `\`${SIGNAL_WORKFLOW}\``]);
+  has(s8, `- un push sur \`main\` qui touche ${pushed.slice(0, -1).join(', ')} ou ${pushed.at(-1)}\n  lui-même ;\n`, 'a push to main, every path it watches');
+  assert.ok('workflow_dispatch' in on);
+  has(s8, '- à la main : onglet **Actions** du dépôt du produit, le workflow, **Run workflow**.\n', 'by hand');
+
+  // Criterion 2: what the build compares, a notice and never a failure, as is.
+  has(s8, `- un \`README.md\` absent ;\n`, 'no README');
+  has(s8, '- un bloc d\'en-tête (`repos/<produit>.md`, § 2) absent du `README.md`, ou retouché ;\n', 'the header block');
+  has(s8, '- un bloc de pied de page (`footer.md`, § 2) absent du `README.md`, ou retouché ;\n', 'the footer block');
+  has(s8, `- un \`${SIGNAL_WORKFLOW}\` absent, ou différent de [\`${file}\`](${file}).\n`, 'the workflow');
+  has(s8, "**C'est un avis, jamais un échec** : le produit est publié quand même, et le build ne s'arrête pas,\nmême en mode strict.", 'a notice');
+  has(s8, "**La comparaison est faite à l'identique** : un écart est un écart, même dans un commentaire, même\ndans une fin de ligne.", 'as is');
+  // The earlier passages on the signal point to § 8.
+  has(guide, '`9_Assets/` modifié… : son workflow de signal, § 8)', 'the introduction');
+  has(guide, "le workflow de signal du dépôt (`zurp-site.yml`, § 8)", '§ 6');
+
+  // Each value comes from the view, none is written in the template: the template rendered with the
+  // view of the kit gives the § 8 the kit wrote; a value of `signal` changed, the passage changes,
+  // the new value where the kit put the old one; all four changed, none of them is left in it.
+  const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
+  const template = readFileSync(join(ROOT, 'content', 'readme-kit', 'guide.md'), 'utf8').replace(FRONT_MATTER, '').replace(/^(?:[ \t]*\r?\n)+/, '');
+  const signal = { workflow: SIGNAL_WORKFLOW, file, siteRepo: config.siteRepo, event: SIGNAL_EVENT, secret: SIGNAL_SECRET };
+  const view = (changed = {}) => ({
+    siteUrl: config.site,
+    orgUrl: `https://github.com/${config.org}`,
+    members: { ...config.members },
+    repoFiles: { paths: config.repoFiles.map((path, i, all) => ({ path, last: i === all.length - 1 })) },
+    signal: { ...signal, ...changed },
+  });
+  const render = (changed) => passage(Mustache.render(template, view(changed)));
+  assert.equal(render(), s8, 'the view of the test is the kit\'s, for § 8');
+  const CHANGED = { file: 'signal-of-test.yaml', workflow: '.forge/ci/signal-of-test.yaml', siteRepo: 'Other-Org/other-site', secret: 'OTHER_DISPATCH_SECRET' };
+  const where = {
+    file: (v) => `[\`${v}\`](${v})`,
+    workflow: (v) => `vers \`${v}\`, **une seule fois**`,
+    siteRepo: (v) => `au dépôt du site, [${v}](https://github.com/${v}),`,
+    secret: (v) => `avec le secret de l'organisation \`${v}\``,
+  };
+  for (const [key, value] of Object.entries(CHANGED)) {
+    const changed = render({ [key]: value });
+    assert.notEqual(changed, s8, `${key}: the passage changes`);
+    has(s8, where[key](signal[key]), `${key}: the kit's value, where it is said`);
+    has(changed, where[key](value), `${key}: the changed value, at the same place`);
+    assert.ok(!changed.includes(where[key](signal[key])), `${key}: the kit's value is no longer said there`);
+  }
+  const allChanged = render(CHANGED);
+  for (const key of Object.keys(CHANGED)) assert.ok(!allChanged.includes(signal[key]), `${key}: ${signal[key]} written in the template`);
+
+  // `siteRepo` from the configuration too: declared, the guide names it.
+  const declared = tempRoot();
+  const configFile = join(declared, 'zurp-o-matic.yml');
+  writeFileSync(configFile, `${readFileSync(configFile, 'utf8')}\nsiteRepo: zUrp-Astronomics/www\n`);
+  await built(declared);
+  execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--root', declared], { stdio: 'pipe' });
+  const declaredGuide = readFileSync(join(declared, '.zurp-catalog', 'readme-kit', 'readme-kit', 'README.md'), 'utf8');
+  has(passage(declaredGuide), 'au dépôt du site, [zUrp-Astronomics/www](https://github.com/zUrp-Astronomics/www),', 'the declared siteRepo');
+  assert.ok(!passage(declaredGuide).includes(config.siteRepo), 'the deduced one no longer');
 });

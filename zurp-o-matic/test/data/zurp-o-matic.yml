@@ -1,0 +1,45 @@
+# The configuration of Acme-Tools, the organisation of the engine's data set: a fictive
+# organisation, none of a real one. The engine's own tests (zurp-o-matic/test/) copy this folder to
+# a temporary site root and build its catalog there, from the imitation repositories of sim/ (the
+# simulator's format, catalog/source.mjs). Every path of `files` is relative to this folder and stays
+# in it.
+
+org: Acme-Tools
+site: https://acme-tools.github.io
+reservedSlugs: [about]
+orgReadmeRepo: .github
+
+members:
+  assets: hardware
+  sheet: product.yml
+  manual: manual
+
+vocabulary:
+  sections: [tools, lamps, future]
+  statuses: [draft, future, done]
+  manualTabs: [intro, build, setup, howto]
+
+readmeKit:
+  releasedStatus: done
+  futureSection: future
+
+sheetFields:
+  tagline: { type: text }
+  description: { type: list, items: { type: text } }
+  basedOn: { type: text, optional: true }
+  accent: { type: text, pattern: '^#[0-9a-fA-F]{6}$', means: 'a #rrggbb colour' }
+
+# A firmware image selects a release, an archive too; its notes are read beside them.
+artifacts:
+  kinds:
+    firmware: { match: '*.fw', fetch: download }
+    notes: { match: '*-notes.txt', fetch: download }
+    archive: { match: '*.tar.gz', fetch: link }
+  select: [firmware, archive]
+
+repoFiles: [NOTICE.txt]
+
+files:
+  simulator: sim
+  dist: public_html
+  interpretation: lib/reading.mjs

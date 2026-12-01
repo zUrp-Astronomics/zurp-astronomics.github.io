@@ -1,16 +1,16 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-10-21 (ticket #119 : § 7, la table des onglets tirée du vocabulaire de `site.yml`, un nom hors vocabulaire signalé au build et non publié, demander un onglet à l'architecte du site) — 2026-10-20 (ticket #115 : § 2, le bloc de pied de page des README produit, `footer.md`, collé une fois à la fin à la place de la signature écrite à la main) — 2026-10-20 (ticket #113 : § 2, la norme du README produit — français puis anglais, la ligne de langue et son ancre, le projet écrit le fond et l'architecte du site relit la forme, la section Assembly, une liste de sections ouverte, le ton) — 2026-10-20 (ticket #111 : § 7, le manuel d'un produit, `9_Assets/manual/` ; § 6, le bloc Install dans l'onglet Setup ; § 5, `manual/` dans `9_Assets/`) — 2026-10-16 (ticket #107 : § 6, le banc web d'un produit, `<produit>_<version>_bench.html`) — 2026-10-13 (ticket #102 : § 6, la phrase de README ESP nomme Firefox, Chrome et Edge, les navigateurs d'ESP Web Tools ; ticket #101 : § 6 réécrit, « Publier un logiciel » — ESP Web Tools, `.hex`, `.img.xz`, ESP Launchpad abandonné ; ticket #98 : § 6, le nom réel du secret du signal ; ticket #96 : § 6, publier un firmware flashable par ESP Launchpad)
+Dernière révision: 2026-11-30
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
-Référencé par: scripts/readme-kit.mjs
-Marqueurs: siteUrl, orgUrl, orgSettingsUrl, avatarUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer), plateUrl (la plaque émaillée du pied de page), signatureUrl (la signature du pied de page, dessinée depuis site.yml), statusJsonUrl (l'adresse du JSON de statut, `<produit>` à la place du slug), softwareBadgeUrl / hardwareBadgeUrl (les adresses des badges de licence, idem) ; products (name, slug, repo, repoPath, socialUrl) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules). Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Référencé par: zurp-o-matic/readme-kit.mjs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie), members.assets (le dossier des ressources d'un dépôt produit), repoFiles (paths : path, les fichiers de la racine d'un dépôt produit que lit le moteur ; null sans eux) — le § 8 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-10-21
-**Statut** : généré par `scripts/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
+**Dernière révision** : 2026-11-30
+**Statut** : généré par `zurp-o-matic/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
 **Référencé par** : `.github/workflows/deploy.yml` du site (job « README de l'org »), `readme-kit/README.md` du site
 
 <!-- {{{generated}}} -->
@@ -25,8 +25,8 @@ change la fiche du produit (`9_Assets/zurp.yml` de son dépôt).
 Le travail est fait par le workflow GitHub Actions `.github/workflows/deploy.yml` du dépôt du
 site : construction, déploiement, puis copie du kit ici (job « README de l'org »). Il tourne à chaque
 push sur `main` du site, à chaque signal `zurp-catalog` envoyé par un dépôt produit (release
-publiée, `9_Assets/` modifié), ou à la main (onglet **Actions** du site → « Deploy to GitHub
-Pages » → **Run workflow**).
+publiée, `9_Assets/` modifié… : son workflow de signal, § 8), ou à la main (onglet **Actions** du
+site → « Deploy to GitHub Pages » → **Run workflow**).
 
 ## 1. README de l'organisation
 
@@ -49,18 +49,19 @@ Pour chaque produit, copie le bloc de `repos/<produit>.md` (ce dossier) **en tê
 de son dépôt, **une seule fois**. Le bloc va du commentaire `<!-- {{{begin}}} … -->` au commentaire
 `<!-- {{{end}}} -->`, tous deux inclus. Il ne contient que des adresses, dont le contenu est servi
 ailleurs : **il se met à jour seul** quand le site se reconstruit (release publiée dans un dépôt,
-`9_Assets/` modifié). Ne le recolle pas, ne le modifie pas. Le texte du README (titre, présentation,
-documentation) s'écrit à la main sous le bloc, comme dans tout dépôt.
+`9_Assets/` modifié). Ne le recolle pas, ne le modifie pas : le build vérifie qu'il est collé tel
+quel (§ 8). Le texte du README (titre, présentation, documentation) s'écrit à la main sous le
+bloc, comme dans tout dépôt.
 
 Dans l'ordre :
 
-- **L'affiche** du produit, `9_Assets/<produit>.webp` du dépôt lui-même, en chemin relatif : elle s'affiche aussi dans un clone hors ligne. Elle mène à la page du produit sur le site.
-- **Le badge de statut**, dessiné par shields.io depuis `{{{statusJsonUrl}}}`, que le site réécrit à
+- **L'affiche** du produit, le fichier de `9_Assets/` que nomme le champ `poster:` de sa fiche, dans le dépôt lui-même, en chemin relatif : elle s'affiche aussi dans un clone hors ligne. Elle mène à la page du produit sur le site.
+- **Le badge de statut**, dessiné par shields.io depuis `{{{siteUrl}}}/brand/status/<produit>.json`, que le site réécrit à
   chaque build : le statut du produit et, s'il en a une, le tag de sa dernière release.
-- **Le badge de licence logicielle**, `{{{softwareBadgeUrl}}}`, dessiné par le site à chaque build :
+- **Le badge de licence logicielle**, `{{{siteUrl}}}/brand/badges/<produit>/software.svg`, dessiné par le site à chaque build :
   la licence du fichier `LICENSE` à la racine du dépôt, telle que GitHub la détecte (`MIT`,
   `GPL-3.0`…).
-- **Le badge de licence matérielle**, `{{{hardwareBadgeUrl}}}`, dessiné de même : la licence du
+- **Le badge de licence matérielle**, `{{{siteUrl}}}/brand/badges/<produit>/hardware.svg`, dessiné de même : la licence du
   fichier `LICENSE-HARDWARE` à la racine du dépôt, reconnue à sa première ligne, son titre officiel
   (« Open Community License (OCL v1.1) » donne `OCL v1.1`).
 
@@ -86,9 +87,9 @@ deux inclus. Il **remplace la signature écrite à la main** : un README n'a pas
 Comme l'en-tête, il ne contient que des adresses, et il **se met à jour seul** : ne le recolle pas,
 ne le modifie pas. Dans l'ordre :
 
-- **La plaque émaillée** zUrp Astronomics, {{{plateUrl}}}, la photo de l'en-tête du site. Elle mène
+- **La plaque émaillée** zUrp Astronomics, {{{siteUrl}}}/brand/zurp-plate.webp, la photo de l'en-tête du site. Elle mène
   au site.
-- **La signature**, {{{signatureUrl}}}, une image que le site dessine à chaque build depuis ses
+- **La signature**, {{{siteUrl}}}/brand/signature.png, une image que le site dessine à chaque build depuis ses
   textes (`content/site.yml` du dépôt du site : `signature` et `header.subtitle`) : changer la
   signature, c'est changer ce fichier, et tous les README suivent au build suivant (après le cache de
   GitHub, quelques minutes). Elle se lit sur le fond clair comme sur le fond sombre de GitHub.
@@ -215,13 +216,13 @@ site déployé.
 | Produit | En-tête à coller | Dépôt GitHub | Carte d'aperçu à téléverser |
 |---|---|---|---|
 {{#products}}
-| {{{name}}} | [`repos/{{{slug}}}.md`](repos/{{{slug}}}.md) | [{{{repoPath}}}]({{{repo}}}) | {{{socialUrl}}} |
+| {{{name}}} | [`repos/{{{slug}}}.md`](repos/{{{slug}}}.md) | [{{{repoPath}}}]({{{repo}}}) | {{{siteUrl}}}/brand/social/{{{slug}}}.jpg |
 {{/products}}
 
 ## 4. Avatar de l'organisation
 
 L'avatar (le télescope steampunk, dessin complet, 480 × 480 px, PNG) est servi par le site à
-{{{avatarUrl}}} : enregistre l'image, puis téléverse-la dans les **Settings** de l'organisation
+{{{siteUrl}}}/brand/avatar.png : enregistre l'image, puis téléverse-la dans les **Settings** de l'organisation
 ({{{orgSettingsUrl}}}), rubrique **Profile picture** (**Edit → Upload a photo…**). Il est produit
 par le build du site : en ligne une fois le site déployé.
 
@@ -312,9 +313,9 @@ Pi. Ce qui suit est le contrat entre le site et les produits ; le site le vérif
    `cyclops_1.2.0_rpi4.img.xz`. **Seule exception : le manifeste ESP**, reconnu par son nom exact
    `{{{espManifest}}}`.
 4. **Le workflow envoie ensuite le signal `zurp-catalog`** au site, avec `ZURP_SITE_DISPATCH`, le
-   secret de l'org qu'utilisent déjà les signaux de `zurp-site.yml`. Tant que ce signal n'est pas
-   parti, la release n'apparaît pas : le build que lance la publication de la release peut partir
-   avant que les fichiers soient attachés.
+   secret de l'org qu'utilise déjà le workflow de signal du dépôt (`zurp-site.yml`, § 8). Tant que
+   ce signal n'est pas parti, la release n'apparaît pas : le build que lance la publication de la
+   release peut partir avant que les fichiers soient attachés.
 
 {{=<% %>=}}
 ```yaml
@@ -461,10 +462,12 @@ de `9_Assets/manual/`, au nom fixe :
 | {{{title}}} | `{{{id}}}.en.md` | {{{holds}}} |
 {{/manualTabs}}
 
-- **Aucun autre nom n'est publié.** Un fichier `.md` de `9_Assets/manual/` dont le nom n'est pas
-  `<onglet>.<langue>.md`, avec un onglet de ce vocabulaire et une langue parmi {{{manualLangs}}}
-  (`api.en.md`, `Overview.md`, `setup.md`, `notes.en.md`…), n'est pas publié, et il est **signalé
-  au build** (voir plus bas). Les images du manuel, et ce qui est rangé dans un sous-dossier, ne
+- **Tout fichier est livré, seuls ces onglets sont affichés.** Chaque fichier `<nom>.<langue>.md`
+  de `9_Assets/manual/` est lu et livré au site, quel que soit son nom ; la page n'en montre que les
+  onglets de ce vocabulaire, dans une langue parmi {{{manualLangs}}}. Un fichier d'un autre nom
+  (`api.en.md`, `notes.en.md`…) n'est affiché nulle part, et il est **signalé au build** (voir plus
+  bas) ; un `.md` qui n'est pas nommé `<nom>.<langue>.md` (`Overview.md`, `setup.md`…) n'est pas
+  lu, et il est signalé de même. Les images du manuel, et ce qui est rangé dans un sous-dossier, ne
   sont pas concernés.
 - **Les titres des onglets sont ceux du site**, pas ceux du projet : le fichier n'en porte pas.
 - **Un onglet sans fichier n'apparaît pas.** Un produit sans aucun fichier de manuel garde sa page
@@ -516,8 +519,8 @@ s'il n'existe pas déjà sous un autre nom, et s'il peut servir à d'autres prod
 demande. L'onglet sert alors à tous les produits, avec le même titre sur toutes les pages : le
 projet écrit son fichier, et le site le publie au build suivant.
 
-Tant que l'onglet n'existe pas, son fichier est signalé au build et n'est pas publié : le reste
-du manuel l'est.
+Tant que l'onglet n'existe pas, son fichier est livré mais signalé au build, et la page ne
+l'affiche pas : le reste du manuel l'est.
 
 ### Ce que le site signale
 
@@ -526,10 +529,57 @@ produit, quels onglets ont été publiés et dans quelle langue, puis chaque pro
 nommant le dépôt et le fichier :
 
 - un fichier hors vocabulaire : un `.md` de `9_Assets/manual/` dont le nom n'est pas celui d'un
-  onglet (voir « Demander un onglet ») ;
+  onglet (voir « Demander un onglet »), ou qui n'est pas nommé `<nom>.<langue>.md` ;
 - une image écartée : absente, hors de `9_Assets/`, d'un autre format ou illisible ;
 - un titre de niveau 1 (`# …`) ;
 - un fichier illisible (pas du texte UTF-8).
 
 Aucun de ces problèmes ne retire le produit du site ni n'interrompt le build : le site publie, le
 rapport signale, et la correction se fait dans le dépôt du produit.
+
+## 8. Le workflow de signal, et ce que le build compare
+
+{{#signal}}
+Le site relit ses dépôts produit à chacun de ses déploiements ; un dépôt produit lui dit qu'il a
+changé en lui envoyant un signal. Ce signal part d'un workflow que le kit écrit dans ce dossier :
+[`{{{file}}}`]({{{file}}}) ([`zUrp-Astronomics/.github` → `readme-kit/{{{file}}}`]({{{orgUrl}}}/.github/blob/main/readme-kit/{{{file}}})).
+
+**Copie-le tel quel** dans le dépôt du produit, vers `{{{workflow}}}`, **une seule fois**, et ne le
+retouche pas : ni traduction, ni commentaire, ni mise en forme. Il est en anglais : zUrp Astronomics
+garde le workflow du moteur du site, sans le remplacer. Le kit le tient à jour ici ; s'il change, le
+build le dit (ci-dessous), et tu le recopies, tel quel, une fois de plus.
+
+Il envoie l'évènement `{{{event}}}` au dépôt du site, [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}),
+avec le secret de l'organisation `{{{secret}}}` (un jeton qui a le droit d'envoyer un évènement à ce
+dépôt), dans trois cas :
+
+- une release du dépôt **publiée, dépubliée ou supprimée** ;
+- un push sur `main` qui touche `{{{members.assets}}}/`{{#repoFiles}}{{#paths}}, `{{{path}}}`{{/paths}}{{/repoFiles}} ou `{{{workflow}}}`
+  lui-même ;
+- à la main : onglet **Actions** du dépôt du produit, le workflow, **Run workflow**.
+
+Tant qu'un dépôt ne l'a pas copié, chaque build le signale par un avis (ci-dessous) : c'est le
+rappel de le copier, pas un défaut du dépôt.
+{{/signal}}
+{{^signal}}
+Le kit n'écrit pas de workflow de signal : le dépôt du site, <{{{siteUrl}}}/>, ne lui est pas connu.
+{{/signal}}
+
+**Ce que le build compare.** À chaque build, le site lit, dans chaque dépôt produit publié, son
+`README.md`{{#signal}} et son `{{{workflow}}}`{{/signal}}, et les compare à ce kit. Il signale :
+
+- un `README.md` absent ;
+- un bloc d'en-tête (`repos/<produit>.md`, § 2) absent du `README.md`, ou retouché ;
+- un bloc de pied de page (`footer.md`, § 2) absent du `README.md`, ou retouché ;
+{{#signal}}
+- un `{{{workflow}}}` absent, ou différent de [`{{{file}}}`]({{{file}}}).
+{{/signal}}
+
+**C'est un avis, jamais un échec** : le produit est publié quand même, et le build ne s'arrête pas,
+même en mode strict. Les avis sont dans le résumé du job `build` du déploiement du site (onglet
+**Actions**, « Members against the README kit »), chacun nommant le dépôt et le fichier ou le bloc.
+
+**La comparaison est faite à l'identique** : un écart est un écart, même dans un commentaire, même
+dans une fin de ligne. Un bloc est « retouché » quand le `README.md` en porte la première ou la
+dernière ligne, mais pas le bloc entier ; « absent » sinon. Pour effacer l'avis, recolle le bloc, ou
+recopie le workflow, tel quel.

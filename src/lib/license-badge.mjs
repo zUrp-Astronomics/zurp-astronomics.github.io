@@ -25,7 +25,7 @@
 // (`textLength`), so that it fits its box whatever font the viewer has.
 //
 // Plain JavaScript, so that the site (src/pages/brand/badges/[slug]/[kind].svg.ts), the README kit
-// (scripts/readme-kit.mjs), the post-build guard (scripts/check-dist.mjs) and the tests share it.
+// (zurp-o-matic/readme-kit.mjs), the post-build guard (scripts/check-dist.mjs) and the tests share it.
 
 import { productLicense } from './license-stamp.mjs';
 

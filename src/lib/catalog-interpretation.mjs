@@ -1,10 +1,11 @@
 // zUrp Astronomics' interpretation of what the engine reads (zurp-o-matic/catalog/interpretation.mjs
 // says the interface): the module zurp-o-matic.yml names (`files.interpretation`). The engine
 // delivers generic data — the artifacts of a product's release (`artifacts`), the files of its
-// repository's root the configuration declares (`repoFiles`) — and knows no format; this module says
-// what they mean for this organisation:
+// repository's root the configuration declares (`repoFiles`) —, and its install tool reads the
+// formats of an install; this module says what they mean for this organisation:
 //   install          what the product page offers to install: its ESP Web Tools manifest, its .hex
-//                    and .img.xz links, its web bench (src/lib/install.mjs);
+//                    and .img.xz links, its web bench — the engine's install tool
+//                    (zurp-o-matic/install/install.mjs, readInstall, through src/lib/install.mjs);
 //   hardwareLicense  its hardware licence, the first line of LICENSE-HARDWARE
 //                    (src/lib/license-stamp.mjs).
 // And what the site says of a product's manual, which the engine delivers whatever the name of each

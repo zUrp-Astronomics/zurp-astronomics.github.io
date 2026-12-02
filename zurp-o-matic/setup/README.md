@@ -1,7 +1,7 @@
 # Setting up zurp-o-matic in a GitHub organisation
 
 **Date**: 2026-12-01
-**Last revision**: 2026-12-01
+**Last revision**: 2026-12-02
 **Status**: active — the setup of the engine, from an empty GitHub organisation to a site online
 **Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, the `README.md` of the engine's repository
 
@@ -53,11 +53,11 @@ Three kinds of repository of the organisation, each with its part:
   a signal workflow that tells the site when it changes, and a step in its CI that checks it as the
   build will read it.
 
-What flows between them: a member changes (a release, its assets) → its signal workflow sends the
-event `zurp-catalog` to the site's repository with the organisation secret `ZURP_SITE_DISPATCH` →
-the site's deployment reads the organisation again, deploys, and pushes the kit, the snapshot and
-the report to `Acme-Tools/.github` with the secret `README_SYNC_TOKEN`. A rebuild once a day catches
-up a signal that was lost.
+What flows between them: a member changes (a release, or a file the build reads of it: its assets,
+its licence, its README…) → its signal workflow sends the event `zurp-catalog` to the site's
+repository with the organisation secret `ZURP_SITE_DISPATCH` → the site's deployment reads the
+organisation again, deploys, and pushes the kit, the snapshot and the report to `Acme-Tools/.github`
+with the secret `README_SYNC_TOKEN`. A rebuild once a day catches up a signal that was lost.
 
 ## 2. The site's repository and the engine
 
@@ -86,6 +86,7 @@ the site declares in its own `package.json` (the engine has none) and locks in i
 | `markdown-it` | `^14.3.2` | the manuals of the members |
 | `mustache` | `4.2.0` | the templates of the README kit — an exact version, the lockfile's: the kit's guard leans on its internals |
 | `sharp` | `^0.35.5` | the posters and the images of the manuals |
+| `esp-web-tools` | `10.4.0` | the install tool (§ 4.1): ESP Web Tools, bundled by the build into a page that offers an ESP install — an exact version, `ESP_WEB_TOOLS_VERSION` of `zurp-o-matic/install/install.mjs`: the manifests of the members are validated against it, and the engine's suite checks the pin |
 
 `esbuild` is not optional: without it the README kit stops, and nothing is published. The bundled
 check depends on the `esbuild` of the lockfile; a site that pins it exactly publishes the same check
@@ -206,6 +207,99 @@ export default defineConfig({ site: config.site, integrations: [catalogReport] }
 The pages read the collection — or the whole catalog in display order, as the scripts after the build
 read it: `assembleCatalog` of `zurp-o-matic/catalog/assemble.mjs`. Every URL of the site the README
 kit cites must be a file of the built site: the deployment checks it (`zurp-o-matic/kit-urls.mjs`).
+
+### 4.1 The install tool (optional)
+
+A site that offers what its members release to install — an ESP firmware flashed from the browser
+with ESP Web Tools, a web bench that drives the board over Web Serial, an STM32 `.hex` or a
+Raspberry Pi `.img.xz` to download — uses the engine's install tool, `zurp-o-matic/install/`. The
+rules are the tool's: the contract with the members, the release read, the validation of the ESP
+Web Tools manifest and its chip families, the choice of the bench, the paths in `dist/` (each
+folder versioned by its content), the files the routes serve, the guard of `dist/`. Its header,
+`zurp-o-matic/install/install.mjs`, says each one and why. The site decides three things only:
+whether it shows the install, where, and with which texts and which style. What a member attaches
+to a release is said by the guide of the members (§ 9), from the configuration.
+
+What the site needs:
+
+1. **The npm package `esp-web-tools`**, at the exact version of the table of § 2, in its
+   `package.json` and its lockfile.
+2. **The kinds of artifact the tool reads**, in `artifacts` of `zurp-o-matic.yml`, exactly as below
+   (`INSTALL_ARTIFACTS` of `zurp-o-matic/install/install.mjs`); kinds of the organisation's own may
+   stand beside them. Declared otherwise, the README kit stops, naming each difference — and the
+   site's guard can say the same after the build (`installArtifactProblems`):
+
+   ```yaml
+   artifacts:
+     kinds:
+       esp-manifest: { match: manifest.json, fetch: download }
+       esp-image: { match: '*.bin', fetch: download }
+       bench: { match: '*_bench.html', fetch: download }
+       hex: { match: '*.hex', fetch: link }
+       img: { match: '*.img.xz', fetch: link }
+     select: [esp-manifest, hex, img]
+   ```
+
+3. **The interpretation** (§ 3) calls `readInstall`: its problems join the report (the strict mode
+   included), the names it publishes mark the artifacts, and `install` is what the pages read. The
+   site calls the same function again when it renders, the bytes read beside the snapshot
+   (`artifactFile` of `zurp-o-matic/catalog/loader.mjs`), so that each product of its pages carries
+   `install`:
+
+   ```js
+   import { readInstall } from '../../zurp-o-matic/install/install.mjs';
+
+   export function interpret(product, { bytes }) {
+     const { install, problems, published } = readInstall(product, { bytes });
+     return { fields: { install }, problems, published };
+   }
+   ```
+
+4. **Two routes** serve the files, whether a page shows the install or not:
+   `src/pages/[slug]/firmware/[id]/[file].ts` and `src/pages/[slug]/bench/[id]/[file].ts`, each
+   the paths and the answer of `zurp-o-matic/install/routes.mjs` (`firmwarePaths`, `benchPaths`,
+   `installFileResponse`) on the products the pages read:
+
+   ```ts
+   import type { APIRoute } from 'astro';
+   import { getCatalog } from '../../../../data/catalog'; // the site's products, each with `install`
+   import { firmwarePaths, installFileResponse } from '../../../../../zurp-o-matic/install/routes.mjs';
+
+   export async function getStaticPaths() {
+     return firmwarePaths(await getCatalog());
+   }
+
+   export const GET: APIRoute<{ sha256: string; type: string }> = ({ props }) => installFileResponse(process.cwd(), props);
+   ```
+
+5. **The guard of `dist/`**, in the site's own check after the build:
+   `installDistProblems(distDir, products)` of `zurp-o-matic/install/check-dist.mjs` — each
+   product's folders, byte for byte, no stray bench; and, on each product page when the site shows
+   the install, `installBlockProblems(html, product, { texts, distDir })`, with the site's texts.
+6. **The page, when it shows the install.** `installPage(product)` gives null, or the attributes of
+   each element the guard reads: the block (`#install`), the `<esp-web-install-button>` and the
+   button inside it, each download link, the bench's button, « new tab » link, dialog and frame. The
+   page spreads them on its own elements, with its texts, classes and layout; the component that
+   holds the button loads ESP Web Tools, and a script of the page opens the bench's dialog:
+
+   ```astro
+   <esp-web-install-button {...view.esp.element}>
+     <button {...view.esp.activate} class="install-button">{texts.button}</button>
+   </esp-web-install-button>
+   <script>
+     import '../../zurp-o-matic/install/esp-web-tools.mjs';
+   </script>
+   ```
+
+   ```astro
+   <script>
+     import { openBenchDialogs } from '../../../zurp-o-matic/install/bench-dialog.mjs';
+     openBenchDialogs(document);
+   </script>
+   ```
+
+   The messages of a browser that cannot install are ESP Web Tools' own: the page fills its slot
+   `activate` only (`zurp-o-matic/install/esp-web-tools.mjs`).
 
 ## 5. The offline build, the publication gate, the strict mode
 
@@ -440,9 +534,12 @@ your configuration: `readme-kit/README.md` of `Acme-Tools/.github`. Send the mem
   organisation secret `ZURP_SITE_DISPATCH` (§ 7.4);
 - **its line of CI**, the step of `readme-kit/member-check.yml` pasted once in its CI: it fetches the
   check from `Acme-Tools/.github` at each run (§ 7.2);
+- **what it attaches to a release to be installable**, when the site uses the install tool (§ 4.1):
+  the files, their names, the rules of the ESP Web Tools manifest, the bench;
 - the header and the footer of its README, pasted once.
 
-At each build, the report says each member out of step with the kit — never a failure. Every one
+At each build, the report says each member out of step with the kit — never a failure; the check
+of a member says the same gaps, in the same words, as warnings in the member's own CI. Every one
 of these notices is in `zurp-o-matic/report.md` of `Acme-Tools/.github`, at its end, which anyone
 reads without being signed in. The annotations of the run show only 10 warnings per step (GitHub's
 cap); past it, the last annotation counts the others and points to that file.

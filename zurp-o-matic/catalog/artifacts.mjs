@@ -1,6 +1,12 @@
 // The files attached to a member's releases, read as the organisation declares them (`artifacts` of
-// zurp-o-matic.yml, ../config.mjs) — the engine knows no format: a kind of artifact is a pattern of
+// zurp-o-matic.yml, ../config.mjs) — this reader knows no format: a kind of artifact is a pattern of
 // a file name and how its files are fetched, and nothing else.
+//
+// THE ONE EXCEPTION, THE INSTALL TOOL (../install/install.mjs). The formats of an install — an ESP
+// Web Tools manifest and the images it names, a web bench, an STM32 .hex, a Raspberry Pi .img.xz —
+// are the engine's: its install tool validates them, chooses what is published, publishes it in
+// dist/ and guards it, for every organisation that declares its kinds here (INSTALL_ARTIFACTS) and
+// calls it from its interpretation. Every other format stays the organisation's, in its site.
 //
 // THE KINDS. Each kind has `match`, a file name where `*` stands for one character or more (every
 // other character is itself, case included), and `fetch`:
@@ -22,7 +28,8 @@
 // name, its size, its URL (null when the backend gives none: a file of a `link` kind always has one),
 // its SHA-256 (downloaded files; null for a link) and `published`: whether the organisation's
 // interpretation publishes it (interpretation.mjs; true without one). Nothing is judged here: what a
-// file means is the organisation's interpretation, in its site.
+// file means is the organisation's interpretation, in its site — or, for an install, the install
+// tool it calls.
 //
 // A failure of the backend (a failed download, a size that does not match, a file to link without
 // its URL) throws: the build fails, as everywhere.

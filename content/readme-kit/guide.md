@@ -3,7 +3,7 @@ Date: 2026-10-06
 Dernière révision: 2026-11-30
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
-Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie), members.assets (le dossier des ressources d'un dépôt produit), repoFiles (paths : path, les fichiers de la racine d'un dépôt produit que lit le moteur ; null sans eux) — le § 8 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
@@ -554,8 +554,8 @@ avec le secret de l'organisation `{{{secret}}}` (un jeton qui a le droit d'envoy
 dépôt), dans trois cas :
 
 - une release du dépôt **publiée, dépubliée ou supprimée** ;
-- un push sur `main` qui touche `{{{members.assets}}}/`{{#repoFiles}}{{#paths}}, `{{{path}}}`{{/paths}}{{/repoFiles}} ou `{{{workflow}}}`
-  lui-même ;
+- un push sur `main` qui touche un fichier que le site lit du dépôt, l'un de ces chemins (motifs
+  `paths` de GitHub Actions) : {{#watched}}`{{{path}}}`{{^last}}, {{/last}}{{/watched}} ;
 - à la main : onglet **Actions** du dépôt du produit, le workflow, **Run workflow**.
 
 Tant qu'un dépôt ne l'a pas copié, chaque build le signale par un avis (ci-dessous) : c'est le

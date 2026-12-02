@@ -30,6 +30,7 @@ import { loadInterpretation } from '../zurp-o-matic/catalog/interpretation.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { assembleCatalog } from '../zurp-o-matic/catalog/assemble.mjs';
 import { DEFAULT_NATURES, manualNamesRequired } from '../zurp-o-matic/catalog/natures.mjs';
+import { INSTALL_ARTIFACTS } from '../zurp-o-matic/install/install.mjs';
 import { MANUAL_INSTALL_TAB, catalogContent, manualTabIds, siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -196,15 +197,23 @@ test('5. the code of the engine writes none of the organisation’s values (they
   // The site's own files and folders, which the engine never reads on its own (astro.config.mjs by a
   // regex was the last one).
   inside.push('astro.config', 'src/', 'scripts/', 'content/', 'package.json');
+  // The kinds of artifact of the engine's install tool (zurp-o-matic/install/: the human's decision
+  // of 2026-12-02, ticket #114) are the engine's, which the site declares as the tool reads them: the
+  // tool's modules alone may name them, read from its export, never copied here; every other module
+  // of the engine stays looked at for them.
+  const installValues = [...Object.keys(INSTALL_ARTIFACTS.kinds), ...Object.values(INSTALL_ARTIFACTS.kinds).map((k) => k.match)];
+  assert.ok(installValues.includes('manifest.json') && installValues.includes('bench'), 'the kinds of the install tool are read');
+  const ofInstallTool = (file) => file.startsWith(join(ENGINE, 'install') + sep);
   const found = [];
   const code = engineCode();
   assert.ok(code.length >= 10 && !code.some((f) => f.startsWith(ENGINE_SUITE)), 'the modules of the engine, without its suite');
   for (const file of code) {
     const text = withoutComments(readFileSync(file, 'utf8'));
+    const named = (v) => !(ofInstallTool(file) && installValues.includes(v));
     for (const [literal] of text.matchAll(/'[^'\n]*'|"[^"\n]*"|`[^`]*`/g)) {
       const inner = literal.slice(1, -1);
-      for (const v of inside) if (inner.toLowerCase().includes(v.toLowerCase())) found.push(`${relative(ROOT, file)}: ${literal} (${v})`);
-      for (const v of whole) if (inner === v) found.push(`${relative(ROOT, file)}: ${literal} (${v})`);
+      for (const v of inside.filter(named)) if (inner.toLowerCase().includes(v.toLowerCase())) found.push(`${relative(ROOT, file)}: ${literal} (${v})`);
+      for (const v of whole.filter(named)) if (inner === v) found.push(`${relative(ROOT, file)}: ${literal} (${v})`);
     }
     for (const name of own) {
       for (const [access] of text.matchAll(new RegExp(`[\\w$]*\\??\\.${name}\\b|\\[\\s*['"\`]${name}['"\`]\\s*\\]`, 'g'))) found.push(`${relative(ROOT, file)}: ${access}`);

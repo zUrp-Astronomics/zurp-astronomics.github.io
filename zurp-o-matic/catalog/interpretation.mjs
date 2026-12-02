@@ -1,7 +1,8 @@
 // The organisation's interpretation of what the engine reads: a module of its site, named by its
 // configuration (`files.interpretation` of zurp-o-matic.yml, ../config.mjs), the one module of the
 // site the engine imports. The engine delivers data, the organisation says what they mean (G4): the
-// formats of its release artifacts, the files of its members' roots. Without that key, there is no
+// formats of its release artifacts, the files of its members' roots — for an install, by calling the
+// engine's install tool (../install/install.mjs, readInstall), which knows those formats. Without that key, there is no
 // interpretation: the engine delivers what it reads, every artifact counts as published, and the
 // organisation reports nothing of its own.
 //

@@ -58,7 +58,7 @@ import { getCatalog } from '../../data/catalog';
 import { accessibleFill, onAccent } from '../../lib/color';
 import { catalogContent, fill, licenseContent, siteContent } from '../../lib/content.mjs';
 import { licenseStamps } from '../../lib/license-stamp.mjs';
-import { benchUrlPath, espManifestUrlPath } from '../../lib/install.mjs';
+import { installPage } from '../../lib/install.mjs';
 import EspInstallButton from '../../components/v2/EspInstallButton.astro';
 import ManualTabs from '../../components/v2/ManualTabs.astro';
 import { manualImageOptions, manualImagesShown, manualTabs, manualTexts, renderManualText } from '../../lib/manual.mjs';
@@ -76,28 +76,24 @@ const site = siteContent();
 const { statuses } = catalogContent();
 const licenses = licenseStamps(product, licenseContent());
 
-// The #install block (ticket #101): present only when the product's install release carries a valid
-// installable file (src/lib/install.mjs). ESP: one button for all the chips of the manifest
-// (ESP Web Tools detects the chip). .hex / .img.xz: links where GitHub serves them, grouped by kind,
-// each group followed by its notice. The section's `data-install`, the button's `manifest` and each
-// link's `data-download` are what scripts/check-dist.mjs reads (scripts/lib/check-install.mjs): keep them.
-// The web bench (ticket #107): the bench page the site copies from the same release, opened in a
-// dialog over an <iframe allow="serial"> (Web Serial needs the permission in a frame; the bench is
-// served from the site's own origin, src/lib/install.mjs) or in a tab. The button's `data-bench`
-// (the bench's URL), the link's `data-bench-tab` and the frame's `data-bench-frame` are read by the
-// same check.
+// The #install block: present only when the product's install release carries a valid installable
+// file. What it holds is the engine's install tool (zurp-o-matic/install/install.mjs, installPage):
+// the ESP Web Tools button on the copied manifest (one for all the chips of the manifest: ESP Web
+// Tools detects the chip), the .hex / .img.xz links where GitHub serves them, grouped by kind, the
+// web bench — a dialog over an <iframe allow="serial">, opened by zurp-o-matic/install/bench-dialog.mjs,
+// or a tab. Each element takes the attributes the tool gives it (spread), which the guard of dist/
+// reads (scripts/check-dist.mjs); the page places them, with the texts of content/site.yml
+// (`product.install`) and its own style.
 const texts = site.product.install;
-const install = product.install && {
-  version: fill(texts.version, { tag: product.install.tag }),
-  manifest: product.install.esp && espManifestUrlPath(product.slug, product.install.esp),
-  bench: product.install.bench && benchUrlPath(product.slug, product.install.bench),
-  groups: (['hex', 'img'] as const)
-    .map((kind) => ({
-      kind,
-      notice: texts[kind],
-      links: product.install!.downloads.filter((d) => d.kind === kind).map((d) => ({ href: d.url, text: fill(texts.download, { file: d.name }) })),
-    }))
-    .filter((g) => g.links.length),
+const view = installPage(product);
+const install = view && {
+  ...view,
+  version: fill(texts.version, { tag: view.tag }),
+  groups: view.downloads.map((g) => ({
+    kind: g.kind,
+    notice: texts[g.kind as 'hex' | 'img'],
+    links: g.files.map((f) => ({ attributes: f.attributes, text: fill(texts.download, { file: f.name }) })),
+  })),
 };
 
 // The manual (ticket #111): its tabs in order (null without a manual: the page as it was), the
@@ -205,13 +201,13 @@ const tint = [
         <ManualTabs tabs={tabs} texts={manual} product={product.name}>
         <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link>{site.product.repoLink} <span aria-hidden="true">{site.product.newTabArrow}</span></a>
         {install && (
-          <section class="install" id="install" data-install>
+          <section class="install" {...install.block}>
             <h2 class="z2-band">{texts.title}</h2>
             <p class="install-version">{install.version}</p>
-            {install.manifest && (
+            {install.esp && (
               <div class="install-esp">
                 <p>{texts.esp.intro}</p>
-                <EspInstallButton manifest={install.manifest} label={texts.esp.button} />
+                <EspInstallButton esp={install.esp} label={texts.esp.button} />
               </div>
             )}
             {install.groups.map((g) => (
@@ -219,7 +215,7 @@ const tint = [
                 <ul class="install-links">
                   {g.links.map((l) => (
                     <li>
-                      <a class="repo-link" href={l.href} data-download={g.kind}>
+                      <a class="repo-link" {...l.attributes}>
                         <span class="repo-icon" aria-hidden="true">{site.product.downloadArrow}</span>
                         <span class="repo-url">{l.text}</span>
                       </a>
@@ -233,17 +229,17 @@ const tint = [
               <div class="install-bench">
                 <p>{texts.bench.intro}</p>
                 <div class="bench-actions">
-                  <button type="button" class="bench-open" data-bench={install.bench} aria-haspopup="dialog">{texts.bench.button}</button>
-                  <a class="repo-link" href={install.bench} target="_blank" rel="noopener" data-bench-tab>
+                  <button class="bench-open" {...install.bench.button}>{texts.bench.button}</button>
+                  <a class="repo-link" {...install.bench.tab}>
                     <span class="repo-icon" aria-hidden="true">{site.product.newTabArrow}</span>
                     <span class="repo-url">{texts.bench.tab}</span>
                   </a>
                 </div>
-                <dialog class="bench-dialog" data-bench-dialog aria-label={fill(texts.bench.frame, { product: product.name })}>
+                <dialog class="bench-dialog" {...install.bench.dialog} aria-label={fill(texts.bench.frame, { product: product.name })}>
                   <form method="dialog" class="bench-bar">
                     <button class="bench-close">{texts.bench.close}</button>
                   </form>
-                  <iframe allow="serial" title={fill(texts.bench.frame, { product: product.name })} data-bench-frame></iframe>
+                  <iframe {...install.bench.frame} title={fill(texts.bench.frame, { product: product.name })}></iframe>
                 </dialog>
               </div>
             )}
@@ -256,22 +252,11 @@ const tint = [
 </V2Layout>
 
 <script>
-  // The bench dialog (ticket #107). Nothing loads before the click: the frame has no `src` until the
-  // dialog opens. Closed (its close button, a <form method="dialog">, or Escape, native to a modal
-  // <dialog>), the frame is emptied: the bench page unloads and gives the serial port back, so that
-  // the « new tab » link, or the next opening, can take it (a port is open in one page at a time).
-  for (const open of document.querySelectorAll<HTMLButtonElement>('button[data-bench]')) {
-    const dialog = open.closest('.install-bench')?.querySelector<HTMLDialogElement>('dialog[data-bench-dialog]');
-    const frame = dialog?.querySelector<HTMLIFrameElement>('iframe[data-bench-frame]');
-    if (!dialog || !frame) continue;
-    open.addEventListener('click', () => {
-      frame.src = open.dataset.bench!;
-      dialog.showModal();
-    });
-    dialog.addEventListener('close', () => {
-      frame.src = 'about:blank';
-    });
-  }
+  import { openBenchDialogs } from '../../../zurp-o-matic/install/bench-dialog.mjs';
+
+  // The bench dialog: the engine's install tool opens it (nothing loads before the click) and
+  // empties its frame when it closes, so that the bench gives the serial port back.
+  openBenchDialogs(document);
 
   // The manual's tabs (ticket #111, src/components/v2/ManualTabs.astro): the WAI-ARIA tabs pattern
   // with automatic activation — a click or an arrow key shows its panel; Left / Right move between

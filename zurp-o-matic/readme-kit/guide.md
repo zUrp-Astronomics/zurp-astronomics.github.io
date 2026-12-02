@@ -1,6 +1,6 @@
 ---
 Template: the guide of the members, readme-kit/README.md, regenerated at each deployment of the site: the contract a member repository keeps, from the configuration (zurp-o-matic.yml), and how to paste the header and the footer of its README. The engine's default, in English; an organisation replaces it with a guide.md of its own in its folder of templates.
-View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, each replaced by the organisation's of the same name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status at which a requirement of a nature not met fails the check of a member, `readmeKit.releasedStatus` of the configuration; null when the organisation has none: then no requirement blocks). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
+View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, each replaced by the organisation's of the same name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status at which a requirement of a nature not met fails the check of a member, `readmeKit.releasedStatus` of the configuration; null when the organisation has none: then no requirement blocks). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
 ---
 
 <!-- Generated by zurp-o-matic at each deployment of the site, from its catalog: do not edit it by hand, the next deployment overwrites it. -->
@@ -163,6 +163,33 @@ stands for one character or more):
 - `{{{match}}}` — {{#download}}read by the site{{/download}}{{^download}}linked where GitHub serves it{{/download}}{{#selects}}; selects the release{{/selects}}
 {{/kinds}}
 {{/artifacts}}
+{{#install}}
+
+### To be installable
+
+A product is installable from the site when the release read carries at least one of these files:
+`{{{manifest}}}` (ESP), a `{{{hex}}}` (STM32) or an `{{{img}}}` (Raspberry Pi). Each file is named
+`<product>_<version>_<target>.<ext>`, in lower case; `{{{manifest}}}` keeps that exact name. The
+version installed is the release's tag.
+
+- **ESP** — one merged image per chip, a `{{{image}}}` written at offset 0, and `{{{manifest}}}` in the
+  format of [ESP Web Tools](https://github.com/esphome/esp-web-tools) {{{espWebToolsVersion}}}, the
+  version the site loads: `name` and `version` non-empty texts; `builds` a non-empty list, each build
+  with its `chipFamily`, one of {{#chipFamilies}}`{{{id}}}`{{^last}}, {{/last}}{{/chipFamilies}}, its
+  `serialType` when written, one of {{#serialTypes}}`{{{id}}}`{{^last}}, {{/last}}{{/serialTypes}} (a
+  `chipFamily` and a `serialType` once together), and `parts`, a non-empty list, each part a `path` —
+  the bare name of a file attached to the same release, of a kind the site reads: no `/`, no URL —
+  and an `offset`, an integer ≥ 0. Every other field of ESP Web Tools passes as is. The site serves
+  the manifest and the files it names, as they are; a manifest that does not hold to this is not
+  published — never an older one —, the rest of the release is, and the report of the build names
+  the release, the manifest and the field.
+- **STM32** — a `{{{hex}}}`, linked where GitHub serves it, never copied.
+- **Raspberry Pi** — an `{{{img}}}`, linked where GitHub serves it, never copied.
+- **A web bench**, optional — one `{{{bench}}}`, a self-contained page that drives the board over Web
+  Serial and speaks the protocol of the firmware of that same release. The site serves it as is,
+  from its own origin, beside an install only: a release that carries two, or nothing else to
+  install, publishes none, and the report of the build names each one.
+{{/install}}
 {{#repoFiles}}
 
 The site also reads these files at the root of the repository, when they are there:
@@ -190,10 +217,18 @@ the README is written by hand between them.
 {{#signal}}
 The site reads its members again at each of its deployments; a member says it changed by sending it
 a signal. Copy [`{{{file}}}`]({{{file}}}), as is, to `{{{workflow}}}` in the product repository: at
-each release published, unpublished or deleted, and at each push to `main` that changes
-`{{{members.assets}}}/`, it sends the event `{{{event}}}` to [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}),
+each release published, unpublished or deleted, and at each push to `main` that changes a file the
+site reads of the repository, it sends the event `{{{event}}}` to [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}),
 with the organisation secret `{{{secret}}}` (a token allowed to dispatch an event to that repository).
 Copy it once and do not edit it: the kit keeps it up to date here.
+
+A push sends it when it changes a file of one of these paths, as GitHub Actions matches the `paths`
+of a workflow (`*`: any characters but `/`; `**`: any characters; `[…]`: one of the characters
+listed):
+
+{{#watched}}
+- `{{{path}}}`
+{{/watched}}
 {{/signal}}
 {{^signal}}
 The kit writes no signal workflow: the repository of the site, <{{{siteUrl}}}/>, is not known to it.
@@ -211,11 +246,14 @@ the same:
 - `{{{check.ci}}}` absent, or without the line of [`{{{check.file}}}`]({{{check.file}}}) (§ 8).
 
 Compared as is: a difference is a gap, even in a comment. Paste the block, or copy the workflow, again.
+The check of a member says the same gaps, in the same words, in the repository's own CI (§ 8):
+there is no need to wait for the site's report to see them.
 
 ## 8. The check in the CI of a member
 
 The check of a member says, in the repository's own CI, what the build of the site will make of it:
-the sheet, the poster, the manual, the natures the sheet declares and their requirements. It is
+the sheet, the poster, the manual, the natures the sheet declares and their requirements, and the
+gaps of the repository with this kit (§ 7). It is
 not copied into the repository: each deployment of the site publishes it in [`check/`](check/),
 with the configuration of {{{org}}} it reads, and the CI fetches both at each run.
 
@@ -234,6 +272,12 @@ its API), then checks the repository:
   a requirement of a nature not met at the status the organisation publishes —, its log naming the
   file and the field;
 - it passes otherwise, the warnings in its log;
+- the gaps with this kit — the signal workflow, the header and the footer blocks of the README, the
+  line of the check in `{{{check.ci}}}` — are warnings, never a failure, each in the words of the
+  site's report (§ 7). The check reads the blocks and the workflow it compares with here, in this
+  kit as published; when it cannot read one (no network, a file not in the kit yet — the header of
+  a project the site does not publish yet), it says `kit comparison not run`, naming it, and checks
+  the rest;
 - when the check cannot be fetched (no network, GitHub unreachable), it warns that **no check ran**,
   and passes.
 

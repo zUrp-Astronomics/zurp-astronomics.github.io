@@ -59,7 +59,7 @@ import {
 import { interpret, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { fill, siteContent } from '../src/lib/content.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { benchDirProblems, espDirProblems, installBlockProblems, strayBenchProblems } from '../scripts/lib/check-install.mjs';
+import { benchDirProblems, espDirProblems, installBlockProblems, installTexts, strayBenchProblems } from '../scripts/lib/check-install.mjs';
 
 /**
  * The problems of `kinds` (zurp-o-matic/catalog/problems.mjs), by repository in their order, the
@@ -570,7 +570,7 @@ test('8. the product page shows an #install block — the version, the ESP Web T
   const put = (rel, content = 'x') => { mkdirSync(dirname(join(dist, rel)), { recursive: true }); writeFileSync(join(dist, rel), content); };
   put(SCRIPT.slice(1), 'const m=["_astro/install-dialog-x.js"];customElements.define(`esp-web-install-button`,o)');
   put('_astro/install-dialog-x.js');
-  const opts = { texts: TEXTS, distDir: dist };
+  const opts = { texts: installTexts(TEXTS), distDir: dist };
 
   const esp = {
     id: 'abcdef0123456789',
@@ -791,7 +791,7 @@ const benchPart = (url, { tab = url, frame = 'allow="serial"', button = TEXTS.be
 test('11. the product page shows the bench — one button on the bench\'s file in dist/, one « new tab » link to the same URL, one frame allow="serial" without src — only when the catalog holds one; dist/<slug>/bench/ holds exactly that file, byte for byte', () => {
   const dist = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
   const put = (rel, content = 'x') => { mkdirSync(dirname(join(dist, rel)), { recursive: true }); writeFileSync(join(dist, rel), content); };
-  const opts = { texts: TEXTS, distDir: dist };
+  const opts = { texts: installTexts(TEXTS), distDir: dist };
   const bytes = BENCH('v1.0.0');
   const sha = createHash('sha256').update(bytes).digest('hex');
   const bench = { id: sha.slice(0, 16), name: 'gizmo_1.0.0_bench.html', size: Buffer.byteLength(bytes), sha256: sha };

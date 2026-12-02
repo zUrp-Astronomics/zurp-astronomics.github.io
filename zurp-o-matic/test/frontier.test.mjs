@@ -1,7 +1,8 @@
 // The frontier of the engine: its modules import nothing out of its folder but npm dependencies and
 // node:, and the one module its configuration names; they name no format, no file and no language
-// of an organisation; the engine renders nothing; and Mustache, whose internals the README kit's
-// guard leans on, is pinned.
+// of an organisation — but its install tool (install/), the one place that knows the formats of an
+// install; the engine renders nothing; and Mustache, whose internals the README kit's guard leans
+// on, is pinned.
 //
 // The code of the engine is its modules, this suite and its data set left out (support.mjs,
 // engineCode): they are not the engine's, and their fixtures name what the engine may not.
@@ -135,8 +136,17 @@ function formatProblems(dir, files = codeOf(dir)) {
   return found;
 }
 
-test('2. the code of the engine names no format nor file of an organisation\'s domain — ESP, manifest.json, a bench, .hex, .img.xz, LICENSE-HARDWARE: the organisation declares its artifacts and files (zurp-o-matic.yml), its site interprets them', () => {
-  assert.deepEqual(formatProblems(ENGINE, engineCode()), [], 'a format of an organisation named in the engine');
+/** Whether a module of the engine is of its install tool (install/), the one place that names the formats of an install. */
+const ofInstallTool = (file) => inEngine(file).startsWith('install/');
+
+test('2. the code of the engine names no format nor file of an organisation\'s domain — ESP, manifest.json, a bench, .hex, .img.xz, LICENSE-HARDWARE: the organisation declares its artifacts and files (zurp-o-matic.yml), its site interprets them; the install tool (install/) alone names the formats of an install, and no file of an organisation', () => {
+  const code = engineCode();
+  assert.deepEqual(formatProblems(ENGINE, code.filter((f) => !ofInstallTool(f))), [], 'a format of an organisation named in the engine, out of its install tool');
+  // The install tool: the formats of an install are its own, LICENSE-HARDWARE is not.
+  const tool = code.filter(ofInstallTool);
+  assert.ok(tool.some((f) => inEngine(f) === 'install/install.mjs'), 'the install tool is read');
+  const found = formatProblems(ENGINE, tool).map((f) => f.split(' in ')[0].replace(/^.*: /, ''));
+  assert.deepEqual([...new Set(found)].sort(), ['.hex', '.img.xz', 'ESP', 'bench', 'manifest.json'], 'the install tool names the formats of an install, and only those');
   // The same check on an engine written for the occasion: it catches each name, and only those.
   const dir = mkdtempSync(join(tmpdir(), 'engine-formats-'));
   writeFileSync(join(dir, 'caught.mjs'), [

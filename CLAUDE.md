@@ -19,7 +19,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   contre `dist/` (`kit-urls.mjs`), la porte de publication (`publish-gate.mjs` : seul un
   snapshot lu sur GitHub se publie) et le contrôle d'un membre (`member-check/` : sa lecture d'un
   dépôt membre et l'évaluation des natures, emballées par esbuild en un seul fichier que `node`
-  lance seul, sharp remplacé par la lecture de la structure des images). Il n'écrit aucune route
+  lance seul, sharp remplacé par la lecture de la structure des images). Il porte aussi sa mise en
+  place, `setup/` : `README.md`, le guide qui mène une organisation GitHub vide à un site en ligne
+  (dépôts, configuration, câblage dans Astro, build hors ligne, porte de publication, mode strict,
+  Pages, jetons, membres, mise à jour du moteur, chaque clé de la configuration), et `deploy.yml`, le
+  workflow de déploiement de référence (à comparer à `.github/workflows/deploy.yml` après une mise à
+  jour du moteur). Il n'écrit aucune route
   du site (celles du kit sont dans ses gabarits, les slugs réservés dans `zurp-o-matic.yml`) et ne
   rend rien : il livre le manuel tel qu'écrit, le site le rend. Il ne connaît aucun format : il
   livre les artefacts de release et les fichiers de dépôt que l'org déclare, le site les interprète.
@@ -78,8 +83,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (`zurp-o-matic/readme-kit.mjs`), par des gabarits Mustache : ceux du moteur, en anglais
   (`zurp-o-matic/readme-kit/`, dont le guide du membre généré depuis la configuration), chacun
   remplacé par le fichier de même nom du dossier que nomme `files.readmeKitTemplates`
-  (`content/readme-kit/`, qui les remplace tous sauf `signal-workflow.md` et `member-check.md` : le
-  workflow de signal et l'étape de CI du contrôle des membres sont ceux du moteur, en anglais). Le
+  (`content/readme-kit/`). Le site en remplace cinq : `guide.md`, `org-readme.md`,
+  `product-footer.md`, `product-header.md` et `projects-table.md`. Quatre restent ceux du moteur, en
+  anglais : `signal-workflow.md` (le workflow de signal), `member-check.md` (l'étape de CI du
+  contrôle des membres), `member-readme.md` (le squelette du README d'un membre) et
+  `member-sheet.md` (l'exemple de fiche d'un membre). `content/readme-kit/kit.yml` n'est pas un
+  gabarit : il porte les textes courts de l'org, lus à part et donnés à chaque gabarit. Le
   kit publie aussi le contrôle d'un membre, emballé par `member-check/bundle.mjs`, et la
   configuration de l'org telle quelle (`readme-kit/check/`), que la ligne de CI de
   `readme-kit/member-check.yml` récupère sur `raw.githubusercontent.com` à chaque run d'un membre ;
@@ -105,7 +114,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   échoue si le snapshot du build n'a pas été lu sur GitHub (simulateur, absent, illisible, d'un
   autre contrat).
 - `npm test` — tests du site (`test/`) : son interprétation, ses pages, sa configuration, son kit,
-  son déploiement, sa frontière avec le moteur et `content/` ; un seul test :
+  son déploiement, sa frontière avec le moteur et `content/` ; après un build, le comportement des
+  onglets du manuel sur les pages de `dist/` (`test/manual-tabs.test.mjs`, le script de la page
+  joué dans le DOM simulé de jsdom, dépendance de développement) ; un seul test :
   `node --test --test-name-pattern='<motif>' test/catalog.test.mjs`.
 - `node --test zurp-o-matic/test/*.test.mjs` — la suite du moteur embarqué, sur son jeu de données
   générique (`zurp-o-matic/test/data/`, une org fictive) : elle part avec le moteur et ne lit rien
@@ -190,5 +201,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

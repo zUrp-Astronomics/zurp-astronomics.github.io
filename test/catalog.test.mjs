@@ -426,9 +426,12 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   // What sends it: what the workflow written listens to, every case of it.
   assert.deepEqual(on.release.types, ['published', 'unpublished', 'deleted']);
   has(s8, '- une release du dépôt **publiée, dépubliée ou supprimée** ;\n', 'a release');
-  const pushed = on.push.paths.map((p) => `\`${p.replace(/\*\*$/, '')}\``);
-  assert.deepEqual(pushed, ['`9_Assets/`', '`LICENSE-HARDWARE`', `\`${SIGNAL_WORKFLOW}\``]);
-  has(s8, `- un push sur \`main\` qui touche ${pushed.slice(0, -1).join(', ')} ou ${pushed.at(-1)}\n  lui-même ;\n`, 'a push to main, every path it watches');
+  // A push to main: every path the workflow written watches, as it lists them, in its order — read
+  // in the workflow, never a list of this test's.
+  const pushed = on.push.paths;
+  for (const path of ['9_Assets/**', 'LICENSE-HARDWARE', SIGNAL_WORKFLOW]) assert.ok(pushed.includes(path), `the workflow watches ${path}: ${pushed}`);
+  for (const path of pushed) has(s8, `\`${path}\``, 'a path the workflow watches');
+  has(s8, `- un push sur \`main\` qui touche un fichier que le site lit du dépôt, l'un de ces chemins (motifs\n  \`paths\` de GitHub Actions) : ${pushed.map((p) => `\`${p}\``).join(', ')} ;\n`, 'a push to main, every path it watches');
   assert.ok('workflow_dispatch' in on);
   has(s8, '- à la main : onglet **Actions** du dépôt du produit, le workflow, **Run workflow**.\n', 'by hand');
 
@@ -449,12 +452,12 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   const FRONT_MATTER = /^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/;
   const template = readFileSync(join(ROOT, 'content', 'readme-kit', 'guide.md'), 'utf8').replace(FRONT_MATTER, '').replace(/^(?:[ \t]*\r?\n)+/, '');
   const signal = { workflow: SIGNAL_WORKFLOW, file, siteRepo: config.siteRepo, event: SIGNAL_EVENT, secret: SIGNAL_SECRET };
+  // The paths it watches: the workflow's, the workflow itself among them — the view's `workflow`.
+  const watched = (workflow) => pushed.map((p) => (p === SIGNAL_WORKFLOW ? workflow : p)).map((path, i, all) => ({ path, last: i === all.length - 1 }));
   const view = (changed = {}) => ({
     siteUrl: config.site,
     orgUrl: `https://github.com/${config.org}`,
-    members: { ...config.members },
-    repoFiles: { paths: config.repoFiles.map((path, i, all) => ({ path, last: i === all.length - 1 })) },
-    signal: { ...signal, ...changed },
+    signal: { ...signal, ...changed, watched: watched(changed.workflow ?? signal.workflow) },
   });
   const render = (changed) => passage(Mustache.render(template, view(changed)));
   assert.equal(render(), s8, 'the view of the test is the kit\'s, for § 8');

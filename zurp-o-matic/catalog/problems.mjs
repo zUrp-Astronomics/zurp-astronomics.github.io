@@ -2,8 +2,8 @@
 // repository holds and what the catalog publishes — a product skipped, a release ignored, a part of
 // a manual not published, what the organisation's interpretation does not publish
 // (interpretation.mjs), and what the comparison with the snapshot published the time before finds
-// (compare.mjs), and a declaration of natures the engine publishes as written (natures.mjs). The
-// snapshot keeps them in ONE list
+// (compare.mjs), and a declaration of natures the engine publishes as written, or a requirement of
+// them not met (natures.mjs). The snapshot keeps them in ONE list
 // (`problems`, loader.mjs), the report renders that list (report.mjs), whole; the strict mode of the
 // organisation (`strict` of zurp-o-matic.yml) fails the build on the kinds that say what THIS build
 // read (STRICT_KINDS below), never on those that compare it with the deployment before.
@@ -35,8 +35,9 @@
 //     log, the report), never a reason to fail;
 //   - a notice of the organisation's interpretation (org-notice): nothing is left out of the
 //     publication;
-//   - a fault of the declaration of a product's natures (nature-notice: natures.mjs): the product is
-//     published with its natures as written.
+//   - a fault of the declaration of a product's natures (nature-notice: natures.mjs), or a
+//     requirement of its natures not met (nature-unmet, nature-unmet-blocking): the product is
+//     published with its natures as written — refusing it is the upstream check's, never the build's.
 //
 // THE TABLE of what each kind means, its severity, and whether it fails the strict mode (`fails`)
 // or is only reported (`reported`):
@@ -50,9 +51,12 @@
 //   comparison-impossible  notice       reported  the published snapshot cannot be read (compare.mjs)
 //   member-kit             notice       reported  a published member's README or signal workflow out of step with the README kit (member-kit.mjs)
 //   nature-notice          notice       reported  its sheet declares its natures wrong — unknown, listed twice, `custom` and its label at odds (natures.mjs, read.mjs)
+//   nature-unmet           notice       reported  a requirement of a nature it declares is not met, a warning of the upstream check: not at the status published, or none is (natures.mjs, read.mjs)
+//   nature-unmet-blocking  notice       reported  a requirement of a nature it declares is not met, at the status published: the upstream check fails on it (natures.mjs, read.mjs)
 //
 // A `member-kit` is found AFTER the kit, which renders what a member should hold (../readme-kit.mjs,
-// member-kit.mjs): it is in the kit's log and the job summary, never in the snapshot — the strict
+// member-kit.mjs): it is in the kit's log, the job summary and the report the deployment publishes
+// (report.mjs, withMemberKitReport: the kit writes it at the end), never in the snapshot — the strict
 // mode, which reads the snapshot's, never sees one, and it is no reason to fail anyway: a member's
 // README is not the catalog's, its product is published.
 
@@ -71,6 +75,8 @@ export const KINDS = Object.freeze({
   'comparison-impossible': 'notice',
   'member-kit': 'notice',
   'nature-notice': 'notice',
+  'nature-unmet': 'notice',
+  'nature-unmet-blocking': 'notice',
 });
 
 /**
@@ -84,6 +90,12 @@ export const STRICT_KINDS = Object.freeze(['product-skipped', 'release-ignored',
  * @param {{ kind: string }} p
  */
 export const failsStrict = (p) => STRICT_KINDS.includes(p.kind);
+
+/**
+ * The kinds of what the build notes of a product's natures (natures.mjs): the upstream check of a
+ * member says the same findings itself, with its severities (../member-check/check.mjs).
+ */
+export const NATURE_KINDS = Object.freeze(['nature-notice', 'nature-unmet', 'nature-unmet-blocking']);
 
 /**
  * The kinds an organisation's interpretation reports (interpretation.mjs): never `unpublished` —

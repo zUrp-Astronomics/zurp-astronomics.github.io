@@ -38,6 +38,9 @@
 //
 // Usage from a workflow: `node zurp-o-matic/config.mjs <value>` prints one value — `org`, `site`,
 // `org-readme-repo` (owner/name) — on stdout.
+//
+// Every key, its meaning, whether it is required and its default: setup/README.md (§ 11), the setup
+// of the engine in an organisation, beside its reference deployment (setup/deploy.yml).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
@@ -52,7 +55,11 @@ export const CONFIG_FILE = 'zurp-o-matic.yml';
 /** The site's root: the folder that holds the engine's folder (and the configuration). */
 export const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
-const KEYS = {
+/**
+ * The keys the configuration accepts, by section (`''`, the top of the file; then each mapping of
+ * it): a key out of these is refused. Every one is described in setup/README.md (§ 11).
+ */
+export const KEYS = {
   '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'natures', 'files'],
   members: ['assets', 'sheet', 'manual'],
   vocabulary: ['sections', 'statuses', 'manualTabs'],
@@ -67,9 +74,10 @@ const KEYS = {
  * engine's DEFAULT_NATURES resolved by naturesOf); no interpretation of the organisation (its site renders
  * what the engine delivers, and reports nothing of its own); no grouping of the organisation README
  * of its own (`readmeKit`, either of its keys); none of its files for the README kit (`readmeKit*`
- * of `files`: the kit is the engine's own, readme-kit.mjs).
+ * of `files`: the kit is the engine's own, readme-kit.mjs). A key of KEYS that is not here is
+ * required in its section.
  */
-const DEFAULTS = {
+export const DEFAULTS = {
   '': { strict: false, siteRepo: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], natures: null, readmeKit: null },
   readmeKit: { releasedStatus: null, futureSection: null },
   files: { interpretation: null, readmeKitTemplates: null, readmeKitSiteTexts: null, readmeKitSections: null, readmeKitPitch: null },

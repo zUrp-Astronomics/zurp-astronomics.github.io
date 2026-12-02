@@ -2,7 +2,8 @@
 // what they require (`kinds`, `custom`, `url`, `docs`: catalog/fields.mjs, catalog/schema.mjs), the
 // engine's natures and the organisation's (`natures` of zurp-o-matic.yml), the evaluation — a pure
 // function of a product as the snapshot keeps it —, and the build, which publishes the natures as
-// written and only notes what their declaration gets wrong.
+// written and notes what their declaration gets wrong and what they require that a product lacks,
+// in the report it publishes, the projects of the nature `custom` grouped by their label.
 //
 // On Acme-Tools' configuration (the data set, support.mjs: its manual in hardware/manual/, its status
 // published `done`, the file of the root it reads NOTICE.txt): a case its simulator does not hold is
@@ -20,7 +21,7 @@ import { BASE_SHEET_FIELDS, engineField } from '../catalog/fields.mjs';
 import { CUSTOM_NATURE, DEFAULT_NATURES, NATURE_REASONS, NATURE_SEVERITIES, REQUIREMENT_FORMS, evaluateNatures, manualNamesRequired } from '../catalog/natures.mjs';
 import { readAndSnapshot, readSnapshot, SNAPSHOT_FILE } from '../catalog/loader.mjs';
 import { KINDS, STRICT_KINDS, failsStrict } from '../catalog/problems.mjs';
-import { catalogReport } from '../catalog/report.mjs';
+import { ANNOTATIONS_PER_STEP, catalogReport, customGroups, publishCatalogReport } from '../catalog/report.mjs';
 import { ACME, ACME_SHEET, DATA, SIMULATOR, acmeConfig, acmeRepo, acmeRoot, buildSim, makeSim, md } from './support.mjs';
 
 /** Acme-Tools' configuration, its `natures` (and more) edited by `edit(raw)`. */
@@ -290,21 +291,20 @@ test('4. the evaluation, a pure function of a product as the snapshot keeps it, 
 });
 
 // 5 -------------------------------------------------------------------------------------------------
-test('5. the build publishes the natures as written: a fault of their declaration is a notice of the report (`nature-notice`), never a skip nor a failure, strict mode included; no nature, or a requirement not met, is not reported', async () => {
+test('5. the build publishes the natures as written: a fault of their declaration is a notice of the report (`nature-notice`), never a skip nor a failure, strict mode included; no nature is not reported', async () => {
   assert.equal(KINDS['nature-notice'], 'notice');
   assert.ok(!STRICT_KINDS.includes('nature-notice') && !failsStrict({ kind: 'nature-notice' }));
   const sim = makeSim({
     typo: acmeRepo(sheet('status: done\nkinds: [hardwre, web, web]\n').replace('status: draft\n', '')),
     unlabelled: acmeRepo(sheet('kinds: [custom]\n')),
     labelled: acmeRepo(sheet('kinds: [hardware]\ncustom: lens kit\n')),
-    // No nature, and a released product that requires what it lacks: published, nothing said by the build.
+    // No nature: published, nothing said by the build (the upstream check's warning alone).
     plain: acmeRepo(),
-    lacking: acmeRepo(sheet('kinds: [hardware, firmware]\n').replace('status: draft', 'status: done')),
   });
   for (const strict of [false, true]) {
     const { snapshot, root } = await buildSim(sim, { ...acmeConfig(), strict });
     const by = Object.fromEntries(snapshot.products.map((p) => [p.slug, p]));
-    assert.deepEqual(Object.keys(by).sort(), ['labelled', 'lacking', 'plain', 'typo', 'unlabelled'], `strict ${strict}: every product published`);
+    assert.deepEqual(Object.keys(by).sort(), ['labelled', 'plain', 'typo', 'unlabelled'], `strict ${strict}: every product published`);
     assert.deepEqual(by.typo.kinds, ['hardwre', 'web', 'web'], 'the natures as written');
     assert.deepEqual(by.unlabelled.kinds, ['custom']);
     const where = (repo) => `repository ${repo} (hardware/product.yml)`;
@@ -318,7 +318,7 @@ test('5. the build publishes the natures as written: a fault of their declaratio
       snapshot.problems.filter((p) => p.kind === 'nature-notice').map((p) => [p.severity, p.file, p.release]),
       Array(4).fill(['notice', 'hardware/product.yml', null]),
     );
-    assert.deepEqual(snapshot.problems.filter((p) => ['plain', 'lacking'].includes(p.repo)), [], 'no nature, a requirement not met: nothing in the report yet');
+    assert.deepEqual(snapshot.problems.filter((p) => p.repo === 'plain'), [], 'no nature: nothing in the report');
     // The report: one warning each, a section of its own.
     const report = catalogReport(snapshot);
     for (const [, , message] of of(snapshot, 'nature-notice')) assert.ok(report.warnings.includes(`natures declared wrong (product published) — ${message}`), message);
@@ -329,4 +329,133 @@ test('5. the build publishes the natures as written: a fault of their declaratio
     rmSync(root, { recursive: true, force: true });
   }
   assert.equal(CUSTOM_NATURE, 'custom');
+});
+
+// 6 -------------------------------------------------------------------------------------------------
+test('6. a requirement of a nature not met is a notice of the build, in the words of the upstream check: `nature-unmet-blocking` at the status published (the check fails on it), `nature-unmet` at another or without one — of every form, never a skip nor a failure, strict mode included; in the report published, each its warning and its section, annotated under the cap', async () => {
+  for (const kind of ['nature-unmet', 'nature-unmet-blocking']) {
+    assert.equal(KINDS[kind], 'notice', kind);
+    assert.ok(!STRICT_KINDS.includes(kind) && !failsStrict({ kind }), kind);
+  }
+  const natures = { kit: { requires: [{ repoFile: 'NOTICE.txt' }, { field: 'basedOn' }] } };
+  const done = (more) => sheet(more).replace('status: draft', 'status: done');
+  const assembly = { 'hardware/manual/assembly.en.md': md('## Step 1') };
+  const repos = {
+    // At the status published: the manual, one of several, a file of the root, a field.
+    lacking: acmeRepo(done('kinds: [hardware, firmware]\n')),
+    soft: acmeRepo(done('kinds: [software]\n')),
+    kit: acmeRepo(done('kinds: [kit]\n')),
+    // At another status: a field, the manual.
+    web: acmeRepo(sheet('kinds: [web]\n')),
+    // Every requirement met, no nature: nothing said.
+    met: acmeRepo(done('kinds: [kit, hardware]\nbasedOn: The first kit.\n'), { 'NOTICE.txt': 'Notice.\n', ...assembly }),
+    plain: acmeRepo(done('')),
+  };
+  // Enough of them for the annotations to pass the cap.
+  for (let i = 1; i <= 9; i++) repos[`draft-${i}`] = acmeRepo(sheet('kinds: [hardware]\n'));
+  const sim = makeSim(repos);
+  const at = (repo, place, message) => `repository ${repo} (${place}): ${message}`;
+  const ASSEMBLY = 'nature hardware: requires a file of the manual named `assembly` (`assembly.<lang>.md`, readable and not empty)';
+  const expected = [
+    ...Array.from({ length: 9 }, (_, i) => ['nature-unmet', `draft-${i + 1}`, null, null, at(`draft-${i + 1}`, 'hardware/manual/assembly.<lang>.md', ASSEMBLY)]),
+    ['nature-unmet-blocking', 'kit', 'NOTICE.txt', null, at('kit', 'NOTICE.txt', 'nature kit: requires the file `NOTICE.txt` at the root of the repository')],
+    ['nature-unmet-blocking', 'kit', 'hardware/product.yml', 'basedOn', at('kit', 'hardware/product.yml', 'nature kit: requires the field `basedOn` in the sheet')],
+    ['nature-unmet-blocking', 'lacking', null, null, at('lacking', 'hardware/manual/assembly.<lang>.md', ASSEMBLY)],
+    ['nature-unmet-blocking', 'lacking', null, null, at('lacking', 'hardware/manual/setup.<lang>.md', 'nature firmware: requires a file of the manual named `setup` (`setup.<lang>.md`, readable and not empty)')],
+    [
+      'nature-unmet-blocking',
+      'soft',
+      null,
+      null,
+      at('soft', 'hardware/manual/docs.<lang>.md or hardware/product.yml', 'nature software: requires one of: a file of the manual named `docs` (`docs.<lang>.md`, readable and not empty); or the field `docs` in the sheet'),
+    ],
+    ['nature-unmet', 'web', 'hardware/product.yml', 'url', at('web', 'hardware/product.yml', 'nature web: requires the field `url` in the sheet')],
+  ];
+  const unmet = (snapshot) =>
+    snapshot.problems.filter((p) => p.kind.startsWith('nature-unmet')).map((p) => [p.kind, p.repo, p.file, p.field, p.message]);
+
+  for (const strict of [false, true]) {
+    const config = acmeWith((c) => ((c.natures = natures), (c.strict = strict)));
+    const { snapshot, root } = await buildSim(sim, config);
+    assert.deepEqual(snapshot.products.map((p) => p.slug).sort(), Object.keys(repos).sort(), `strict ${strict}: every product published`);
+    assert.deepEqual(unmet(snapshot), expected, `strict ${strict}`);
+    assert.ok(snapshot.problems.every((p) => p.kind.startsWith('nature-unmet') && p.severity === 'notice'), 'nothing else said, all notices');
+    // The snapshot written is read back, its notices of the model.
+    assert.deepEqual(readSnapshot(join(root, SNAPSHOT_FILE), config).problems, snapshot.problems);
+
+    // The report: one warning each, after its label; a section each, in the Markdown a deployment publishes.
+    const report = catalogReport(snapshot);
+    const BLOCKING = 'requirement of a nature not met, blocking the upstream check at the status published (product published)';
+    const WARNING = 'requirement of a nature not met, a warning of the upstream check (product published)';
+    assert.deepEqual(report.warnings, [
+      ...expected.filter(([k]) => k === 'nature-unmet-blocking').map((e) => `${BLOCKING} — ${e[4]}`),
+      ...expected.filter(([k]) => k === 'nature-unmet').map((e) => `${WARNING} — ${e[4]}`),
+    ]);
+    const section = (title, kind) => `\n### ${title}\n\n${expected.filter(([k]) => k === kind).map((e) => `- ${e[4]}\n`).join('')}\n`;
+    assert.ok(report.markdown.includes(section('Requirements of natures not met, blocking the upstream check — the project is at the status published (the product is published)', 'nature-unmet-blocking')), report.markdown);
+    assert.ok(report.markdown.includes(section('Requirements of natures not met, a warning of the upstream check — the project is not at the status published, or none is (the product is published)', 'nature-unmet')), report.markdown);
+
+    // Published as a deployment publishes it: the file holds every one; the annotations, under the
+    // cap, the first ones and the count of the others naming the report published.
+    assert.ok(report.published, 'a build names the report its deployment publishes');
+    const file = join(root, 'report.md');
+    const log = [];
+    publishCatalogReport(report, { env: { GITHUB_ACTIONS: 'true' }, log: (l) => log.push(l), file });
+    assert.equal(readFileSync(file, 'utf8'), report.markdown);
+    const annotations = log.filter((l) => l.startsWith('::warning '));
+    assert.equal(annotations.length, ANNOTATIONS_PER_STEP);
+    assert.ok(expected.length > ANNOTATIONS_PER_STEP, 'the case passes the cap');
+    assert.ok(annotations.at(-1).endsWith(`all ${expected.length}, each in full, are in the report the deployment publishes, ${report.published}`), annotations.at(-1));
+    for (const w of report.warnings) assert.ok(log.includes(`  ${w}`), `the log holds ${w}`);
+    rmSync(root, { recursive: true, force: true });
+  }
+
+  // Without a status published, no requirement blocks: each a `nature-unmet`.
+  const free = acmeWith((c) => ((c.natures = natures), delete c.readmeKit));
+  const { snapshot, root } = await buildSim(sim, free);
+  assert.deepEqual(unmet(snapshot), expected.map(([, ...rest]) => ['nature-unmet', ...rest]));
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 7 -------------------------------------------------------------------------------------------------
+test('7. the report groups the projects of the nature `custom` by their label: each label once, in order, its products in the catalog\'s order, those without a label last — in the log and in the Markdown, after the products; no `custom`, nothing added', async () => {
+  const sim = makeSim({
+    alpha: acmeRepo(sheet('kinds: [custom]\ncustom: lens kit\n')),
+    bravo: acmeRepo(sheet('kinds: [custom, web]\ncustom: a mount\nurl: https://bravo.example.org/\n')),
+    charlie: acmeRepo(sheet("kinds: [custom]\ncustom: ' lens kit '\n").replace('name: Gizmo', 'name: Lens Two')),
+    delta: acmeRepo(sheet('kinds: [custom]\n')),
+    echo: acmeRepo(sheet('kinds: [hardware]\n'), { 'hardware/manual/assembly.en.md': md('## Step 1') }),
+    foxtrot: acmeRepo(),
+  });
+  const { snapshot, root } = await buildSim(sim);
+  assert.deepEqual(
+    customGroups(snapshot.products).map((g) => [g.label, g.products.map((p) => p.slug)]),
+    [
+      ['a mount', ['bravo']],
+      ['lens kit', ['alpha', 'charlie']],
+      ['without a label (a notice below)', ['delta']],
+    ],
+  );
+  const report = catalogReport(snapshot);
+  assert.ok(
+    report.markdown.includes(
+      '\n### Projects of the nature `custom`, by label\n\n- a mount: Gizmo (`bravo`)\n- lens kit: Gizmo (`alpha`), Lens Two (`charlie`)\n- without a label (a notice below): Gizmo (`delta`)\n\n',
+    ),
+    report.markdown,
+  );
+  // After the table of the products, before the problems.
+  assert.ok(report.markdown.indexOf('| Product | Slug |') < report.markdown.indexOf('### Projects of the nature `custom`'));
+  assert.ok(report.markdown.indexOf('### Projects of the nature `custom`') < report.markdown.indexOf('### Natures declared wrong'));
+  const products = report.lines.findIndex((l) => l.startsWith('  alpha '));
+  assert.deepEqual(report.lines.slice(products + 6, products + 9), ['  custom, a mount: bravo', '  custom, lens kit: alpha, charlie', '  custom, without a label (a notice below): delta']);
+  assert.match(report.lines[products + 9], /^  natures declared wrong \(product published\) — repository delta /);
+  // The label without its `custom` (a notice) is no project of the nature.
+  assert.deepEqual(customGroups([{ slug: 'x', name: 'X', kinds: ['web'], custom: 'lens kit' }]), []);
+  rmSync(root, { recursive: true, force: true });
+
+  const none = await buildSim(makeSim({ echo: acmeRepo(sheet('kinds: [hardware]\n'), { 'hardware/manual/assembly.en.md': md('## Step 1') }), foxtrot: acmeRepo() }));
+  const plain = catalogReport(none.snapshot);
+  assert.doesNotMatch(plain.markdown, /Projects of the nature/);
+  assert.ok(!plain.lines.some((l) => l.startsWith('  custom, ')));
+  rmSync(none.root, { recursive: true, force: true });
 });

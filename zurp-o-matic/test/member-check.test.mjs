@@ -1,7 +1,8 @@
 // The check of a member (member-check/): the one file the engine makes of it (bundle.mjs), run by
 // node alone in a folder where nothing is installed; its verdict on a member repository, the
 // build's own — the engine's reading, run as written —, then the natures with their severities, the
-// poster read from its structure (image.mjs), its log, and the configuration it is given.
+// poster read from its structure (image.mjs), its log, and the configuration it is given; and the
+// requirements of the natures it says, the build's notices word for word, both ways.
 //
 // On Acme-Tools' configuration (the data set, support.mjs: its sheet hardware/product.yml, its
 // manual in hardware/manual/, its status published `done`, the file of the root it reads
@@ -19,12 +20,12 @@ import { dirname, join } from 'node:path';
 import sharp from 'sharp';
 import yaml from 'js-yaml';
 
-import { CONFIG_FILE } from '../config.mjs';
+import { CONFIG_FILE, parseConfig } from '../config.mjs';
 import { readRepoProducts } from '../catalog/read.mjs';
 import { simulatorBackend } from '../catalog/source.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
 import { extensionProblem, inspectImage } from '../member-check/image.mjs';
-import { ACME, ACME_SHEET, PNG, acmeConfig, acmeRepo, makeSim, md, put } from './support.mjs';
+import { ACME, ACME_SHEET, DATA, PNG, acmeConfig, acmeRepo, buildSim, makeSim, md, put } from './support.mjs';
 
 /** The folder of the bundle: nothing installed in it, nor above it. */
 const BOX = mkdtempSync(join(tmpdir(), 'member-check-'));
@@ -332,4 +333,56 @@ test('6. the configuration is given (--config), not found in the repository, and
   assert.deepEqual(malformed.lines, []);
   assert.match(malformed.stderr, /the configuration is refused — .*`members\.colour`: unknown key/);
   assert.match(malformed.stderr, /`vocabulary\.statuses`: missing/);
+});
+
+// 7 -------------------------------------------------------------------------------------------------
+test('7. the check and the build say the same requirements: each requirement not met the check says of a repository is a notice of the build on it, and each such notice of the build a finding of the check — the same text, byte for byte; blocking (`nature-unmet-blocking`) where the check is red — of every form, at the status published and at another', async () => {
+  const natures = { kit: { requires: [{ repoFile: 'NOTICE.txt' }, { field: 'basedOn' }] } };
+  const withKit = (raw) => (raw.natures = natures);
+  const done = (more) => sheet(more).replace('status: draft', 'status: done');
+  const repos = {};
+  for (const [status, at] of [['done', done], ['draft', sheet]]) {
+    // A file of the manual; a field; a file of the root (and a field of the organisation); one of several.
+    repos[`manual-${status}`] = acmeRepo(at('kinds: [hardware]\n'));
+    repos[`field-${status}`] = acmeRepo(at('kinds: [web]\n'));
+    repos[`root-${status}`] = acmeRepo(at('kinds: [kit]\n'));
+    repos[`any-${status}`] = acmeRepo(at('kinds: [software]\n'));
+    // A fault of declaration beside a requirement; and every requirement met.
+    repos[`typo-${status}`] = acmeRepo(at('kinds: [hardwre, firmware]\n'), { 'hardware/manual/setup.en.md': md('') });
+    repos[`met-${status}`] = acmeRepo(at('kinds: [kit, software]\nbasedOn: The first kit.\n'), { 'NOTICE.txt': 'Notice.\n', 'hardware/manual/docs.fr.md': page });
+  }
+  repos.plain = acmeRepo(done(''));
+  const sim = makeSim(repos);
+  const raw = structuredClone(ACME);
+  withKit(raw);
+  // The build: the engine's read, its snapshot — the organisation's interpretation included.
+  const { snapshot } = await buildSim(sim, parseConfig(raw, { root: DATA }));
+  const config = orgConfig(withKit);
+  const REQUIREMENT = /^repository \S+ \([^)]*\): nature [a-z][a-z0-9_-]*: requires /;
+  const forms = new Set();
+  let blocking = 0;
+  let warned = 0;
+  for (const name of Object.keys(repos)) {
+    const r = run(join(sim, 'repos', name), { config });
+    const said = [...errors(r).map((m) => ['nature-unmet-blocking', m]), ...warnings(r).map((m) => ['nature-unmet', m])].filter(([, m]) => REQUIREMENT.test(m));
+    const noted = snapshot.problems.filter((p) => p.repo === name && p.kind.startsWith('nature-unmet')).map((p) => [p.kind, p.message]);
+    const sorted = (list) => [...list].sort((a, b) => (a[1] < b[1] ? -1 : a[1] > b[1] ? 1 : 0));
+    assert.deepEqual(sorted(noted), sorted(said), `${name}: the build's notices are the check's requirements`);
+    for (const [, m] of said) assert.ok(snapshot.problems.some((p) => p.repo === name && p.message === m), `${name}: the check's ${m} is a notice of the build`);
+    for (const [, m] of noted) assert.ok([...errors(r), ...warnings(r)].includes(m), `${name}: the build's ${m} is a finding of the check`);
+    assert.equal(r.code, errors(r).length ? 1 : 0, `${name}: exit code`);
+    for (const [kind, m] of said) {
+      forms.add(`${/\(hardware\/manual\/[^)]* or /.test(m) ? 'anyOf' : /\(hardware\/manual\//.test(m) ? 'manual' : /\(NOTICE\.txt\)/.test(m) ? 'repoFile' : 'field'} ${kind}`);
+      if (kind === 'nature-unmet-blocking') blocking++;
+      else warned++;
+    }
+    if (name.startsWith('met-') || name === 'plain') assert.deepEqual(said, [], `${name}: nothing to say`);
+  }
+  assert.deepEqual(
+    [...forms].sort(),
+    ['anyOf', 'field', 'manual', 'repoFile'].flatMap((f) => [`${f} nature-unmet`, `${f} nature-unmet-blocking`]),
+    'every form, at the status published and at another',
+  );
+  assert.equal(blocking, warned, 'the same requirements at both statuses');
+  assert.equal(blocking, 6, 'the manual, the field, the file of the root and the field of the organisation, one of several, the setup beside a fault');
 });

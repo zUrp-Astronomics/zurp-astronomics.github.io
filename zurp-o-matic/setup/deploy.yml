@@ -1,0 +1,220 @@
+# The reference deployment of a site built with zurp-o-matic: it reads the organisation's catalog on
+# GitHub, builds the site, deploys it to GitHub Pages, then publishes the README kit, the snapshot of
+# the catalog and its report in the repository of the organisation README. Copy it, as is, to
+# `.github/workflows/deploy.yml` of the site's repository: nothing in it is the organisation's —
+# what is (its name, the repository of its README) is read in `zurp-o-matic.yml` by
+# `node zurp-o-matic/config.mjs`, or given by GitHub. The setup it needs, from an empty
+# organisation to a site online, is zurp-o-matic/setup/README.md.
+#
+# WHAT IT NEEDS: GitHub Pages with the source « GitHub Actions » in the site's repository; the
+# secret README_SYNC_TOKEN (a token allowed to push to the repository of the organisation README);
+# a `build` script in the site's package.json (`astro build`); the npm dependencies of the engine in
+# the site's package.json and its lockfile.
+#
+# WHAT THE ORGANISATION ADDS, AND ONLY THIS: its site's own checks of the build, as steps of their
+# own, at the place named below (THE SITE'S OWN CHECKS); its choice of triggers (`on:`); and, when its
+# site's repository may be copied to a repository of another owner, the guard of each job
+# (zurp-o-matic/setup/README.md, « The owner guard »). The steps of the engine are kept as they are.
+#
+# THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github), with the GITHUB_TOKEN of the job: 1,000
+# requests per hour per repository, every read through api.github.com. A member whose sheet or
+# poster is invalid is left out and reported, the rest published (in strict mode, the build fails
+# instead). If GitHub cannot be read, the build fails and Pages keeps serving the previous
+# deployment. The catalog found, what was left out and why, and the comparison with the snapshot the
+# previous deployment published are in the build log and in the job summary of `build`.
+#
+# TRIGGERS: a push to main; a `repository_dispatch` of type `zurp-catalog`, sent by the signal
+# workflow of each member (zurp-site.yml, from the README kit) when its release or its assets
+# change; a manual run (Actions → Run workflow); and a rebuild once a day (`schedule`), which
+# catches up a signal lost — an expired token, a member without its signal workflow. Once a day:
+# every build spends requests of the GITHUB_TOKEN, and the signal gives the rest. Pick a minute off
+# the hour (GitHub delays scheduled runs at the start of each hour). GitHub disables the scheduled
+# workflows of a public repository after 60 days without activity: re-enable it in Actions then.
+#
+# THE README KIT follows EVERY deployment (job `org-readme`): generated from the catalog this build
+# used (zurp-o-matic/readme-kit.mjs reads the build's snapshot, never GitHub again), it replaces
+# profile/README.md and readme-kit/ — the guide of the members, the header of each member's README,
+# the footer, the signal workflow, the step of CI of the check of a member and, in readme-kit/check/,
+# that check and the organisation's configuration it reads — in the repository of the organisation
+# README, with the snapshot of the catalog and its report under zurp-o-matic/ (the next build
+# compares itself with that snapshot). It commits only a difference: the kit and the report carry no
+# date.
+name: Deploy to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  repository_dispatch:
+    types: [zurp-catalog]
+  workflow_dispatch:
+  schedule:
+    - cron: '17 3 * * *'
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      # The repository of the organisation README (zurp-o-matic.yml, `orgReadmeRepo`), for `org-readme`.
+      org-readme-repo: ${{ steps.config.outputs.org-readme-repo }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          # The Node of the engine (its package.json `engines`).
+          node-version: 24
+          cache: npm
+
+      # The engine's folder is the version installed, untouched (zurp-o-matic/integrity.mjs, against
+      # its manifest zurp-o-matic/SHA256SUMS): an engine edited in place, or a file added to it, stops
+      # here, before anything is built or deployed — the engine is updated by replacing its folder.
+      - name: Engine integrity (zurp-o-matic/ as installed)
+        run: node zurp-o-matic/integrity.mjs
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Organisation configuration (zurp-o-matic.yml)
+        id: config
+        run: |
+          repo=$(node zurp-o-matic/config.mjs org-readme-repo)
+          echo "org-readme-repo=${repo}" >> "$GITHUB_OUTPUT"
+
+      - name: Build site (catalog read on GitHub)
+        env:
+          ZURP_CATALOG: github
+          ZURP_GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npm run build
+
+      # ── THE SITE'S OWN CHECKS ──────────────────────────────────────────────────────────────────
+      # The site's own checks of the build go here, each a step of its own, before the README kit:
+      # they run on the build that is deployed, and one that fails stops everything below. For
+      # example, a check of the built pages:
+      #   - name: Check dist
+      #     run: node scripts/check-dist.mjs
+      # ── END OF THE SITE'S OWN CHECKS ───────────────────────────────────────────────────────────
+
+      - name: README kit (from the catalog of this build)
+        run: node zurp-o-matic/readme-kit.mjs
+
+      # Every URL of the site the kit cites is a file of this build's dist/ (zurp-o-matic/kit-urls.mjs):
+      # a URL missing stops here, before Pages is deployed and before the kit reaches the organisation.
+      - name: README kit URLs (each a file of dist/)
+        run: node zurp-o-matic/kit-urls.mjs
+
+      # Only a catalog read on GitHub is published (zurp-o-matic/publish-gate.mjs): the gate reads the
+      # snapshot of this build, and one read from any other source (the simulator) stops here,
+      # before Pages is deployed and before the kit reaches the organisation.
+      - name: Publication gate (a catalog read on GitHub only)
+        run: node zurp-o-matic/publish-gate.mjs
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./dist
+
+      - name: Upload README kit
+        uses: actions/upload-artifact@v4
+        with:
+          name: readme-kit
+          path: .zurp-catalog/readme-kit/
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+      # The snapshot of this build and its report (zurp-o-matic/catalog/compare.mjs): published with the
+      # kit in the repository of the organisation README, where the next build compares itself with them.
+      - name: Upload catalog snapshot and report
+        uses: actions/upload-artifact@v4
+        with:
+          name: catalog
+          path: |
+            .zurp-catalog/remote.json
+            .zurp-catalog/report.md
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+
+  org-readme:
+    needs: [build, deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    concurrency:
+      group: org-readme
+      cancel-in-progress: false
+    steps:
+      - name: README kit (this deployment)
+        uses: actions/download-artifact@v4
+        with:
+          name: readme-kit
+          path: kit
+
+      - name: Catalog snapshot and report (this deployment)
+        uses: actions/download-artifact@v4
+        with:
+          name: catalog
+          path: catalog
+
+      # The token of the job cannot push to another repository: README_SYNC_TOKEN can, to that one
+      # only (zurp-o-matic/setup/README.md).
+      - name: Organisation repository
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ needs.build.outputs.org-readme-repo }}
+          token: ${{ secrets.README_SYNC_TOKEN }}
+          path: org
+
+      # The whole of readme-kit/, the check of a member and the configuration it reads (readme-kit/check/)
+      # included: the members' CI fetches them there.
+      - name: Copy the kit
+        run: |
+          test -s kit/profile/README.md
+          mkdir -p org/profile
+          cp kit/profile/README.md org/profile/README.md
+          rm -rf org/readme-kit
+          cp -R kit/readme-kit org/readme-kit
+
+      # Where the engine reads them back (zurp-o-matic/catalog/compare.mjs, PUBLISHED_SNAPSHOT and
+      # PUBLISHED_REPORT): the snapshot the next build compares itself with, and the report of this one.
+      - name: Copy the catalog snapshot and its report
+        run: |
+          test -s catalog/remote.json
+          test -s catalog/report.md
+          mkdir -p org/zurp-o-matic
+          cp catalog/remote.json org/zurp-o-matic/snapshot.json
+          cp catalog/report.md org/zurp-o-matic/report.md
+
+      - name: Commit if changed
+        env:
+          SOURCE: ${{ github.repository }}@${{ github.sha }} (${{ github.event_name }})
+        working-directory: org
+        run: |
+          git add -A profile/README.md readme-kit zurp-o-matic
+          if git diff --cached --quiet; then echo "README kit, snapshot and report already up to date"; exit 0; fi
+          git -c user.name="github-actions[bot]" \
+              -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+              commit -q -m "docs: organisation README, README kit, catalog snapshot and report, from the deployment ${SOURCE}"
+          git push -q

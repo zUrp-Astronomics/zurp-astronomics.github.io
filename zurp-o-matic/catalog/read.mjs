@@ -90,7 +90,10 @@
 //     read with its other releases;
 //   - the natures a sheet declares (`kinds`, natures.mjs) are published as written: an unknown one,
 //     one listed twice, `custom` without its label or a label without `custom` is a notice
-//     (`nature-notice`), never a skip — only the types of `kinds` and `custom` are the sheet's;
+//     (`nature-notice`), never a skip — only the types of `kinds` and `custom` are the sheet's; a
+//     requirement of a nature declared and not met is a notice too (`nature-unmet`, and
+//     `nature-unmet-blocking` at the status published, where the upstream check fails on it), in
+//     the words of the upstream check;
 //   - what the organisation's interpretation finds wrong never skips the product: its problems are
 //     of the kinds the engine gives an organisation (`org-left-out`, `org-notice`: problems.mjs),
 //     each naming the repository and the place the organisation gives;
@@ -112,7 +115,7 @@ import sharp from 'sharp';
 import { readArtifacts } from './artifacts.mjs';
 import { interpretProduct, loadInterpretation } from './interpretation.mjs';
 import { readManual } from './manual.mjs';
-import { evaluateNatures } from './natures.mjs';
+import { evaluateNatures, findingPlace } from './natures.mjs';
 import { fieldOf, problem } from './problems.mjs';
 import { POSTER_EXT, readSheet } from './schema.mjs';
 import { SLUG } from '../config.mjs';
@@ -188,6 +191,20 @@ export async function readRepoFiles(backend, repo, paths) {
     out[path] = raw === null ? null : raw.toString('utf8');
   }
   return out;
+}
+
+/**
+ * The file and the field of a member repository a requirement of a nature not met is about
+ * (problems.mjs): the sheet and the field for a field, the file of the root for one, none for a file
+ * of the manual (absent: it has no path of its own) and for one of several.
+ * @param {any} req
+ * @param {{ sheet: string }} members
+ * @returns {{ file: string | null, field: string | null }}
+ */
+function requirementWhere(req, members) {
+  if ('field' in req) return { file: members.sheet, field: req.field };
+  if ('repoFile' in req) return { file: req.repoFile, field: null };
+  return { file: null, field: null };
 }
 
 /**
@@ -315,10 +332,18 @@ export async function readRepoProducts(backend, { config }) {
     }
     problems.push(...manualOwn);
     // The natures it declares are published as written: what its declaration gets wrong (an unknown
-    // nature, one listed twice, `custom` and its label at odds) is a notice, never a skip, strict
-    // mode included (natures.mjs). What its natures require and it lacks is not said here.
+    // nature, one listed twice, `custom` and its label at odds) and what they require that it lacks
+    // are notices, never a skip, strict mode included (natures.mjs) — each in the words of the
+    // upstream check (../member-check/check.mjs), which fails on a requirement not met when the
+    // product is at the status published (its severity `error`). No nature declared is the check's
+    // warning alone.
     for (const f of evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null)) {
-      if (f.reason === 'declaration') problems.push(problem('nature-notice', { repo: repoName, file: sheetPath, field: f.field, message: `${where}: ${f.message}` }));
+      const message = `${origin} (${findingPlace(f, config.members)}): ${f.message}`;
+      if (f.reason === 'declaration') problems.push(problem('nature-notice', { repo: repoName, file: sheetPath, field: f.field, message }));
+      if (f.reason === 'requirement') {
+        const kind = f.severity === 'error' ? 'nature-unmet-blocking' : 'nature-unmet';
+        problems.push(problem(kind, { repo: repoName, ...requirementWhere(f.requirement, config.members), message }));
+      }
     }
     products.push({
       ...product,

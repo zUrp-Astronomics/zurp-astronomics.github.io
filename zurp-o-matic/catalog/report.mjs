@@ -19,7 +19,8 @@
 // invalid is skipped, not fatal. Nothing fails any more, so it must be SEEN: each build writes, at
 // its end, the catalog it found and what it left out, with the reason. On GitHub Actions (`GITHUB_STEP_SUMMARY` set by the
 // runner for each step) the same report goes to the job summary of the build job of
-// .github/workflows/deploy.yml, and every problem is also a `::warning::` annotation of the run.
+// .github/workflows/deploy.yml, and every problem is also a `::warning::` annotation of the run — as
+// many as GitHub shows (below).
 //
 // WHAT IT RENDERS. The catalog's one list of problems (problems.mjs), the comparison's with the
 // snapshot published included (compare.mjs): one warning per problem, after the label of its kind
@@ -37,8 +38,16 @@
 //
 // The members against the README kit (member-kit.mjs) are checked after the kit, not at the build:
 // readme-kit.mjs renders their notices with memberKitReport, and writes them like this report — to
-// the log, as `::warning::` annotations, and to the job summary of the same build job — never to
-// REPORT_FILE, which is the build's.
+// the log, as `::warning::` annotations, and to the job summary of the same build job —, and, when
+// there is at least one, at the end of REPORT_FILE, a section of its own (withMemberKitReport): the
+// deployment publishes that file after the kit, so every notice is in a file anyone reads. Without a
+// notice, REPORT_FILE is the build's, byte for byte.
+//
+// THE ANNOTATIONS OF A STEP ARE CAPPED. GitHub shows ANNOTATIONS_PER_STEP warning annotations per
+// step, and drops the others without a sign. A report is written once per step (the build's at the
+// end of the build, the members' at the end of the kit): up to that number, each warning is its
+// annotation; past it, the first ones are, and the last annotation counts the others and names the
+// file published that holds them all (reportAnnotations). The log keeps every warning, in full.
 //
 // These are build messages, for the maintainer: not a text of the site (content/ holds those).
 //
@@ -52,11 +61,43 @@
 //
 // A part its organisation leaves out (`org-left-out`) is noted where it is: in the manual when the
 // problem names a file of the product's manual, with the artifacts otherwise.
+//
+// THE NATURES. What the build notes of a product's natures (natures.mjs, read.mjs) are problems like
+// the others, each kind its warning and its section: a fault of their declaration, a requirement not
+// met that blocks the upstream check (the product at the status published), one that does not — the
+// message the upstream check prints, word for word. The projects of the nature `custom`, the outlet
+// of a nature not encoded yet, are grouped by the label their sheet gives (customGroups), after the
+// products: what the organisation has not encoded yet, at a glance.
 
 import { appendFileSync, writeFileSync } from 'node:fs';
+import { PUBLISHED_REPORT } from './compare.mjs';
+import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './natures.mjs';
 
 /** Where the build writes the Markdown of its report, beside the snapshot (.zurp-catalog/): a deployment publishes it. */
 export const REPORT_FILE = '.zurp-catalog/report.md';
+
+/**
+ * The annotations of one severity GitHub shows for one step: the 11th warning of a step and the
+ * next ones are not shown, with no sign. Source: the documentation of GitHub's Actions toolkit,
+ * « Problem Matchers », § Limitations — « 10 warning annotations, 10 error annotations, and 10
+ * notice annotations per step », and 50 per job (the sum of its steps' annotations):
+ * https://github.com/actions/toolkit/blob/main/docs/problem-matchers.md#limitations
+ * Measured too: a deployment whose kit gave 22 `member-kit` notices showed 10 of them.
+ */
+export const ANNOTATIONS_PER_STEP = 10;
+
+/** The title of the engine's annotations. */
+const ANNOTATION_TITLE = 'catalog';
+
+/** The title of the section of the members in a report (memberKitReport), the one H2 of it. */
+const MEMBERS_TITLE = '## Members against the README kit';
+
+/**
+ * The URL of the report a deployment publishes in the repository of the organisation README `repo`
+ * (owner/name): PUBLISHED_REPORT of its default branch (compare.mjs).
+ * @param {string} repo
+ */
+export const publishedReportUrl = (repo) => `https://github.com/${repo}/blob/HEAD/${PUBLISHED_REPORT}`;
 
 /** Whether the organisation publishes an artifact of `product` (interpretation.mjs). */
 const publishesArtifacts = (product) => Boolean(product.artifacts?.files.some((f) => f.published));
@@ -115,8 +156,41 @@ const LABELS = [
   { kinds: ['comparison-impossible'], warning: 'comparison impossible', section: 'Comparison with the last deployment impossible' },
   { kinds: ['member-kit'], warning: 'member out of step with the README kit (product published)', section: 'Members out of step with the README kit (the product is published)' },
   { kinds: ['nature-notice'], warning: 'natures declared wrong (product published)', section: 'Natures declared wrong (the product is published with them as written)' },
+  {
+    kinds: ['nature-unmet-blocking'],
+    warning: 'requirement of a nature not met, blocking the upstream check at the status published (product published)',
+    section: 'Requirements of natures not met, blocking the upstream check — the project is at the status published (the product is published)',
+  },
+  {
+    kinds: ['nature-unmet'],
+    warning: 'requirement of a nature not met, a warning of the upstream check (product published)',
+    section: 'Requirements of natures not met, a warning of the upstream check — the project is not at the status published, or none is (the product is published)',
+  },
 ];
 const labelOf = (kind) => LABELS.find((l) => l.kinds.includes(kind));
+
+/** The group of the projects of the nature `custom` whose sheet gives no label (a `nature-notice`). */
+const NO_LABEL = 'without a label (a notice below)';
+
+/**
+ * The projects of the nature `custom` (natures.mjs), grouped by the label their sheet gives
+ * (`custom`, as written, its spaces around removed): each label once, in the order of the labels,
+ * then those without one; each group its products in the catalog's order.
+ * @param {Array<{ slug: string, name: string, kinds?: string[], custom?: string }>} products
+ * @returns {Array<{ label: string, products: Array<{ slug: string, name: string }> }>}
+ */
+export function customGroups(products) {
+  const groups = new Map();
+  for (const p of products) {
+    if (!(Array.isArray(p[KINDS_FIELD]) && p[KINDS_FIELD].includes(CUSTOM_NATURE))) continue;
+    const label = typeof p[CUSTOM_FIELD] === 'string' && p[CUSTOM_FIELD].trim() !== '' ? p[CUSTOM_FIELD].trim() : null;
+    if (!groups.has(label)) groups.set(label, []);
+    groups.get(label).push(p);
+  }
+  const labels = [...groups.keys()].filter((l) => l !== null).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  if (groups.has(null)) labels.push(null);
+  return labels.map((label) => ({ label: label ?? NO_LABEL, products: groups.get(label) }));
+}
 
 /** What each severity means, in the report. */
 const SEVERITY_MEANS = { unpublished: 'a product not published', partial: 'a product published without one of its parts', notice: 'nothing left out' };
@@ -152,7 +226,9 @@ function comparisonLine(comparison, problems) {
  * date, no time — the Markdown is published in the repository of the organisation README, which a
  * deployment commits only when it changes.
  * @param {{ read: string, products: Array<{ slug: string, name: string, origin: string, repo: string, artifacts?: any, manual?: any }>, problems?: Array<{ kind: string, severity: string, repo: string, file: string | null, message: string }>, comparison?: null | { repo: string, file: string, state: string, products: number | null } }} catalog
- * @returns {{ lines: string[], warnings: string[], markdown: string }}
+ * @returns {{ lines: string[], warnings: string[], markdown: string, published: string | null }}
+ *   `published`: the URL of the report the deployment publishes (publishedReportUrl), of the
+ *   repository the comparison names — null for a catalog without a comparison, never a build's
  */
 export function catalogReport({ read, products, problems = [], comparison = null }) {
   const of = (...kinds) => problems.filter((p) => kinds.includes(p.kind));
@@ -173,11 +249,13 @@ export function catalogReport({ read, products, problems = [], comparison = null
   const artifacts = (p) => artifactsState(p, problems);
   const manual = (p) => manualState(p, problems);
   const width = (key) => Math.max(0, ...products.map((p) => p[key].length));
+  const customs = customGroups(products);
   const lines = [
     `catalog of this build — source: ${read} — ${counts}`,
     severities,
     ...(compared ? [compared] : []),
     ...products.map((p) => `  ${p.slug.padEnd(width('slug'))}  ${p.origin.padEnd(width('origin'))}  ${p.repo}  ${manual(p)}  ${artifacts(p)}`),
+    ...customs.map((g) => `  ${CUSTOM_NATURE}, ${g.label}: ${g.products.map((p) => p.slug).join(', ')}`),
     ...warnings.map((w) => `  ${w}`),
   ];
 
@@ -196,21 +274,23 @@ export function catalogReport({ read, products, problems = [], comparison = null
     '',
   ];
   const section = (title, items) => (items.length ? [`### ${title}`, '', ...items.map((i) => `- ${cell(i)}`), ''] : []);
+  md.push(...section(`Projects of the nature \`${CUSTOM_NATURE}\`, by label`, customs.map((g) => `${g.label}: ${g.products.map((p) => `${p.name} (\`${p.slug}\`)`).join(', ')}`)));
   for (const l of LABELS) md.push(...section(l.section, of(...l.kinds).map((p) => p.message)));
-  return { lines, warnings, markdown: md.join('\n') + '\n' };
+  return { lines, warnings, markdown: md.join('\n') + '\n', published: comparison ? publishedReportUrl(comparison.repo) : null };
 }
 
 /**
  * The report of the members against the README kit (member-kit.mjs), rendered after the kit: the
  * members checked, what was compared, and one warning per `member-kit` notice — in the same form as
  * the catalog's (a line per warning, a section of the Markdown), for the same log and job summary.
- * @param {{ members: number, workflow: string | null, check?: string | null, problems: Array<{ kind: string, message: string }> }} checked
+ * @param {{ members: number, workflow: string | null, check?: string | null, problems: Array<{ kind: string, message: string }>, published?: string | null }} checked
  *   `workflow`: the kit's file of the signal workflow compared, or null when none (the site's
  *   repository unknown); `check`: the kit's file of the step of CI whose line is looked for in their
- *   CI, or null when none
- * @returns {{ lines: string[], warnings: string[], markdown: string }}
+ *   CI, or null when none; `published`: the URL of the report published that holds its notices
+ *   (withMemberKitReport, publishedReportUrl), or null when they are written in none
+ * @returns {{ lines: string[], warnings: string[], markdown: string, published: string | null }}
  */
-export function memberKitReport({ members, workflow, check = null, problems }) {
+export function memberKitReport({ members, workflow, check = null, problems, published = null }) {
   const label = labelOf('member-kit');
   const warnings = problems.filter((p) => p.kind === 'member-kit').map(problemWarning);
   const parts = [
@@ -223,23 +303,55 @@ export function memberKitReport({ members, workflow, check = null, problems }) {
     (workflow ? '' : "; no signal workflow (the site's repository is unknown)");
   const summary = `${members} member(s) checked against the README kit — ${compared}: ${warnings.length} notice(s), nothing left out of the publication`;
   const cell = (s) => String(s).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
-  const md = ['## Members against the README kit', '', `${summary[0].toUpperCase()}${cell(summary.slice(1))}.`, ''];
+  const md = [MEMBERS_TITLE, '', `${summary[0].toUpperCase()}${cell(summary.slice(1))}.`, ''];
   if (warnings.length) md.push(`### ${label.section}`, '', ...problems.filter((p) => p.kind === 'member-kit').map((p) => `- ${cell(p.message)}`), '');
-  return { lines: [summary, ...warnings.map((w) => `  ${w}`)], warnings, markdown: md.join('\n') + '\n' };
+  return { lines: [summary, ...warnings.map((w) => `  ${w}`)], warnings, markdown: md.join('\n') + '\n', published };
 }
 
 /**
- * Writes a report: its lines to the log; on GitHub Actions, each warning as a `::warning::`
- * annotation; when `GITHUB_STEP_SUMMARY` names a file, the Markdown appended to it; when `file` is
- * given, the Markdown written there (REPORT_FILE: what a deployment publishes, compare.mjs).
- * @param {{ lines: string[], warnings: string[], markdown: string }} report
+ * The text of the report of a build (REPORT_FILE) with the members' (memberKitReport) at its end —
+ * only when they have a notice: without one, the build's text as it wrote it. A section of the
+ * members already there (the kit run once more) is replaced, never added twice.
+ * @param {string} text the report's file as it is
+ * @param {{ warnings: string[], markdown: string }} members
+ * @returns {string}
+ */
+export function withMemberKitReport(text, members) {
+  const at = text.indexOf(`\n${MEMBERS_TITLE}\n`);
+  const build = at === -1 ? text : text.slice(0, at + 1);
+  return members.warnings.length ? build + members.markdown : build;
+}
+
+/**
+ * The annotations of a report, as many as GitHub shows for a step (ANNOTATIONS_PER_STEP): each
+ * warning when they fit; past it, the first ones, then one that counts the others and says where
+ * every one is in full — the report published (`published`), else the log and the job summary.
+ * @param {{ warnings: string[], published?: string | null }} report
+ * @returns {string[]}
+ */
+export function reportAnnotations({ warnings, published = null }) {
+  if (warnings.length <= ANNOTATIONS_PER_STEP) return warnings;
+  const shown = warnings.slice(0, ANNOTATIONS_PER_STEP - 1);
+  const where = published ? `in the report the deployment publishes, ${published}` : 'in the log of this step and the job summary';
+  return [
+    ...shown,
+    `${warnings.length - shown.length} more warning(s) not annotated — GitHub shows ${ANNOTATIONS_PER_STEP} per step; all ${warnings.length}, each in full, are ${where}`,
+  ];
+}
+
+/**
+ * Writes a report: its lines to the log; on GitHub Actions, its annotations (reportAnnotations:
+ * never more than GitHub shows for a step), each a `::warning::`; when `GITHUB_STEP_SUMMARY` names a
+ * file, the Markdown appended to it; when `file` is given, the Markdown written there (REPORT_FILE:
+ * what a deployment publishes, compare.mjs). One report per step: two would share the cap.
+ * @param {{ lines: string[], warnings: string[], markdown: string, published?: string | null }} report
  * @param {{ env?: Record<string, string | undefined>, log?: (line: string) => void, file?: string }} [options]
  */
 export function publishCatalogReport(report, { env = process.env, log = console.log, file } = {}) {
   if (file) writeFileSync(file, report.markdown);
   for (const line of report.lines) log(line);
   if (env.GITHUB_ACTIONS === 'true') {
-    for (const w of report.warnings) log(`::warning title=catalog::${w.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
+    for (const w of reportAnnotations(report)) log(`::warning title=${ANNOTATION_TITLE}::${w.replace(/%/g, '%25').replace(/\r/g, '%0D').replace(/\n/g, '%0A')}`);
   }
   if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, report.markdown);
 }

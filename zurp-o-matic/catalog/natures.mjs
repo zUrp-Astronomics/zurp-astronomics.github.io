@@ -23,10 +23,12 @@
 // THE EVALUATION (evaluateNatures) is a pure function: a product as the snapshot keeps it, the
 // natures resolved, the status that is published. It returns what its declaration gets wrong and
 // what its natures require that it does not hold, each with its product, its reason and its
-// severity — the upstream check of a member and the report call it as it is. During the build the
-// engine publishes whatever the natures say: a fault of declaration is a notice of its report
-// (`nature-notice`, problems.mjs, read.mjs), never a reason to leave the product out, strict mode
-// included.
+// severity — the upstream check of a member and the build call it as it is, and say each finding in
+// the same words, at the same place (findingPlace). During the build the engine publishes whatever
+// the natures say: a fault of declaration is a notice of its report (`nature-notice`), a requirement
+// not met one too (`nature-unmet`, or `nature-unmet-blocking` when it blocks the upstream check: the
+// status published) — problems.mjs, read.mjs —, never a reason to leave the product out, strict
+// mode included.
 
 import { BASE_SHEET_FIELDS } from './fields.mjs';
 import { MANUAL_NAME } from './manual.mjs';
@@ -293,3 +295,26 @@ export function evaluateNatures(product, natures, releasedStatus) {
   }
   return out;
 }
+
+/**
+ * Where a requirement is looked for in a member repository: the file of the manual, the sheet (a
+ * field), the file of the root — each place of an `anyOf`, joined by « or ».
+ * @param {any} req
+ * @param {{ sheet: string, manual: string }} members the paths of a member repository (`members` of
+ *   the configuration, ../config.mjs: the sheet's and the manual's, from the repository's root)
+ */
+export function requirementPlace(req, members) {
+  if ('manual' in req) return `${members.manual}/${req.manual}.<lang>.md`;
+  if ('field' in req) return members.sheet;
+  if ('repoFile' in req) return req.repoFile;
+  return req.anyOf.map((r) => requirementPlace(r, members)).join(' or ');
+}
+
+/**
+ * Where a finding of evaluateNatures is in a member repository: the place of its requirement
+ * (requirementPlace), the sheet for the others. The check of a member and the build say a finding
+ * of `repo` as `repository <repo> (<its place>): <its message>`, the same words.
+ * @param {{ reason: string, requirement: any }} finding
+ * @param {{ sheet: string, manual: string }} members
+ */
+export const findingPlace = (finding, members) => (finding.reason === 'requirement' ? requirementPlace(finding.requirement, members) : members.sheet);

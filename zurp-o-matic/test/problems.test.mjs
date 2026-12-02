@@ -1,6 +1,6 @@
 // The one model of a problem of the catalog (catalog/problems.mjs), the comparison with the
 // snapshot published (compare.mjs), the strict mode and the report rendered from the one list
-// (report.mjs).
+// (report.mjs), its annotations as many as GitHub shows for a step.
 //
 // On Acme-Tools' configuration and interpretation (the data set, support.mjs). Every case builds its
 // own simulator in a temporary folder (makeSim): the snapshot published is the file
@@ -20,7 +20,7 @@ import { SNAPSHOT_CONTRACT, SNAPSHOT_DIR, SNAPSHOT_FILE, readAndSnapshot } from 
 import { loadBuiltCatalog } from '../catalog/built.mjs';
 import { KINDS, ORGANISATION_KINDS, SEVERITIES, STRICT_KINDS, failsStrict, problem } from '../catalog/problems.mjs';
 import { PUBLISHED_SNAPSHOT, readPublished } from '../catalog/compare.mjs';
-import { REPORT_FILE, catalogReport, publishCatalogReport } from '../catalog/report.mjs';
+import { ANNOTATIONS_PER_STEP, REPORT_FILE, catalogReport, memberKitReport, publishCatalogReport, withMemberKitReport } from '../catalog/report.mjs';
 import { ACME_SHEET, ENGINE, SIMULATOR, acmeConfig, acmeRepo, buildSim, makeSim as simOf, place, rel } from './support.mjs';
 
 /** Acme-Tools' configuration: its organisation, the repository of its README, its interpretation. */
@@ -116,6 +116,8 @@ test('2. the severity is the kind\'s, from the one table: a product not publishe
     'comparison-impossible': 'notice',
     'member-kit': 'notice',
     'nature-notice': 'notice',
+    'nature-unmet': 'notice',
+    'nature-unmet-blocking': 'notice',
   });
   // The table of the documentation of the model says the same, kind by kind.
   const doc = readFileSync(join(ENGINE, 'catalog', 'problems.mjs'), 'utf8');
@@ -278,7 +280,7 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
 // 7 --------------------------------------------------------------------------------------------------
 test('7. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, release-ignored, org-left-out, manual-left-out (STRICT_KINDS) — the others are only reported', async () => {
   assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'product-skipped', 'release-ignored']);
-  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'member-kit', 'nature-notice', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s, the notice of the organisation, the members against the README kit and the natures declared wrong: reported only');
+  assert.deepEqual(Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(), ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'product-gone', 'release-receded'], 'the comparison\'s, the notice of the organisation, the members against the README kit, the natures declared wrong and their requirements not met: reported only');
   for (const k of Object.keys(KINDS)) assert.equal(failsStrict({ kind: k }), STRICT_KINDS.includes(k), k);
 
   const strict = { ...config, strict: true };
@@ -389,4 +391,62 @@ test('9. the report is rendered from the one list, the comparison\'s problems in
   publishCatalogReport(report, { env: {}, log: () => {}, file });
   assert.equal(readFileSync(file, 'utf8'), report.markdown);
   assert.equal(REPORT_FILE, `${SNAPSHOT_DIR}/report.md`, 'beside the snapshot');
+});
+
+// 10 -------------------------------------------------------------------------------------------------
+test('10. the annotations of a report are as many as GitHub shows for a step, 10: each warning up to it; past it, the first 9 and one counting the others, naming the report published that holds them all — or the log and the job summary when none is; the report holds every warning; the members\' notices at the end of the build\'s report, only when there is one', () => {
+  assert.equal(ANNOTATIONS_PER_STEP, 10, 'the cap of GitHub, warnings of a step');
+  const problems = (n) => Array.from({ length: n }, (_, i) => problem('org-notice', { repo: `r${i}`, message: `repository r${i}: notice ${i}` }));
+  const comparison = { repo: config.orgReadmeRepo, file: PUBLISHED_SNAPSHOT, state: 'none', products: null };
+  const URL = `https://github.com/${org}/${README_REPO}/blob/HEAD/zurp-o-matic/report.md`;
+  const annotated = (report) => {
+    const out = [];
+    publishCatalogReport(report, { env: { GITHUB_ACTIONS: 'true' }, log: (l) => out.push(l) });
+    return out.filter((l) => l.startsWith('::warning ')).map((l) => l.slice('::warning title=catalog::'.length));
+  };
+
+  // Past the cap: 10 annotations, the 9 first warnings, then the count of the others and the report published.
+  for (const n of [11, 23]) {
+    const report = catalogReport({ read: 'test', products: [], problems: problems(n), comparison });
+    assert.equal(report.published, URL, 'the report the deployment publishes, in the organisation README\'s repository');
+    assert.equal(report.warnings.length, n);
+    assert.deepEqual(annotated(report), [
+      ...report.warnings.slice(0, 9),
+      `${n - 9} more warning(s) not annotated — GitHub shows 10 per step; all ${n}, each in full, are in the report the deployment publishes, ${URL}`,
+    ]);
+    // That report holds every one; the log too.
+    for (let i = 0; i < n; i++) assert.ok(report.markdown.includes(`\n- repository r${i}: notice ${i}\n`), `notice ${i} in the report`);
+    assert.equal(report.lines.filter((l) => l.startsWith('  notice of the organisation — ')).length, n, 'the log: every warning');
+  }
+  // Without a report published (no comparison: never a build's), the count names the log and the job summary.
+  const bare = catalogReport({ read: 'test', products: [], problems: problems(12) });
+  assert.equal(bare.published, null);
+  assert.equal(annotated(bare).at(-1), '3 more warning(s) not annotated — GitHub shows 10 per step; all 12, each in full, are in the log of this step and the job summary');
+
+  // Up to the cap: each warning its annotation, as is, nothing counted.
+  for (const n of [0, 1, 10]) {
+    const report = catalogReport({ read: 'test', products: [], problems: problems(n), comparison });
+    assert.deepEqual(annotated(report), report.warnings, `${n} warning(s)`);
+    assert.equal(report.warnings.length, n);
+  }
+  // Off GitHub Actions, no annotation at all.
+  const lines = [];
+  publishCatalogReport(catalogReport({ read: 'test', products: [], problems: problems(12), comparison }), { env: {}, log: (l) => lines.push(l) });
+  assert.ok(!lines.some((l) => l.startsWith('::')));
+
+  // The members' notices, after the kit: at the end of the build's report, only when there is one;
+  // a section of them already there is replaced; none, the build's text as it was.
+  const built = catalogReport({ read: 'test', products: [], problems: problems(2), comparison }).markdown;
+  const members = (notices) => memberKitReport({ members: 2, workflow: null, problems: notices.map((m) => problem('member-kit', { repo: 'r', message: m })), published: URL });
+  const twelve = members(Array.from({ length: 12 }, (_, i) => `repository r${i}: out of step`));
+  assert.equal(twelve.published, URL);
+  const withTwelve = withMemberKitReport(built, twelve);
+  assert.equal(withTwelve, built + twelve.markdown);
+  for (let i = 0; i < 12; i++) assert.ok(withTwelve.includes(`\n- repository r${i}: out of step\n`), `member notice ${i}`);
+  assert.equal(withMemberKitReport(withTwelve, twelve), withTwelve, 'once, however many runs');
+  const one = members(['repository r0: out of step']);
+  assert.equal(withMemberKitReport(withTwelve, one), built + one.markdown, 'the last run\'s, in place of the one before');
+  assert.equal(withMemberKitReport(withTwelve, members([])), built, 'no notice: the build\'s text, byte for byte');
+  assert.equal(withMemberKitReport(built, members([])), built);
+  assert.deepEqual(annotated(twelve).length, 10);
 });

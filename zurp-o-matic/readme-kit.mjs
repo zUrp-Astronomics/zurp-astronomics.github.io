@@ -34,13 +34,27 @@
 //                                      engine), byte for byte
 //   readme-kit/check/zurp-o-matic.yml  the organisation's configuration, its file as is: what the
 //                                      check reads (`--config`)
+//   readme-kit/<assets>/<sheet>.example
+//                                      the sheet of a new member, to copy ONCE to <assets>/<sheet>
+//                                      (`members` of the configuration) and fill: every field of the
+//                                      organisation's sheet, each said by a comment (its type,
+//                                      whether it is required, what it must be), drawn from the
+//                                      schema — the required ones empty, so that a copy left unfilled
+//                                      is refused by the build and the check, naming each field; the
+//                                      optional ones commented out (see sheetExample below)
+//   readme-kit/member-readme.md        the skeleton of a member's README, to copy ONCE: where to
+//                                      paste the header block and the footer block, no licence
 //
 // THEN, THE MEMBERS AGAINST THE KIT (catalog/member-kit.mjs). The build kept, beside its snapshot,
 // the README.md, the signal workflow and the CI of each published member; once the kit is written, each one
 // is compared with what the kit gives it — the header block of its product, the footer block, the
 // signal workflow, the line of the check in its CI —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
 // Actions, in the job summary (catalog/report.mjs, memberKitReport). Never a failure: the kit is
-// written, the exit status is 0, the strict mode included.
+// written, the exit status is 0, the strict mode included. Every notice is also written at the end
+// of the build's report, report.md beside the snapshot, which the deployment publishes after the
+// kit in the repository of the organisation README (catalog/compare.mjs, PUBLISHED_REPORT): the
+// annotations of a step are capped by GitHub, that file holds them all. Without a notice, the
+// report is left as the build wrote it.
 //
 // WHY NOT COMMITTED. Part of the catalog is read on GitHub at build time (the product
 // repositories' sheets and releases): a committed file could not be the truth of the org README, it
@@ -52,7 +66,8 @@
 // the organisation edits without touching this script: `org-readme.md` (with its partial
 // `projects-table.md`, `{{> projects}}`), `product-header.md`, `product-footer.md`, `guide.md`,
 // `signal-workflow.md` (a workflow in YAML: its delimiters are `<% %>`, GitHub's `${{ }}` kept),
-// `member-check.md` (the step of CI of the check, YAML too, the same delimiters). The
+// `member-check.md` (the step of CI of the check, YAML too, the same delimiters), `member-sheet.md`
+// (the example of a sheet, YAML), `member-readme.md` (the skeleton of a member's README). The
 // engine ships its own, in English, in its folder (readme-kit/ beside this script): an organisation
 // that gives none gets a complete kit. An organisation replaces one by writing a file of the same
 // name in the folder `files.readmeKitTemplates` of its configuration names — that template, and
@@ -64,6 +79,12 @@
 // another one). `{{x}}` is HTML-escaped (for HTML tags), `{{{x}}}` is inserted as is (for Markdown).
 // What each view holds is said in the front matter of the engine's template of that name, and in
 // readme-kit/README.md of the site.
+//
+// THE NATURES. Every view holds the natures a sheet may declare, resolved from the configuration
+// (`natures`: each with its id and its requirements, in a shape a template walks without logic), and
+// the status at which their requirements block the check of a member (`releasedStatus`, or null):
+// what each one requires is shown from the data, never written by hand in a template (see « The
+// natures of a project » below; their shape, in the front matter of each template).
 //
 // A product's view holds every field of a product, an absent one as null: `{{#basedOn}}` of a
 // product without it is empty, never a key of the same name higher in the context (the site's
@@ -115,7 +136,7 @@ import { loadBuiltCatalog } from './catalog/built.mjs';
 import { KIT_DIR } from './kit-urls.mjs';
 import { BASE_PRODUCT_FIELDS, BASE_SHEET_FIELDS } from './catalog/fields.mjs';
 import { loadInterpretation } from './catalog/interpretation.mjs';
-import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './catalog/natures.mjs';
+import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD, REQUIREMENT_FORMS, describeRequirement } from './catalog/natures.mjs';
 import { POSTER_EXT } from './catalog/schema.mjs';
 import { MANUAL_LANG_TAG, manualPath } from './catalog/manual.mjs';
 import { SNAPSHOT_FILE } from './catalog/loader.mjs';
@@ -134,7 +155,7 @@ import {
   memberKitProblems,
   parseMemberFiles,
 } from './catalog/member-kit.mjs';
-import { memberKitReport, publishCatalogReport } from './catalog/report.mjs';
+import { REPORT_FILE, memberKitReport, publishCatalogReport, publishedReportUrl, withMemberKitReport } from './catalog/report.mjs';
 
 /** The engine's folder. */
 const ENGINE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -359,8 +380,50 @@ function render(name, values, partials = {}) {
   return writer.render(template(name), new NotingContext({ ...viewOf(name, values), badge, urlencode }, undefined, note), texts, { escape: escapeHtml });
 }
 
-/** What every template is given: the site, the organisation. */
-const common = { siteUrl: SITE, siteHost, org: config.org, orgUrl: ORG_URL };
+// --- The natures of a project, as every template is given them ---------------------------------------
+//
+// The natures a sheet may declare (`kinds`), resolved from the configuration — the engine's, each
+// replaced by the organisation's of the same name, then the organisation's own (catalog/natures.mjs,
+// naturesOf) —, each with its requirements, so that a guide says what each one requires from the
+// data, never from a copy: a requirement changed in the engine or in `natures` of zurp-o-matic.yml
+// changes the guide at the next deployment. Logic-less: a requirement holds every form of
+// REQUIREMENT_FORMS as a key, the one it is holding what it names, the others null, so that
+// `{{#manual}}…{{/manual}}` shows only for its form; `anyOf` is a mapping (its `requires`, the
+// requirements one of which is enough, of the same shape), shown once by `{{#anyOf}}`; `said` is the
+// requirement in a sentence, ready to show (describeRequirement), the only way a template shows an
+// `anyOf` nested in another without logic. The status at which a requirement blocks the check of a
+// member is beside them (`releasedStatus`, null when the organisation publishes none: then no
+// requirement ever blocks).
+
+/** A requirement as a template shows it: every form a key, null but its own; `manualFile`, the file it names; `said`, its sentence. */
+const requirementView = (req) => ({
+  ...Object.fromEntries(REQUIREMENT_FORMS.map((form) => [form, null])),
+  ...('manual' in req && { manual: req.manual }),
+  manualFile: 'manual' in req ? manualPath(config.members.manual, req.manual, '<lang>') : null,
+  ...('field' in req && { field: req.field }),
+  ...('repoFile' in req && { repoFile: req.repoFile }),
+  ...('anyOf' in req && { anyOf: { requires: withLast(req.anyOf.map(requirementView)) } }),
+  said: describeRequirement(req),
+});
+
+/** The natures, in the configuration's order: id, custom (the label's field for the nature `custom`, else null), requires, last. */
+const naturesView = withLast(
+  Object.entries(config.natures).map(([id, { requires }]) => ({
+    id,
+    custom: id === CUSTOM_NATURE ? { field: CUSTOM_FIELD } : null,
+    requires: withLast(requires.map(requirementView)),
+  })),
+);
+
+/** What every template is given: the site, the organisation, the natures of a project and the status at which their requirements block. */
+const common = {
+  siteUrl: SITE,
+  siteHost,
+  org: config.org,
+  orgUrl: ORG_URL,
+  natures: naturesView,
+  releasedStatus: config.readmeKit?.releasedStatus ?? null,
+};
 
 // --- 1. Organisation README (<orgReadmeRepo> → profile/README.md) -----------------------------------
 
@@ -564,6 +627,45 @@ const fieldsOfSheet = [
   })),
 ];
 
+// --- 3b. The start of a project: the example of its sheet, the skeleton of its README ---------------
+//
+// COPIED ONCE by a new member, then its own: the kit writes nothing in a member. The example of the
+// sheet is drawn from the schema of the organisation — the fields of a sheet, the engine's base then
+// `sheetFields`, in their order (fieldsOfSheet above) —, each field under a comment that says its
+// rule: a field added to `sheetFields` is in it, with no change here. A required field is written
+// empty (`name:`, null), so that a copy left unfilled is refused — the build skips the product, the
+// check of a member fails —, each problem naming a field to fill (catalog/schema.mjs); an optional
+// field is commented out, absent until it is uncommented. The engine never reads the example: a
+// repository is a member when it holds `members.sheet`, and the example is named after it,
+// `.example` added. The skeleton of the README says where the header block and the footer block go,
+// and holds no licence: that is each project's choice.
+
+/** The example of a sheet and the skeleton of a README, in the kit. */
+const SHEET_EXAMPLE = `readme-kit/${config.members.sheet}.example`;
+const README_SKELETON = 'readme-kit/member-readme.md';
+
+const sheetExample = render('member-sheet', {
+  ...common,
+  orgReadmeRepo: config.orgReadmeRepo,
+  members: { ...config.members },
+  file: SHEET_EXAMPLE,
+  // A comment of YAML is one line: what a field means, on one line.
+  fields: withLast(fieldsOfSheet.map((f) => ({ ...f, means: f.means === null ? null : f.means.replace(/\s+/g, ' ').trim(), opaque: f.type === 'opaque' }))),
+  posterFormats: withLast(posterFormats.map((ext) => ({ ext }))),
+});
+try {
+  const parsed = yaml.load(sheetExample);
+  if (!isMapping(parsed)) throw new Error('not a mapping of fields');
+} catch (e) {
+  throw new Error(`readme-kit: ${fileLabel(templateFile('member-sheet'))} does not make a sheet in YAML (${String(e.message).split('\n')[0]}) — the example a member copies to ${config.members.sheet}`);
+}
+
+const readmeSkeleton = render('member-readme', {
+  ...common,
+  orgReadmeRepo: config.orgReadmeRepo,
+  kitUrl: `https://github.com/${config.orgReadmeRepo}/tree/HEAD/readme-kit`,
+});
+
 function guide() {
   const values = {
     ...common,
@@ -577,6 +679,10 @@ function guide() {
     signal,
     // The check of a member and the step of CI that runs it (2d), the step as the kit writes it.
     check: { ...check, step: checkStep.trim() },
+    // The start of a project (3b): the example of its sheet and the skeleton of its README, by
+    // their path in this folder.
+    sheetExample: SHEET_EXAMPLE.slice('readme-kit/'.length),
+    readmeSkeleton: README_SKELETON.slice('readme-kit/'.length),
     // The contract of a member, from the configuration: where it keeps what the engine reads, the
     // fields of its sheet, the identifiers it may write, its poster, its manual, its releases.
     members: { ...config.members },
@@ -619,6 +725,8 @@ const files = new Map([
   [CHECK_STEP, checkStep],
   [`${CHECK_DIR}/${CHECK_SCRIPT}`, bundledCheck()],
   [`${CHECK_DIR}/${CHECK_CONFIG}`, readFileSync(config.file)],
+  [SHEET_EXAMPLE, sheetExample],
+  [README_SKELETON, readmeSkeleton],
   ...products.map((p) => [`readme-kit/repos/${p.slug}.md`, repoHeader(p)]),
 ]);
 
@@ -661,5 +769,17 @@ if (!existsSync(memberFilesFile)) {
     workflow: signalWorkflow === null ? null : { file: SIGNAL_FILE, text: signalWorkflow },
     check: { file: CHECK_STEP, line: check.line },
   });
-  publishCatalogReport(memberKitReport({ members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, check: CHECK_STEP, problems }));
+  const checked = { members: members.length, workflow: signalWorkflow === null ? null : SIGNAL_FILE, check: CHECK_STEP, problems };
+  // The notices at the end of the build's report, beside the snapshot: what the deployment publishes.
+  const reportFile = join(dirname(memberFilesFile), basename(REPORT_FILE));
+  let published = null;
+  if (existsSync(reportFile)) {
+    const text = readFileSync(reportFile, 'utf8');
+    const next = withMemberKitReport(text, memberKitReport(checked));
+    if (next !== text) writeFileSync(reportFile, next);
+    if (problems.length) published = publishedReportUrl(config.orgReadmeRepo);
+  } else if (problems.length) {
+    console.log(`README kit: the notices of the members are written in no report — no ${fileLabel(reportFile)} (written by the build, beside its snapshot)`);
+  }
+  publishCatalogReport(memberKitReport({ ...checked, published }));
 }

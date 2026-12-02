@@ -17,7 +17,8 @@
 // then compares (memberKitProblems): a member out of step is a problem of kind `member-kit`
 // (problems.mjs), a NOTICE — it leaves nothing out of the publication and never fails the build, the
 // strict mode included: a member's README is not the catalog's. The notices go to the kit's log and,
-// on GitHub Actions, to the job summary of the build job (report.mjs, memberKitReport).
+// on GitHub Actions, to the job summary of the build job (report.mjs, memberKitReport), and to the
+// end of the build's report, which the deployment publishes (report.mjs, withMemberKitReport).
 //
 // COMPARED AS IS. The kit says « pasted as is, never edited »: a difference is a gap, even in a
 // comment, even in the line endings. A workflow is compared whole with the reference. A block of

@@ -44,7 +44,8 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { readConfig } from '../config.mjs';
 import { readRepoProducts } from '../catalog/read.mjs';
-import { evaluateNatures } from '../catalog/natures.mjs';
+import { evaluateNatures, findingPlace } from '../catalog/natures.mjs';
+import { NATURE_KINDS } from '../catalog/problems.mjs';
 import { repoTree } from '../catalog/source.mjs';
 import { extensionProblem } from './image.mjs';
 
@@ -81,19 +82,6 @@ export function memberBackend(root, { org, repo }) {
 }
 
 /**
- * Where a requirement of a nature is looked for in the repository: the file of the manual, the
- * sheet (a field), the file of the root — each place of an `anyOf`.
- * @param {any} req
- * @param {{ members: { sheet: string, manual: string } }} config
- */
-function requirementPlace(req, config) {
-  if ('manual' in req) return `${config.members.manual}/${req.manual}.<lang>.md`;
-  if ('field' in req) return config.members.sheet;
-  if ('repoFile' in req) return req.repoFile;
-  return req.anyOf.map((r) => requirementPlace(r, config)).join(' or ');
-}
-
-/**
  * The check of the member repository at `root`, with the organisation's configuration `config`
  * (../config.mjs, read and checked). Returns
  *   member    false when the repository holds no sheet of the organisation (nothing else checked);
@@ -119,8 +107,9 @@ export async function checkMember({ root, config, repo = basename(resolve(root))
   const say = (severity, message) => findings.push({ severity, message });
 
   for (const p of problems) {
-    // The same faults of the declaration of its natures are said below, by evaluateNatures, red.
-    if (p.kind === 'nature-notice') continue;
+    // What the build notes of its natures (a fault of their declaration, a requirement not met) is
+    // said below, by evaluateNatures, with the check's severity: the same words, once.
+    if (NATURE_KINDS.includes(p.kind)) continue;
     say(p.kind === 'product-skipped' ? 'error' : 'warning', p.message);
   }
 
@@ -145,8 +134,7 @@ export async function checkMember({ root, config, repo = basename(resolve(root))
     else if (product.status === released) status = `${where}: ${publishes}, and this project is \`${product.status}\`: every requirement of its natures is blocking`;
     else status = `${where}: ${publishes}, and this project is \`${product.status}\`: the requirements of its natures are warnings (blocking at \`${released}\`)`;
     for (const f of evaluateNatures(product, config.natures, released)) {
-      const place = f.reason === 'requirement' ? requirementPlace(f.requirement, config) : sheet;
-      say(f.severity, `${where} (${place}): ${f.message}`);
+      say(f.severity, `${where} (${findingPlace(f, config.members)}): ${f.message}`);
     }
   }
   return { member: true, status, findings, product };

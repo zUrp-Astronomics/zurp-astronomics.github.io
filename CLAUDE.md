@@ -19,15 +19,18 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   contre `dist/` (`kit-urls.mjs`), la porte de publication (`publish-gate.mjs` : seul un
   snapshot lu sur GitHub se publie) et le contrôle d'un membre (`member-check/` : sa lecture d'un
   dépôt membre et l'évaluation des natures, emballées par esbuild en un seul fichier que `node`
-  lance seul, sharp remplacé par la lecture de la structure des images). Il porte aussi sa mise en
-  place, `setup/` : `README.md`, le guide qui mène une organisation GitHub vide à un site en ligne
+  lance seul, sharp remplacé par la lecture de la structure des images) et l'outil d'installation
+  (`install/` : ce qu'une release offre à installer, avec toutes ses règles — voir plus bas). Il
+  porte aussi sa mise en place, `setup/` : `README.md`, le guide qui mène une organisation GitHub vide à un site en ligne
   (dépôts, configuration, câblage dans Astro, build hors ligne, porte de publication, mode strict,
   Pages, jetons, membres, mise à jour du moteur, chaque clé de la configuration), et `deploy.yml`, le
   workflow de déploiement de référence (à comparer à `.github/workflows/deploy.yml` après une mise à
   jour du moteur). Il n'écrit aucune route
-  du site (celles du kit sont dans ses gabarits, les slugs réservés dans `zurp-o-matic.yml`) et ne
-  rend rien : il livre le manuel tel qu'écrit, le site le rend. Il ne connaît aucun format : il
-  livre les artefacts de release et les fichiers de dépôt que l'org déclare, le site les interprète.
+  du site (celles du kit sont dans ses gabarits, les slugs réservés dans `zurp-o-matic.yml` ; les
+  deux routes d'installation sont au site, qui y sert ce que dit `install/routes.mjs`) et ne
+  rend rien : il livre le manuel tel qu'écrit, le site le rend. Hors de son outil d'installation, il
+  ne connaît aucun format : il livre les artefacts de release et les fichiers de dépôt que l'org
+  déclare, le site les interprète.
   Il n'importe rien hors de son dossier (paquets npm du site et `node:` seulement) sauf le module
   d'interprétation que sa configuration nomme (`files.interpretation`), ne lit du site que les
   fichiers que sa configuration nomme, et le site l'importe par chemin relatif. C'est une copie : il
@@ -54,14 +57,29 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   releases, seule compte UNE release, la plus récente qui porte un fichier d'une sorte qui la retient
   (`zurp-o-matic/catalog/artifacts.mjs`) : le moteur en télécharge les sortes « téléchargées »
   (`manifest.json`, `*.bin`, `*_bench.html`, dans `.zurp-catalog/artifacts/<sha256>`) et donne le
-  lien des autres (`*.hex`, `*.img.xz`). Le site les interprète, pendant la lecture (ses problèmes
-  vont au rapport, et au mode strict ceux qui retirent quelque chose) et au rendu, par la même
-  fonction (`src/lib/catalog-interpretation.mjs`, `src/lib/install.mjs`) : le `manifest.json` d'ESP Web
+  lien des autres (`*.hex`, `*.img.xz`). Ce qu'ils installent est l'outil d'installation du moteur,
+  `zurp-o-matic/install/`, qui en porte toutes les règles, et aucune ne s'écrit dans le site : le
+  contrat avec les membres, la validation du manifeste d'ESP Web Tools, le banc, les liens, les
+  problèmes, les chemins dans `dist/` et la vue du bloc `#install` (`install.mjs`), ce que servent
+  les routes (`routes.mjs`), la garde de `dist/` (`check-dist.mjs`), le bouton d'ESP Web Tools
+  (`esp-web-tools.mjs`) et le dialogue du banc (`bench-dialog.mjs`). Le `manifest.json` d'ESP Web
   Tools et les fichiers qu'il nomme sont servis par Pages (`<slug>/firmware/<id>/`, pour le bouton
   d'ESP Web Tools, épinglé à 10.4.0 dans `package.json`) ; son banc web (`*_bench.html`, un seul, et
   seulement à côté d'une installation publiée) est servi tel quel par Pages (`<slug>/bench/<id>/`,
   ouvert dans une iframe `allow="serial"` de la page) ; ses `.hex` et `.img.xz` sont liés là où
-  GitHub les sert, jamais téléchargés (norme au § 6 de `content/readme-kit/guide.md`). La licence
+  GitHub les sert, jamais téléchargés (norme au § 6 de `content/readme-kit/guide.md`). Le site s'y
+  branche : l'interprétation (`src/lib/catalog-interpretation.mjs`) appelle sa lecture
+  (`readInstall`) pendant la lecture du catalogue (ses problèmes vont au rapport, et au mode strict
+  ceux qui retirent quelque chose) ; `src/lib/install.mjs` réexporte l'outil pour les modules du
+  site ; les routes `src/pages/[slug]/firmware/[id]/[file].ts` et `src/pages/[slug]/bench/[id]/[file].ts`
+  servent ce que dit `routes.mjs` ; `src/components/v2/EspInstallButton.astro` charge
+  `esp-web-tools.mjs` ; `scripts/lib/check-install.mjs` réexporte la garde pour
+  `scripts/check-dist.mjs` et lui donne les textes attendus. Le site garde ses textes
+  (`content/site.yml`, `product.install`), son style, et la place du bloc dans la page : la page
+  produit (`src/pages/[slug]/index.astro`) pose ce que donne `installPage`, charge
+  `bench-dialog.mjs`, et donne le bloc à `src/components/v2/ManualTabs.astro`, qui le met dans
+  l'onglet Setup quand le produit a un manuel. Une règle d'installation qui manque se demande à
+  zurp-o-matic. La licence
   matérielle est la première ligne de `LICENSE-HARDWARE`, lu par le moteur et interprété par le site
   (`src/lib/license-stamp.mjs`). Une page par produit ; le lien « Source » d'un produit est son
   dépôt. Le manuel d'un produit, `9_Assets/manual/<nom>.<langue>.md` et les images qu'il montre
@@ -175,9 +193,13 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Une section, un statut ou un onglet ajouté se déclare deux fois : son identifiant dans
   `zurp-o-matic.yml`, ses textes dans `content/`. Une configuration absente ou mal formée fait échouer
   le build, la clé nommée.
-- Une sorte d'artefact de release se déclare dans `zurp-o-matic.yml` (`artifacts.kinds`) et se lit
-  dans le site (`ARTIFACT_KINDS` de `src/lib/install.mjs`) : les deux se changent ensemble,
-  `test/install.test.mjs` le vérifie. Un fichier que le manifeste ESP nomme hors des sortes
+- Les sortes d'artefact de release de l'installation sont celles de l'outil d'installation du
+  moteur : il les lit par `ARTIFACT_KINDS` (`zurp-o-matic/install/install.mjs:99`) et dit dans
+  `INSTALL_ARTIFACTS` comment l'org les déclare. `zurp-o-matic.yml` (`artifacts`) les déclare
+  exactement ainsi : elles ne se changent pas ici, une sorte de plus ou de moins se demande à
+  zurp-o-matic. L'accord avec le `zurp-o-matic.yml` du site est vérifié par `test/install.test.mjs`
+  (test 9), par `scripts/check-dist.mjs` (`installArtifactProblems`) et par le kit README, qui
+  échoue sur un désaccord (`usesInstall`). Un fichier que le manifeste ESP nomme hors des sortes
   téléchargées n'est pas livré : le manifeste est rejeté.
 - Le moteur (`zurp-o-matic/`) ne se modifie pas ici : il est identique à celui de zurp-o-matic, et
   se remplace en entier. Ce qu'il ne sait pas fournir se demande à zurp-o-matic.

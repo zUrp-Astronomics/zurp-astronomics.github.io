@@ -17,9 +17,9 @@
 # (zurp-o-matic/setup/README.md, « The owner guard »). The steps of the engine are kept as they are.
 #
 # THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github), with the GITHUB_TOKEN of the job: 1,000
-# requests per hour per repository, every read through api.github.com. A member whose sheet or
-# poster is invalid is left out and reported, the rest published (in strict mode, the build fails
-# instead). If GitHub cannot be read, the build fails and Pages keeps serving the previous
+# requests per hour per repository, every read through api.github.com. A member whose sheet has
+# nothing to publish is left out and reported, the rest published — a member without a poster
+# included, without one (in strict mode, the build fails instead). If GitHub cannot be read, the build fails and Pages keeps serving the previous
 # deployment. The catalog found, what was left out and why, and the comparison with the snapshot the
 # previous deployment published are in the build log and in the job summary of `build`.
 #

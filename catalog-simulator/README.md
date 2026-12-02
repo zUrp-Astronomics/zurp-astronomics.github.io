@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-11-30
+**Dernière révision** : 2026-12-02
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
@@ -14,6 +14,10 @@ releases/<nom>.json      ses releases, comme l'API GitHub les liste, SANS `asset
 releases/<nom>/<tag>/…   les fichiers attachés à sa release <tag> ; absent = aucun
 licenses/<nom>.json      sa licence, comme l'API GitHub la donne dans la liste des dépôts ; absent = aucune
 ```
+
+**Berserker n'a pas d'affiche** : sa fiche ne déclare pas de `poster:`. Le build le publie sans affiche (un avis
+`poster-left-out` au rapport, un avertissement du contrôle d'un membre), et le site le rend sans
+image : c'est le produit sans affiche du simulateur.
 
 **Les fichiers attachés à une release** sont ceux de son dossier `releases/<nom>/<tag>/` : le
 simulateur les liste comme GitHub (`assets` de chaque release : `{ id, name, size,

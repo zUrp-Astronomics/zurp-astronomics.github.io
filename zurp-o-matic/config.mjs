@@ -1,7 +1,8 @@
 // The organisation's configuration of the engine: zurp-o-matic.yml, at the site's root, beside the
 // engine's folder. It holds every value of the organisation the engine uses — its name, the site's
 // URL, the repository of its README, where its members keep their sheet, their assets and their
-// manual, the identifiers of its catalog (sections, statuses, manual tabs), the fields of a sheet
+// manual, the identifiers of its catalog (sections, statuses, manual tabs, and the section and the
+// status a sheet out of them is published under, when it declares them), the fields of a sheet
 // that are its own (`sheetFields`, beside the engine's: catalog/fields.mjs), the files attached to a
 // release it reads (`artifacts`: kinds by a pattern of their name, downloaded or linked, and the
 // kinds that select a release: catalog/artifacts.mjs), the files at the root of a member repository
@@ -62,7 +63,7 @@ export const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const KEYS = {
   '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'natures', 'files'],
   members: ['assets', 'sheet', 'manual'],
-  vocabulary: ['sections', 'statuses', 'manualTabs'],
+  vocabulary: ['sections', 'statuses', 'manualTabs', 'fallbackSection', 'fallbackStatus'],
   readmeKit: ['releasedStatus', 'futureSection'],
   artifacts: ['kinds', 'select'],
   files: ['simulator', 'readmeKitTemplates', 'readmeKitSiteTexts', 'readmeKitSections', 'readmeKitPitch', 'dist', 'interpretation'],
@@ -72,13 +73,15 @@ export const KEYS = {
  * from the site's URL, or unknown (`siteRepo`, siteRepoOf); no file attached to a release
  * read, no file of a member's root read; the engine's natures only (`natures`: null here, the
  * engine's DEFAULT_NATURES resolved by naturesOf); no interpretation of the organisation (its site renders
- * what the engine delivers, and reports nothing of its own); no grouping of the organisation README
+ * what the engine delivers, and reports nothing of its own); no fallback section nor status (a sheet
+ * whose section or status is out of the vocabulary is skipped); no grouping of the organisation README
  * of its own (`readmeKit`, either of its keys); none of its files for the README kit (`readmeKit*`
  * of `files`: the kit is the engine's own, readme-kit.mjs). A key of KEYS that is not here is
  * required in its section.
  */
 export const DEFAULTS = {
   '': { strict: false, siteRepo: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], natures: null, readmeKit: null },
+  vocabulary: { fallbackSection: null, fallbackStatus: null },
   readmeKit: { releasedStatus: null, futureSection: null },
   files: { interpretation: null, readmeKitTemplates: null, readmeKitSiteTexts: null, readmeKitSections: null, readmeKitPitch: null },
 };
@@ -383,6 +386,16 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
   };
   oneOf('`readmeKit.releasedStatus`', readmeKit?.releasedStatus, statuses, '`vocabulary.statuses`');
   oneOf('`readmeKit.futureSection`', readmeKit?.futureSection, sections, '`vocabulary.sections`');
+  // The fallback section and status (catalog/schema.mjs, readSheet): where a sheet whose section or
+  // status is a text out of the vocabulary is published, said by a notice. Each is the
+  // organisation's to declare, the one without the other; left out, such a sheet is skipped.
+  oneOf('`vocabulary.fallbackSection`', vocabulary.fallbackSection, sections, '`vocabulary.sections`');
+  oneOf('`vocabulary.fallbackStatus`', vocabulary.fallbackStatus, statuses, '`vocabulary.statuses`');
+  // A status nobody wrote, published as the status the organisation publishes, would say a project
+  // is released when its sheet does not: a lie of the catalog. Refused.
+  if (readmeKit?.releasedStatus != null && vocabulary.fallbackStatus === readmeKit.releasedStatus) {
+    problems.push(`\`vocabulary.fallbackStatus\`: ${JSON.stringify(vocabulary.fallbackStatus)} is \`readmeKit.releasedStatus\` — a sheet whose status is not of the vocabulary is never published at the status the organisation publishes`);
+  }
   for (const k of KEYS.files) {
     if (k in files && !(isText(files[k]) && !isAbsolute(files[k]))) problems.push(`${key('files', k)}: must be a path relative to the folder of ${CONFIG_FILE}`);
   }
@@ -403,7 +416,12 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
       sheet: `${members.assets}/${members.sheet}`,
       manual: `${members.assets}/${members.manual}`,
     },
-    vocabulary: { sections: [...sections], statuses: [...statuses], manualTabs: [...manualTabs] },
+    vocabulary: {
+      sections: [...sections],
+      statuses: [...statuses],
+      manualTabs: [...manualTabs],
+      ...Object.fromEntries(['fallbackSection', 'fallbackStatus'].map((k) => [k, k in vocabulary ? vocabulary[k] : DEFAULTS.vocabulary[k]])),
+    },
     readmeKit: readmeKit && Object.fromEntries(KEYS.readmeKit.map((k) => [k, k in readmeKit ? readmeKit[k] : DEFAULTS.readmeKit[k]])),
     sheetFields,
     artifacts,

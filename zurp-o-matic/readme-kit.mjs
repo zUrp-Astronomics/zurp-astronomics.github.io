@@ -82,7 +82,8 @@
 //
 // THE NATURES. Every view holds the natures a sheet may declare, resolved from the configuration
 // (`natures`: each with its id and its requirements, in a shape a template walks without logic), and
-// the status at which their requirements block the check of a member (`releasedStatus`, or null):
+// the status the organisation publishes (`releasedStatus`, or null), at which a requirement not met
+// is the gravest finding of the check of a member — a warning all the same:
 // what each one requires is shown from the data, never written by hand in a template (see « The
 // natures of a project » below; their shape, in the front matter of each template).
 //
@@ -396,9 +397,9 @@ function render(name, values, partials = {}) {
 // `{{#manual}}…{{/manual}}` shows only for its form; `anyOf` is a mapping (its `requires`, the
 // requirements one of which is enough, of the same shape), shown once by `{{#anyOf}}`; `said` is the
 // requirement in a sentence, ready to show (describeRequirement), the only way a template shows an
-// `anyOf` nested in another without logic. The status at which a requirement blocks the check of a
-// member is beside them (`releasedStatus`, null when the organisation publishes none: then no
-// requirement ever blocks).
+// `anyOf` nested in another without logic. The status the organisation publishes is beside them
+// (`releasedStatus`, null when it publishes none): a requirement not met at it is the gravest
+// finding of the natures, a warning of the check of a member all the same — none fails it.
 
 /** A requirement as a template shows it: every form a key, null but its own; `manualFile`, the file it names; `said`, its sentence. */
 const requirementView = (req) => ({
@@ -420,7 +421,7 @@ const naturesView = withLast(
   })),
 );
 
-/** What every template is given: the site, the organisation, the natures of a project and the status at which their requirements block. */
+/** What every template is given: the site, the organisation, the natures of a project and the status the organisation publishes. */
 const common = {
   siteUrl: SITE,
   siteHost,
@@ -492,7 +493,8 @@ function orgReadme() {
 // and kept up to date, elsewhere — and no text of the sheet (its name, any field of the
 // organisation): it is never pasted again, such a text would go stale. The poster is the file its
 // sheet names (`poster:`), by its path in the repository itself, relative: an offline clone shows it
-// too. The view: the site, the organisation, the product's slug, repository and poster.
+// too — null for a product published without one, which the templates show as no image. The view:
+// the site, the organisation, the product's slug, repository and poster.
 
 function repoHeader(p) {
   return render('product-header', { ...common, slug: p.slug, repo: p.repo, repoPath: repoPath(p), posterPath: p.posterPath });
@@ -597,15 +599,16 @@ const naturesSaid = Object.keys(config.natures).map((id) => `\`${id}\``).join(',
 
 /**
  * The rule of each field of the engine's base (catalog/schema.mjs, sheetShape) the guide says: a
- * text; one of the sections; one of the statuses; the file of the poster; the natures of the
- * project, the label of its `custom` nature, the URL of its page and of its documentation, optional
+ * text; one of the sections; one of the statuses; the file of the poster, optional (without one,
+ * the product is published without a poster: catalog/read.mjs); the natures of the project, the
+ * label of its `custom` nature, the URL of its page and of its documentation, optional
  * (catalog/natures.mjs).
  */
 const BASE_RULES = {
   name: {},
   section: { values: { ids: withLast(sections) } },
   status: { values: { ids: withLast(config.vocabulary.statuses.map((id) => ({ id }))) } },
-  poster: { poster: true },
+  poster: { poster: true, required: false },
   [KINDS_FIELD]: { type: 'list', items: { type: 'text', items: null }, required: false, means: `the natures of the project, each one of ${naturesSaid} — an empty list declares none` },
   [CUSTOM_FIELD]: { required: false, means: `what the project is, the label of the nature \`${CUSTOM_NATURE}\`: written when \`${KINDS_FIELD}\` holds \`${CUSTOM_NATURE}\`, and only then` },
   url: { required: false, means: 'an https:// URL, the page of the project' },
@@ -699,6 +702,10 @@ function guide() {
     sheetFields: withLast(fieldsOfSheet),
     sections: withLast(sections),
     statuses: withLast(config.vocabulary.statuses.map((id) => ({ id }))),
+    // Where a sheet whose section or status is out of the vocabulary is published, each null when
+    // the organisation declares no fallback (catalog/schema.mjs, readSheet).
+    fallbackSection: config.vocabulary.fallbackSection ?? null,
+    fallbackStatus: config.vocabulary.fallbackStatus ?? null,
     posterFormats: withLast(posterFormats.map((ext) => ({ ext }))),
     // The vocabulary of the manual's tabs: the names the organisation's site shows, in the order of
     // its page, each with its file (`vocabulary.manualTabs`; the engine delivers every name).

@@ -8,8 +8,9 @@
 
 /**
  * The fields of the base a member writes in its sheet, in their order: its name, its section, its
- * status, its poster (required); its natures, the label of its `custom` nature, the URL of its page
- * and the URL of its documentation (optional: natures.mjs says what they are for).
+ * status (required); its poster (optional: without one, the product is published without a poster,
+ * said — read.mjs), its natures, the label of its `custom` nature, the URL of its page and the URL
+ * of its documentation (optional: natures.mjs says what they are for).
  */
 export const BASE_SHEET_FIELDS = ['name', 'section', 'status', 'poster', 'kinds', 'custom', 'url', 'docs'];
 

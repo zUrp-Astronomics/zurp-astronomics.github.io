@@ -9,15 +9,27 @@
 // (../catalog/natures.mjs), as it is.
 //
 // WHAT IT SAYS, each line `error: …` (red: the check fails) or `warning: …` (said, the check
-// passes), naming the repository, the file or the field, and the reason:
-//   - error    what the build would skip the product for (`product-skipped`: its sheet, its slug,
-//              its poster), word for word the message of the build;
-//   - error    a poster whose extension is not the format of its bytes;
-//   - error    a fault of the declaration of its natures (an unknown nature, one listed twice,
+// passes), naming the repository, the file or the field, and the reason. Red is what the build
+// would not publish, and nothing else (the doctrine « blocking by danger only », adopted for the
+// engine on 2026-12-02):
+//   - error    what the build would skip the product for (`product-skipped`: its sheet, its slug),
+//              word for word the message of the build;
+//   - warning  what the build publishes without, or under another value (`sheet-field-ignored`,
+//              `sheet-field-left-out`, `poster-left-out`, `sheet-fallback`: a field of its sheet
+//              unknown or deduced, an optional one ill-formed — a poster out of the assets folder or
+//              of a refused extension included —, no poster — none declared, its file absent or not
+//              decoding —, a section or a status out of the vocabulary), word for word the notice of
+//              the build. REACTIVATE the red for the poster (the human's decision of 2026-12-02
+//              turned it into a warning) if a site comes to need a poster to render a product;
+//   - warning  a poster whose extension is not the format of its bytes: the build publishes it, its
+//              bytes decoded whatever its name. REACTIVATE the red if a site comes to serve the
+//              poster under its own name, where a browser would read the extension;
+//   - warning  a fault of the declaration of its natures (an unknown nature, one listed twice,
 //              `custom` without its label, a label without `custom`), whatever its status;
-//   - error    a requirement of a nature it declares not met, when its status is the status the
-//              organisation publishes (`readmeKit.releasedStatus`) — a warning at any other status,
-//              and always without a status published;
+//   - warning  a requirement of a nature it declares not met, at any status (the human's decision
+//              of 2026-12-02, replacing the red of 2026-11-30 at the status published: the build
+//              publishes the project whatever its natures). REACTIVATE the red if a requirement of a
+//              nature comes to protect what a page or an install would get wrong without it;
 //   - warning  no nature declared (`kinds` absent or empty);
 //   - warning  what the build would publish without (`manual-left-out`: a file or an image of its
 //              manual), and an image of its manual whose extension is not the format of its bytes;
@@ -27,9 +39,8 @@
 //              an error: the build only notes it, the product is published all the same;
 //   - warning  `kit comparison not run`, once, naming each file of the kit it could not read (no
 //              network, the file absent from the kit) and why: the rest is checked, the exit unchanged.
-// Its first line says the status the organisation publishes, the project's, and so whether the
-// requirements are blocking; a repository without the organisation's sheet is no member: one line,
-// and the check passes.
+// Its first line says the status the organisation publishes and the project's; a repository without
+// the organisation's sheet is no member: one line, and the check passes.
 //
 // THE KIT IT COMPARES WITH is the kit as published, read where the deployment copies it: the
 // repository of the organisation README on GitHub's raw files (kitSource of ../catalog/member-kit.mjs,
@@ -180,7 +191,7 @@ export async function kitGaps({ backend, config, product, kit, where }) {
  * The check of the member repository at `root`, with the organisation's configuration `config`
  * (../config.mjs, read and checked). Returns
  *   member    false when the repository holds no sheet of the organisation (nothing else checked);
- *   status    the first line: the status published, the project's, whether its requirements block;
+ *   status    the first line: the status published, the project's;
  *   findings  [{ severity: 'error' | 'warning', message }], in the order they are found;
  *   product   the product as the engine read it, or null when its sheet is refused.
  * @param {{ root: string, config: ReturnType<typeof import('../config.mjs').parseConfig>, repo?: string, kit?: string }} options
@@ -204,17 +215,19 @@ export async function checkMember({ root, config, repo = basename(resolve(root))
 
   for (const p of problems) {
     // What the build notes of its natures (a fault of their declaration, a requirement not met) is
-    // said below, by evaluateNatures, with the check's severity: the same words, once.
+    // said below, by evaluateNatures: the same words, once.
     if (NATURE_KINDS.includes(p.kind)) continue;
+    // Red only for what the build leaves unpublished; the rest, published, a warning.
     say(p.kind === 'product-skipped' ? 'error' : 'warning', p.message);
   }
 
-  // The poster: its path in the product read — or, its sheet refused, the one file read beside the
-  // sheet (read.mjs reads the poster a sheet names well before it skips the product, and nothing more).
+  // The poster: its path in the product read (null when it is published without one: said above,
+  // `poster-left-out`) — or, its sheet refused, the one file read beside the sheet (read.mjs reads
+  // the poster a sheet names well before it skips the product, and nothing more).
   const posterPath = product ? product.posterPath : ([...backend.read.keys()].find((p) => p !== sheet) ?? null);
   if (posterPath !== null) {
     const bad = extensionProblem(posterPath, backend.read.get(posterPath));
-    if (bad) say('error', `${where} (${sheet}): field \`poster\`: ${posterPath} ${bad}`);
+    if (bad) say('warning', `${where} (${sheet}): field \`poster\`: ${posterPath} ${bad}${product ? ' — published by the build all the same' : ''}`);
   }
   for (const image of product?.manual?.images ?? []) {
     const bad = extensionProblem(image.source, product.manualFiles.get(image.file));
@@ -226,11 +239,12 @@ export async function checkMember({ root, config, repo = basename(resolve(root))
   if (!product) {
     status = `${where}: ${publishes}; its sheet is refused (below), its natures are not evaluated, nor is it compared with the README kit`;
   } else {
-    if (released === null) status = `${where}: ${publishes}: no requirement of a nature is blocking`;
-    else if (product.status === released) status = `${where}: ${publishes}, and this project is \`${product.status}\`: every requirement of its natures is blocking`;
-    else status = `${where}: ${publishes}, and this project is \`${product.status}\`: the requirements of its natures are warnings (blocking at \`${released}\`)`;
+    const project = released === null ? `${where}: ${publishes}` : `${where}: ${publishes}, and this project is \`${product.status}\``;
+    status = `${project}: what its natures get wrong or lack is said in warnings, none fails the check`;
+    // Each finding a warning, whatever its severity (natures.mjs) and the project's status: the
+    // build publishes the project whatever its natures say.
     for (const f of evaluateNatures(product, config.natures, released)) {
-      say(f.severity, `${where} (${findingPlace(f, config.members)}): ${f.message}`);
+      say('warning', `${where} (${findingPlace(f, config.members)}): ${f.message}`);
     }
     // The gaps with the kit: notices of the build, warnings here, never an error.
     for (const message of await kitGaps({ backend, config, product, kit: kitReader(kit), where })) say('warning', message);

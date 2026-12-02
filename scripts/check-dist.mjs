@@ -73,7 +73,12 @@
 //     <style> and style="" of the pages) tilts anything but the home page's poster, its tape and its
 //     label, and the footer's signature, or moves anything under the pointer (:hover) but that
 //     signature; a link of a page opens a new tab without ↗, or shows ↗ without opening one. The
-//     benches (*_bench.html) are the product repositories' pages, served as they are: not read.
+//     benches (*_bench.html) are the product repositories' pages, served as they are: not read;
+//   - an image the home page or a product page shows (the `src` or a `srcset` candidate of an <img>
+//     or a <source> of the site, its og:image) is not a file of dist/: a product the engine publishes
+//     without a poster (`posterPath` null, zurp-o-matic/catalog/read.mjs) shows none, never a broken
+//     one; such a product has a file at brand/posters/<slug>.webp, or no social card at
+//     brand/social/<slug>.jpg (its og:image).
 
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -90,6 +95,20 @@ import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
 import { siteContent } from '../src/lib/content.mjs';
 
 const MAX_IMAGE_BYTES = 600 * 1024; // 614 400
+
+/** Each URL of an image `html` shows: the `src` and every candidate of the `srcset` of each <img> and <source>, and its og:image. */
+function imageUrlsOf(html) {
+  const urls = [];
+  for (const [, attrs] of html.matchAll(/<(?:img|source)\b([^>]*)>/gi)) {
+    const src = attrs.match(/\ssrc="([^"]*)"/i)?.[1];
+    if (src) urls.push(src);
+    const srcset = attrs.match(/\ssrcset="([^"]*)"/i)?.[1];
+    if (srcset) urls.push(...srcset.split(',').map((c) => c.trim().split(/\s+/)[0]).filter(Boolean));
+  }
+  const og = html.match(/<meta\s+property="og:image"\s+content="([^"]*)"/i)?.[1];
+  if (og) urls.push(og);
+  return urls;
+}
 const IMAGE_EXT = /\.(webp|jpe?g|png|avif|gif|svg|ico)$/i;
 const HOME_PAGE = 'index.html';
 
@@ -190,10 +209,30 @@ for (const f of pages) {
 }
 console.log(`Styles: ${sheets.length} stylesheet(s) and ${pages.length} page(s) read`);
 
+// --- 7. The images the pages show: each a file of dist/; none for a poster a product does not have -----
+const siteHost = new URL(readConfig(repoRoot).site).host;
+const base = new URL('https://x.invalid/');
+let shown = 0;
+for (const f of pages) {
+  for (const url of imageUrlsOf(readFileSync(f.abs, 'utf8'))) {
+    const at = new URL(url, base);
+    if (at.protocol === 'data:' || (at.host !== base.host && at.host !== siteHost)) continue;
+    shown++;
+    const path = decodeURIComponent(at.pathname).replace(/^\/+/, '');
+    if (!existsSync(join(distDir, path)) || !statSync(join(distDir, path)).isFile()) errors.push(`dist/${f.rel}: its image ${url} is not a file of dist/`);
+  }
+}
+const posterless = catalog.products.filter((p) => p.posterPath === null).map((p) => p.slug);
+for (const slug of posterless) {
+  if (existsSync(join(distDir, `brand/posters/${slug}.webp`))) errors.push(`dist/brand/posters/${slug}.webp is served: ${slug} has no poster`);
+  if (!existsSync(join(distDir, `brand/social/${slug}.jpg`))) errors.push(`missing file: dist/brand/social/${slug}.jpg, the social card of ${slug}, which has no poster`);
+}
+console.log(`Images shown: ${shown} on ${pages.length} page(s), each a file of dist/; without a poster: ${posterless.join(', ') || 'no product'}`);
+
 // --- Verdict ---------------------------------------------------------------------------------------
 if (errors.length) {
   console.error(`\nFAIL: ${errors.length} problem(s)`);
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, every style straight and still but for the chosen exceptions.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');

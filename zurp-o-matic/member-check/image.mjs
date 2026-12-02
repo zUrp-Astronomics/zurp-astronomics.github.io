@@ -15,9 +15,10 @@
 //   AVIF  its ISO boxes (`ftyp` of brand avif or avis, `meta`, the data), the size of its primary item
 //         (`ispe`), every extent of its items inside the file.
 // So a file cut short, a Git LFS pointer committed in place of the image, a text, a format of another
-// name are refused. Not seen: data corrupted inside an envelope that holds — in a JPEG's scan, a WebP
-// lossless or an AVIF bitstream —, which sharp refuses at the build (the decision accepts it: the
-// build leaves the product out, and its report says so).
+// name are refused (a poster refused is left out, the product published without one: a warning of
+// the check, as of the build). Not seen: data corrupted inside an envelope that holds — in a JPEG's
+// scan, a WebP lossless or an AVIF bitstream —, which sharp refuses at the build (the decision
+// accepts it: the build publishes the product without that poster, and its report says so).
 //
 // The formats are named as sharp names them (`png`, `jpeg`, `webp`, and `heif` for AVIF, a HEIF
 // container), so that the engine's code reads the answer as it reads sharp's.

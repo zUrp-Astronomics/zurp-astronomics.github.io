@@ -16,22 +16,24 @@
 //     benches of the catalog (strayBenchProblems).
 //
 // THE PAGE THAT SHOWS THE INSTALL (installBlockProblems), for a site that shows it — on its product
-// page, with its texts. The elements are found by the attributes installPage gives them, never by a
-// class (a class is styling, Astro may rewrite it):
+// page. The elements are found by the attributes installPage gives them, never by a class (a class
+// is styling, Astro may rewrite it). What protects from a broken flash or a false page is checked;
+// the WORDS of the block are the site's, never compared (the doctrine « blocking by danger only »,
+// 2026-12-02: a title, a button or a link worded otherwise endangers nothing). REACTIVATE a
+// comparison of texts if a word of the block comes to carry what installs — today the version is
+// the tag, the links and the button their URLs, each checked:
 //   - a product WITH an install: exactly one block (a <section data-install>) on its page, `id="install"` (the
-//     stable anchor), its <h2> the site's title, a paragraph giving the version (the release's tag);
+//     stable anchor), a paragraph saying the version (the release's tag, as a word of it);
 //     when the catalog holds an ESP publication, exactly one <esp-web-install-button>, in the block,
 //     whose `manifest` is the URL path of the copied manifest, holding the button that opens it
 //     (slot `activate`), and a module script of the page, in dist/, that defines the element (with
 //     every chunk it lazy-loads): a button without its script is a dead tag; the download links
-//     (`data-download`) are the catalog's, grouped by kind (hex, then img), each to its GitHub URL,
-//     with the site's text;
+//     (`data-download`) are the catalog's, grouped by kind (hex, then img), each to its GitHub URL;
 //   - the web bench: when the catalog holds one, exactly one bench button (<button data-bench>) on
 //     the page, in the block, whose `data-bench` is the bench's URL path, a file of dist/ at the size
 //     the catalog gives; exactly one « new tab » link (<a data-bench-tab>) to that same URL; exactly
 //     one frame (<iframe data-bench-frame>) with allow="serial" and no `src` (set when the dialog
-//     opens: nothing loads before the click); the button's and the link's texts the site's. Without
-//     a bench: none of the three;
+//     opens: nothing loads before the click). Without a bench: none of the three;
 //   - a product WITHOUT an install: no block, no <esp-web-install-button>, nothing of a bench.
 
 import { createHash } from 'node:crypto';
@@ -85,7 +87,7 @@ const benchParts = (html) => ({
 });
 
 /** The problems of the bench's parts in the block, the catalog holding `bench`. */
-function benchBlockProblems(page, block, slug, bench, { texts, distDir }, where) {
+function benchBlockProblems(page, block, slug, bench, { distDir }, where) {
   const all = benchParts(page);
   const own = benchParts(block);
   const url = benchUrlPath(slug, bench);
@@ -100,14 +102,12 @@ function benchBlockProblems(page, block, slug, bench, { texts, distDir }, where)
       if (!existsSync(file) || !statSync(file).isFile()) problems.push(`${where}: the bench button opens ${url}, missing: dist/${benchPath(slug, bench)}`);
       else if (statSync(file).size !== bench.size) problems.push(`${where}: the bench button opens ${url}, ${statSync(file).size} bytes, the catalog gives ${bench.size}`);
     }
-    if (button.text !== textOf(texts.benchButton)) problems.push(`${where}: the bench button says ${JSON.stringify(button.text)}, expected ${JSON.stringify(texts.benchButton)}`);
   }
   if (all.tabs.length !== 1 || own.tabs.length !== 1) {
     problems.push(`${where}: ${all.tabs.length} bench « new tab » link(s), ${own.tabs.length} in the #install block — expected exactly 1, in it`);
   } else {
     const [tab] = own.tabs;
     if (tab.attrs.href !== url) problems.push(`${where}: the bench « new tab » link goes to ${JSON.stringify(tab.attrs.href ?? null)}, expected ${JSON.stringify(url)} (the bench button's URL)`);
-    if (tab.text !== textOf(texts.benchTab)) problems.push(`${where}: the bench « new tab » link says ${JSON.stringify(tab.text)}, expected ${JSON.stringify(texts.benchTab)}`);
   }
   if (all.frames.length !== 1 || own.frames.length !== 1) {
     problems.push(`${where}: ${all.frames.length} bench frame(s), ${own.frames.length} in the #install block — expected exactly 1, in it`);
@@ -145,16 +145,26 @@ function buttonScriptProblems(html, distDir, where) {
 }
 
 /**
+ * Whether `text` says `tag` as a word of it: not inside a longer version (`v1.2` is not said by
+ * `v1.2.0`), a sentence's final dot or a bracket around it allowed.
+ * @param {string} text
+ * @param {string} tag
+ */
+export function saysTag(text, tag) {
+  const escaped = tag.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^\\p{L}\\p{N}._-])${escaped}(?![\\p{L}\\p{N}_-]|\\.[\\p{L}\\p{N}])`, 'u').test(text);
+}
+
+/**
  * The problems of the block of the install on the page of `product`, for a site that shows it there.
+ * Its words are the site's: none is compared.
  * @param {string} html the page, dist/<slug>/index.html
  * @param {{ slug: string, install: null | { tag: string, esp: any, downloads: Array<{ kind: string, name: string, url: string }>, bench?: null | { id: string, name: string, size: number } } }} product from the built catalog
- * @param {{ texts: { title: string, version: (tag: string) => string, download: (name: string) => string, benchButton: string, benchTab: string }, distDir: string }} options
- *   `texts` the site's: the block's title, the paragraph of the version and the text of a download
- *   link (each from the tag or the file's name), the bench button's and its « new tab » link's
- *   texts; `distDir` where the page's scripts and the bench are
+ * @param {{ distDir: string }} options `distDir` where the page's scripts and the bench are (a
+ *   site's `texts`, given before 2026-12-02, are ignored)
  * @returns {string[]}
  */
-export function installBlockProblems(html, product, { texts, distDir }) {
+export function installBlockProblems(html, product, { distDir }) {
   const where = `dist/${product.slug}/index.html`;
   const blocks = installBlocks(html);
   const buttons = espButtons(html);
@@ -171,11 +181,9 @@ export function installBlockProblems(html, product, { texts, distDir }) {
   const [{ attrs, inner: block }] = blocks;
   const problems = [];
   if (attrs.id !== 'install') problems.push(`${where}: the install block's id is ${JSON.stringify(attrs.id ?? null)}, expected "install" (the stable anchor)`);
-  const title = textOf(block.match(/<h2\b[^>]*>([\s\S]*?)<\/h2>/i)?.[1] ?? '');
-  if (title !== textOf(texts.title)) problems.push(`${where}: the #install block's title is ${JSON.stringify(title)}, expected ${JSON.stringify(texts.title)}`);
-  const version = textOf(texts.version(install.tag));
+  // The version installed: a paragraph of the block says the release's tag — in the site's words.
   const paragraphs = [...block.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(([, inner]) => textOf(inner));
-  if (!paragraphs.includes(version)) problems.push(`${where}: the #install block does not say ${JSON.stringify(version)} (the version installed)`);
+  if (!paragraphs.some((p) => saysTag(p, install.tag))) problems.push(`${where}: no paragraph of the #install block says ${JSON.stringify(install.tag)} (the version installed)`);
 
   // The ESP Web Tools button.
   const inBlock = espButtons(block);
@@ -196,21 +204,19 @@ export function installBlockProblems(html, product, { texts, distDir }) {
   }
 
   // The web bench.
-  if (install.bench) problems.push(...benchBlockProblems(html, block, product.slug, install.bench, { texts, distDir }, where));
+  if (install.bench) problems.push(...benchBlockProblems(html, block, product.slug, install.bench, { distDir }, where));
   else problems.push(...noBenchProblems(html, product, ` (${install.tag})`));
 
-  // The download links.
-  const links = marked(block, 'a', 'data-download').map(({ attrs: a, text }) => ({ kind: a['data-download'], href: a.href ?? null, text }));
-  const expected = DOWNLOAD_KINDS.flatMap((kind) =>
-    install.downloads.filter((d) => d.kind === kind).map((d) => ({ kind, href: d.url, text: textOf(texts.download(d.name)) })),
-  );
+  // The download links: their kind and their URL, in order — their words are the site's.
+  const links = marked(block, 'a', 'data-download').map(({ attrs: a }) => ({ kind: a['data-download'], href: a.href ?? null }));
+  const expected = DOWNLOAD_KINDS.flatMap((kind) => install.downloads.filter((d) => d.kind === kind).map((d) => ({ kind, href: d.url })));
   if (links.length !== expected.length) {
     problems.push(`${where}: ${links.length} download link(s) in the #install block, the catalog has ${expected.length}: ${expected.map((l) => l.href).join(', ') || 'none'}`);
   }
   expected.forEach((want, i) => {
     const got = links[i];
     if (!got) return;
-    for (const key of ['kind', 'href', 'text']) {
+    for (const key of ['kind', 'href']) {
       if (got[key] !== want[key]) problems.push(`${where}: download link ${i + 1}: ${key} is ${JSON.stringify(got[key])}, expected ${JSON.stringify(want[key])}`);
     }
   });

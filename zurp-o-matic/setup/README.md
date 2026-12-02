@@ -149,9 +149,10 @@ Two parts of the configuration are optional, and each is a file of the site the 
   engine's, in English. A kit in another language is the engine's templates translated, in that
   folder. What each template is given is said in its front matter, and in the header of
   `zurp-o-matic/readme-kit.mjs`: every one is given the natures of a project, resolved from
-  `natures`, each with its requirements (`natures`), and the status at which they block the check
-  of a member (`releasedStatus`) — a guide of the organisation shows what each nature requires from
-  them, never by hand.
+  `natures`, each with its requirements (`natures`), and the status the organisation publishes
+  (`releasedStatus`), at which a requirement not met is the gravest finding of the natures — a
+  warning of the check of a member all the same — a guide of the organisation shows what each
+  nature requires from them, never by hand.
 
 ## 4. Wiring the engine into the Astro site
 
@@ -275,7 +276,9 @@ What the site needs:
 5. **The guard of `dist/`**, in the site's own check after the build:
    `installDistProblems(distDir, products)` of `zurp-o-matic/install/check-dist.mjs` — each
    product's folders, byte for byte, no stray bench; and, on each product page when the site shows
-   the install, `installBlockProblems(html, product, { texts, distDir })`, with the site's texts.
+   the install, `installBlockProblems(html, product, { distDir })`: the block, its anchor, a
+   paragraph that says the tag installed, the button and its script, the bench, the download links
+   and their URLs — never the words of the block, which are the site's.
 6. **The page, when it shows the install.** `installPage(product)` gives null, or the attributes of
    each element the guard reads: the block (`#install`), the `<esp-web-install-button>` and the
    button inside it, each download link, the bench's button, « new tab » link, dialog and frame. The
@@ -329,13 +332,34 @@ node --test zurp-o-matic/test/*.test.mjs  # the engine's own suite, on its ficti
 passes only a catalog read on GitHub. A catalog of the simulator can be built anywhere — in your own
 CI too —, never published: the deployment runs the gate before Pages and before the kit.
 
-**The strict mode** (`strict: true`): a problem of what the build read — a member left out, a release
-ignored, a part of a manual left out, what the interpretation leaves out — fails the build, and
-nothing is published. With `strict: false`, the default, the site publishes what it finds, and the
-report says what was left out and why. Either way, the comparison with the snapshot published, the
-notices of the interpretation, the natures of a member (declared wrong, or a requirement not met —
-refusing it is the check of a member, in its own CI) and the gaps of the members against
-the kit are only reported.
+**The strict mode** (`strict: true`): a problem of what the build read — a member left out, an
+optional field of a sheet left out (ill-formed), a release ignored, a part of a manual left out,
+what the interpretation leaves out — fails the build, and nothing is published. With `strict:
+false`, the default, the site publishes what it finds, and the report says what was left out and
+why. Either way, the comparison with the snapshot published, the notices of the interpretation, a
+field of a sheet ignored (unknown or deduced), a section or a status published under the fallback
+(`vocabulary.fallbackSection`, `vocabulary.fallbackStatus`), the natures of a member (declared
+wrong, or a requirement not met — a warning of the check of a member too, never its failure) and
+the gaps of the members against the kit are only reported.
+
+**What leaves a member out**, and only that: nothing to publish, or something false. A sheet that is
+not a mapping of YAML, a required field missing or not of its type (a section or a status that is
+not a text, or a text out of the vocabulary without a fallback), a slug that cannot be a page or
+that `reservedSlugs` reserves. The rest is published and reported: a field neither the engine's nor
+of `sheetFields` is ignored, an optional field not of its type is left out of the product, a section
+or a status out of the vocabulary is published under the organisation's fallback when it declares
+one, and a member without a poster — none declared, its file absent, out of the assets folder (never
+read), of a refused extension or that does not decode — is published without one (`poster-left-out`).
+The check of a member, in its CI, fails on what the build leaves out, and says the rest as warnings.
+
+**A product without a poster** is the site's to render: the content collection gives its `poster` as
+`null` (and the snapshot its `posterPath` and `posterFile`), and every page, card or URL of the site
+that shows a poster must show none for it — no image of a file that is not there. The README kit of
+the engine shows no poster for it either; a template of the organisation that shows `posterPath`
+holds it in `{{#posterPath}}…{{/posterPath}}`, and one that cites a URL of the site drawn from the
+poster (a copy of it the site serves at a stable URL, say) the same way, unless the site serves that
+URL for every product (`zurp-o-matic/kit-urls.mjs` fails on a URL of the site that is not a file of
+`dist/`).
 
 ## 6. The deployment workflow
 
@@ -529,7 +553,7 @@ your configuration: `readme-kit/README.md` of `Acme-Tools/.github`. Send the mem
 - **its sheet**, in its assets folder, and its poster and manual: the fields of your configuration,
   required or not, the sections and statuses, the formats;
 - **its natures** — what the project says it is (`kinds` in its sheet) — and what each nature
-  requires at the status your organisation publishes;
+  requires: a requirement not met is a warning of the check, at any status, never its failure;
 - **its signal workflow**, `.github/workflows/zurp-site.yml`, copied once as is: it needs the
   organisation secret `ZURP_SITE_DISPATCH` (§ 7.4);
 - **its line of CI**, the step of `readme-kit/member-check.yml` pasted once in its CI: it fetches the
@@ -582,10 +606,12 @@ the folder of `zurp-o-matic.yml`.
 | `vocabulary.sections` | yes | — | The sections of the catalog, in their order: a sheet's `section` is one of them. |
 | `vocabulary.statuses` | yes | — | The statuses a sheet's `status` may be. |
 | `vocabulary.manualTabs` | yes | — | The names of the files of a manual the site shows as tabs, in their order — for the guide of the members; the engine delivers every file of a manual, whatever its name. |
+| `vocabulary.fallbackSection` | no | none: a sheet whose section is out of `vocabulary.sections` is left out | A section of `vocabulary.sections`: a sheet whose `section` is a text out of the vocabulary is published in it, and the report says the value written and the value taken. A section missing, or that is not a text, still leaves the member out. |
+| `vocabulary.fallbackStatus` | no | none: a sheet whose status is out of `vocabulary.statuses` is left out | A status of `vocabulary.statuses`, never `readmeKit.releasedStatus` (a project would be said published that its sheet does not say so): a sheet whose `status` is a text out of the vocabulary is published at it, and the report says the value written and the value taken. A status missing, or that is not a text, still leaves the member out. |
 | `readmeKit` | no | none: the organisation README lists the products by section | How the organisation README groups the products, beside its list by section: the two keys below. |
 | `readmeKit.releasedStatus` | no | none | A status of `vocabulary.statuses`: the products of that status are also listed on their own, by section. |
 | `readmeKit.futureSection` | no | none | A section of `vocabulary.sections`, also listed on its own. |
-| `sheetFields` | yes | — | The fields of a sheet that are the organisation's, beside the engine's (`{}` for none), in the order of a product: `<name>: { type, optional?, … }` — below. A sheet holding a field neither the engine's nor declared here is left out. |
+| `sheetFields` | yes | — | The fields of a sheet that are the organisation's, beside the engine's (`{}` for none), in the order of a product: `<name>: { type, optional?, … }` — below. A sheet holding a field neither the engine's nor declared here is published without it: the field is ignored, and reported. |
 | `artifacts` | no | none: no file attached to a release is read | The files attached to a release the engine reads: the two keys below. |
 | `artifacts.kinds` | yes (when `artifacts` is written) | — | The kinds of file, `<kind>: { match, fetch }` — below. |
 | `artifacts.select` | yes (when `artifacts` is written) | — | The kinds of which a release must carry a file to be the one read — the latest such release; at least one when there is a kind. |
@@ -601,7 +627,9 @@ the folder of `zurp-o-matic.yml`.
 | `files.interpretation` | no | none: the engine delivers what it reads | The module of the site that interprets what was read (§ 3) — the one module of the site the engine imports. |
 
 **A field of `sheetFields`** has a `type`, one of `text`, `number`, `list`, `opaque`
-(`zurp-o-matic/catalog/fields.mjs`), and is required unless `optional: true`. A `text` may have a
+(`zurp-o-matic/catalog/fields.mjs`), and is required unless `optional: true`. A required field
+missing or not of its type leaves the member out; an optional one not of its type is left out of the
+product, which is published, and reported. A `text` may have a
 `pattern` (a regular expression it matches) and `means` (what the pattern means, for the messages);
 a `list` has `items`, the declaration of each item (not `opaque`, and without `optional`); an `opaque`
 value is passed on as written, for the interpretation to judge.

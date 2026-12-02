@@ -22,10 +22,10 @@
 //
 // Declared in src/content.config.ts. At each build (and `astro dev`/`astro sync`) it:
 //   1. reads the source named by ZURP_CATALOG (source.mjs) — the build fails without it;
-//   2. reads and validates every product sheet (read.mjs): a product whose sheet or poster is invalid
-//      is SKIPPED, with a warning naming the repository and the field (ticket #72: the site
-//      publishes what it discovers); a failed read of the source (GitHub answering badly) still
-//      fails the build;
+//   2. reads and validates every product sheet (read.mjs): a product whose sheet has nothing to
+//      publish is SKIPPED, with a warning naming the repository and the field (ticket #72: the site
+//      publishes what it discovers), one without a poster published without it; a failed read of
+//      the source (GitHub answering badly) still fails the build;
 //   2b. compares them with the snapshot the previous deployment published (compare.mjs, through the
 //      same backend); in the strict mode of the configuration (`strict`), fails the build, listing
 //      them, when there is a problem of the read that fails it (STRICT_KINDS of problems.mjs) —
@@ -35,7 +35,7 @@
 //   2c. reads the README.md, the signal workflow and the CI of each product's repository
 //      (member-kit.mjs: three requests per member);
 //   3. EMPTIES .zurp-catalog/ (git-ignored) and writes there:
-//        posters/<slug>.<ext>   each poster, named after the SLUG (Astro names the optimised
+//        posters/<slug>.<ext>   each poster (none for a product without one), named after the SLUG (Astro names the optimised
 //                               variants after the source file: _astro/<slug>.<hash>.webp, the
 //                               names the posters of src/assets/posters/ had before ticket #49);
 //        artifacts/<sha256>     each artifact of a product's release the engine downloads (the
@@ -60,7 +60,7 @@
 //                               failed read: there is no fallback copy. Besides the products (each
 //                               with its URL and its two licences, so the page and the README kit
 //                               see the same ones), it keeps what was left out, ONE list of
-//                               `problems` of one model (problems.mjs: a product skipped, a release
+//                               `problems` of one model (problems.mjs: a product skipped, a field of its sheet ignored, left out or under the fallback, a release
 //                               ignored, what is wrong in a manual, what the organisation's
 //                               interpretation leaves out, and what the comparison finds), and the
 //                               `comparison` with the snapshot the previous deployment published
@@ -68,8 +68,8 @@
 //                               zurp-o-matic/catalog/report.mjs prints them. It is the file a
 //                               deployment publishes in the repository of the organisation README,
 //                               the next build's comparison;
-//   4. stores one entry per product, its `poster` and the `image` of each image of its manual given
-//      to the schema's image() as local files: Astro imports them like an image of src/assets/
+//   4. stores one entry per product, its `poster` (null without one) and the `image` of each image
+//      of its manual given to the schema's image() as local files: Astro imports them like an image of src/assets/
 //      (same `fsPath`, same variants, no original copied to dist/ as long as only `fsPath` is read
 //      outside <Image>/getImage).
 
@@ -92,7 +92,7 @@ export const SNAPSHOT_FILE = `${SNAPSHOT_DIR}/remote.json`;
  * it reads. Changes whenever the shape of the snapshot does, so that a snapshot written by another
  * engine is refused (rebuild), never read askew.
  */
-export const SNAPSHOT_CONTRACT = 9;
+export const SNAPSHOT_CONTRACT = 11;
 /** Where the build keeps the bytes of an artifact it downloaded (artifacts.mjs), named after their SHA-256. */
 export const artifactFile = (root, sha256) => join(root, SNAPSHOT_DIR, 'artifacts', sha256);
 /** Where the build keeps the original bytes of an image of a manual: its `file`, named after their SHA-256. */
@@ -138,7 +138,7 @@ export async function readAndSnapshot({ root, env = process.env, config, backend
   mkdirSync(join(outDir, 'artifacts'), { recursive: true });
   mkdirSync(join(outDir, 'manual'), { recursive: true });
   for (const p of products) {
-    writeFileSync(join(outDir, 'posters', p.posterFile), p.posterBytes);
+    if (p.posterFile !== null) writeFileSync(join(outDir, 'posters', p.posterFile), p.posterBytes);
     for (const [sha256, bytes] of p.artifactFiles) writeFileSync(artifactFile(root, sha256), bytes);
     for (const [file, bytes] of p.manualFiles) writeFileSync(manualFile(root, file), bytes);
   }
@@ -219,7 +219,7 @@ export function repoProductsLoader() {
         const manual = p.manual && { ...p.manual, images: p.manual.images.map((i) => ({ ...i, image: `./manual/${i.file}` })) };
         const data = await parseData({
           id: p.slug,
-          data: { ...fields, manual, poster: `./posters/${posterFile}` },
+          data: { ...fields, manual, poster: posterFile === null ? null : `./posters/${posterFile}` },
           filePath: join(root, SNAPSHOT_FILE),
         });
         store.set({ id: p.slug, data, filePath: SNAPSHOT_FILE });

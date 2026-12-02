@@ -25,7 +25,8 @@ description:
     The design mixes FDM for the accessible parts and machined alu for the precision and rigidity
     surfaces. Open hardware all the way down — BOM, STEP, G-code, firmware.
 
-poster: berserker.webp    # à côté de cette fiche — l'affiche série 2 (1254 × 1254)
+# Pas de `poster:` : le produit sans affiche du simulateur (ticket #120) — le build le publie sans
+# affiche, un avis `poster-left-out` au rapport ; le site le rend sans image.
 posterAlt: >-
   Berserker poster on a worn, chipped cream plate: an orange-plated mechanical centaur archer with
   antlers, glowing eyes and a mane of orange flames draws its bow and looses a laser arrow, hooves

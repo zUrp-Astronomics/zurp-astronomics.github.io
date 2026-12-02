@@ -1,6 +1,8 @@
 // The one model of a problem of the catalog: every gap the engine finds between what a member
-// repository holds and what the catalog publishes — a product skipped, a release ignored, a part of
-// a manual not published, what the organisation's interpretation does not publish
+// repository holds and what the catalog publishes — a product skipped, a field of its sheet ignored,
+// left out or replaced by the organisation's fallback, a product without a poster, a release
+// ignored, a part of a manual not
+// published, what the organisation's interpretation does not publish
 // (interpretation.mjs), and what the comparison with the snapshot published the time before finds
 // (compare.mjs), and a declaration of natures the engine publishes as written, or a requirement of
 // them not met (natures.mjs). The snapshot keeps them in ONE list
@@ -22,8 +24,9 @@
 //
 // THE SEVERITIES say what is left out of the publication:
 //   unpublished  a product is not published (skipped this build, or gone since the last one);
-//   partial      a product is published without one of its parts (a release, a file or an image of
-//                its manual, a part the organisation's interpretation leaves out);
+//   partial      a product is published without one of its parts (an optional field of its sheet,
+//                its poster, a release, a file or an image of its manual, a part the organisation's
+//                interpretation leaves out);
 //   notice       nothing is left out: published as written, or a comparison that says something.
 //
 // THE STRICT MODE fails the build on what this build read and leaves out of the publication: a
@@ -35,13 +38,21 @@
 //     log, the report), never a reason to fail;
 //   - a notice of the organisation's interpretation (org-notice): nothing is left out of the
 //     publication;
+//   - a field of a sheet ignored (sheet-field-ignored) or a section or a status under the
+//     organisation's fallback (sheet-fallback): nothing is left out of what the sheet declares of
+//     the schema;
 //   - a fault of the declaration of a product's natures (nature-notice: natures.mjs), or a
 //     requirement of its natures not met (nature-unmet, nature-unmet-blocking): the product is
-//     published with its natures as written — refusing it is the upstream check's, never the build's.
+//     published with its natures as written, and the upstream check says each as a warning (the
+//     doctrine « blocking by danger only », 2026-12-02: a nature not met endangers nothing).
 //
 // THE TABLE of what each kind means, its severity, and whether it fails the strict mode (`fails`)
 // or is only reported (`reported`):
-//   product-skipped        unpublished  fails     its sheet or its poster is invalid (read.mjs)
+//   product-skipped        unpublished  fails     nothing to publish, or it would be false: a required field of its sheet, or its slug (read.mjs)
+//   sheet-field-left-out   partial      fails     an optional field of its sheet is ill-formed: left out, the product published without it (schema.mjs, read.mjs)
+//   poster-left-out        partial      fails     no poster: none declared, its file absent, or bytes that do not decode — the product published without one (read.mjs)
+//   sheet-field-ignored    notice       reported  its sheet writes a field unknown or deduced: ignored, the product published (schema.mjs, read.mjs)
+//   sheet-fallback         notice       reported  its sheet's section or status is out of the vocabulary: published under the organisation's fallback (schema.mjs, read.mjs)
 //   release-ignored        partial      fails     a release whose published_at cannot be read (read.mjs)
 //   org-left-out           partial      fails     the organisation's interpretation leaves a part of it out (interpretation.mjs)
 //   org-notice             notice       reported  the organisation's interpretation says something, nothing left out (interpretation.mjs)
@@ -51,8 +62,8 @@
 //   comparison-impossible  notice       reported  the published snapshot cannot be read (compare.mjs)
 //   member-kit             notice       reported  a published member's README or signal workflow out of step with the README kit (member-kit.mjs)
 //   nature-notice          notice       reported  its sheet declares its natures wrong — unknown, listed twice, `custom` and its label at odds (natures.mjs, read.mjs)
-//   nature-unmet           notice       reported  a requirement of a nature it declares is not met, a warning of the upstream check: not at the status published, or none is (natures.mjs, read.mjs)
-//   nature-unmet-blocking  notice       reported  a requirement of a nature it declares is not met, at the status published: the upstream check fails on it (natures.mjs, read.mjs)
+//   nature-unmet           notice       reported  a requirement of a nature it declares is not met, not at the status published, or none is (natures.mjs, read.mjs)
+//   nature-unmet-blocking  notice       reported  a requirement of a nature it declares is not met, at the status published — its name kept by the contract, it blocks nothing: a warning of the upstream check too (natures.mjs, read.mjs)
 //
 // A `member-kit` is found AFTER the kit, which renders what a member should hold (../readme-kit.mjs,
 // member-kit.mjs): it is in the kit's log, the job summary and the report the deployment publishes
@@ -66,6 +77,10 @@ export const SEVERITIES = /** @type {const} */ (['unpublished', 'partial', 'noti
 /** Each kind of problem and its severity (the table above). */
 export const KINDS = Object.freeze({
   'product-skipped': 'unpublished',
+  'sheet-field-left-out': 'partial',
+  'poster-left-out': 'partial',
+  'sheet-field-ignored': 'notice',
+  'sheet-fallback': 'notice',
   'release-ignored': 'partial',
   'org-left-out': 'partial',
   'org-notice': 'notice',
@@ -83,13 +98,20 @@ export const KINDS = Object.freeze({
  * The kinds of problem that fail the build in the strict mode (`fails` of the table above): those of
  * the read that leave something out. The others are only reported.
  */
-export const STRICT_KINDS = Object.freeze(['product-skipped', 'release-ignored', 'org-left-out', 'manual-left-out']);
+export const STRICT_KINDS = Object.freeze(['product-skipped', 'sheet-field-left-out', 'poster-left-out', 'release-ignored', 'org-left-out', 'manual-left-out']);
 
 /**
  * Whether problem `p` fails the build in the strict mode (STRICT_KINDS).
  * @param {{ kind: string }} p
  */
 export const failsStrict = (p) => STRICT_KINDS.includes(p.kind);
+
+/**
+ * The kinds of what the build reads of a sheet and publishes without, or under another value
+ * (schema.mjs, read.mjs) — its poster included: the upstream check of a member says each as a
+ * warning, word for word (../member-check/check.mjs).
+ */
+export const SHEET_KINDS = Object.freeze(['sheet-field-left-out', 'poster-left-out', 'sheet-field-ignored', 'sheet-fallback']);
 
 /**
  * The kinds of what the build notes of a product's natures (natures.mjs): the upstream check of a

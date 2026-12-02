@@ -45,7 +45,7 @@ const manual = (byName) => ({
 const evaluated = (p, natures = DEFAULT_NATURES, released = 'done') => evaluateNatures(p, natures, released).map((f) => [f.reason, f.severity, f.nature, f.field]);
 
 // 1 -------------------------------------------------------------------------------------------------
-test('1. the four fields of the base: `kinds` a list of texts (empty included), `custom` a text, `url` and `docs` https:// URLs — optional, read and in the snapshot; a wrong type, an empty text or a URL not https:// skips the product, naming the field; none may be an organisation\'s field', async () => {
+test('1. the four fields of the base: `kinds` a list of texts (empty included), `custom` a text, `url` and `docs` https:// URLs — optional, read and in the snapshot; a wrong type, an empty text or a URL not https:// leaves the field out, the product published, naming the field; none may be an organisation\'s field', async () => {
   assert.deepEqual(BASE_SHEET_FIELDS.slice(-4), ['kinds', 'custom', 'url', 'docs']);
   for (const name of ['kinds', 'custom', 'url', 'docs']) assert.match(engineField(name), /a field of the engine's base/, name);
 
@@ -54,7 +54,7 @@ test('1. the four fields of the base: `kinds` a list of texts (empty included), 
     empty: acmeRepo(sheet('kinds: []\n')),
     none: acmeRepo(),
     trimmed: acmeRepo(sheet("kinds: [' web ']\nurl: ' https://trimmed.example.org '\n")),
-    // Each fault of type: the product is skipped, the field named.
+    // Each fault of type: the field is left out, the product published, the field named.
     kindsText: acmeRepo(sheet('kinds: hardware\n')),
     kindsEmptyItem: acmeRepo(sheet("kinds: [hardware, '']\n")),
     kindsNumber: acmeRepo(sheet('kinds: [3]\n')),
@@ -68,7 +68,10 @@ test('1. the four fields of the base: `kinds` a list of texts (empty included), 
   });
   const { snapshot, root } = await buildSim(sim);
   const by = Object.fromEntries(snapshot.products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['empty', 'full', 'none', 'trimmed']);
+  const faulty = ['customEmpty', 'customList', 'customNull', 'docsFtp', 'docsNumber', 'kindsEmptyItem', 'kindsNumber', 'kindsText', 'urlHttp', 'urlRelative'];
+  assert.deepEqual(Object.keys(by).sort(), ['empty', 'full', 'none', 'trimmed', ...faulty.map((r) => r.toLowerCase())].sort());
+  assert.deepEqual(of(snapshot, 'product-skipped'), [], 'an optional field of the base ill-formed skips nothing');
+  for (const [repo, field] of faulty.map((r) => [r, r.match(/^[a-z]+/)[0]])) assert.ok(!(field in by[repo.toLowerCase()]), `${repo}: no \`${field}\` published`);
   assert.deepEqual([by.full.kinds, by.full.custom, by.full.url, by.full.docs], [['hardware', 'custom'], 'lens kit', 'https://full.example.org/', 'https://docs.example.org/full']);
   assert.deepEqual(by.empty.kinds, [], 'an empty list is a list: the product is published');
   assert.deepEqual([by.trimmed.kinds, by.trimmed.url], [['web'], 'https://trimmed.example.org'], 'texts trimmed');
@@ -84,18 +87,18 @@ test('1. the four fields of the base: `kinds` a list of texts (empty included), 
   assert.deepEqual(back.full, by.full);
   assert.deepEqual(back.empty.kinds, []);
 
-  const skipped = of(snapshot, 'product-skipped');
-  const at = (repo, field, text) => [repo, field, `repository ${repo} (hardware/product.yml): field \`${field}\`: ${text}`];
+  const leftOut = of(snapshot, 'sheet-field-left-out');
+  const at = (repo, field, text, top = field) => [repo, top, `repository ${repo} (hardware/product.yml): field \`${field}\`: ${text} — the field \`${top}\` is left out, the product is published without it`];
   assert.deepEqual(
-    skipped.sort((a, b) => a[0].localeCompare(b[0])),
+    leftOut.sort((a, b) => a[0].localeCompare(b[0])),
     [
       at('customEmpty', 'custom', 'must be a non-empty text (the label of the nature custom)'),
       at('customList', 'custom', 'must be a non-empty text (the label of the nature custom)'),
       at('customNull', 'custom', 'must be a non-empty text (the label of the nature custom)'),
       at('docsFtp', 'docs', '"ftp://docs.example.org/" is not an https:// URL'),
       at('docsNumber', 'docs', '12 is not an https:// URL'),
-      at('kindsEmptyItem', 'kinds[1]', 'must be a non-empty text (a nature)'),
-      at('kindsNumber', 'kinds[0]', 'must be a non-empty text (a nature)'),
+      at('kindsEmptyItem', 'kinds[1]', 'must be a non-empty text (a nature)', 'kinds'),
+      at('kindsNumber', 'kinds[0]', 'must be a non-empty text (a nature)', 'kinds'),
       at('kindsText', 'kinds', 'must be a list of natures ([] for none)'),
       at('urlHttp', 'url', '"http://http.example.org/" is not an https:// URL'),
       at('urlRelative', 'url', '"/page" is not an https:// URL'),
@@ -332,7 +335,7 @@ test('5. the build publishes the natures as written: a fault of their declaratio
 });
 
 // 6 -------------------------------------------------------------------------------------------------
-test('6. a requirement of a nature not met is a notice of the build, in the words of the upstream check: `nature-unmet-blocking` at the status published (the check fails on it), `nature-unmet` at another or without one — of every form, never a skip nor a failure, strict mode included; in the report published, each its warning and its section, annotated under the cap', async () => {
+test('6. a requirement of a nature not met is a notice of the build, in the words of the upstream check: `nature-unmet-blocking` at the status published (a warning of the check, as the others), `nature-unmet` at another or without one — of every form, never a skip nor a failure, strict mode included; in the report published, each its warning and its section, annotated under the cap', async () => {
   for (const kind of ['nature-unmet', 'nature-unmet-blocking']) {
     assert.equal(KINDS[kind], 'notice', kind);
     assert.ok(!STRICT_KINDS.includes(kind) && !failsStrict({ kind }), kind);
@@ -385,15 +388,16 @@ test('6. a requirement of a nature not met is a notice of the build, in the word
 
     // The report: one warning each, after its label; a section each, in the Markdown a deployment publishes.
     const report = catalogReport(snapshot);
-    const BLOCKING = 'requirement of a nature not met, blocking the upstream check at the status published (product published)';
-    const WARNING = 'requirement of a nature not met, a warning of the upstream check (product published)';
+    const BLOCKING = 'requirement of a nature not met, at the status published (product published)';
+    const WARNING = 'requirement of a nature not met (product published)';
     assert.deepEqual(report.warnings, [
       ...expected.filter(([k]) => k === 'nature-unmet-blocking').map((e) => `${BLOCKING} — ${e[4]}`),
       ...expected.filter(([k]) => k === 'nature-unmet').map((e) => `${WARNING} — ${e[4]}`),
     ]);
     const section = (title, kind) => `\n### ${title}\n\n${expected.filter(([k]) => k === kind).map((e) => `- ${e[4]}\n`).join('')}\n`;
-    assert.ok(report.markdown.includes(section('Requirements of natures not met, blocking the upstream check — the project is at the status published (the product is published)', 'nature-unmet-blocking')), report.markdown);
-    assert.ok(report.markdown.includes(section('Requirements of natures not met, a warning of the upstream check — the project is not at the status published, or none is (the product is published)', 'nature-unmet')), report.markdown);
+    assert.ok(report.markdown.includes(section('Requirements of natures not met — the project is at the status published (the product is published)', 'nature-unmet-blocking')), report.markdown);
+    assert.ok(report.markdown.includes(section('Requirements of natures not met — the project is not at the status published, or none is (the product is published)', 'nature-unmet')), report.markdown);
+    assert.ok(!/blocking|fails/.test(report.markdown), 'no label says the check blocks or fails on a nature');
 
     // Published as a deployment publishes it: the file holds every one; the annotations, under the
     // cap, the first ones and the count of the others naming the report published.
@@ -410,7 +414,7 @@ test('6. a requirement of a nature not met is a notice of the build, in the word
     rmSync(root, { recursive: true, force: true });
   }
 
-  // Without a status published, no requirement blocks: each a `nature-unmet`.
+  // Without a status published, none is at it: each a `nature-unmet`.
   const free = acmeWith((c) => ((c.natures = natures), delete c.readmeKit));
   const { snapshot, root } = await buildSim(sim, free);
   assert.deepEqual(unmet(snapshot), expected.map(([, ...rest]) => ['nature-unmet', ...rest]));

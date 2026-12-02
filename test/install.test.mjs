@@ -597,7 +597,9 @@ test('8. the product page shows an #install block — the version, the ESP Web T
   assert.match(check(withEsp), /dist\/gizmo\/index\.html: 0 #install block\(s\), the catalog holds an install \(v1\.2\.0\): expected 1/);
   assert.match(check(withEsp, installBlock({ tag: 'v1.2.0', inner: espPart(manifestUrl) }).replace(' data-install', '')), /0 #install block\(s\)/, 'found by data-install, a styled section is not one');
   assert.match(check(withEsp, installBlock({ tag: 'v1.2.0', id: 'flash', inner: espPart(manifestUrl) })), /the install block's id is "flash", expected "install" \(the stable anchor\)/);
-  assert.match(check(withEsp, installBlock({ tag: 'v1.2.0', version: 'Version v1.1.0', inner: espPart(manifestUrl) })), /does not say "Version v1\.2\.0" \(the version installed\)/);
+  assert.match(check(withEsp, installBlock({ tag: 'v1.2.0', version: 'Version v1.1.0', inner: espPart(manifestUrl) })), /no paragraph of the #install block says "v1\.2\.0" \(the version installed\)/);
+  // The words of the block are the site's: the engine's guard compares none of them (the doctrine « blocking by danger only »).
+  assert.equal(check(withEsp, installBlock({ tag: 'v1.2.0', version: 'Firmware v1.2.0', inner: espPart(manifestUrl) })), '', 'the version said in other words');
   assert.match(check(withEsp, installBlock({ tag: 'v1.2.0', inner: '' })), /0 ESP Web Tools button\(s\), 0 in the #install block — expected exactly 1, in it/);
   assert.match(check(withEsp, installBlock({ tag: 'v1.2.0', inner: espPart('/gizmo/firmware/0000000000000000/manifest.json') })),
     /the ESP Web Tools button's manifest is "\/gizmo\/firmware\/0000000000000000\/manifest\.json", expected "\/gizmo\/firmware\/abcdef0123456789\/manifest\.json"/);
@@ -816,7 +818,7 @@ test('11. the product page shows the bench — one button on the bench\'s file i
     /the bench « new tab » link goes to "https:\/\/github\.com\/.*", expected "\/gizmo\/bench\/.*" \(the bench button's URL\)/, 'never linked from the release');
   assert.match(check(withBench, block(benchPart(url, { frame: '' }))), /the bench frame's allow is null: Web Serial needs allow="serial"/);
   assert.match(check(withBench, block(benchPart(url, { frame: `allow="serial" src="${url}"` }))), /the bench frame has a src .*: it is set when the dialog opens/);
-  assert.match(check(withBench, block(benchPart(url, { button: 'Open' }))), /the bench button says "Open", expected "Banc"/);
+  assert.equal(check(withBench, block(benchPart(url, { button: 'Open' }))), '', 'the bench button\'s words are the site\'s: never compared');
   assert.match(check(withBench, block(benchPart(url).replace(' data-bench-tab', ''))), /0 bench « new tab » link\(s\)/);
   assert.match(check(without, block(benchPart(url))), /1 bench button\(s\), the catalog holds no bench for gizmo \(v1\.0\.0\)/);
   assert.match(check(without, block(benchPart(url))), /1 bench frame\(s\), the catalog holds no bench/);

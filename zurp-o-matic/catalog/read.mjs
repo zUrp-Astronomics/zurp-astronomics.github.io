@@ -48,8 +48,9 @@
 //     `.github`, the site's own repository, drafts);
 //   - its fields are those of a product's schema (schema.mjs) minus what is deduced: the engine's
 //     base (name, section, status, poster: fields.mjs) and the organisation's own (`sheetFields` of
-//     zurp-o-matic.yml), checked by their declaration; any other field is unknown (a typo), and
-//     skips the product. What is deduced:
+//     zurp-o-matic.yml), checked by their declaration; any other field — unknown (a typo, a field of
+//     another organisation) or deduced — is ignored, said by a notice (`sheet-field-ignored`), and
+//     the product is published. What is deduced:
 //       slug      the repository name in lower case (`Kraken` → `kraken`)
 //       repo      the repository's URL (the « Source » link)
 //       release   the latest release: its tag, as is (the version shown), and its `published_at`
@@ -69,7 +70,8 @@
 //                 (`manual-left-out`), the product is published all the same
 //       posterPath
 //                 the poster as the repository holds it, 9_Assets/<the file `poster:` names>: the
-//                 README header shows it (readme-kit.mjs)
+//                 README header shows it (readme-kit.mjs); null when the product is published
+//                 without a poster (below)
 //     The poster is the file of 9_Assets/ named by `poster:`;
 //   - the status (`wip`, `future`, `released`) is WRITTEN in the sheet: the human decides it. It is
 //     never deduced from the releases — an alpha release of a firmware does not make the product
@@ -79,21 +81,29 @@
 //     analysis of a release's name, tag or pre-release box: « tant que ça pop ça update ». A
 //     prerelease counts like any other. Only drafts are left out: they are not on the Releases page
 //     (no `published_at`, and invisible without push access anyway);
-//   - the sheets come from elsewhere, so they are validated here (schema.mjs). An invalid product
-//     (missing, unknown, deduced or ill-typed field, unknown section or status, unreadable YAML,
-//     slug reserved by the configuration (`reservedSlugs`), poster absent, of a refused
-//     extension, or whose bytes do not decode as an image) is SKIPPED: each of its problems is a
+//   - the sheets come from elsewhere, so they are read here (schema.mjs, readSheet). A product with
+//     nothing to publish, or that would be published false (a required field missing or ill-typed,
+//     a section or a status that is not a text, or out of the vocabulary without the
+//     organisation's fallback, unreadable YAML, a sheet that is no mapping, a slug reserved by the
+//     configuration (`reservedSlugs`) or that cannot be a page) is SKIPPED: each of its problems is a
 //     `product-skipped`, naming the repository and the field, and the others are read (ticket #72,
 //     the human: « le site publie ce qu'il découvre »): the loader leaves it out of the catalog
-//     with a warning (loader.mjs);
+//     with a warning (loader.mjs). The rest is published and said (the doctrine « blocking by
+//     danger only », 2026-12-02): a field unknown or deduced is ignored (`sheet-field-ignored`), an
+//     optional field ill-formed is left out (`sheet-field-left-out`: a poster out of the assets
+//     folder or of a refused extension included, never read), a section or a status out of the
+//     vocabulary is published under the organisation's fallback (`sheet-fallback`), and a product
+//     without a poster — none declared, the file absent, or bytes that do not decode as an image —
+//     is published without one (`poster-left-out`) — each naming the repository, the sheet and the
+//     field;
 //   - a release whose `published_at` cannot be read is IGNORED (`release-ignored`), the product is
 //     read with its other releases;
 //   - the natures a sheet declares (`kinds`, natures.mjs) are published as written: an unknown one,
 //     one listed twice, `custom` without its label or a label without `custom` is a notice
 //     (`nature-notice`), never a skip — only the types of `kinds` and `custom` are the sheet's; a
 //     requirement of a nature declared and not met is a notice too (`nature-unmet`, and
-//     `nature-unmet-blocking` at the status published, where the upstream check fails on it), in
-//     the words of the upstream check;
+//     `nature-unmet-blocking` at the status published), in the words of the upstream check, which
+//     says each as a warning;
 //   - what the organisation's interpretation finds wrong never skips the product: its problems are
 //     of the kinds the engine gives an organisation (`org-left-out`, `org-notice`: problems.mjs),
 //     each naming the repository and the place the organisation gives;
@@ -143,11 +153,15 @@ const FINITE_FLOAT = new yaml.Type(yaml.types.float.tag, {
  *   - an unquoted date or timestamp is its text, never a Date;
  *   - an unquoted `.inf` or `.nan` (FINITE_FLOAT) is its text, never Infinity or NaN, which JSON
  *     cannot carry: no number that is not finite reaches a product, whatever its field (a field
- *     of type number written `.inf` is a text where a number is due: its product is skipped);
+ *     of type number written `.inf` is a text where a number is due: its product is skipped, or
+ *     the field left out when it is optional);
  *   - no binary, set or ordered map either: their values are not JSON's.
  * The integers and the finite floats are YAML's (`1e3`, `0x1F`, `-0`, `3.3`).
  */
 const SHEET_SCHEMA = yaml.CORE_SCHEMA.extend({ implicit: [FINITE_FLOAT, yaml.types.merge] });
+
+/** Whether a sheet as YAML reads it is a mapping of fields. */
+const isSheet = (sheet) => sheet !== null && typeof sheet === 'object' && !Array.isArray(sheet);
 
 /** What sharp reports for the formats of POSTER_EXT (AVIF is a HEIF container). */
 const POSTER_FORMATS = new Set(['png', 'jpeg', 'webp', 'heif']);
@@ -209,8 +223,8 @@ function requirementWhere(req, members) {
 
 /**
  * Why `bytes` cannot be a poster, or null when they decode as a PNG, JPEG, WebP or AVIF image.
- * Decoded in full here, so that a corrupt file is a problem of its product, not a failure of Astro's
- * image pipeline later in the build.
+ * Decoded in full here, so that a corrupt file is left out of its product (`poster-left-out`), never
+ * given to Astro's image pipeline, which would fail the build on it.
  * @param {Buffer} bytes
  */
 export async function posterImageProblem(bytes) {
@@ -230,7 +244,10 @@ export async function posterImageProblem(bytes) {
  * Reads every repository of the backend and returns the products it holds, in repository-name
  * order, with the problems found (problems.mjs), in the same order — never throws for a product:
  * an invalid one is skipped, each of its problems a `product-skipped` whose message is prefixed by
- * its place. An error of the backend (a failed request) is not caught: it throws.
+ * its place; what its sheet writes that is published without, or under another value, is said
+ * (`sheet-field-ignored`, `sheet-field-left-out`, `sheet-fallback`), and so is a product published
+ * without a poster (`poster-left-out`). An error of the backend (a failed request) is not caught:
+ * it throws.
  * The files of its root the organisation declares (`repoFiles`) and the artifacts of its release
  * (artifacts.mjs) are read once the product is valid, then given to the organisation's
  * interpretation (interpretation.mjs), whose problems join the list (`org-left-out`, `org-notice`)
@@ -267,28 +284,49 @@ export async function readRepoProducts(backend, { config }) {
       continue;
     }
     const slug = repoName.toLowerCase();
-    const { problems: own, fields } = readSheet(sheet, config);
+    const { problems: own, ignored: unread, leftOut, fallback, fields } = readSheet(sheet, config);
     // The slugs the site reserves are its configuration's (`reservedSlugs`): the engine has none.
     if (!SLUG.test(slug) || config.reservedSlugs.includes(slug)) {
       const reserved = config.reservedSlugs.length ? `; not ${config.reservedSlugs.join(', ')}` : '';
       slugProblem = `repository name: slug ${JSON.stringify(slug)} cannot be a page of the site (lower-case letters, digits, - and _ only${reserved})`;
       own.push(slugProblem);
     }
+    // The poster: read when the sheet names it well (readSheet: a text, a path inside the assets
+    // folder, of a format POSTER_EXT names — anything else is left out of the product, never read),
+    // even if another field skips the product: the upstream check reads it (its extension). A
+    // product without one is published without a poster, said (`poster-left-out`) — the doctrine
+    // « blocking by danger only », 2026-12-02: no poster endangers nothing, the pages and the README
+    // kit render a product without one. Decoded here, so that bytes Astro could not read never
+    // reach it. REACTIVATE the skip (these texts in `own`) if a site comes to need a poster to
+    // render a product — today each renders one without.
     let posterBytes = null;
-    // Read when the sheet names it well, even if other fields are wrong: every problem is reported.
-    if (sheet !== null && typeof sheet === 'object' && !Array.isArray(sheet) && !own.some((p) => p.startsWith('field `poster`'))) {
+    let posterMissing = null;
+    const named = isSheet(sheet) && typeof sheet.poster === 'string' && !leftOut.some((l) => l.field === 'poster');
+    if (named) {
       const path = `${assets}/${sheet.poster}`;
       posterBytes = await backend.readFile(repoName, path);
       if (posterBytes === null) {
-        own.push(`field \`poster\`: ${path} does not exist in the repository`);
+        posterMissing = `${path} does not exist in the repository`;
       } else {
         const bad = await posterImageProblem(posterBytes);
-        if (bad) own.push(`field \`poster\`: ${path} ${bad}`);
+        if (bad) posterMissing = `${path} ${bad}`;
       }
+    } else if (isSheet(sheet) && sheet.poster === undefined) {
+      posterMissing = 'none declared';
     }
     if (own.length) {
       skip(own);
       continue;
+    }
+    if (posterMissing !== null) posterBytes = null;
+    // What the sheet writes that the product is published without, or under another value: each said
+    // by its notice, in the words of the upstream check (../member-check/check.mjs says them as its
+    // warnings). Said only of a product published: a product skipped is said by its skip alone.
+    for (const [kind, list] of [['sheet-field-ignored', unread], ['sheet-field-left-out', leftOut], ['sheet-fallback', fallback]]) {
+      for (const { field, text } of list) problems.push(problem(kind, { repo: repoName, file: sheetPath, field, message: `${where}: ${text}` }));
+    }
+    if (posterMissing !== null) {
+      problems.push(problem('poster-left-out', { repo: repoName, file: sheetPath, field: 'poster', message: `${where}: field \`poster\`: ${posterMissing} — the product is published without a poster` }));
     }
     const ignored = [];
     const releases = await backend.listReleases(repoName);
@@ -300,7 +338,9 @@ export async function readRepoProducts(backend, { config }) {
     const { artifacts, files: artifactFiles } = await readArtifacts(backend, repoName, releases, config);
     const { manual, problems: manualOwn, files: manualFiles } = await readManual(backend, repoName, { origin }, config);
     const { poster, ...sheetFields } = fields;
-    const ext = poster.match(POSTER_EXT)[0].toLowerCase();
+    // A poster read and decoded, or none: never a path to a file the product does not carry.
+    const hasPoster = posterBytes !== null;
+    const ext = hasPoster ? poster.match(POSTER_EXT)[0].toLowerCase() : null;
     const product = {
       slug,
       origin,
@@ -313,11 +353,11 @@ export async function readRepoProducts(backend, { config }) {
       repoFiles,
       manual,
       // The poster as the member repository holds it, the file its sheet names: the path the
-      // README header shows, relative to the repository's root.
-      posterPath: `${assets}/${poster}`,
+      // README header shows, relative to the repository's root. Null without a poster.
+      posterPath: hasPoster ? `${assets}/${poster}` : null,
       // Named after the slug, not after the sheet's file: Astro names the optimised variants after
-      // the source file (_astro/<name>.<hash>.webp).
-      posterFile: `${slug}${ext}`,
+      // the source file (_astro/<name>.<hash>.webp). Null without a poster.
+      posterFile: hasPoster ? `${slug}${ext}` : null,
     };
     // The organisation's reading of the product, as the snapshot will keep it: its problems, and
     // which of its artifacts it publishes.
@@ -334,9 +374,10 @@ export async function readRepoProducts(backend, { config }) {
     // The natures it declares are published as written: what its declaration gets wrong (an unknown
     // nature, one listed twice, `custom` and its label at odds) and what they require that it lacks
     // are notices, never a skip, strict mode included (natures.mjs) — each in the words of the
-    // upstream check (../member-check/check.mjs), which fails on a requirement not met when the
-    // product is at the status published (its severity `error`). No nature declared is the check's
-    // warning alone.
+    // upstream check (../member-check/check.mjs), which says each as a warning. A requirement not
+    // met at the status published (its severity `error`) is `nature-unmet-blocking`, the kind of the
+    // snapshot's contract: what it marks is the status, it blocks nothing. No nature declared is the
+    // check's warning alone.
     for (const f of evaluateNatures(product, config.natures, config.readmeKit?.releasedStatus ?? null)) {
       const message = `${origin} (${findingPlace(f, config.members)}): ${f.message}`;
       if (f.reason === 'declaration') problems.push(problem('nature-notice', { repo: repoName, file: sheetPath, field: f.field, message }));

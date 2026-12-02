@@ -1,6 +1,6 @@
 ---
 Template: the guide of the members, readme-kit/README.md, regenerated at each deployment of the site: the contract a member repository keeps, from the configuration (zurp-o-matic.yml), and how to paste the header and the footer of its README. The engine's default, in English; an organisation replaces it with a guide.md of its own in its folder of templates.
-View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, each replaced by the organisation's of the same name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status at which a requirement of a nature not met fails the check of a member, `readmeKit.releasedStatus` of the configuration; null when the organisation has none: then no requirement blocks). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
+View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, each replaced by the organisation's of the same name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). fallbackSection, fallbackStatus (the section and the status a sheet out of the vocabulary is published under, `vocabulary.fallbackSection` and `vocabulary.fallbackStatus` of the configuration; each null when the organisation declares none: then such a sheet leaves the project out). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
 ---
 
 <!-- Generated by zurp-o-matic at each deployment of the site, from its catalog: do not edit it by hand, the next deployment overwrites it. -->
@@ -37,7 +37,7 @@ project's:
    repository, then fill it: each field is under a comment that says what it must be (§ 2). A
    required field is empty until it is filled, and the site leaves the project out of its catalog
    until each one is, its report naming each field; an optional field is commented out, to uncomment
-   when it is written. Put the poster the sheet names in `{{{members.assets}}}/` (§ 3). The site never
+   when it is written. Put the poster it names, if any, in `{{{members.assets}}}/` (§ 3). The site never
    reads the `.example` file.
 2. **Its README.** Copy [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) to `README.md`: it says where
    to paste the header of the project — its file in [`repos/`](repos/), there once the site has
@@ -59,17 +59,27 @@ A public repository of [{{{org}}}]({{{orgUrl}}}) is a member — a product of th
 holds its sheet, `{{{members.sheet}}}`. What the site reads of it is in `{{{members.assets}}}/`:
 
 - `{{{members.sheet}}}`, the sheet (§ 2);
-- the poster, the image the sheet names (§ 3);
+- the poster, the image the sheet names, if it names one (§ 3);
 - `{{{members.manual}}}/`, the manual, if it has one (§ 4).
 
 The product's slug — the name of its header file — is the name of its repository, in lower case.
-A sheet that does not hold to § 2, or a poster that is not one, leaves the product out of the
-catalog: the report of the site's build names the repository and the field.
+A sheet without one of its required fields, or with one the site cannot read (§ 2), leaves the
+product out of the catalog: the report of the site's build names the repository and the field. What
+else the sheet gets wrong is published without, and said — a poster missing or that is not one
+(§ 3) included.
 
 ## 2. The sheet
 
-`{{{members.sheet}}}` is a YAML file. It holds these fields, and no other: a field it does not name
-leaves the product out (a typo is caught).
+`{{{members.sheet}}}` is a YAML file. It holds these fields:
+
+- a **required** field missing, or not of its type, leaves the product out of the catalog;
+- an **optional** field not of its type (a wrong type, an empty text, a text out of its pattern, an
+  empty list, an address that is not `https://`) is left out: the product is published without it;
+- a field that is none of these — a typo, a field of another organisation, a field the site
+  deduces — is ignored: the product is published without it.
+
+Each is named, with its field, by the report of the site's build and by the check of a member
+(§ 8): a field left out or ignored is a warning there.
 
 {{#sheetFields}}
 - **`{{{name}}}`** — {{#required}}required{{/required}}{{^required}}optional{{/required}}; {{{type}}}{{#items}} of {{{type}}}{{#items}} of {{{type}}}{{/items}}{{/items}}{{#means}}: {{{means}}}{{/means}}{{#pattern}} — it matches the regular expression `{{{pattern}}}`{{/pattern}}{{#values}}: one of {{#ids}}`{{{id}}}`{{^last}}, {{/last}}{{/ids}}{{/values}}{{#poster}}: the path of the poster in `{{{members.assets}}}/` (§ 3){{/poster}}.
@@ -86,8 +96,9 @@ Its skeleton:
 {{/sheetFields}}
 ```
 
-What the site deduces is never written in the sheet: the slug, the repository, the latest release,
-the licence (the one GitHub detects in the repository's `LICENSE`), the manual, the poster's path.
+What the site deduces is never written in the sheet — written, it is ignored, the site keeps its
+own: the slug, the repository, the latest release, the licence (the one GitHub detects in the
+repository's `LICENSE`), the manual, the poster's path.
 
 ### Sections and statuses
 
@@ -99,6 +110,12 @@ the licence (the one GitHub detects in the repository's `LICENSE`), the manual, 
 
 `status:` is one of {{#statuses}}`{{{id}}}`{{^last}}, {{/last}}{{/statuses}}. The status is written
 by hand, never deduced from the releases.
+
+A `section:` or a `status:` missing, or that is not a text, leaves the product out. Written as a
+text that is none of these, a section {{#fallbackSection}}is published as `{{{fallbackSection}}}`, the fallback section of
+{{{org}}}{{/fallbackSection}}{{^fallbackSection}}leaves the product out ({{{org}}} declares no fallback section){{/fallbackSection}}, and a status {{#fallbackStatus}}as `{{{fallbackStatus}}}`, its fallback
+status{{/fallbackStatus}}{{^fallbackStatus}}leaves it out ({{{org}}} declares no fallback status){{/fallbackStatus}}: the report of the build and the check of a member (§ 8) say the value
+written, and the value taken when the product is published.
 
 ### Natures
 
@@ -114,16 +131,14 @@ wrong and what they require that the repository does not hold:
 
 - a fault of the declaration — a nature that is none of these, one listed twice{{#natures}}{{#custom}},
   `{{{id}}}` without its label (`{{{field}}}:`) or that label without `{{{id}}}`{{/custom}}{{/natures}} —
-  is an error, whatever the status: the check fails;
+  is a warning, whatever the status;
 - no nature declared is a warning;
-- a requirement not met is {{#releasedStatus}}an error when the project's status is `{{{releasedStatus}}}`, the
-  status {{{org}}} publishes — the check fails —, and a warning at any other status{{/releasedStatus}}{{^releasedStatus}}a warning, whatever the status: {{{org}}}
-  publishes no status, so no requirement blocks{{/releasedStatus}}.
+- a requirement not met is a warning, whatever the status{{#releasedStatus}} — at `{{{releasedStatus}}}`, the
+  status {{{org}}} publishes, the report of the build lists it apart{{/releasedStatus}}.
 
-The build of the site publishes the project whatever its natures, the strict mode included: a fault
-of the declaration and a requirement not met are each a notice of its report, in the words of the
-check, never a reason to leave the project out{{#releasedStatus}} — a requirement not met at the status
-`{{{releasedStatus}}}` is said there as blocking the check{{/releasedStatus}}.
+None of them fails the check. The build of the site publishes the project whatever its natures, the
+strict mode included: a fault of the declaration and a requirement not met are each a notice of its
+report, in the words of the check, never a reason to leave the project out.
 
 ## 3. The poster
 
@@ -131,6 +146,12 @@ check, never a reason to leave the project out{{#releasedStatus}} — a requirem
 no `..`), of one of these formats: {{#posterFormats}}`.{{{ext}}}`{{^last}}, {{/last}}{{/posterFormats}}.
 Its bytes must be an image of that format. The header of the product's README shows it by its path
 in the repository.
+
+The poster is optional. A sheet without one — or whose poster is absent from the repository, out
+of `{{{members.assets}}}/`, of another format, or whose bytes are not an image — publishes the
+product without a poster: the site shows none, the header of its README neither, and the report of
+the site's build and the check of a member each say it, naming the field. A path out of
+`{{{members.assets}}}/` is never read.
 
 ## 4. The manual
 
@@ -268,10 +289,12 @@ Its line is the same for every product repository, and never changes. At each ru
 `{{{check.script}}}` and `{{{check.config}}}` from <{{{check.source}}}> (GitHub's raw files, never
 its API), then checks the repository:
 
-- the step fails when the check finds an error — what the build would leave out of the catalog, or
-  a requirement of a nature not met at the status the organisation publishes —, its log naming the
-  file and the field;
-- it passes otherwise, the warnings in its log;
+- the step fails when the check finds an error — what the build would leave out of the catalog —,
+  its log naming the file and the field;
+- it passes otherwise, the warnings in its log: what the build publishes without, or under another
+  value (§ 2), a poster missing, unreadable or whose extension is not the format of its bytes
+  (§ 3), and what the natures get
+  wrong or lack, at any status;
 - the gaps with this kit — the signal workflow, the header and the footer blocks of the README, the
   line of the check in `{{{check.ci}}}` — are warnings, never a failure, each in the words of the
   site's report (§ 7). The check reads the blocks and the workflow it compares with here, in this

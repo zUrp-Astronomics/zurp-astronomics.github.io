@@ -15,8 +15,9 @@
 //   apart from the other labels, which are unchanged (the manual's state is written BEFORE the
 //   install's on a line, and in the last column of the table: the install labels keep their place)
 //
-// WHY (ticket #72). The site publishes what it discovers: a repository whose sheet or poster is
-// invalid is skipped, not fatal. Nothing fails any more, so it must be SEEN: each build writes, at
+// WHY (ticket #72). The site publishes what it discovers: a repository whose sheet is invalid is
+// skipped, not fatal (a poster absent or unreadable is not even that, since 2026-12-02: the product
+// is published without one). Nothing fails any more, so it must be SEEN: each build writes, at
 // its end, the catalog it found and what it left out, with the reason. On GitHub Actions (`GITHUB_STEP_SUMMARY` set by the
 // runner for each step) the same report goes to the job summary of the build job of
 // .github/workflows/deploy.yml, and every problem is also a `::warning::` annotation of the run — as
@@ -62,10 +63,16 @@
 // A part its organisation leaves out (`org-left-out`) is noted where it is: in the manual when the
 // problem names a file of the product's manual, with the artifacts otherwise.
 //
+// THE SHEET. What the build reads of a sheet and publishes without, or under another value
+// (schema.mjs, read.mjs), is said like the rest, each kind its warning and its section: a field
+// ignored (unknown or deduced), an optional field left out (ill-formed), a section or a status taken
+// from the organisation's fallback — the message the upstream check prints, word for word, as a
+// warning.
+//
 // THE NATURES. What the build notes of a product's natures (natures.mjs, read.mjs) are problems like
 // the others, each kind its warning and its section: a fault of their declaration, a requirement not
-// met that blocks the upstream check (the product at the status published), one that does not — the
-// message the upstream check prints, word for word. The projects of the nature `custom`, the outlet
+// met by a project at the status published, one not met by a project at another status — the
+// message the upstream check prints, word for word, as a warning: neither fails it. The projects of the nature `custom`, the outlet
 // of a nature not encoded yet, are grouped by the label their sheet gives (customGroups), after the
 // products: what the organisation has not encoded yet, at a glance.
 
@@ -147,6 +154,10 @@ function manualState(product, problems) {
  */
 const LABELS = [
   { kinds: ['product-skipped'], warning: 'product skipped', section: 'Products skipped (not published)' },
+  { kinds: ['sheet-field-left-out'], warning: 'field of the sheet left out, ill-formed (product published without it)', section: 'Fields of a sheet left out, ill-formed (the product is published without them)' },
+  { kinds: ['poster-left-out'], warning: 'no poster (product published without one)', section: 'Products without a poster (the product is published without one)' },
+  { kinds: ['sheet-field-ignored'], warning: 'field of the sheet ignored, unknown or deduced (product published)', section: 'Fields of a sheet ignored, unknown or deduced (the product is published)' },
+  { kinds: ['sheet-fallback'], warning: 'section or status out of the vocabulary, the fallback taken (product published)', section: "Sections or statuses out of the vocabulary (the product is published under the organisation's fallback)" },
   { kinds: ['release-ignored'], warning: null, section: 'Releases ignored' },
   { kinds: ['org-left-out'], warning: 'left out by the organisation (product published)', section: 'Parts left out by the organisation (the product is published)' },
   { kinds: ['org-notice'], warning: 'notice of the organisation', section: 'Notices of the organisation' },
@@ -158,13 +169,13 @@ const LABELS = [
   { kinds: ['nature-notice'], warning: 'natures declared wrong (product published)', section: 'Natures declared wrong (the product is published with them as written)' },
   {
     kinds: ['nature-unmet-blocking'],
-    warning: 'requirement of a nature not met, blocking the upstream check at the status published (product published)',
-    section: 'Requirements of natures not met, blocking the upstream check — the project is at the status published (the product is published)',
+    warning: 'requirement of a nature not met, at the status published (product published)',
+    section: 'Requirements of natures not met — the project is at the status published (the product is published)',
   },
   {
     kinds: ['nature-unmet'],
-    warning: 'requirement of a nature not met, a warning of the upstream check (product published)',
-    section: 'Requirements of natures not met, a warning of the upstream check — the project is not at the status published, or none is (the product is published)',
+    warning: 'requirement of a nature not met (product published)',
+    section: 'Requirements of natures not met — the project is not at the status published, or none is (the product is published)',
   },
 ];
 const labelOf = (kind) => LABELS.find((l) => l.kinds.includes(kind));

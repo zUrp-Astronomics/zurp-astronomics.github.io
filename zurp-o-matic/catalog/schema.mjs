@@ -1,9 +1,10 @@
 // The one schema of a product: the engine's base (fields.mjs) and the organisation's own fields
 // (`sheetFields` of zurp-o-matic.yml, ../config.mjs), as zod schemas. Everything that says what a
 // product is reads it here, and nowhere else:
-//   - the validation of a member's sheet (readSheet, called by read.mjs): a field neither of the
-//     base nor of the organisation is unknown, a deduced one is refused, each problem named by its
-//     field;
+//   - the reading of a member's sheet (readSheet, called by read.mjs): what skips its product (a
+//     required field missing or ill-formed), what is published and said (a field unknown or
+//     deduced, ignored; an optional field ill-formed, left out; a section or a status out of the
+//     vocabulary, under the organisation's fallback), each named by its field;
 //   - the schema of the site's content collection (collectionSchema, src/content.config.ts), whose
 //     type is the type of the products the pages read;
 //   - the check of the catalog snapshot when it is read back (productSchema, loader.mjs).
@@ -60,7 +61,16 @@ export function fieldSchema(spec) {
   return spec.optional ? schema.optional() : schema;
 }
 
-/** A poster: a file of the assets folder, by a path inside it, of a format POSTER_EXT names. */
+/**
+ * A poster: a file of the assets folder, by a path inside it, of a format POSTER_EXT names.
+ * Optional (sheetShape): a sheet without one, or whose `poster` is ill-formed, publishes its product
+ * without a poster (readSheet, read.mjs) — the doctrine « blocking by danger only » (2026-12-02):
+ * the pages and the README kit render a product without one. A path out of the assets folder (a
+ * leading /, a `..`) stays refused, as it always was: it is never read (read.mjs reads only a
+ * poster this schema accepts), the field left out of the product. REACTIVATE the requirement (no
+ * `.optional()` in sheetShape) if a page or the README kit of a site comes to need a poster to be
+ * true — today each renders a product without one.
+ */
 function posterSchema(assets) {
   return z.string({ error: missingOr(`must name a file of ${assets}/`) }).superRefine((p, ctx) => {
     if (!isText(p)) ctx.addIssue({ code: 'custom', message: `must name a file of ${assets}/` });
@@ -100,7 +110,7 @@ const kindsSchema = () =>
   z.array(z.string({ error: 'must be a non-empty text (a nature)' }).trim().min(1, { error: 'must be a non-empty text (a nature)' }), { error: 'must be a list of natures ([] for none)' }).optional();
 
 /**
- * The fields of a sheet: the base's a member writes (name, section, status, poster; kinds, custom,
+ * The fields of a sheet: the base's a member writes (name, section, status; poster, kinds, custom,
  * url, docs, optional — fields.mjs), then the organisation's, in their order.
  * @param {{ members: { assets: string }, vocabulary: { sections: readonly string[], statuses: readonly string[] }, sheetFields: Record<string, any> }} config
  */
@@ -110,7 +120,7 @@ export function sheetShape({ members: { assets }, vocabulary: { sections, status
     name: fieldSchema({ type: 'text' }),
     section: z.enum(ids(sections), { error: missingOr((v) => `unknown section ${JSON.stringify(v)} (expected one of: ${sections.join(', ')})`) }),
     status: z.enum(ids(statuses), { error: missingOr((v) => `${JSON.stringify(v)} is not one of: ${statuses.join(', ')}`) }),
-    poster: posterSchema(assets),
+    poster: posterSchema(assets).optional(),
     kinds: kindsSchema(),
     // The label of the nature `custom` (natures.mjs): a non-empty text — written empty, it is ill-typed.
     custom: z.string({ error: 'must be a non-empty text (the label of the nature custom)' }).trim().min(1, { error: 'must be a non-empty text (the label of the nature custom)' }).optional(),
@@ -138,34 +148,84 @@ export function issueProblems(issues) {
   return [...seen.values()];
 }
 
+/** The notice of a field a sheet writes that is not of its schema: ignored, the product published without it. */
+const ignoredText = (key) =>
+  Object.hasOwn(DEDUCED, key)
+    ? `field \`${key}\`: not allowed in the sheet (${DEDUCED[key]}) — ignored, the engine's value is published`
+    : `field \`${key}\`: unknown field — ignored, the product is published without it`;
+
 /**
- * Validates a parsed sheet against the schema of the organisation (sheetShape): a field that is not
- * in it is a problem — deduced by the engine (DEDUCED), or unknown (a typo) —, and so is every field
- * that does not satisfy its schema. Returns the problems (empty when valid) and, when valid, the
- * fields as a product carries them (texts trimmed; an optional opaque field written `null` left out).
+ * Reads a parsed sheet against the schema of the organisation (sheetShape). Only what leaves nothing
+ * to publish, or would publish something false, skips the product (the doctrine « blocking by danger
+ * only », adopted for the engine on 2026-12-02); the rest is published and said:
+ *   problems  the product is skipped: the sheet is not a mapping, or a REQUIRED field (name, section,
+ *             status, an organisation's field not `optional`) is missing or ill-formed — a
+ *             section or a status that is not a text included, or a text out of the vocabulary when
+ *             the organisation declares no fallback for it;
+ *   ignored   a field that is not of the schema — unknown (a typo, a field of another organisation)
+ *             or deduced by the engine (DEDUCED, whose value the engine keeps): left out of the
+ *             product, which is published. REACTIVATE the skip (a problem) if a field unknown to the
+ *             schema can change what a page or the README kit says — today nothing reads a field
+ *             the schema does not declare;
+ *   leftOut   an OPTIONAL field ill-formed (of the wrong type, empty, out of its pattern, an empty
+ *             list, an URL that is not https://, a poster out of the assets folder or of a format
+ *             not admitted): left out of the product, never published as written. REACTIVATE the
+ *             skip if a product without an optional field can be false — today each optional field
+ *             may be absent, and the pages render a product without it;
+ *   fallback  a section or a status written as a text out of the vocabulary, when the organisation
+ *             declares a fallback for it (`vocabulary.fallbackSection`, `vocabulary.fallbackStatus`
+ *             of ../config.mjs): the product is published under the fallback, the notice saying the
+ *             value written and the value taken. REACTIVATE the skip for an organisation by removing
+ *             its fallback; the configuration refuses a fallback status that is the status published
+ *             (`readmeKit.releasedStatus`): that one would be a lie.
+ * Each is a list of { field, text }: the field of the sheet (its first level), and the text
+ * `field \`<field>\`: …` that says it. `fields`, when the product is not skipped: the fields as a
+ * product carries them (texts trimmed; an optional field ill-formed, or an optional opaque one
+ * written `null`, left out; the fallback in place of a value out of the vocabulary).
+ * sheetShape itself is not loosened: the snapshot and the content collection read it as it is, and
+ * a product out of it is refused there (loader.mjs).
  * @param {unknown} sheet
- * @param {Parameters<typeof sheetShape>[0]} config the engine's configuration (../config.mjs)
- * @returns {{ problems: string[], fields: Record<string, unknown> | null }}
+ * @param {Parameters<typeof sheetShape>[0] & { vocabulary: { fallbackSection?: string | null, fallbackStatus?: string | null } }} config
+ *   the engine's configuration (../config.mjs)
+ * @returns {{ problems: string[], ignored: Array<{ field: string, text: string }>, leftOut: Array<{ field: string, text: string }>, fallback: Array<{ field: string, text: string }>, fields: Record<string, unknown> | null }}
  */
 export function readSheet(sheet, config) {
-  if (!isMapping(sheet)) return { problems: ['the sheet is not a YAML mapping of fields'], fields: null };
+  const notices = { ignored: [], leftOut: [], fallback: [] };
+  if (!isMapping(sheet)) return { problems: ['the sheet is not a YAML mapping of fields'], ...notices, fields: null };
   const shape = sheetShape(config);
   const problems = [];
-  for (const key of Object.keys(sheet)) {
-    if (Object.hasOwn(shape, key)) continue;
-    problems.push(Object.hasOwn(DEDUCED, key) ? `field \`${key}\`: not allowed in the sheet (${DEDUCED[key]})` : `field \`${key}\`: unknown field`);
+  for (const key of Object.keys(sheet)) if (!Object.hasOwn(shape, key)) notices.ignored.push({ field: key, text: ignoredText(key) });
+  const { sections, statuses, fallbackSection = null, fallbackStatus = null } = config.vocabulary;
+  const fields = {};
+  for (const [key, schema] of Object.entries(shape)) {
+    let value = sheet[key];
+    const fallback = key === 'section' ? fallbackSection : key === 'status' ? fallbackStatus : null;
+    if (fallback !== null && isText(value) && !(key === 'section' ? sections : statuses).includes(value)) {
+      const [why] = issueProblems(schema.safeParse(value).error.issues.map((i) => ({ ...i, path: [key, ...i.path] })));
+      notices.fallback.push({ field: key, text: `${why} — published ${key === 'section' ? 'in the fallback section' : 'at the fallback status'} \`${fallback}\`` });
+      value = fallback;
+    }
+    const parsed = schema.safeParse(value);
+    if (parsed.success) {
+      // An optional opaque field written empty (`null`) is absent: left out, as when not written.
+      if (parsed.data !== undefined && !(parsed.data === null && config.sheetFields[key]?.type === 'opaque')) fields[key] = parsed.data;
+      continue;
+    }
+    const texts = issueProblems(parsed.error.issues.map((i) => ({ ...i, path: [key, ...i.path] })));
+    if (schema.safeParse(undefined).success) {
+      notices.leftOut.push({ field: key, text: `${texts.join('; ')} — the field \`${key}\` is left out, the product is published without it` });
+    } else {
+      problems.push(...texts);
+    }
   }
-  const parsed = z.object(shape).safeParse(sheet);
-  if (!parsed.success) problems.push(...issueProblems(parsed.error.issues));
-  if (problems.length) return { problems, fields: null };
-  // An optional opaque field written empty (`null`) is absent: left out, as when not written.
-  const fields = Object.fromEntries(Object.entries(parsed.data).filter(([k, v]) => !(v == null && config.sheetFields[k]?.type === 'opaque')));
-  return { problems, fields };
+  return { problems, ...notices, fields: problems.length ? null : fields };
 }
 
 /**
  * The fields of a product, in their order: its slug and origin, the sheet's fields but the poster,
- * what the engine reads of its repository, the path of its poster there and the file of its poster.
+ * what the engine reads of its repository, the path of its poster there and the file of its poster
+ * — both null for a product published without a poster (read.mjs), never a path to a file that is
+ * not there.
  * @param {Parameters<typeof sheetShape>[0] & { artifacts: { kinds: Record<string, unknown> }, repoFiles: readonly string[] }} config
  * @param {import('astro/zod').ZodType} [image] the content collection's schema of a local image
  *   (Astro's image()), for the images of the manual
@@ -193,8 +253,8 @@ function productShape(config, image) {
     // Each file of the root the organisation reads, its text or null (read.mjs).
     repoFiles: z.strictObject(Object.fromEntries(config.repoFiles.map((path) => [path, z.string().nullable()]))),
     manual: manualSchema(z, image),
-    posterPath: z.string(),
-    posterFile: z.string(),
+    posterPath: z.string().nullable(),
+    posterFile: z.string().nullable(),
   };
 }
 
@@ -208,12 +268,13 @@ export function productSchema(config) {
 
 /**
  * The schema of the site's content collection of products: the product, its poster given as
- * `poster` in place of the snapshot's file name, and each image of its manual given as `image` too,
- * both local files of the snapshot through `image` (Astro's image() of the collection).
+ * `poster` in place of the snapshot's file name (null for a product without a poster), and each
+ * image of its manual given as `image` too, both local files of the snapshot through `image`
+ * (Astro's image() of the collection).
  * @param {Parameters<typeof productShape>[0]} config
  * @param {import('astro/zod').ZodType} image
  */
 export function collectionSchema(config, image) {
   const { posterFile: _, ...shape } = productShape(config, image);
-  return z.object({ ...shape, poster: image });
+  return z.object({ ...shape, poster: image.nullable() });
 }

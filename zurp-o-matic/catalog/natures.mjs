@@ -26,9 +26,12 @@
 // severity — the upstream check of a member and the build call it as it is, and say each finding in
 // the same words, at the same place (findingPlace). During the build the engine publishes whatever
 // the natures say: a fault of declaration is a notice of its report (`nature-notice`), a requirement
-// not met one too (`nature-unmet`, or `nature-unmet-blocking` when it blocks the upstream check: the
-// status published) — problems.mjs, read.mjs —, never a reason to leave the product out, strict
-// mode included.
+// not met one too (`nature-unmet`, or `nature-unmet-blocking` at the status published, its name kept
+// by the snapshot's contract) — problems.mjs, read.mjs —, never a reason to leave the product out,
+// strict mode included. The upstream check says each as a warning, and passes (the human's decision
+// of 2026-12-02, which replaces the one of 2026-11-30: a nature not met endangers nothing — no flash,
+// no page, no datum is false for it). REACTIVATE the check's red (../member-check/check.mjs) if a
+// requirement of a nature comes to protect what a page or an install would get wrong without it.
 
 import { BASE_SHEET_FIELDS } from './fields.mjs';
 import { MANUAL_NAME } from './manual.mjs';
@@ -196,17 +199,22 @@ export function naturesOf(raw, { sheetFields, repoFiles }, problems) {
   return natures;
 }
 
-/** The severities of an evaluation: what fails a check (`error`, its red), what it only says (`warning`). */
+/**
+ * The severities of an evaluation, how grave a finding is: `error`, what the project publishes is
+ * wrong for its natures (a fault of their declaration, or a requirement not met at the status
+ * published — the build's `nature-unmet-blocking`); `warning`, the rest. Neither fails the upstream
+ * check, which says each as a warning, nor leaves a product out of the build.
+ */
 export const NATURE_SEVERITIES = /** @type {const} */ (['error', 'warning']);
 
 /**
- * The reasons of an evaluation:
+ * The reasons of an evaluation, and their severity (NATURE_SEVERITIES):
  *   declaration  the sheet's declaration of its natures is wrong — an unknown nature, one listed
- *                twice, `custom` without its label, a label without `custom`: an error, whatever
+ *                twice, `custom` without its label, a label without `custom`: `error`, whatever
  *                the status;
- *   undeclared   no nature declared (`kinds` absent or empty): a warning, whatever the status;
- *   requirement  a requirement of a nature declared is not met: an error when the product's status
- *                is the status published, a warning otherwise (always, without a status published).
+ *   undeclared   no nature declared (`kinds` absent or empty): `warning`, whatever the status;
+ *   requirement  a requirement of a nature declared is not met: `error` when the product's status
+ *                is the status published, `warning` otherwise (always, without a status published).
  */
 export const NATURE_REASONS = /** @type {const} */ (['declaration', 'undeclared', 'requirement']);
 
@@ -259,7 +267,8 @@ export function describeRequirement(req) {
  * @param {Record<string, { requires: any[] }>} natures the natures resolved (the configuration's
  *   `natures`, naturesOf)
  * @param {string | null} releasedStatus the status published (`readmeKit.releasedStatus` of the
- *   configuration), null when the organisation has none: then no requirement is ever an error
+ *   configuration), null when the organisation has none: then no requirement is ever of severity
+ *   `error`
  * @returns {Array<{ product: string, reason: string, severity: 'error' | 'warning', nature: string | null, field: string | null, requirement: any, message: string }>}
  */
 export function evaluateNatures(product, natures, releasedStatus) {

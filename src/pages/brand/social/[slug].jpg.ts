@@ -6,7 +6,8 @@
 // Published at https://zurp-astronomics.github.io/brand/social/<slug>.jpg — one 1280 × 640 px JPEG
 // per product of the catalog (src/data/catalog.ts; <slug> = its `slug`), composed at build time from the
 // product's `poster`, `name` and `slogan`, signed with the site's name (content/site.yml;
-// composition: src/lib/social-card.ts). A new product gets its card
+// composition: src/lib/social-card.ts; a product without a poster gets its card without one, and
+// its page names this card as its og:image). A new product gets its card
 // with no change here. Uploaded by hand in each repository's Settings → Social preview (see
 // readme-kit/README.md): never move or rename. Convention: src/lib/brand-images.ts.
 import type { APIRoute } from 'astro';

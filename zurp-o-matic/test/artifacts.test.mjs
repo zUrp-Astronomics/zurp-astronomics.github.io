@@ -53,7 +53,7 @@ import {
   usesInstall,
 } from '../install/install.mjs';
 import { benchPaths, firmwarePaths, installFileResponse } from '../install/routes.mjs';
-import { attributesOf, installBlockProblems, installDistProblems, textOf } from '../install/check-dist.mjs';
+import { attributesOf, installBlockProblems, installDistProblems, saysTag, textOf } from '../install/check-dist.mjs';
 import { openBenchDialogs } from '../install/bench-dialog.mjs';
 import { ACME_SHEET, ENGINE, PNG, SITE_LOCKFILE, SITE_MODULES, SITE_PACKAGE, acmeConfig, acmeRepo, buildSim, makeSim, put, rel, walk } from './support.mjs';
 
@@ -473,7 +473,7 @@ function pageOf(product, edit = (html) => html) {
 }
 
 // 7 -------------------------------------------------------------------------------------------------
-test('7. the guard of dist/: exactly the ESP folder and the bench of each product, byte for byte, nothing without them, no stray bench — each fault named; a page that places what installPage gives passes it, each fault of the block named', async () => {
+test('7. the guard of dist/: exactly the ESP folder and the bench of each product, byte for byte, nothing without them, no stray bench — each fault named; a page that places what installPage gives passes it, in its own words, each fault of the block named', async () => {
   const { snapshot, root } = await buildSim(installSim(), installConfig(installInterpretation()));
   const pages = withInstall(snapshot.products, root);
   const by = Object.fromEntries(pages.map((p) => [p.slug, p]));
@@ -509,7 +509,7 @@ test('7. the guard of dist/: exactly the ESP folder and the bench of each produc
   // The page that shows the install: what installPage gives, placed by the site, passes.
   put(join(dist, SCRIPT.slice(1)), 'const c=["_astro/dialog.Cd34.js"];customElements.define("esp-web-install-button",B)');
   put(join(dist, '_astro', 'dialog.Cd34.js'), '');
-  const check = (product, html = pageOf(product)) => fromDist(installBlockProblems(html, product, { texts: TEXTS, distDir: dist }));
+  const check = (product, html = pageOf(product)) => fromDist(installBlockProblems(html, product, { distDir: dist }));
   for (const p of pages) assert.deepEqual(check(p), [], `${p.slug}: ${pageOf(p)}`);
   assert.deepEqual(installPage(by.saw), null, 'nothing to install: nothing to place');
   assert.equal(installPage(lathe).downloads.map((g) => g.kind).join(), 'hex,img', 'grouped by kind: hex, then img');
@@ -518,8 +518,9 @@ test('7. the guard of dist/: exactly the ESP folder and the bench of each produc
   const where = '<dist>/lathe/index.html';
   const says = (edit, ...texts) => assert.deepEqual(check(lathe, pageOf(lathe, edit)), texts.map((t) => `${where}: ${t}`));
   says((h) => h.replace(' id="install"', ''), 'the install block\'s id is null, expected "install" (the stable anchor)');
-  says((h) => h.replace('Get it', 'Get'), 'the #install block\'s title is "Get", expected "Get it"');
-  says((h) => h.replace('Version v1.0.0', 'Version v0.9.0'), 'the #install block does not say "Version v1.0.0" (the version installed)');
+  says((h) => h.replace('Version v1.0.0', 'Version v0.9.0'), 'no paragraph of the #install block says "v1.0.0" (the version installed)');
+  says((h) => h.replace('Version v1.0.0', 'Version v1.0.0.1'), 'no paragraph of the #install block says "v1.0.0" (the version installed)');
+  says((h) => h.replace('Version v1.0.0', 'Version'), 'no paragraph of the #install block says "v1.0.0" (the version installed)');
   says((h) => h.replace(/manifest="[^"]+"/, 'manifest="/lathe/firmware/x/manifest.json"'), `the ESP Web Tools button's manifest is "/lathe/firmware/x/manifest.json", expected "${espManifestUrlPath('lathe', lathe.install.esp)}"`);
   says((h) => h.replace(' slot="activate"', ''), 'the ESP Web Tools button holds 0 element(s) of slot "activate", expected 1 — the button that opens it');
   says((h) => h.replace(`<script type="module" src="${SCRIPT}"></script>`, ''), 'no module script of the page defines <esp-web-install-button> — the install button is a dead tag');
@@ -527,17 +528,33 @@ test('7. the guard of dist/: exactly the ESP folder and the bench of each produc
   says((h) => h.replace(' allow="serial"', ''), 'the bench frame\'s allow is null: Web Serial needs allow="serial"');
   says((h) => h.replace(' title="bench"', ' src="/x" title="bench"'), 'the bench frame has a src ("/x"): it is set when the dialog opens, nothing loads before the click');
   says((h) => h.replace(/data-bench="[^"]+"/, 'data-bench="/lathe/bench/x/a_bench.html"'), 'the bench button opens "/lathe/bench/x/a_bench.html", expected "' + benchUrlPath('lathe', lathe.install.bench) + '"');
-  says((h) => h.replace('In a new tab', 'Elsewhere'), 'the bench « new tab » link says "Elsewhere", expected "In a new tab"');
   says((h) => h.replace(' data-bench-tab', ''), '0 bench « new tab » link(s), 0 in the #install block — expected exactly 1, in it');
   const [hex, img] = installPage(lathe).downloads;
   says((h) => h.replace(/<ul class="links">[\s\S]*?<\/ul><p>hex<\/p>/, '').replace('<p>img</p>', `<p>img</p><ul class="links"><li><a class="link" href="${hex.files[0].attributes.href}" data-download="hex">${esc(TEXTS.download(hex.files[0].name))}</a></li></ul>`),
     `download link 1: kind is "img", expected "hex"`,
     `download link 1: href is "${img.files[0].attributes.href}", expected "${hex.files[0].attributes.href}"`,
-    `download link 1: text is "${TEXTS.download(img.files[0].name)}", expected "${TEXTS.download(hex.files[0].name)}"`,
     `download link 2: kind is "hex", expected "img"`,
     `download link 2: href is "${hex.files[0].attributes.href}", expected "${img.files[0].attributes.href}"`,
-    `download link 2: text is "${TEXTS.download(hex.files[0].name)}", expected "${TEXTS.download(img.files[0].name)}"`,
   );
+  // The words of the block are the site's: a title, a version said otherwise, a button, a link, a
+  // download worded as the site likes, none compared — what installs is checked (the doctrine
+  // « blocking by danger only », 2026-12-02).
+  const reworded = (h) =>
+    h
+      .replace('Get it', 'Flash it')
+      .replace('Version v1.0.0', 'Firmware (v1.0.0), the latest.')
+      .replace('Open the bench', 'Bench')
+      .replace('In a new tab', 'Elsewhere')
+      .replaceAll('Download lathe_', 'Get lathe_')
+      .replace('>Install<', '>Go<');
+  assert.notEqual(pageOf(lathe, reworded), pageOf(lathe), 'the case changes the words');
+  assert.deepEqual(check(lathe, pageOf(lathe, reworded)), [], 'in the site\'s own words, it passes');
+  assert.equal(check(lathe, pageOf(lathe, (h) => h.replace('Get it', ''))).length, 0, 'even without a title');
+  for (const [text, said] of [['Version v1.0.0', true], ['v1.0.0', true], ['(v1.0.0).', true], ['Version v1.0.0-rc1', false], ['Version v1.0', false], ['xv1.0.0', false], ['v1.0.0.1', false]]) {
+    assert.equal(saysTag(text, 'v1.0.0'), said, text);
+  }
+  assert.equal(saysTag('Version v1.0.0', 'v1.0'), false, 'a tag is said whole: v1.0 is not said by v1.0.0');
+  assert.equal(saysTag('Release 2026.1 (a+b)', '2026.1 (a+b)'), true, 'a tag is matched as written, its signs too');
   assert.deepEqual(check(lathe, pageOf(by.saw)), [`${where}: 0 #install block(s), the catalog holds an install (v1.0.0): expected 1`], 'an install, no block');
   assert.deepEqual(check({ ...by.saw, slug: 'lathe' }, pageOf(lathe)), [
     `${where}: an #install block, the catalog holds nothing to install for lathe`,

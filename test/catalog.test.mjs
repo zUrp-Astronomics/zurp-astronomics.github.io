@@ -30,8 +30,8 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, symlinkSync, writeFileSync } from 'node:fs';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -182,16 +182,16 @@ function mockGitHub({ repos, files, fail }) {
   };
 }
 
-test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a poster or LICENSE-HARDWARE', async () => {
+test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a poster or LICENSE-HARDWARE — a poster absent publishes its product without one', async () => {
   const repos = ['Alpha', 'Bravo', 'Charlie'];
   const files = { 'Bravo/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/zurp.yml': VALID_SHEET, 'Charlie/9_Assets/poster.png': PNG };
   const read = (fail) => readRepoProducts(githubBackend({ org, fetchImpl: mockGitHub({ repos, files, fail }) }), { config });
-  // Alpha: no sheet (404); Bravo: no poster (404), skipped; Charlie: no LICENSE-HARDWARE (404).
+  // Alpha: no sheet (404); Bravo: no poster (404), published without one; Charlie: no LICENSE-HARDWARE (404).
   const { products, problems } = await read();
-  const skipped = kindByRepo(problems, 'product-skipped');
-  assert.deepEqual(products.map((p) => [p.slug, p.repoFiles]), [['charlie', { 'LICENSE-HARDWARE': null }]]);
-  assert.deepEqual(asPages(products).map((p) => [p.slug, p.hardwareLicense]), [['charlie', null]]);
-  assert.deepEqual(skipped.map((s) => s.repo), ['Bravo']);
+  assert.deepEqual(products.map((p) => [p.slug, p.repoFiles, p.posterPath]), [['bravo', { 'LICENSE-HARDWARE': null }, null], ['charlie', { 'LICENSE-HARDWARE': null }, '9_Assets/poster.png']]);
+  assert.deepEqual(asPages(products).map((p) => [p.slug, p.hardwareLicense]), [['bravo', null], ['charlie', null]]);
+  assert.deepEqual(kindByRepo(problems, 'product-skipped'), []);
+  assert.deepEqual(kindByRepo(problems, 'poster-left-out').map((s) => s.repo), ['Bravo']);
   for (const fail of [
     { match: '/orgs/', status: 502 },
     { match: 'Charlie/contents/9_Assets/zurp.yml', status: 500 },
@@ -232,7 +232,7 @@ const FOOTER = `<!-- zurp-readme-footer:begin — paste this block once, at the 
 <!-- zurp-readme-footer:end -->`;
 
 // 7 -------------------------------------------------------------------------------------------------
-test('7. the README kit is generated from the built catalog: one header per product, no Mustache marker left empty', async () => {
+test('7. the README kit is generated from the built catalog: one header per product, no Mustache marker left empty; a product without a poster (Berserker) shows none, in its header or in the organisation README', async () => {
   const root = tempRoot();
   const { snapshotFile, products } = await built(root);
   const out = join(root, 'kit');
@@ -250,19 +250,30 @@ test('7. the README kit is generated from the built catalog: one header per prod
   // Kraken's block, byte for byte the one its README carries (campaign #81): its sheet names kraken.webp.
   assert.equal(readFileSync(join(out, 'readme-kit', 'repos', 'kraken.md'), 'utf8').trim(), KRAKEN_HEADER);
   // The poster each sheet names (`poster:`), by its path in the product repository: Basilisk's
-  // poster.png and Unicorn's unicorn.png, not a <slug>.webp they do not have.
-  const posterOf = (p) => `9_Assets/${yaml.load(readFileSync(join(SIM, 'repos', p.slug, '9_Assets', 'zurp.yml'), 'utf8')).poster}`;
+  // poster.png and Unicorn's unicorn.png, not a <slug>.webp they do not have. Berserker names none:
+  // the engine publishes it without a poster (`posterPath` null).
+  const posterOf = (p) => {
+    const named = yaml.load(readFileSync(join(SIM, 'repos', p.slug, '9_Assets', 'zurp.yml'), 'utf8')).poster;
+    return named === undefined ? null : `9_Assets/${named}`;
+  };
   assert.deepEqual(
-    ['basilisk', 'unicorn', 'kraken'].map((slug) => products.find((p) => p.slug === slug).posterPath),
-    ['9_Assets/poster.png', '9_Assets/unicorn.png', '9_Assets/kraken.webp'],
+    ['basilisk', 'unicorn', 'kraken', 'berserker'].map((slug) => products.find((p) => p.slug === slug).posterPath),
+    ['9_Assets/poster.png', '9_Assets/unicorn.png', '9_Assets/kraken.webp', null],
   );
   for (const p of products) {
     const header = readFileSync(join(out, 'readme-kit', 'repos', `${p.slug}.md`), 'utf8');
     assert.equal(p.posterPath, posterOf(p), `${p.slug}: the poster its sheet names`);
-    // Ticket #83: the poster by its relative path in the product repository; the badges stay absolute.
-    assert.ok(header.includes(`<img src="${posterOf(p)}"`) && header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
-    assert.ok(existsSync(join(SIM, 'repos', p.slug, posterOf(p))), `${p.slug}: the header's poster is a file of its repository`);
+    assert.ok(header.includes(`/brand/badges/${p.slug}/hardware.svg`), p.slug);
     assert.ok(!header.includes('/brand/posters/'), `${p.slug}: no poster URL in the product header`);
+    if (p.posterPath === null) {
+      // Without a poster: the block of the human's decision without its poster line, no image of a file that is not there.
+      assert.ok(!header.includes('<img'), `${p.slug}: no poster in its header\n${header}`);
+      assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(/<a href="[^"]*"><img src="9_Assets\/[^"]*"[^\n]*<\/a>\n/, ''), p.slug);
+      continue;
+    }
+    // Ticket #83: the poster by its relative path in the product repository; the badges stay absolute.
+    assert.ok(header.includes(`<img src="${posterOf(p)}"`), p.slug);
+    assert.ok(existsSync(join(SIM, 'repos', p.slug, posterOf(p))), `${p.slug}: the header's poster is a file of its repository`);
     // Byte for byte, the block of the human's decision (campaign #81), its product's slug and poster in it.
     assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(`9_Assets/${p.slug}.webp`, posterOf(p)), p.slug);
     // The badge paths of the kit are the paths the site publishes them at (its modules; every URL of
@@ -318,8 +329,10 @@ test('7. the README kit is generated from the built catalog: one header per prod
   for (const p of products) assert.ok(org.includes(`>${p.name}</a>`), `${p.name} in the organisation README`);
   // Every product has its repository (ticket #92): its GitHub badge links it, none is left without.
   for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="https://img.shields.io/badge/-GitHub-`), `${p.slug}: GitHub badge in the organisation README`);
-  // The org README lives in another repository: its posters keep their absolute URLs (ticket #83).
-  for (const p of products) assert.ok(org.includes(`/brand/posters/${p.slug}.webp`), `${p.slug}: poster URL in the organisation README`);
+  // The org README lives in another repository: its posters keep their absolute URLs (ticket #83) —
+  // none for a product without a poster, whose URL the site does not serve.
+  assert.ok(products.some((p) => p.posterPath === null), 'a product without a poster in the built catalog (Berserker)');
+  for (const p of products) assert.equal(org.includes(`/brand/posters/${p.slug}.webp`), p.posterPath !== null, `${p.slug}: poster URL in the organisation README, only with a poster`);
 });
 
 // 8 -------------------------------------------------------------------------------------------------
@@ -487,4 +500,46 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   const declaredGuide = readFileSync(join(declared, '.zurp-catalog', 'readme-kit', 'readme-kit', 'README.md'), 'utf8');
   has(passage(declaredGuide), 'au dépôt du site, [zUrp-Astronomics/www](https://github.com/zUrp-Astronomics/www),', 'the declared siteRepo');
   assert.ok(!passage(declaredGuide).includes(config.siteRepo), 'the deduced one no longer');
+});
+
+// 13 ------------------------------------------------------------------------------------------------
+const DIST = join(ROOT, 'dist');
+test('13. a product without a poster (the simulator\'s Berserker), in the dist/ the build wrote: no tile image, no poster on its page, its name shown, its own social card as og:image, no poster URL — and scripts/check-dist.mjs fails when a page shows an image that is not a file of dist/, when its social card is gone, or when a poster URL is served in its name', { skip: !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first' }, () => {
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  const tile = home.match(/<a class="tile"[^>]*href="\/berserker\/"[^>]*>([\s\S]*?)<\/a>/)?.[1];
+  assert.ok(tile, 'Berserker has its tile');
+  assert.doesNotMatch(tile, /<img\b/, 'no image on its tile');
+  const page = readFileSync(join(DIST, 'berserker', 'index.html'), 'utf8');
+  assert.doesNotMatch(page, /class="poster"/, 'no poster on its page');
+  assert.match(page, /<h1(?![^>]*z2-sr-only)[^>]*>Berserker<\/h1>/, 'its name shown, the title of its page');
+  assert.equal(page.match(/<meta property="og:image" content="([^"]*)"/)[1], 'https://zurp-astronomics.github.io/brand/social/berserker.jpg', 'its own social card');
+  assert.ok(existsSync(join(DIST, 'brand', 'social', 'berserker.jpg')) && !existsSync(join(DIST, 'brand', 'posters', 'berserker.webp')));
+  const copy = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
+  try {
+    cpSync(DIST, copy, { recursive: true });
+    const run = () => spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-dist.mjs'), copy], { cwd: ROOT, encoding: 'utf8' });
+    const whole = run();
+    assert.equal(whole.status, 0, `the copy of dist/ passes as it is:\n${whole.stderr}`);
+    // A broken image on its tile: the poster URL it does not have.
+    const index = join(copy, 'index.html');
+    writeFileSync(index, home.replace(/(<a class="tile"[^>]*href="\/berserker\/"[^>]*>)/, '$1<img src="/brand/posters/berserker.webp" alt="">'));
+    let r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes('dist/index.html: its image /brand/posters/berserker.webp is not a file of dist/'), r.stderr);
+    writeFileSync(index, home);
+    // Its social card gone: its og:image names a file that is not there.
+    rmSync(join(copy, 'brand', 'social', 'berserker.jpg'));
+    r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes('dist/berserker/index.html: its image https://zurp-astronomics.github.io/brand/social/berserker.jpg is not a file of dist/'), r.stderr);
+    assert.ok(r.stderr.includes('missing file: dist/brand/social/berserker.jpg'), r.stderr);
+    cpSync(join(DIST, 'brand', 'social', 'berserker.jpg'), join(copy, 'brand', 'social', 'berserker.jpg'));
+    // A poster URL served in its name.
+    cpSync(join(DIST, 'brand', 'social', 'berserker.jpg'), join(copy, 'brand', 'posters', 'berserker.webp'));
+    r = run();
+    assert.equal(r.status, 1, r.stdout);
+    assert.ok(r.stderr.includes('dist/brand/posters/berserker.webp is served: berserker has no poster'), r.stderr);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 });

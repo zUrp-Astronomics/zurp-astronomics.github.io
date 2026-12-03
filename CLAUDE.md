@@ -232,6 +232,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
   une copie du site chez un autre propriétaire ne déploie rien. `test/publish.test.mjs` la vérifie ;
   elle reste.
+- Le bouton FR/EN (`src/lib/page-language.mjs`) n'est que sur la page d'un produit dont la fiche
+  écrit un champ anglais ; les autres gardent leur DOM (aux noms hachés de `_astro/` près) : un texte
+  ajouté à la page produit porte son anglais (`content/en.yml`, attribut `data-en`, sinon
+  `test/manual-tabs.test.mjs` L2 échoue), jamais par un spread `{...}` sur un élément (Astro y ajoute
+  sa classe de portée, sur toutes les pages) ni par une expression placée là où elle change les
+  blancs du DOM.
 
 ## Test
 

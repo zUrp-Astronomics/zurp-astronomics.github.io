@@ -11,12 +11,14 @@ interface Props {
   esp: { element: Record<string, string>; activate: Record<string, string> };
   /** The button's text. */
   label: string;
+  /** Its English, on a product page with the FR/EN button (src/lib/page-language.mjs); absent elsewhere. */
+  english?: string | null;
 }
-const { esp, label } = Astro.props;
+const { esp, label, english = null } = Astro.props;
 ---
 
 <esp-web-install-button {...esp.element}>
-  <button {...esp.activate} class="esp-install">{label}</button>
+  <button {...esp.activate} class="esp-install" data-en={english ?? undefined}>{label}</button>
 </esp-web-install-button>
 
 <script>

@@ -30,9 +30,15 @@ import { fill, inlineMarkdown, readMarkdown, siteContent, siteView } from '../..
 
 interface Props {
   productName?: string;
+  /**
+   * On a product page with the FR/EN button (src/lib/page-language.mjs): the English of the footer's
+   * texts, carried beside the French. Absent everywhere else: the footer as it was. The small line
+   * (footer/legalese.md) is English in both modes.
+   */
+  english?: { orgLabel: string; productLine: string; backToTop: string; panelAlt: string; panelTitle: string } | null;
 }
 
-const { productName } = Astro.props;
+const { productName, english = null } = Astro.props;
 
 const site = siteContent();
 const legalese = inlineMarkdown(readMarkdown('footer/legalese.md'));
@@ -42,12 +48,12 @@ const legalese = inlineMarkdown(readMarkdown('footer/legalese.md'));
   <div class="z2-container foot-inner">
     <p class="z2-signature foot-sig" aria-hidden="true"><span>{site.name}</span></p>
     <p class="org-link">
-      {site.footer.orgLabel} <a href={site.org.url}>{site.org.handle}</a>
+      {english ? <span data-en={english.orgLabel}>{site.footer.orgLabel}</span> : site.footer.orgLabel} <a href={site.org.url}>{site.org.handle}</a>
     </p>
     {
       productName ? (
         <p>
-          <em>{fill(site.footer.productLine, { ...siteView(site), product: productName })}</em>
+          <em data-en={english?.productLine}>{fill(site.footer.productLine, { ...siteView(site), product: productName })}</em>
         </p>
       ) : (
         <p>
@@ -56,11 +62,13 @@ const legalese = inlineMarkdown(readMarkdown('footer/legalese.md'));
       )
     }
     <p class="legalese" set:html={legalese} />
-    <a class="lowtech-link" href="#top" aria-label={site.footer.backToTop}>
+    <a class="lowtech-link" href="#top" aria-label={site.footer.backToTop} data-en-aria-label={english?.backToTop}>
       <Image
         src={lowTechPoster}
         alt={site.footer.panelAlt}
         title={site.footer.panelTitle}
+        data-en-alt={english?.panelAlt}
+        data-en-title={english?.panelTitle}
         width={140}
         widths={[140, 280]}
         fit="outside"

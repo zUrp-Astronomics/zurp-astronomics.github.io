@@ -35,9 +35,9 @@ import { artifactFile, readAndSnapshot, readSnapshot } from '../zurp-o-matic/cat
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
 import { MANUAL_IMAGE_WIDTH, MANUAL_LANGS_SHOWN, manualFileShown, manualImageOptions, manualImagesShown, manualProblems, manualTabs, manualTexts, renderManualText } from '../src/lib/manual.mjs';
-import { manualContent, manualContentOf, manualTabIds, siteContent } from '../src/lib/content.mjs';
+import { englishContent, fill, manualContent, manualContentOf, manualTabIds, siteContent } from '../src/lib/content.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { manualOriginalProblems, manualPageProblems, repoLinkProblems, UNPUBLISHED_MARKER, unpublishedProblems } from '../scripts/lib/check-manual.mjs';
+import { languageSwitchProblems, manualOriginalProblems, manualPageProblems, repoLinkProblems, UNPUBLISHED_MARKER, unpublishedProblems } from '../scripts/lib/check-manual.mjs';
 import { manualSchema } from '../zurp-o-matic/catalog/manual-schema.mjs';
 import { DEFAULT_NATURES, manualNamesRequired } from '../zurp-o-matic/catalog/natures.mjs';
 import { productSchema } from '../zurp-o-matic/catalog/schema.mjs';
@@ -752,6 +752,78 @@ test('8. the guard of the pages (scripts/check-manual.mjs): tabs as the catalog 
   writeFileSync(page1, `<p>${UNPUBLISHED_MARKER}</p>`);
   assert.deepEqual(unpublishedProblems(listed), [`dist/gizmo/index.html holds ${UNPUBLISHED_MARKER}: a file of a manual outside the vocabulary, or in a sub-folder of manual/, is published`]);
   rmSync(distDir, { recursive: true, force: true });
+});
+
+test('8b. the guard of the pages with the FR/EN button (scripts/check-manual.mjs, ticket #154): the manual in its bilingual page — each tab its English title, the tab list its English name, the texts of the panels no English of their own — and the button, hidden until its script runs, French pressed, <html lang="fr">; on a page without it, no attribute of it anywhere', () => {
+  const texts = manualTexts(siteContent(ROOT));
+  const english = englishContent(ROOT).product.manual;
+  const distDir = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
+  const plain = {
+    slug: 'gizmo',
+    name: 'Gizmo',
+    install: null,
+    manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: 'o', markdown: '', images: [] }] }, { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: '', images: [] }] }], images: [] },
+  };
+  const bilingual = { ...plain, taglineEn: 'A gizmo.' };
+  const tab = (id, i, en) => `<button type="button" role="tab" id="tab-${id}" aria-controls="${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"${en ? ` data-en="${english.tabs[id]}"` : ''}>${texts.tabs[id]}</button>`;
+  const panel = (id, i, lang) => `<div role="tabpanel" id="${id}" aria-labelledby="tab-${id}" tabindex="0"${i ? ' hidden' : ''}><div class="manual-text" lang="${lang}" data-manual-text><p>x</p></div></div>`;
+  const page = (en) =>
+    `<main><section class="lead"></section><div class="manual" data-manual><div role="tablist" aria-label="Manuel Gizmo"${en ? ` data-en-aria-label="${fill(english.label, { product: 'Gizmo' })}"` : ''}>${tab('overview', 0, en)}${tab('usage', 1, en)}</div>` +
+    `${panel('overview', 0, 'en')}${panel('usage', 1, 'fr')}</div></main>`;
+  const problems = (html, product, options = { texts, english, distDir }) => manualPageProblems(html, product, options).join('\n');
+  assert.equal(problems(page(true), bilingual), '');
+  assert.equal(problems(page(false), plain), '', 'a page without the button: as before');
+  assert.equal(problems(page(false), plain, { texts, distDir }), '', 'and its guard needs no English');
+  assert.match(problems(page(false), bilingual), /the overview tab says null in English, expected "The beast"/, 'a tab without its English');
+  assert.match(problems(page(true).replace('data-en="Usage"', 'data-en="Use"'), bilingual), /the usage tab says "Use" in English, expected "Usage"/);
+  assert.match(problems(page(true).replace(/ data-en-aria-label="[^"]*"/, ''), bilingual), /the tab list's English name is null, expected "Gizmo manual"/);
+  assert.match(problems(page(true), bilingual, { texts, distDir }), /the page has the FR\/EN button, and no English of the manual/);
+  assert.match(problems(page(true), plain), /tab-overview carries data-en, the page has no FR\/EN button/, 'English on a page without the button');
+  assert.match(problems(page(true).replace('lang="fr" data-manual-text', 'lang="fr" data-en-lang="en" data-manual-text'), bilingual), /a text of the manual carries data-en-lang: it keeps the language of its file/);
+  // The button.
+  const group = (attrs = 'role="group" aria-label="Langue de la page" hidden', fr = 'aria-pressed="true"', en = 'aria-pressed="false"') =>
+    `<div class="lang-switch" ${attrs} data-lang-switch><button type="button" lang="fr" ${fr} data-lang="fr">FR</button><button type="button" lang="en" ${en} data-lang="en">EN</button></div>`;
+  const doc = (body, lang = 'fr') => `<!doctype html><html lang="${lang}" class="z2"><head></head><body><header>${body}</header></body></html>`;
+  const switchProblems = (html, product) => languageSwitchProblems(html, product).join('\n');
+  assert.equal(switchProblems(doc(group()), bilingual), '');
+  assert.equal(switchProblems(doc(''), plain), '');
+  assert.match(switchProblems(doc(''), bilingual), /0 FR\/EN button\(s\) \[data-lang-switch\], the sheet of gizmo writes an English field: expected 1/);
+  assert.match(switchProblems(doc(group()), plain), /1 element\(s\) carry the FR\/EN button or its English \(div\), the sheet of gizmo writes no English field/);
+  assert.match(switchProblems(doc('<p data-en="Hi">Salut</p>'), plain), /carry the FR\/EN button or its English \(p\)/);
+  assert.match(switchProblems(doc('<div data-lang-only="en" hidden></div>'), plain), /carry the FR\/EN button or its English \(div\)/);
+  assert.match(switchProblems(doc(group('role="group" aria-label="Langue de la page"')), bilingual), /shown before its script runs/);
+  assert.match(switchProblems(doc(group(undefined, 'aria-pressed="false"', 'aria-pressed="true"')), bilingual), /the fr button's aria-pressed is "false", expected "true"/);
+  assert.match(switchProblems(doc(group(), 'en'), bilingual), /<html lang> is "en", expected "fr"/);
+  assert.match(switchProblems(doc(group('aria-label="Langue de la page" hidden')), bilingual), /role is null, expected "group"/);
+  assert.match(switchProblems(doc(group().replace('<button type="button" lang="en"', '<button lang="en"')), bilingual), /the en button of the FR\/EN button is not type="button"/);
+  rmSync(distDir, { recursive: true, force: true });
+});
+
+test('8c. scripts/check-dist.mjs on the dist/ the build wrote: Basilisk\'s page passes with its button; a tab without its English, the button gone, or English on a page without the button fails it, the page named', { skip: !existsSync(join(ROOT, 'dist', 'basilisk', 'index.html')) && 'no dist/: run the build first' }, () => {
+  const dist = join(ROOT, 'dist');
+  const copy = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
+  try {
+    cpSync(dist, copy, { recursive: true });
+    const run = () => spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-dist.mjs'), copy], { cwd: ROOT, encoding: 'utf8' });
+    const whole = run();
+    assert.equal(whole.status, 0, `the copy of dist/ passes as it is:\n${whole.stderr}`);
+    assert.match(whole.stdout, /FR\/EN button: basilisk; none on the 10 other product page\(s\)/);
+    const basilisk = join(copy, 'basilisk', 'index.html');
+    const kaiju = join(copy, 'kaiju', 'index.html');
+    const [b, k] = [readFileSync(basilisk, 'utf8'), readFileSync(kaiju, 'utf8')];
+    const fails = (file, html, message) => {
+      writeFileSync(file, html);
+      const r = run();
+      assert.equal(r.status, 1, r.stdout);
+      assert.match(r.stderr, message);
+    };
+    fails(basilisk, b.replace(/ data-en="Setup"/, ''), /dist\/basilisk\/index\.html: the setup tab says null in English, expected "Setup"/);
+    fails(basilisk, b.replace(/ data-lang-switch/, ''), /dist\/basilisk\/index\.html: 0 FR\/EN button\(s\)/);
+    writeFileSync(basilisk, b);
+    fails(kaiju, k.replace('<p class="pitch"', '<p class="pitch" data-en="Hello"'), /dist\/kaiju\/index\.html: 1 element\(s\) carry the FR\/EN button or its English/);
+  } finally {
+    rmSync(copy, { recursive: true, force: true });
+  }
 });
 
 test('9. the guard of the GitHub link (scripts/check-manual.mjs, ticket #117): one link to the repository, « GitHub ↗ » in a new tab, on the row of the tabs beside the tab list — without a manual, alone under the pitch', () => {

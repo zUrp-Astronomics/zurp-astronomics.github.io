@@ -33,6 +33,13 @@
 //     `product.repoLink` then `product.newTabArrow`, no role; with a manual, after the tab list
 //     (out of it: not a tab, out of the arrow keys) and before the first panel; without one, after
 //     the pitch (the « lead » section), before « About » and the #install block;
+//   - THE FR/EN BUTTON (ticket #154, src/lib/page-language.mjs): on the page of a product whose sheet
+//     writes an English field, the manual in its bilingual page — each tab carries the English title
+//     of content/en.yml (`data-en`), the tab list its English name (`data-en-aria-label`), the texts of
+//     the panels no English of their own (they keep the language of their file in both modes) — and
+//     the button (languageSwitchProblems): one group, hidden until its script runs, a button pressed
+//     for French and one not for English, <html lang="fr">. On every other page: no button, and no
+//     attribute of it anywhere (`data-en`, `data-en-<attribute>`, `data-lang-only`): the page as it was;
 //   - THE ORIGINALS: no file of dist/ is the original of an image of a manual, byte for byte
 //     (SHA-256): the site serves its variants only, never what the engine delivered as is; and no
 //     dist/<slug>/manual/ folder (the engine no longer has a route of the site).
@@ -43,7 +50,8 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MANUAL_IMAGE_WIDTH, manualTabs } from '../../src/lib/manual.mjs';
-import { MANUAL_INSTALL_TAB } from '../../src/lib/content.mjs';
+import { MANUAL_INSTALL_TAB, fill } from '../../src/lib/content.mjs';
+import { OTHER_LANGUAGE, PAGE_LANGUAGE, hasEnglish } from '../../src/lib/page-language.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
 
 /** Every opening tag `tag` of a page carrying `role="<role>"`: its attributes, its offset, and (for a button) its text. */
@@ -61,10 +69,12 @@ const markedAt = (html, marker) =>
  * The problems of the manual on the page of `product`.
  * @param {string} html the page, dist/<slug>/index.html
  * @param {{ slug: string, install?: unknown, manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string, markdown: string }> }>, images: Array<{ name: string }> } }} product from the built catalog
- * @param {{ texts: { tabs: Record<string, string>, aboutTab: string | null }, distDir: string }} options `texts`: src/lib/manual.mjs manualTexts(content/site.yml)
+ * @param {{ texts: { tabs: Record<string, string>, aboutTab: string | null }, english?: { label: string, tabs: Record<string, string> }, distDir: string }} options
+ *   `texts`: src/lib/manual.mjs manualTexts(content/site.yml); `english`: content/en.yml
+ *   `product.manual` (englishContent), needed for the page of a product with the FR/EN button
  * @returns {string[]}
  */
-export function manualPageProblems(html, product, { texts, distDir }) {
+export function manualPageProblems(html, product, { texts, english, distDir }) {
   const where = `dist/${product.slug}/index.html`;
   const expected = manualTabs(product);
   const roots = markedAt(html, 'data-manual');
@@ -86,6 +96,30 @@ export function manualPageProblems(html, product, { texts, distDir }) {
   const panelIds = panels.map((p) => p.attrs.id ?? null);
   if (JSON.stringify(panelIds) !== JSON.stringify(ids)) problems.push(`${where}: tab panels ${JSON.stringify(panelIds)}, the catalog gives ${JSON.stringify(ids)}`);
   if (problems.length) return problems;
+
+  // The manual in its bilingual page (THE FR/EN BUTTON above), and in no other.
+  const bilingual = hasEnglish(product);
+  const list = byRole(html, 'div', 'tablist');
+  const englishOf = (attrs) => Object.keys(attrs).filter((a) => a === 'data-en' || a.startsWith('data-en-'));
+  if (bilingual && !english) problems.push(`${where}: the page has the FR/EN button, and no English of the manual (content/en.yml) was given to check it`);
+  else if (bilingual) {
+    const label = fill(english.label, { product: product.name });
+    if (list.length !== 1 || list[0].attrs['data-en-aria-label'] !== label) {
+      problems.push(`${where}: the tab list's English name is ${JSON.stringify(list[0]?.attrs['data-en-aria-label'] ?? null)}, expected ${JSON.stringify(label)} (content/en.yml)`);
+    }
+    expected.forEach((want, i) => {
+      if (tabs[i].attrs['data-en'] !== english.tabs[want.id]) problems.push(`${where}: the ${want.id} tab says ${JSON.stringify(tabs[i].attrs['data-en'] ?? null)} in English, expected ${JSON.stringify(english.tabs[want.id] ?? null)} (content/en.yml)`);
+    });
+  } else {
+    for (const t of [...list, ...tabs]) {
+      const found = englishOf(t.attrs);
+      if (found.length) problems.push(`${where}: ${t.attrs.id ?? 'the tab list'} carries ${found.join(', ')}, the page has no FR/EN button`);
+    }
+  }
+  for (const t of markedAt(html, 'data-manual-text')) {
+    const found = englishOf(t.attrs);
+    if (found.length) problems.push(`${where}: a text of the manual carries ${found.join(', ')}: it keeps the language of its file in both languages of the page`);
+  }
 
   expected.forEach((want, i) => {
     const tab = tabs[i];
@@ -227,4 +261,42 @@ export function unpublishedProblems(files) {
   return files
     .filter((f) => TEXT_EXT.test(f.rel) && readFileSync(f.abs, 'utf8').includes(UNPUBLISHED_MARKER))
     .map((f) => `dist/${f.rel} holds ${UNPUBLISHED_MARKER}: a file of a manual outside the vocabulary, or in a sub-folder of manual/, is published`);
+}
+
+/**
+ * The problems of the FR/EN button on the page of `product` (ticket #154, src/lib/page-language.mjs):
+ * with an English field in its sheet, one group of buttons (role="group", `data-lang-switch`), hidden
+ * until its script shows it — the page is complete in French without JavaScript —, holding a button
+ * per language (`data-lang`, type="button"), French's pressed (aria-pressed), in a page whose
+ * <html lang> is French; without one, no button, and no attribute of it on any element of the page.
+ * @param {string} html the page, dist/<slug>/index.html
+ * @param {Record<string, unknown> & { slug: string }} product from the built catalog
+ * @returns {string[]}
+ */
+export function languageSwitchProblems(html, product) {
+  const where = `dist/${product.slug}/index.html`;
+  const tags = [...html.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)].map((m) => ({ tag: m[1].toLowerCase(), attrs: attributesOf(m[2]), at: m.index, end: m.index + m[0].length }));
+  const switches = tags.filter((t) => 'data-lang-switch' in t.attrs);
+  if (!hasEnglish(product)) {
+    const carriers = tags.filter((t) => Object.keys(t.attrs).some((a) => a === 'data-en' || a.startsWith('data-en-') || a === 'data-lang-only' || a === 'data-lang-switch'));
+    return carriers.length ? [`${where}: ${carriers.length} element(s) carry the FR/EN button or its English (${[...new Set(carriers.map((t) => t.tag))].join(', ')}), the sheet of ${product.slug} writes no English field`] : [];
+  }
+  const problems = [];
+  const html0 = tags.find((t) => t.tag === 'html');
+  if (html0?.attrs.lang !== PAGE_LANGUAGE) problems.push(`${where}: <html lang> is ${JSON.stringify(html0?.attrs.lang ?? null)}, expected ${JSON.stringify(PAGE_LANGUAGE)} (the page's language, without JavaScript)`);
+  if (switches.length !== 1) return [...problems, `${where}: ${switches.length} FR/EN button(s) [data-lang-switch], the sheet of ${product.slug} writes an English field: expected 1`];
+  const [group] = switches;
+  if (group.attrs.role !== 'group') problems.push(`${where}: the FR/EN button's role is ${JSON.stringify(group.attrs.role ?? null)}, expected "group"`);
+  if (!('hidden' in group.attrs)) problems.push(`${where}: the FR/EN button is shown before its script runs: without JavaScript it would do nothing`);
+  if (!group.attrs['aria-label']) problems.push(`${where}: the FR/EN button has no name (aria-label)`);
+  const close = html.indexOf(`</${group.tag}>`, group.end);
+  const buttons = tags.filter((t) => t.tag === 'button' && t.at > group.at && t.at < close);
+  const langs = buttons.map((b) => b.attrs['data-lang'] ?? null);
+  if (JSON.stringify(langs) !== JSON.stringify([PAGE_LANGUAGE, OTHER_LANGUAGE])) problems.push(`${where}: the FR/EN button's buttons are ${JSON.stringify(langs)}, expected ${JSON.stringify([PAGE_LANGUAGE, OTHER_LANGUAGE])}`);
+  for (const b of buttons) {
+    const pressed = String(b.attrs['data-lang'] === PAGE_LANGUAGE);
+    if (b.attrs.type !== 'button') problems.push(`${where}: the ${b.attrs['data-lang']} button of the FR/EN button is not type="button"`);
+    if (b.attrs['aria-pressed'] !== pressed) problems.push(`${where}: the ${b.attrs['data-lang']} button's aria-pressed is ${JSON.stringify(b.attrs['aria-pressed'] ?? null)}, expected "${pressed}" (French, the page's language, at load)`);
+  }
+  return problems;
 }

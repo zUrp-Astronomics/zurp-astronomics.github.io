@@ -249,6 +249,45 @@ export function licenseContent(root) {
 }
 
 /**
+ * The texts of content/en.yml every product page with a FR/EN button needs, each a key path of it:
+ * the English of the keys of the same path in site.yml, plus `statuses.<id>` (catalog.yml) and
+ * `product.manual.tabs.<id>` (the vocabulary of site.yml), checked against the French ones.
+ */
+const ENGLISH_KEYS = [
+  'affiliation',
+  'header.plateAlt', 'header.homeLabel', 'header.subtitle',
+  'product.basedOn', 'product.aboutTitle', 'product.repoLink', 'product.language.label', 'product.manual.label',
+  'product.install.title', 'product.install.version', 'product.install.esp.intro', 'product.install.esp.button',
+  'product.install.download', 'product.install.hex', 'product.install.img',
+  'product.install.bench.intro', 'product.install.bench.button', 'product.install.bench.tab', 'product.install.bench.close', 'product.install.bench.frame',
+  'footer.orgLabel', 'footer.productLine', 'footer.backToTop', 'footer.panelAlt', 'footer.panelTitle',
+  'licences.software.stamp', 'licences.software.unrecognised', 'licences.hardware.stamp', 'licences.hardware.unrecognised',
+];
+
+/**
+ * content/en.yml: the English of a product page, the texts its FR/EN button shows (ticket #154,
+ * src/lib/page-language.mjs). Every key is required — those of ENGLISH_KEYS, the label of every
+ * status of catalog.yml and the title of every tab of the vocabulary —, each a non-empty text: one
+ * missing fails, the key named. The French stays the page's own: site.yml, catalog.yml, licences.yml.
+ * @returns {{ affiliation: string, header: Record<string, string>, product: any, footer: Record<string, string>, statuses: Record<string, string>, licences: Record<'software' | 'hardware', { stamp: string, unrecognised: string }> }}
+ */
+export function englishContent(root) {
+  const en = readYaml('en.yml', root);
+  const at = (path) => path.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), en);
+  const keys = [
+    ...ENGLISH_KEYS,
+    ...Object.keys(catalogContent(root).statuses).map((id) => `statuses.${id}`),
+    ...manualTabIds(root).map((id) => `product.manual.tabs.${id}`),
+  ];
+  const missing = keys.filter((k) => typeof at(k) !== 'string' || at(k).trim() === '');
+  if (missing.length) throw new Error(`content: ${CONTENT_DIR}/en.yml: ${missing.map((k) => `\`${k}\` missing`).join('; ')}`);
+  if (!en.licences.software.stamp.includes('{{licence}}') || !en.licences.hardware.stamp.includes('{{licence}}')) {
+    throw new Error(`content: ${CONTENT_DIR}/en.yml: \`licences.<kind>.stamp\` without its {{licence}} marker`);
+  }
+  return en;
+}
+
+/**
  * How a licence title is compared (ticket #75: « la correspondance tolère la casse et les espaces »):
  * case folded, every white space removed.
  */

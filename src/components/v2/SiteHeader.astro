@@ -45,15 +45,23 @@
 import { Image } from 'astro:assets';
 import plate from '../../assets/header/zurp-astronomics-plate.webp';
 import { siteContent } from '../../lib/content.mjs';
+import LanguageSwitch from './LanguageSwitch.astro';
 
 interface Props {
   /** 'bar' (default): the compact bar, drawn by V2Layout. 'full': the home page's big header. */
   part?: 'bar' | 'full';
   /** With part 'bar': the home page — the bar is fixed, hidden at the top and faded in by scroll. */
   home?: boolean;
+  /**
+   * With part 'bar', on a product page with the FR/EN button (src/lib/page-language.mjs): the English
+   * of the bar's texts, carried beside the French, and the button, at the bar's right end
+   * (src/components/v2/LanguageSwitch.astro: `language`, its texts in French and its name in
+   * English). Absent everywhere else: the bar as it was.
+   */
+  english?: { plateAlt: string; homeLabel: string; subtitle: string; language: { texts: { label: string; fr: string; en: string }; label: string } } | null;
 }
 
-const { part = 'bar', home = false } = Astro.props;
+const { part = 'bar', home = false, english = null } = Astro.props;
 const { header } = siteContent();
 const full = part === 'full';
 // The bar's element. Home: a <div> (the big header is the page's banner), inert and hidden until
@@ -97,10 +105,12 @@ const Bar = home ? 'div' : 'header';
             href="/"
             aria-label={header.homeLabel}
             aria-current={home ? 'page' : undefined}
+            data-en-aria-label={english?.homeLabel}
           >
             <Image
               src={plate}
               alt={header.plateAlt}
+              data-en-alt={english?.plateAlt}
               width={880}
               widths={[300, 440, 600, 880]}
               sizes="(max-width: 640px) 120px, 168px"
@@ -111,10 +121,10 @@ const Bar = home ? 'div' : 'header';
             />
           </a>
         </div>
-        <p class="site-head-subtitle">{header.subtitle}</p>
+        <p class="site-head-subtitle" data-en={english?.subtitle}>{header.subtitle}</p>
         <hr class="site-head-rule" aria-hidden="true" />
       </div>
-    </Bar>
+      {english && <LanguageSwitch texts={english.language.texts} english={{ label: english.language.label }} />}</Bar>
   )
 }
 

@@ -57,12 +57,13 @@ import { Image, getImage } from 'astro:assets';
 import V2Layout from '../../layouts/V2Layout.astro';
 import { getCatalog } from '../../data/catalog';
 import { accessibleFill, onAccent } from '../../lib/color';
-import { catalogContent, fill, licenseContent, siteContent } from '../../lib/content.mjs';
+import { catalogContent, englishContent, fill, licenseContent, siteContent } from '../../lib/content.mjs';
 import { licenseStamps } from '../../lib/license-stamp.mjs';
 import { installPage } from '../../lib/install.mjs';
 import { brandSocialPath } from '../../lib/brand-images';
 import EspInstallButton from '../../components/v2/EspInstallButton.astro';
 import ManualTabs from '../../components/v2/ManualTabs.astro';
+import { descriptionParagraphs, pageEnglish, sheetFieldEnglish } from '../../lib/page-language.mjs';
 import { manualImageOptions, manualImagesShown, manualTabs, manualTexts, renderManualText } from '../../lib/manual.mjs';
 
 export async function getStaticPaths() {
@@ -76,7 +77,22 @@ const { product } = Astro.props;
 
 const site = siteContent();
 const { statuses } = catalogContent();
-const licenses = licenseStamps(product, licenseContent());
+const licenseTexts = licenseContent();
+const licenses = licenseStamps(product, licenseTexts);
+
+// The FR/EN button (ticket #154, src/lib/page-language.mjs): only when the product's sheet writes an
+// English field. `english` is then the English of every text of the page's interface (content/en.yml),
+// each element carrying its own beside its French (`data-en`, `data-en-<attribute>`); null on every
+// other page, whose attributes are then all undefined, hence not written: the page as it was. Never
+// a spread ({...}): Astro adds its scope class to an element with one, on every page. The sheet's
+// fields take their English version, or stay French, marked so (sheetFieldEnglish).
+const english = pageEnglish(product, { en: englishContent(), site, licences: licenseTexts });
+const sheetEnglish = (field: Parameters<typeof sheetFieldEnglish>[1], options?: Parameters<typeof sheetFieldEnglish>[2]) =>
+  (english ? sheetFieldEnglish(product, field, options) : null) ?? undefined;
+const taglineEn = sheetEnglish('tagline');
+const categoryEn = sheetEnglish('category', { format: (v) => v.toUpperCase() });
+const posterAltEn = sheetEnglish('posterAlt');
+const paragraphs = descriptionParagraphs(product, english !== null);
 
 // The #install block: present only when the product's install release carries a valid installable
 // file. What it holds is the engine's install tool (zurp-o-matic/install/install.mjs, installPage):
@@ -94,7 +110,7 @@ const install = view && {
   groups: view.downloads.map((g) => ({
     kind: g.kind,
     notice: texts[g.kind as 'hex' | 'img'],
-    links: g.files.map((f) => ({ attributes: f.attributes, text: fill(texts.download, { file: f.name }) })),
+    links: g.files.map((f) => ({ attributes: f.attributes, text: fill(texts.download, { file: f.name }), file: f.name })),
   })),
 };
 
@@ -153,6 +169,7 @@ const tint = [
   description={product.tagline}
   ogImage={ogImage}
   productName={product.name}
+  english={english && { header: { ...english.header, language: { texts: site.product.language, label: english.language.label } }, footer: english.footer }}
 >
   <div class="page" style={tint}>
     <!-- A <div>, not a <header>: the site header (V2Layout) is the page's one banner. -->
@@ -171,6 +188,8 @@ const tint = [
           <Image
             src={product.poster}
             alt={posterAlt}
+            data-en-alt={posterAltEn?.text}
+            data-en-lang={posterAltEn?.lang}
             widths={[400, 640, 960, 1254]}
             sizes="(max-width: 720px) calc(100vw - 4rem), 660px"
             format="webp"
@@ -180,14 +199,14 @@ const tint = [
           />
         </div>}
 
-        {product.category && <p class="category">{product.category.toUpperCase()}</p>}
+        {product.category && <p class="category" data-en={categoryEn?.text} data-en-lang={categoryEn?.lang}>{product.category.toUpperCase()}</p>}
 
         <div class="badges">
-          <span class={`badge badge-${product.status}`}>{statusLabel}</span>
+          <span class={`badge badge-${product.status}`} data-en={english?.status}>{statusLabel}</span>
           {product.release && <span class="badge badge-version">{product.release.tag}</span>}
-          {licenses.software && <span class="badge badge-license" data-licence="software" title={licenses.software.title ?? undefined}>{licenses.software.text}</span>}
-          {licenses.hardware && <span class="badge badge-license" data-licence="hardware" title={licenses.hardware.title ?? undefined}>{licenses.hardware.text}</span>}
-          {product.basedOn && <span class="badge badge-based">{fill(site.product.basedOn, { basedOn: product.basedOn })}</span>}
+          {licenses.software && <span class="badge badge-license" data-licence="software" title={licenses.software.title ?? undefined} data-en={english?.licences.software}>{licenses.software.text}</span>}
+          {licenses.hardware && <span class="badge badge-license" data-licence="hardware" title={licenses.hardware.title ?? undefined} data-en={english?.licences.hardware}>{licenses.hardware.text}</span>}
+          {product.basedOn && <span class="badge badge-based" data-en={english?.basedOn}>{fill(site.product.basedOn, { basedOn: product.basedOn })}</span>}
         </div>
       </div>
     </div>
@@ -195,7 +214,7 @@ const tint = [
     <main class="z2-container">
       <div class="sheet z2-plate">
         <section class="lead">
-          <p class="pitch">{product.tagline}</p>
+          <p class="pitch" data-en={taglineEn?.text} data-en-lang={taglineEn?.lang}>{product.tagline}</p>
         </section>
 
         {/* Without a manual, the row of its tabs with the GitHub link alone, where the tabs would be
@@ -203,28 +222,28 @@ const tint = [
         {!tabs && (
           <div class="repo-row">
             <div class="z2-tabrow">
-              <a class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link>{site.product.repoLink} <span aria-hidden="true">{site.product.newTabArrow}</span></a>
+              <a class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link>{english ? <span data-en={english.repoLink}>{site.product.repoLink}</span> : site.product.repoLink} <span aria-hidden="true">{site.product.newTabArrow}</span></a>
             </div>
           </div>
         )}
 
         {about && (
           <section class="description">
-            <h2 class="z2-band">{site.product.aboutTitle}</h2>
-            {(product.description ?? []).map((paragraph) => <p>{paragraph}</p>)}
+            <h2 class="z2-band" data-en={english?.aboutTitle}>{site.product.aboutTitle}</h2>
+            {paragraphs.map((p) => <p lang={p.lang} data-en-lang={p.enLang} data-lang-only={p.only} hidden={p.hidden}>{p.text}</p>)}
           </section>
         )}
 
-        <ManualTabs tabs={tabs} texts={manual} product={product.name}>
-        <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link>{site.product.repoLink} <span aria-hidden="true">{site.product.newTabArrow}</span></a>
+        <ManualTabs tabs={tabs} texts={manual} product={product.name} english={english?.manual}>
+        <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link>{english ? <span data-en={english.repoLink}>{site.product.repoLink}</span> : site.product.repoLink} <span aria-hidden="true">{site.product.newTabArrow}</span></a>
         {install && (
           <section class="install" {...install.block}>
-            <h2 class="z2-band">{texts.title}</h2>
-            <p class="install-version">{install.version}</p>
+            <h2 class="z2-band" data-en={english?.install.title}>{texts.title}</h2>
+            <p class="install-version" data-en={english?.install.version}>{install.version}</p>
             {install.esp && (
               <div class="install-esp">
-                <p>{texts.esp.intro}</p>
-                <EspInstallButton esp={install.esp} label={texts.esp.button} />
+                <p data-en={english?.install.esp.intro}>{texts.esp.intro}</p>
+                <EspInstallButton esp={install.esp} label={texts.esp.button} english={english?.install.esp.button} />
               </div>
             )}
             {install.groups.map((g) => (
@@ -234,29 +253,29 @@ const tint = [
                     <li>
                       <a class="repo-link" {...l.attributes}>
                         <span class="repo-icon" aria-hidden="true">{site.product.downloadArrow}</span>
-                        <span class="repo-url">{l.text}</span>
+                        <span class="repo-url" data-en={english?.install.download(l.file)}>{l.text}</span>
                       </a>
                     </li>
                   ))}
                 </ul>
-                <p>{g.notice}</p>
+                <p data-en={english?.install[g.kind as 'hex' | 'img']}>{g.notice}</p>
               </div>
             ))}
             {install.bench && (
               <div class="install-bench">
-                <p>{texts.bench.intro}</p>
+                <p data-en={english?.install.bench.intro}>{texts.bench.intro}</p>
                 <div class="bench-actions">
-                  <button class="bench-open" {...install.bench.button}>{texts.bench.button}</button>
+                  <button class="bench-open" {...install.bench.button} data-en={english?.install.bench.button}>{texts.bench.button}</button>
                   <a class="repo-link" {...install.bench.tab}>
                     <span class="repo-icon" aria-hidden="true">{site.product.newTabArrow}</span>
-                    <span class="repo-url">{texts.bench.tab}</span>
+                    <span class="repo-url" data-en={english?.install.bench.tab}>{texts.bench.tab}</span>
                   </a>
                 </div>
-                <dialog class="bench-dialog" {...install.bench.dialog} aria-label={fill(texts.bench.frame, { product: product.name })}>
+                <dialog class="bench-dialog" {...install.bench.dialog} aria-label={fill(texts.bench.frame, { product: product.name })} data-en-aria-label={english?.install.bench.frame}>
                   <form method="dialog" class="bench-bar">
-                    <button class="bench-close">{texts.bench.close}</button>
+                    <button class="bench-close" data-en={english?.install.bench.close}>{texts.bench.close}</button>
                   </form>
-                  <iframe {...install.bench.frame} title={fill(texts.bench.frame, { product: product.name })}></iframe>
+                  <iframe {...install.bench.frame} title={fill(texts.bench.frame, { product: product.name })} data-en-title={english?.install.bench.frame}></iframe>
                 </dialog>
               </div>
             )}

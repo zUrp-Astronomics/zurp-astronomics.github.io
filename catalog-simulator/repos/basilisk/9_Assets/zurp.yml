@@ -38,3 +38,18 @@ posterAlt: >-
   of the full moon, green rays and blueprint sketches of its head, above the slogan “Bend the glass
   to your will”.
 accent: '#05b40e'         # couleur des rayons de l'affiche
+
+# The English of the sheet (zurp-o-matic.yml, `sheetFields`): the FR/EN button of the product page
+# shows it. No `categoryEn`, like Basilisk's real sheet: in English, the page shows `category`.
+taglineEn: >-
+  A Sony E adapter for astro cameras: drive your lenses remotely, from the warm room.
+descriptionEn:
+  - >-
+    Basilisk puts a Sony E lens on an astro camera and drives its focus and aperture remotely, over
+    USB.
+  - >-
+    Built on the Pinefeat project, given the zUrp treatment. Open hardware, like the rest of the
+    catalog.
+posterAltEn: >-
+  The Basilisk poster on a worn cream plate: a steel serpent with green crystal spines rears before
+  the full moon, fangs bared, under the slogan “Bend the glass to your will”.

@@ -89,10 +89,11 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { installArtifactProblems, installBlockProblems, installDistProblems } from './lib/check-install.mjs';
-import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
+import { languageSwitchProblems, manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
-import { siteContent } from '../src/lib/content.mjs';
+import { englishContent, siteContent } from '../src/lib/content.mjs';
+import { hasEnglish } from '../src/lib/page-language.mjs';
 
 const MAX_IMAGE_BYTES = 600 * 1024; // 614 400
 
@@ -174,11 +175,13 @@ console.log(
 );
 
 // --- 4. The manual of each product: its tabs, the #install block in Setup, its images ---------------
+// The manual of a page with the FR/EN button is checked in English too (content/en.yml).
 const manualText = manualTexts(siteContent(repoRoot));
+const manualEnglish = englishContent(repoRoot).product.manual;
 for (const p of catalog.products) {
   errors.push(...manualOriginalProblems(files, p, distDir));
   const page = join(distDir, p.slug, 'index.html');
-  if (existsSync(page)) errors.push(...manualPageProblems(readFileSync(page, 'utf8'), p, { texts: manualText, distDir }));
+  if (existsSync(page)) errors.push(...manualPageProblems(readFileSync(page, 'utf8'), p, { texts: manualText, english: manualEnglish, distDir }));
 }
 console.log(
   `Manual: ${catalog.products.filter((p) => manualTabs(p)).map((p) => `${p.slug} (${manualTabs(p).map((t) => t.id).join(', ')})`).join(', ') || 'none'}; ` +
@@ -197,6 +200,13 @@ for (const p of catalog.products) {
   if (existsSync(page)) errors.push(...repoLinkProblems(readFileSync(page, 'utf8'), p, { texts: productTexts }));
 }
 console.log(`GitHub link: checked on ${catalog.products.length} product page(s)`);
+
+// --- 5b. The FR/EN button: on the page of a product whose sheet writes an English field, and on no other
+for (const p of catalog.products) {
+  const page = join(distDir, p.slug, 'index.html');
+  if (existsSync(page)) errors.push(...languageSwitchProblems(readFileSync(page, 'utf8'), p));
+}
+console.log(`FR/EN button: ${catalog.products.filter((p) => hasEnglish(p)).map((p) => p.slug).join(', ') || 'none'}; none on the ${catalog.products.filter((p) => !hasEnglish(p)).length} other product page(s)`);
 
 // --- 6. The styles: straight but for the chosen exceptions, still under the pointer, ↗ for a new tab --
 const sheets = files.filter((f) => f.rel.startsWith('_astro/') && f.rel.endsWith('.css'));
@@ -235,4 +245,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the FR/EN button on the pages whose sheet writes English and on no other, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');

@@ -1,0 +1,115 @@
+---
+// The FR/EN button of a product page (ticket #154): two buttons in a group, the one of the language
+// shown pressed (`aria-pressed`). Drawn only on the page of a product whose sheet writes an English
+// field (src/lib/page-language.mjs, hasEnglish), at the right end of the site's header bar
+// (src/components/v2/SiteHeader.astro draws it from its `english` prop): its script and its tag are
+// on no other page; its rules are in the shared stylesheet.
+//
+// The page is French, and complete in French without JavaScript: the group is `hidden` until its
+// script runs. Pressing a button shows the page in its language, without reloading it nor changing
+// its address: <html lang>, then every element carrying its English (`data-en`, `data-en-<attribute>`,
+// `data-lang-only`: the contract of src/lib/page-language.mjs) — the French values are the page's
+// own, read once, before the first switch. The choice is not kept from one visit to the next.
+// Native buttons: Tab reaches them, Enter and Space press them.
+
+interface Props {
+  /** content/site.yml `product.language`: the group's name, the two buttons. */
+  texts: { label: string; fr: string; en: string };
+  /** The group's name in English (content/en.yml `product.language.label`). */
+  english: { label: string };
+}
+
+const { texts, english } = Astro.props;
+---
+
+<div class="lang-switch" role="group" aria-label={texts.label} data-en-aria-label={english.label} data-lang-switch hidden>
+  <button type="button" class="lang-option" lang="fr" aria-pressed="true" data-lang="fr">{texts.fr}</button>
+  <button type="button" class="lang-option" lang="en" aria-pressed="false" data-lang="en">{texts.en}</button>
+</div>
+
+<script>
+  const switches = [...document.querySelectorAll<HTMLElement>('[data-lang-switch]')];
+  if (switches.length) {
+    const root = document.documentElement;
+    const own = root.getAttribute('lang') ?? 'fr';
+    const TEXT = 'data-en';
+    const ATTRIBUTE = 'data-en-';
+    // Each element carrying English, with the page's own value of what it changes (null: absent).
+    const carriers = [...document.querySelectorAll<HTMLElement>('*')].flatMap((el) => {
+      const names = el.getAttributeNames().filter((n) => n === TEXT || n.startsWith(ATTRIBUTE));
+      if (!names.length) return [];
+      return [{ el, parts: names.map((name) => ({ name, key: name === TEXT ? null : name.slice(ATTRIBUTE.length), own: name === TEXT ? el.textContent : el.getAttribute(name.slice(ATTRIBUTE.length)) })) }];
+    });
+    const only = [...document.querySelectorAll<HTMLElement>('[data-lang-only]')];
+    const buttons = switches.flatMap((s) => [...s.querySelectorAll<HTMLButtonElement>('button[data-lang]')]);
+    const show = (lang: string) => {
+      const english = lang !== own;
+      root.setAttribute('lang', lang);
+      for (const { el, parts } of carriers) {
+        for (const { name, key, own: value } of parts) {
+          const next = english ? el.getAttribute(name) : value;
+          if (key === null) el.textContent = next ?? '';
+          else if (next === null) el.removeAttribute(key);
+          else el.setAttribute(key, next);
+        }
+      }
+      for (const el of only) el.hidden = el.dataset.langOnly !== lang;
+      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
+    };
+    for (const b of buttons) b.addEventListener('click', () => show(b.dataset.lang ?? own));
+    for (const s of switches) s.hidden = false;
+  }
+</script>
+
+<style>
+  /* Two small stamps at the right end of the header bar, level with the plate; the pressed one in
+     cream. The bar is sticky, hence positioned: the group sits on it. */
+  .lang-switch {
+    position: absolute;
+    top: 1.45rem;
+    right: max(1.5rem, calc((100% - 1140px) / 2 + 1.5rem));
+    z-index: 1;
+    display: flex;
+    gap: 0.35rem;
+  }
+
+  .lang-switch[hidden] {
+    display: none;
+  }
+
+  .lang-option {
+    cursor: pointer;
+    padding: 0.3rem 0.55rem 0.2rem;
+    border: 2px solid var(--z2-cream-dim);
+    border-radius: 4px;
+    background: var(--z2-soot-deep);
+    color: var(--z2-cream);
+    font-family: var(--z2-font-type);
+    font-size: 0.85rem;
+    letter-spacing: 0.08em;
+  }
+
+  /* Ink on cream (≈ 13:1), rimmed in the site's red: the red is a border, never under running text. */
+  .lang-option[aria-pressed='true'] {
+    border-color: var(--z2-red);
+    background: var(--z2-cream);
+    color: var(--z2-ink);
+  }
+
+  .lang-option:focus-visible {
+    outline: 3px dashed var(--z2-cream);
+    outline-offset: 2px;
+  }
+
+  @media (max-width: 640px) {
+    .lang-switch {
+      top: 0.85rem;
+      right: 0.75rem;
+      gap: 0.25rem;
+    }
+    .lang-option {
+      padding: 0.2rem 0.4rem 0.12rem;
+      font-size: 0.75rem;
+    }
+  }
+</style>

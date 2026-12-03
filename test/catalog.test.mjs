@@ -44,7 +44,8 @@ import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { LICENSE_KINDS, catalogContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { ENGLISH_FIELDS, descriptionParagraphs, hasEnglish, pageEnglish, sheetFieldEnglish, sheetFieldIn } from '../src/lib/page-language.mjs';
 import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
@@ -593,5 +594,77 @@ test('15. a poster without the `posterAlt` of its sheet (the simulator\'s Hydra)
     const heroImg = page.match(/<div class="mount"[^>]*>[\s\S]*?(<img\b[^>]*>)/)?.[1];
     assert.ok(heroImg, `${p.slug}: its page shows its poster`);
     assert.equal(alt(heroImg), expected, `${p.slug}: the alt of its page's poster`);
+  }
+});
+
+// 16 ------------------------------------------------------------------------------------------------
+test('16. the English of a sheet (ticket #154): four optional fields the engine reads and checks, no problem for a sheet without them; the page in English takes the English version of a field when the sheet writes one — `categoryEn` too —, its French otherwise; the English of the interface is content/en.yml, every key of it required', async () => {
+  // The four fields, declared in zurp-o-matic.yml, optional: a sheet without them has no problem, one
+  // with them none either, one with them ill-formed has its problem — the engine checks them.
+  assert.deepEqual(Object.values(ENGLISH_FIELDS), ['taglineEn', 'categoryEn', 'descriptionEn', 'posterAltEn']);
+  for (const field of Object.values(ENGLISH_FIELDS)) assert.equal(config.sheetFields[field]?.optional, true, `${field}: declared, optional`);
+  const english = `${VALID_SHEET}taglineEn: A gizmo, in English.\ncategoryEn: Gadget EN\ndescriptionEn:\n  - The first paragraph.\n  - The second one.\nposterAltEn: The Gizmo poster.\n`;
+  const sim = makeSim({ alpha: gizmo(), bravo: gizmo(english), charlie: gizmo(`${VALID_SHEET}descriptionEn: One text, not a list.\n`) });
+  const { products: read, problems } = await readSim(sim);
+  const bySlug = Object.fromEntries(asPages(read).map((p) => [p.slug, p]));
+  assert.deepEqual(problems.filter((p) => p.repo !== 'charlie'), [], 'no problem for a sheet without the English fields, none for one with them');
+  assert.deepEqual(problems.map((p) => [p.repo, p.kind, p.field]), [['charlie', 'sheet-field-left-out', 'descriptionEn']], 'an English field ill-formed: left out, said');
+  assert.equal(bySlug.bravo.categoryEn, 'Gadget EN');
+  assert.deepEqual(bySlug.bravo.descriptionEn, ['The first paragraph.', 'The second one.']);
+  rmSync(sim, { recursive: true, force: true });
+
+  // The page: the button only with an English field.
+  const { alpha, bravo, charlie } = bySlug;
+  assert.equal(hasEnglish(alpha), false);
+  assert.equal(hasEnglish(bravo), true);
+  assert.equal(hasEnglish(charlie), false, 'an English field left out is none');
+  assert.equal(hasEnglish({ ...alpha, posterAltEn: 'Alt.' }), true, 'one field is enough');
+
+  // The choice of a field: in English its English version when the sheet writes one (`categoryEn`
+  // included, though Basilisk does not write it), its French otherwise; in French always its French.
+  assert.deepEqual(sheetFieldIn(bravo, 'category', 'en'), { value: 'Gadget EN', lang: 'en' }, 'categoryEn present: taken');
+  assert.deepEqual(sheetFieldIn(bravo, 'category', 'fr'), { value: 'Gadget', lang: 'fr' });
+  assert.deepEqual(sheetFieldIn({ ...bravo, categoryEn: undefined }, 'category', 'en'), { value: 'Gadget', lang: 'fr' }, 'categoryEn absent: the French, as French');
+  assert.deepEqual(sheetFieldIn(bravo, 'description', 'en'), { value: ['The first paragraph.', 'The second one.'], lang: 'en' });
+  assert.deepEqual(sheetFieldIn(bravo, 'tagline', 'en'), { value: 'A gizmo, in English.', lang: 'en' });
+  assert.deepEqual(sheetFieldIn(bravo, 'posterAlt', 'en'), { value: 'The Gizmo poster.', lang: 'en' });
+  assert.equal(sheetFieldIn({ slug: 'x' }, 'tagline', 'en'), null, 'neither written: nothing');
+  assert.throws(() => sheetFieldIn(bravo, 'name', 'en'), /no field with an English version/);
+  // What the element carries: its English, or « French » for the fall-back.
+  assert.deepEqual(sheetFieldEnglish(bravo, 'category', { format: (v) => v.toUpperCase() }), { text: 'GADGET EN' });
+  assert.deepEqual(sheetFieldEnglish(alpha, 'category'), { lang: 'fr' });
+  // The paragraphs of « About »: bare without the button; with it, each language its own, or the French marked French.
+  assert.deepEqual(descriptionParagraphs(alpha, false), [{ text: 'First paragraph.' }]);
+  assert.deepEqual(descriptionParagraphs(alpha, true), [{ text: 'First paragraph.', enLang: 'fr' }]);
+  assert.deepEqual(descriptionParagraphs(bravo, true), [
+    { text: 'First paragraph.', only: 'fr' },
+    { text: 'The first paragraph.', lang: 'en', only: 'en', hidden: true },
+    { text: 'The second one.', lang: 'en', only: 'en', hidden: true },
+  ]);
+
+  // The English of the interface: content/en.yml, its markers filled for the product.
+  const site = siteContent(ROOT);
+  const en = englishContent(ROOT);
+  const texts = { en, site, licences: licenseContent(ROOT) };
+  assert.equal(pageEnglish(alpha, texts), null, 'no English on a page without the button');
+  const view = pageEnglish({ ...bravo, basedOn: 'Pinefeat', license: { spdx_id: 'MIT', name: 'MIT License' } }, texts);
+  assert.equal(view.status, en.statuses[bravo.status]);
+  assert.equal(view.licences.software, 'Software · MIT');
+  assert.equal(view.basedOn, 'based on Pinefeat');
+  assert.equal(view.footer.productLine, `Gizmo — a product of ${site.name}, ${en.affiliation}.`);
+  assert.equal(view.manual.label, 'Gizmo manual');
+  assert.equal(view.install.bench.frame, 'Gizmo bench');
+  assert.equal(view.install.download('gizmo_1.0.hex'), 'Download gizmo_1.0.hex', 'a download link, its file named');
+  assert.equal(view.install.hex, en.product.install.hex);
+  assert.equal(pageEnglish({ ...bravo, status: 'retired' }, texts).status, null, 'a status out of the vocabulary: its identifier, in both languages');
+  // Every key is required: one missing fails, the key named.
+  const root = mkdtempSync(join(tmpdir(), 'zurp-en-'));
+  try {
+    cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+    const file = join(root, 'content', 'en.yml');
+    writeFileSync(file, readFileSync(file, 'utf8').replace(/^ {6}setup: Setup\n/m, '').replace(/^ {6}close: Close\n/m, '').replace(/^ {2}wip: WIP\n/m, ''));
+    assert.throws(() => englishContent(root), (e) => ['`product.manual.tabs.setup` missing', '`product.install.bench.close` missing', '`statuses.wip` missing'].every((k) => e.message.includes(k)) || assert.fail(e.message));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

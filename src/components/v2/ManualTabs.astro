@@ -31,16 +31,22 @@ interface Props {
   tabs: Array<{ id: string; lang: string | null; html: string | null; install: boolean }> | null;
   texts: { label: string; tabs: Record<string, string> } | null;
   product: string;
+  /**
+   * On a product page with the FR/EN button (src/lib/page-language.mjs): the English of the tab
+   * row's name (filled) and of each tab's title, carried beside the French. Absent on every other
+   * page. The texts of the panels keep the language of their file in both modes.
+   */
+  english?: { label: string; tabs: Record<string, string> } | null;
 }
 
-const { tabs, texts, product } = Astro.props;
+const { tabs, texts, product, english = null } = Astro.props;
 ---
 
 {
   tabs && texts ? (
     <div class="manual" data-manual>
       <div class="z2-tabrow">
-        <div class="manual-tabs" role="tablist" aria-label={fill(texts.label, { product })}>
+        <div class="manual-tabs" role="tablist" aria-label={fill(texts.label, { product })} data-en-aria-label={english?.label}>
           {tabs.map((t, i) => (
             <button
               type="button"
@@ -51,6 +57,7 @@ const { tabs, texts, product } = Astro.props;
               aria-selected={i === 0 ? 'true' : 'false'}
               tabindex={i === 0 ? '0' : '-1'}
               data-tab={t.id}
+              data-en={english?.tabs[t.id]}
             >
               {texts.tabs[t.id]}
             </button>

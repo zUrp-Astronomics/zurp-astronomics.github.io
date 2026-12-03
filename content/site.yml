@@ -72,6 +72,12 @@ product:
   newTabArrow: ↗
   # …and before one that does not (the downloads).
   downloadArrow: ⟶
+  # The FR/EN button of a product page whose sheet writes an English field (its English: en.yml):
+  # `label` names its group for screen readers, `fr` and `en` are the two buttons.
+  language:
+    label: Langue de la page
+    fr: FR
+    en: EN
   # The manual of a product (ticket #111), on the page of a product whose repository writes one
   # (9_Assets/manual/): one tab per file, in this order, under these titles — the site's words, the
   # same on every page, never the product's. The Install block below is in the Setup tab. `label`

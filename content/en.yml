@@ -1,0 +1,83 @@
+# The English of a product page: the texts its FR/EN button shows in English. Read by
+# src/lib/content.mjs (englishContent) for src/pages/[slug]/index.astro and the components it draws
+# (the header, the manual's tabs, the footer).
+#
+# A product page has the button only when the sheet of its product writes an English field
+# (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`: zurp-o-matic.yml, `sheetFields`). French
+# stays the page's language: the one it opens in, the one without JavaScript, and the one of its
+# <head> (title, description, social card) in both modes. The other pages are French only.
+#
+# Each key below is the English of the key of the same path in site.yml (header, product, footer),
+# catalog.yml (`statuses`: their labels) and licences.yml (`licences`: the stamps). Every key is
+# required: one missing fails the build, the key named. The markers are those of the French text
+# (`{{product}}`, `{{basedOn}}`, `{{tag}}`, `{{file}}`, `{{licence}}`, `{{name}}`, `{{affiliation}}`).
+# The arrows (`newTabArrow`, `downloadArrow`) and the page's <title> have no English: they are the
+# same in both modes.
+
+# Who owns us, for the footer's product line (site.yml `affiliation`).
+affiliation: a subsidiary of zUrp Industries
+
+header:
+  plateAlt: zUrp Astronomics
+  homeLabel: zUrp Astronomics — home
+  subtitle: Because buying is cheating.
+
+product:
+  basedOn: 'based on {{basedOn}}'
+  aboutTitle: The beast
+  repoLink: GitHub
+  # The FR/EN button: the name of its group for screen readers.
+  language:
+    label: Page language
+  manual:
+    label: '{{product}} manual'
+    # The title of each tab of the vocabulary (site.yml `product.manual.tabs`), by its id.
+    tabs:
+      overview: The beast
+      assembly: Assembly
+      setup: Setup
+      usage: Usage
+  install:
+    title: Install
+    version: 'Version {{tag}}'
+    esp:
+      intro: Plug the board in over USB, then press the button.
+      button: Install
+    download: 'Download {{file}}'
+    hex: >-
+      STM32: connect an ST-Link to the board’s SWD pins, open the .hex in STM32CubeProgrammer, then
+      press Download.
+    img: >-
+      Raspberry Pi: write the image to a microSD card with Raspberry Pi Imager (“Use custom”) or with
+      Etcher.
+    bench:
+      intro: Plug the board in over USB, then drive it from its bench, made for this version.
+      button: Bench
+      tab: Open in a new tab
+      close: Close
+      frame: '{{product}} bench'
+
+footer:
+  orgLabel: GitHub ·
+  productLine: '{{product}} — a product of {{name}}, {{affiliation}}.'
+  backToTop: Back to top
+  panelAlt: >-
+    Small worn, creased “Low-Tech & DIY” panel: a riveted Nyan Cat trailing a pixel rainbow in front
+    of a moon, on a blueprint with red rays.
+  panelTitle: Low-Tech & DIY — culture zUrp
+
+# The labels of the statuses (catalog.yml `statuses`), by id.
+statuses:
+  wip: WIP
+  future: Future
+  released: Released
+
+# The licence stamps (licences.yml): `{{licence}}` is the licence's label, a name the same in both
+# languages; `unrecognised`, the label of a licence the site does not recognise.
+licences:
+  software:
+    stamp: 'Software · {{licence}}'
+    unrecognised: Other licence
+  hardware:
+    stamp: 'Hardware · {{licence}}'
+    unrecognised: Other licence

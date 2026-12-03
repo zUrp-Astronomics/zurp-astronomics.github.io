@@ -35,6 +35,7 @@ import { join, resolve } from 'node:path';
 import yaml from 'js-yaml';
 import Mustache from 'mustache';
 import MarkdownIt from 'markdown-it';
+import { FAB_FILES } from './fab.mjs';
 
 export const CONTENT_DIR = 'content';
 
@@ -127,10 +128,15 @@ export const siteView = (site) => ({ name: site.name, affiliation: site.affiliat
  * The vocabulary must hold it.
  */
 export const MANUAL_INSTALL_TAB = 'setup';
+/**
+ * The other tab the code knows by name (ticket #156): the block of a product page that offers the
+ * fabrication files of its boards (`#fab`, src/lib/fab.mjs) is in it. The vocabulary must hold it.
+ */
+export const MANUAL_FAB_TAB = 'assembly';
 /** An id of the vocabulary: a file name and an anchor — lower case letters, digits and `-`. */
 const MANUAL_TAB_ID = /^[a-z][a-z0-9-]*$/;
-/** Anchors of a product page that a tab may not take: `#install` opens the Setup tab. */
-const MANUAL_RESERVED_IDS = new Set(['install']);
+/** Anchors of a product page that a tab may not take: `#install` opens the Setup tab, `#fab` the Assembly tab. */
+const MANUAL_RESERVED_IDS = new Set(['install', 'fab']);
 
 /**
  * The manual's texts and its VOCABULARY (ticket #119), from a parsed content/site.yml
@@ -168,6 +174,7 @@ export function manualContentOf(site) {
     });
     if (tabs.filter((t) => t?.replacesAbout === true).length > 1) problems.push('`product.manual.tabs`: `replacesAbout` on more than one tab');
     if (!problems.length && !seen.has(MANUAL_INSTALL_TAB)) problems.push(`\`product.manual.tabs\` has no \`${MANUAL_INSTALL_TAB}\` tab: the Install block is in it`);
+    if (!problems.length && !seen.has(MANUAL_FAB_TAB)) problems.push(`\`product.manual.tabs\` has no \`${MANUAL_FAB_TAB}\` tab: the block of the fabrication files is in it`);
   }
   if (problems.length) throw new Error(`content: ${CONTENT_DIR}/site.yml: ${problems.join('; ')}`);
   return {
@@ -250,8 +257,9 @@ export function licenseContent(root) {
 
 /**
  * The texts of content/en.yml every product page with a FR/EN button needs, each a key path of it:
- * the English of the keys of the same path in site.yml, plus `statuses.<id>` (catalog.yml) and
- * `product.manual.tabs.<id>` (the vocabulary of site.yml), checked against the French ones.
+ * the English of the keys of the same path in site.yml (`product.fab.files.<id>`: one per file of
+ * src/lib/fab.mjs, FAB_FILES), plus `statuses.<id>` (catalog.yml) and `product.manual.tabs.<id>`
+ * (the vocabulary of site.yml), checked against the French ones.
  */
 const ENGLISH_KEYS = [
   'affiliation',
@@ -260,6 +268,8 @@ const ENGLISH_KEYS = [
   'product.install.title', 'product.install.version', 'product.install.esp.intro', 'product.install.esp.button',
   'product.install.download', 'product.install.hex', 'product.install.img',
   'product.install.bench.intro', 'product.install.bench.button', 'product.install.bench.tab', 'product.install.bench.close', 'product.install.bench.frame',
+  'product.fab.title', 'product.fab.version', 'product.fab.intro', 'product.fab.board', 'product.fab.all', 'product.fab.file',
+  ...FAB_FILES.map((f) => `product.fab.files.${f.id}`),
   'footer.orgLabel', 'footer.productLine', 'footer.backToTop', 'footer.panelAlt', 'footer.panelTitle',
   'licences.software.stamp', 'licences.software.unrecognised', 'licences.hardware.stamp', 'licences.hardware.unrecognised',
 ];

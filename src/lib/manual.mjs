@@ -1,5 +1,5 @@
 // What the site makes of a product's manual: the tabs of its page (in order, the Setup tab that
-// carries the Install block), each tab's text RENDERED from the Markdown the engine delivers, the
+// carries the Install block, the Assembly tab that carries the block of the fabrication files), each tab's text RENDERED from the Markdown the engine delivers, the
 // variant of each image it shows, the tab titles of content/site.yml.
 //
 // The engine (zurp-o-matic/catalog/manual.mjs) reads the manual of a member and delivers it as
@@ -63,7 +63,7 @@
 import { posix } from 'node:path';
 import MarkdownIt from 'markdown-it';
 import { imageTarget, isAbsoluteRef, manualFileOf, resolveInRepo, splitRef } from '../../zurp-o-matic/catalog/manual.mjs';
-import { MANUAL_INSTALL_TAB, manualContentOf, manualTabIds } from './content.mjs';
+import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, manualContentOf, manualTabIds } from './content.mjs';
 
 /** Widest variant of an image of a manual: the manual's column is under 700 px, twice that covers dense screens (§ 7 of the guide). */
 export const MANUAL_IMAGE_WIDTH = 1600;
@@ -97,18 +97,21 @@ export function manualFileShown(manual, id) {
 /**
  * The tabs of a product's page, in order: null without a manual file shown. Each: its id (its
  * anchor), the language, path and Markdown of the file shown (manualFileShown; null for a Setup tab
- * that only carries the Install block), and whether the Install block is in it.
- * @param {{ manual?: Parameters<typeof manualFileShown>[0], install?: unknown }} product
+ * that only carries the Install block, or an Assembly tab that only carries the block of the
+ * fabrication files), whether the Install block is in it, and whether the block of the fabrication
+ * files is.
+ * @param {{ manual?: Parameters<typeof manualFileShown>[0], install?: unknown, fab?: unknown }} product
  * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
- * @returns {null | Array<{ id: string, lang: string | null, file: string | null, markdown: string | null, install: boolean }>}
+ * @returns {null | Array<{ id: string, lang: string | null, file: string | null, markdown: string | null, install: boolean, fab: boolean }>}
  */
 export function manualTabs(product, order) {
   const shown = (order ?? manualTabIds()).map((id) => ({ id, file: manualFileShown(product.manual, id) }));
   if (!shown.some((t) => t.file)) return null;
   return shown.flatMap(({ id, file }) => {
     const install = id === MANUAL_INSTALL_TAB && Boolean(product.install);
-    if (!file && !install) return [];
-    return [{ id, lang: file?.lang ?? null, file: file?.file ?? null, markdown: file?.markdown ?? null, install }];
+    const fab = id === MANUAL_FAB_TAB && Boolean(product.fab);
+    if (!file && !install && !fab) return [];
+    return [{ id, lang: file?.lang ?? null, file: file?.file ?? null, markdown: file?.markdown ?? null, install, fab }];
   });
 }
 

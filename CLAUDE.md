@@ -57,7 +57,16 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   releases, seule compte UNE release, la plus récente qui porte un fichier d'une sorte qui la retient
   (`zurp-o-matic/catalog/artifacts.mjs`) : le moteur en télécharge les sortes « téléchargées »
   (`manifest.json`, `*.bin`, `*_bench.html`, dans `.zurp-catalog/artifacts/<sha256>`) et donne le
-  lien des autres (`*.hex`, `*.img.xz`). Ce qu'ils installent est l'outil d'installation du moteur,
+  lien des autres (`*.hex`, `*.img.xz`, et les fichiers de fabrication des cartes). Une release porte
+  donc tout ce que le produit publie : les fichiers de fabrication retiennent une release comme le
+  firmware, et une release qui ne porterait qu'eux ferait disparaître l'install de la page. Les
+  fichiers de fabrication sont au site (`src/lib/fab.mjs`, ticket #156) : leurs sortes dans
+  `zurp-o-matic.yml` (`board-*`, une par ligne du tableau du § 5 du guide, et `board-fab`, le zip
+  d'une carte, `*_fab.zip`), les noms qu'il reconnaît (ceux du § 5, le nombre de `_` libre ; un autre
+  est signalé, `org-notice`, jamais montré), le bloc `#fab` de la page produit (chaque carte, son zip
+  et ses fichiers, liés là où GitHub les sert ; dans l'onglet Assembly quand le produit a un manuel,
+  créé s'il le faut, dans la page sinon ; textes `product.fab` de `content/site.yml`) et sa garde
+  (`scripts/lib/check-fab.mjs`). Ce qu'installent les autres est l'outil d'installation du moteur,
   `zurp-o-matic/install/`, qui en porte toutes les règles, et aucune ne s'écrit dans le site : le
   contrat avec les membres, la validation du manifeste d'ESP Web Tools, le banc, les liens, les
   problèmes, les chemins dans `dist/` et la vue du bloc `#install` (`install.mjs`), ce que servent
@@ -122,7 +131,7 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - `ZURP_CATALOG=simulator npm run build` — build du site dans `dist/` ; `ZURP_CATALOG=github` lit
   l'organisation sur GitHub (jeton facultatif dans `ZURP_GITHUB_TOKEN`).
 - `node scripts/check-dist.mjs` — après un build : contrôle le rendu dans `dist/` (poids des images,
-  bloc Install, onglets du manuel, lien GitHub, styles).
+  bloc Install, bloc des fichiers de fabrication, onglets du manuel, lien GitHub, styles).
 - `npm run readme-kit` (`node zurp-o-matic/readme-kit.mjs`) — après un build : écrit le kit README
   dans `.zurp-catalog/readme-kit/` depuis le catalogue construit et ses gabarits (ceux de l'org,
   sinon ceux du moteur) ; échoue sans rien écrire si un gabarit nomme une valeur absente de sa vue
@@ -255,5 +264,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/install.test.mjs test/kit.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/fab.test.mjs test/install.test.mjs test/kit.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

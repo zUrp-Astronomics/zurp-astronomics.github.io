@@ -12,7 +12,8 @@
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Every
 // page with a manual is played; Basilisk (a manual, its Setup with the Install block) and Cyclops
-// (its Setup holding only the Install block) must be among them.
+// (its Setup holding only the Install block) must be among them, and Kraken (its Assembly tab holding
+// only the block of the fabrication files, `#fab`, ticket #156).
 //
 // The page's module scripts written inline are run in the page's window, each in its own scope, as
 // the browser does; the external ones (ESP Web Tools) are not loaded. jsdom has neither
@@ -29,7 +30,7 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
-import { MANUAL_INSTALL_TAB, englishContent, fill, siteContent } from '../src/lib/content.mjs';
+import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, englishContent, fill, siteContent } from '../src/lib/content.mjs';
 import { MANUAL_LANGS_SHOWN, manualTabs } from '../src/lib/manual.mjs';
 import { hasEnglish } from '../src/lib/page-language.mjs';
 
@@ -103,6 +104,14 @@ const noErrors = (page) => assert.deepEqual(page.errors.map((e) => e.message), [
 
 const SLUGS = manualPages();
 
+test('0b. dist/ holds a page whose Assembly tab holds the block of the fabrication files: Kraken\'s (ticket #156)', () => {
+  assert.ok(SLUGS.includes('kraken'), 'dist/kraken/index.html has no manual');
+  const page = openPage('kraken');
+  const assembly = page.panels.findIndex((p) => p.contains(page.doc.getElementById('fab')));
+  assert.ok(assembly > 0, 'kraken: #fab in a panel, not the first');
+  assert.equal(page.panels[assembly].id, MANUAL_FAB_TAB);
+});
+
 test('0. dist/ holds the pages to play: Basilisk and Cyclops have a manual, the Install block in its Setup tab', () => {
   assert.ok(existsSync(DIST), `${DIST} is missing: build the site first (\`ZURP_CATALOG=simulator npm run build\`)`);
   for (const slug of ['basilisk', 'cyclops']) {
@@ -142,6 +151,18 @@ for (const slug of SLUGS) {
       assert.deepEqual(state(page), only(setup));
       assert.ok(shown(install), '#install shown');
       assert.equal(page.scrolled.at(-1), install, 'scrolled to #install');
+      noErrors(page);
+    });
+
+    await t.test('3b. a content\'s anchor at load, #fab: Assembly selected, the block of the fabrication files shown and scrolled to (ticket #156)', (s) => {
+      const page = openPage(slug, '#fab');
+      const fab = page.doc.getElementById('fab');
+      if (!fab) return s.skip(`${slug} has no fabrication files`);
+      const assembly = page.panels.findIndex((p) => p.id === MANUAL_FAB_TAB);
+      assert.ok(assembly >= 0 && page.panels[assembly].contains(fab), '#fab in the Assembly panel');
+      assert.deepEqual(state(page), only(assembly));
+      assert.ok(shown(fab), '#fab shown');
+      assert.equal(page.scrolled.at(-1), fab, 'scrolled to #fab');
       noErrors(page);
     });
 
@@ -212,6 +233,9 @@ const BUILT = existsSync(DIST) ? await loadBuiltCatalog({ root: ROOT }) : { prod
 // Each product as the pages read it: with the site's interpretation (src/data/catalog.ts does the same).
 const PRODUCTS = Object.fromEntries(BUILT.products.map((p) => [p.slug, withInterpretation(p, (sha256) => readFileSync(artifactFile(ROOT, sha256)))]));
 const BILINGUAL = 'basilisk';
+// The pages with the button: Basilisk's, and Unicorn's (ticket #156: its sheet writes English, its page
+// shows the block of the fabrication files of its release — test/fab.test.mjs, test 10).
+const BILINGUALS = [BILINGUAL, 'unicorn'];
 const EN = englishContent(ROOT);
 const SITE = siteContent(ROOT);
 const noDist = !existsSync(join(DIST, BILINGUAL, 'index.html')) && 'no dist/: run the build first';
@@ -240,17 +264,17 @@ const carriers = (doc) =>
   [...doc.querySelectorAll('*')].filter((el) => el.getAttributeNames().some((n) => n === 'data-en' || n.startsWith('data-en-') || n === 'data-lang-only' || n === 'data-lang-switch'));
 const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
 
-test('L1. the FR/EN button is on the page of a product whose sheet writes an English field — the simulator\'s Basilisk, `taglineEn`, `descriptionEn` and `posterAltEn` without `categoryEn`, like its real sheet — and on no other page: none of its attributes, no script of it', { skip: noDist }, () => {
+test('L1. the FR/EN button is on the page of a product whose sheet writes an English field — the simulator\'s Basilisk, `taglineEn`, `descriptionEn` and `posterAltEn` without `categoryEn`, like its real sheet, and Unicorn — and on no other page: none of its attributes, no script of it', { skip: noDist }, () => {
   const basilisk = PRODUCTS[BILINGUAL];
   assert.ok(basilisk.taglineEn && basilisk.descriptionEn?.length && basilisk.posterAltEn, 'Basilisk writes taglineEn, descriptionEn and posterAltEn');
   assert.equal(basilisk.categoryEn, undefined, 'and no categoryEn');
-  assert.deepEqual(BUILT.products.filter(hasEnglish).map((p) => p.slug), [BILINGUAL], 'the only sheet of the simulator with an English field');
+  assert.deepEqual(BUILT.products.filter(hasEnglish).map((p) => p.slug).sort(), [...BILINGUALS].sort(), 'the only sheets of the simulator with an English field');
   for (const slug of ['', ...Object.keys(PRODUCTS)]) {
     const { doc } = openAny(slug, { scripts: false });
     const where = `dist/${slug || '.'}/index.html`;
     const switches = doc.querySelectorAll('[data-lang-switch]');
     const scripts = [...doc.querySelectorAll('script')].filter((s) => s.textContent.includes('data-lang-switch'));
-    if (slug === BILINGUAL) {
+    if (BILINGUALS.includes(slug)) {
       assert.equal(switches.length, 1, `${where}: the button`);
       assert.equal(scripts.length, 1, `${where}: its script`);
     } else {

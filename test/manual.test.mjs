@@ -641,7 +641,8 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr on
   // The H1 of usage.en.md: the site's norm, its notice; the engine reports none. api.en.md and
   // notes.en.md, names outside the vocabulary: delivered by the engine, the site's notices.
   assert.deepEqual(
-    catalog.problems.filter((p) => p.kind === 'org-notice').map((p) => [p.repo, p.file, p.message]),
+    // (The notices of the manuals: Unicorn's of its release, a file of none of § 5, is test/fab.test.mjs's.)
+    catalog.problems.filter((p) => p.kind === 'org-notice' && p.file?.startsWith('9_Assets/manual/')).map((p) => [p.repo, p.file, p.message]),
     [
       ['basilisk', '9_Assets/manual/api.en.md', notATab('basilisk', 'api.en.md')],
       ['basilisk', '9_Assets/manual/notes.en.md', notATab('basilisk', 'notes.en.md')],
@@ -807,7 +808,8 @@ test('8c. scripts/check-dist.mjs on the dist/ the build wrote: Basilisk\'s page 
     const run = () => spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-dist.mjs'), copy], { cwd: ROOT, encoding: 'utf8' });
     const whole = run();
     assert.equal(whole.status, 0, `the copy of dist/ passes as it is:\n${whole.stderr}`);
-    assert.match(whole.stdout, /FR\/EN button: basilisk; none on the 10 other product page\(s\)/);
+    // Basilisk's and, since ticket #156, Unicorn's (its sheet writes English: test/fab.test.mjs, test 10).
+    assert.match(whole.stdout, /FR\/EN button: (basilisk, unicorn|unicorn, basilisk); none on the 9 other product page\(s\)/);
     const basilisk = join(copy, 'basilisk', 'index.html');
     const kaiju = join(copy, 'kaiju', 'index.html');
     const [b, k] = [readFileSync(basilisk, 'utf8'), readFileSync(kaiju, 'utf8')];
@@ -921,7 +923,9 @@ test('10. the vocabulary is data (ticket #119) — its ids in zurp-o-matic.yml f
 test('11. a malformed vocabulary is the site’s fault: it fails the build, naming the key — content/site.yml for the site, zurp-o-matic.yml for the engine', async () => {
   const site = (tabs, label = 'x') => ({ product: { manual: { label, tabs } } });
   const ok = (id) => ({ id, title: id.toUpperCase(), holds: 'h' });
-  assert.deepEqual(manualContentOf(site([ok('setup')])).tabs, [{ id: 'setup', title: 'SETUP', holds: 'h' }], 'one tab, setup, is enough');
+  // Two tabs the code knows by name: setup (the Install block) and, since ticket #156, assembly (the
+  // block of the fabrication files).
+  assert.deepEqual(manualContentOf(site([ok('setup'), ok('assembly')])).tabs, [{ id: 'setup', title: 'SETUP', holds: 'h' }, { id: 'assembly', title: 'ASSEMBLY', holds: 'h' }], 'setup and assembly are enough');
   for (const [tabs, error] of [
     [[{ id: 'setup', holds: 'h' }, ok('usage')], /`product\.manual\.tabs\[0\]\.title` missing/],
     [[ok('setup'), { id: 'usage', title: '  ', holds: 'h' }], /`product\.manual\.tabs\[1\]\.title` missing/],
@@ -932,6 +936,8 @@ test('11. a malformed vocabulary is the site’s fault: it fails the build, nami
     [[ok('setup'), { title: 'T', holds: 'h' }], /`product\.manual\.tabs\[1\]\.id` null is not an id/],
     [[ok('setup'), ok('install')], /"install" is reserved/],
     [[ok('overview'), ok('usage')], /has no `setup` tab: the Install block is in it/],
+    [[ok('setup'), ok('usage')], /has no `assembly` tab: the block of the fabrication files is in it/],
+    [[ok('setup'), ok('assembly'), ok('fab')], /"fab" is reserved/],
     [[], /must be a non-empty list/],
     [{ setup: 'Setup' }, /must be a non-empty list/],
     [['setup'], /`product\.manual\.tabs\[0\]` is not \{ id, title, holds \}/],
@@ -941,8 +947,8 @@ test('11. a malformed vocabulary is the site’s fault: it fails the build, nami
     assert.throws(() => manualContentOf(site(tabs)), error, JSON.stringify(tabs));
   }
   assert.throws(() => manualContentOf(site([ok('setup')], '')), /`product\.manual\.label` missing/);
-  assert.equal(manualContentOf(site([ok('setup')])).aboutTab, null, 'no tab replaces « About »: it stays');
-  assert.equal(manualContentOf(site([ok('setup'), { ...ok('usage'), replacesAbout: true }])).aboutTab, 'usage');
+  assert.equal(manualContentOf(site([ok('setup'), ok('assembly')])).aboutTab, null, 'no tab replaces « About »: it stays');
+  assert.equal(manualContentOf(site([ok('setup'), ok('assembly'), { ...ok('usage'), replacesAbout: true }])).aboutTab, 'usage');
   // Through the files of a site: a malformed content/site.yml written in a root is refused by every
   // read of it by file — the vocabulary (manualContent, manualTabIds) and the texts of the product
   // page and of scripts/check-dist.mjs (manualTexts(siteContent(root))) —, the file and the key named.
@@ -992,7 +998,7 @@ test('12. the schema of the collection (src/content.config.ts → zurp-o-matic/c
 });
 
 // 13 ------------------------------------------------------------------------------------------------
-test('13. no tab of the vocabulary is named in the code (src/, scripts/, zurp-o-matic/) but the Install tab, MANUAL_INSTALL_TAB: the tabs are data', () => {
+test('13. no tab of the vocabulary is named in the code (src/, scripts/, zurp-o-matic/) but the Install tab, MANUAL_INSTALL_TAB, and the tab of the fabrication files, MANUAL_FAB_TAB (ticket #156): the tabs are data', () => {
   const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : [join(dir, e.name)]));
   // The engine's own suite and its data set (zurp-o-matic/test/) are not its code: their fixtures name tabs.
   const engineSuite = join(ROOT, 'zurp-o-matic', 'test') + sep;
@@ -1008,13 +1014,14 @@ test('13. no tab of the vocabulary is named in the code (src/, scripts/, zurp-o-
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       for (const id of TABS) {
         if (!new RegExp(`(['"])${id}\\1`).test(line)) continue;
-        if (file.endsWith(join('src', 'lib', 'content.mjs')) && line === `export const MANUAL_INSTALL_TAB = '${id}';`) continue;
+        if (file.endsWith(join('src', 'lib', 'content.mjs')) && [`export const MANUAL_INSTALL_TAB = '${id}';`, `export const MANUAL_FAB_TAB = '${id}';`].includes(line)) continue;
         found.push(`${file.slice(ROOT.length + 1)}:${i + 1}: ${line.trim()}`);
       }
     });
   }
   assert.deepEqual(found, [], 'a tab named in the code');
   assert.ok(TABS.includes('setup'), 'the Install tab is in the vocabulary');
+  assert.ok(TABS.includes('assembly'), 'the tab of the fabrication files is in the vocabulary');
 });
 
 // 15 ------------------------------------------------------------------------------------------------

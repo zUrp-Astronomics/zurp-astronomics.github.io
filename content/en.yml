@@ -10,7 +10,8 @@
 # Each key below is the English of the key of the same path in site.yml (header, product, footer),
 # catalog.yml (`statuses`: their labels) and licences.yml (`licences`: the stamps). Every key is
 # required: one missing fails the build, the key named. The markers are those of the French text
-# (`{{product}}`, `{{basedOn}}`, `{{tag}}`, `{{file}}`, `{{licence}}`, `{{name}}`, `{{affiliation}}`).
+# (`{{product}}`, `{{basedOn}}`, `{{tag}}`, `{{file}}`, `{{board}}`, `{{label}}`, `{{licence}}`, `{{name}}`,
+# `{{affiliation}}`).
 # The arrows (`newTabArrow`, `downloadArrow`) and the page's <title> have no English: they are the
 # same in both modes.
 
@@ -56,6 +57,28 @@ product:
       tab: Open in a new tab
       close: Close
       frame: '{{product}} bench'
+
+  # The #fab block (site.yml `product.fab`): `files`, the label of each file, by the site's id.
+  fab:
+    title: Fabricate
+    version: 'Version {{tag}}'
+    intro: >-
+      The fabrication files of the boards, attached to this release: send them as they are to your
+      PCB maker.
+    board: '{{board}} board'
+    all: 'Download all ({{file}})'
+    file: '{{label}} — {{file}}'
+    files:
+      readme: Board sheet
+      schematics-pdf: Schematics (PDF)
+      schematics-png: Schematics (PNG)
+      view-3d-png: 3D view (PNG)
+      view-3d-step: 3D model (STEP)
+      view-top: Top view (PNG)
+      view-bot: Bottom view (PNG)
+      gerber: Gerbers and drill files (ZIP)
+      bom: Bill of materials, LCSC parts (XLSX)
+      pnp: Pick and place (XLSX)
 
 footer:
   orgLabel: GitHub ·

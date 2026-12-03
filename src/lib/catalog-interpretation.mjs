@@ -6,6 +6,10 @@
 //   install          what the product page offers to install: its ESP Web Tools manifest, its .hex
 //                    and .img.xz links, its web bench — the engine's install tool
 //                    (zurp-o-matic/install/install.mjs, readInstall, through src/lib/install.mjs);
+//   fab              what the product page offers to fabricate its boards: the fabrication files of
+//                    its release named as § 5 of the guide says, and the zip of each board, linked
+//                    where GitHub serves them (src/lib/fab.mjs, readFab); a file of a fabrication kind
+//                    under another name is reported (`org-notice`), not shown;
 //   hardwareLicense  its hardware licence, the first line of LICENSE-HARDWARE
 //                    (src/lib/license-stamp.mjs).
 // And what the site says of a product's manual, which the engine delivers whatever the name of each
@@ -22,6 +26,7 @@
 // (the README kit, zurp-o-matic/readme-kit.mjs, for `readmeKitValues`).
 
 import { ESP_CHIP_FAMILIES, ESP_MANIFEST, ESP_WEB_TOOLS_VERSION, readInstall } from './install.mjs';
+import { FAB_ZIP_SUFFIX, readFab } from './fab.mjs';
 import { HARDWARE_LICENSE_FILE, hardwareLicenseOf } from './license-stamp.mjs';
 import { MANUAL_LANGS_SHOWN, manualProblems } from './manual.mjs';
 
@@ -29,15 +34,20 @@ import { MANUAL_LANGS_SHOWN, manualProblems } from './manual.mjs';
  * The organisation's reading of a product of the snapshot.
  * @param {{ origin: string, artifacts: any, repoFiles: Record<string, string | null>, manual?: any }} product
  * @param {{ bytes: (sha256: string) => Buffer }} io the bytes of a downloaded artifact
- * @returns {{ fields: { install: ReturnType<typeof readInstall>['install'], hardwareLicense: { title: string } | null }, problems: Array<ReturnType<typeof readInstall>['problems'][number] | ReturnType<typeof manualProblems>[number]>, published: string[] }}
+ * @returns {{ fields: { install: ReturnType<typeof readInstall>['install'], fab: ReturnType<typeof readFab>['fab'], hardwareLicense: { title: string } | null }, problems: Array<ReturnType<typeof readInstall>['problems'][number] | ReturnType<typeof readFab>['problems'][number] | ReturnType<typeof manualProblems>[number]>, published: string[] }}
  */
 export function interpret(product, { bytes }) {
-  const { install, problems, published } = readInstall(product, { bytes });
-  return { fields: { hardwareLicense: hardwareLicenseOf(product.repoFiles?.[HARDWARE_LICENSE_FILE]), install }, problems: [...problems, ...manualProblems(product)], published };
+  const installed = readInstall(product, { bytes });
+  const fab = readFab(product);
+  return {
+    fields: { hardwareLicense: hardwareLicenseOf(product.repoFiles?.[HARDWARE_LICENSE_FILE]), install: installed.install, fab: fab.fab },
+    problems: [...installed.problems, ...fab.problems, ...manualProblems(product)],
+    published: [...installed.published, ...fab.published],
+  };
 }
 
 /**
- * A product of the built catalog with the fields this organisation reads in it (`install`,
+ * A product of the built catalog with the fields this organisation reads in it (`install`, `fab`,
  * `hardwareLicense`).
  * @template {{ origin: string, artifacts: any, repoFiles: Record<string, string | null> }} P
  * @param {P} product
@@ -51,10 +61,11 @@ export function withInterpretation(product, bytes) {
 
 /**
  * The values of this organisation's domain the README kit's guide shows (content/readme-kit/guide.md):
- * § 6, the ESP manifest's exact name, the ESP Web Tools version the site loads, its chip families;
- * § 7, the languages the site shows a manual in.
+ * § 5, the end of the name of a board's fabrication zip; § 6, the ESP manifest's exact name, the ESP
+ * Web Tools version the site loads, its chip families; § 7, the languages the site shows a manual in.
  */
 export const readmeKitValues = Object.freeze({
+  fabZip: FAB_ZIP_SUFFIX,
   espManifest: ESP_MANIFEST,
   espWebToolsVersion: ESP_WEB_TOOLS_VERSION,
   espChipFamilies: ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', '),

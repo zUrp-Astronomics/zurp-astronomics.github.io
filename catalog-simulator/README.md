@@ -52,6 +52,17 @@ qu'un produit attache ce qu'il publie (norme : § 6 de `content/readme-kit/guide
   produit reste `v0.2.0`.
 - **Maelstrom** (STM32) : sa release `v0.1.0` porte un `.hex`.
 - **Cyclops** (Raspberry Pi) : sa release `v0.1.0` porte un `.img.xz`.
+- **Unicorn** (matériel seul : son firmware est celui de TeenAstro, il n'en publie aucun) : sa
+  release `v1.2.0` porte les fichiers de fabrication de sa carte unique, nommés comme le dit le § 5
+  du guide (`Unicorn-v1.2_0-README.txt` … `Unicorn-v1.2_5-PnP.xlsx`, dont un Gerber à deux `_`,
+  `Unicorn-v1.2__3-Gerber.zip`), son zip `Unicorn-v1.2_fab.zip` et un fichier qui ne suit aucun nom
+  du § 5, `Unicorn_4-BoM.xlsx` (sans version) : le build lie les premiers dans le bloc `#fab` de sa
+  page, sans bloc `#install`, et signale le dernier (`org-notice`), sans le montrer. Sa fiche écrit
+  de l'anglais (`taglineEn`, `categoryEn`, `descriptionEn`) : sa page a le bouton FR/EN, le bloc de
+  fabrication compris.
+- **Kraken** (plusieurs cartes) : sa release `v1.0.0` porte les fichiers de deux cartes,
+  `Kraken-Main-board-v1.0_…` et `Kraken-SHC-v1.0_…` (dont `Kraken-SHC-v1.0__3-Gerber.zip`, à deux
+  `_`), et un zip par carte : sa page en fait deux groupes, chacun son « tout télécharger ».
 
 **Les manuels** (norme : § 7 de `content/readme-kit/guide.md`) sont des manuels de
 démonstration, pas ceux des produits :
@@ -74,11 +85,13 @@ démonstration, pas ceux des produits :
   (`test/manual.test.mjs`, test 7).
 - **Cyclops** (`repos/cyclops/9_Assets/manual/`) a un manuel sans `setup.*.md` et une installation
   (son `.img.xz`) : sa page a un onglet Setup qui ne porte que le bloc Install.
+- **Kraken** (`repos/kraken/9_Assets/manual/`) a un manuel sans `assembly.*.md` et des fichiers de
+  fabrication : sa page a un onglet Assembly qui ne porte que le bloc `#fab`.
 - Les autres produits n'ont pas de manuel : leur page est sans onglets (Maelstrom, par exemple, garde
-  son bloc Install sous « About »).
+  son bloc Install sous « About », Unicorn son bloc `#fab`).
 
 Ces fichiers sont de petits fichiers texte factices : **ce ne sont ni des firmwares, ni des
-images, ni des bancs** (les deux pages de banc ne pilotent rien).
+images, ni des bancs, ni des fichiers de fabrication** (les deux pages de banc ne pilotent rien).
 
 Les noms de dossier sont en minuscules : ils font l'URL du dépôt, donc le lien « Source ».
 

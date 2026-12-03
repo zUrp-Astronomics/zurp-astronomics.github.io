@@ -3,7 +3,7 @@ Date: 2026-10-06
 Dernière révision: 2026-12-03
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
-Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules) — ces trois-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre ; members (assets, sheet : le dossier des ressources et le chemin de la fiche dans un dépôt produit), sheetFields (les champs de la fiche, ceux du moteur puis ceux de l'org, dans l'ordre : name, type, items — type, items —, required, means, pattern, values — ids : id, last —, poster, base, last), sections (id, title, titled, last), statuses (id, last), posterFormats (ext, last), check (source, config : l'adresse où la configuration du site est publiée telle quelle), natures (id ; custom — field — pour la nature `custom`, nul sinon ; requires — manual, manualFile, field, repoFile, anyOf — requires, de même forme —, said, last — ; last), releasedStatus (le statut publié, ou nul) — le § 9 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), fabZip (la fin du nom du zip de fabrication d'une carte, § 5) — ces quatre-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier), manualLangs (les langues d'un fichier de manuel, séparées par des virgules) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre ; members (assets, sheet : le dossier des ressources et le chemin de la fiche dans un dépôt produit), sheetFields (les champs de la fiche, ceux du moteur puis ceux de l'org, dans l'ordre : name, type, items — type, items —, required, means, pattern, values — ids : id, last —, poster, base, last), sections (id, title, titled, last), statuses (id, last), posterFormats (ext, last), check (source, config : l'adresse où la configuration du site est publiée telle quelle), natures (id ; custom — field — pour la nature `custom`, nul sinon ; requires — manual, manualFile, field, repoFile, anyOf — requires, de même forme —, said, last — ; last), releasedStatus (le statut publié, ou nul) — le § 9 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
@@ -293,6 +293,31 @@ POINTS D'ATTENTION
   - <à remplir>
 ```
 
+### Les fichiers de fabrication dans la release
+
+La page du produit sur le site propose les fichiers de fabrication de ses cartes, pris dans **la
+release** du produit (jamais dans `main`) : son bloc **Fabriquer** (ancre `#fab`), dans l'onglet
+**Assembly** quand le produit a un manuel (§ 7), dans la page sinon. Chaque fichier y est lié là où
+GitHub le sert : le site ne le copie pas.
+
+- **Le zip de fabrication**, le « tout télécharger » d'une carte : les fichiers de la carte (ceux du
+  tableau ci-dessus) dans un seul zip, nommé comme eux, `<Produit>-v<version>{{{fabZip}}}` (par
+  exemple `Basilisk-v1.0b{{{fabZip}}}`) ; avec plusieurs cartes, un zip par carte,
+  `<Produit>-<Carte>-v<version>{{{fabZip}}}`. Ce n'est pas le `_3-Gerber.zip`, qui ne porte que les
+  Gerber et les perçages.
+- **On l'attache à la release**, avec le logiciel quand le produit en publie un (§ 6) : dans
+  `out/` du workflow de release, il part avec les autres fichiers.
+- **On peut aussi attacher les fichiers du tableau un par un**, sous leur nom de `1_Board/` : la page
+  montre ce qui est attaché, le zip et chaque fichier, carte par carte, sans mélanger les cartes.
+  Quels fichiers, un par un ou seulement le zip, c'est le choix du produit.
+- **Le nom fait foi.** Le nombre de `_` avant le numéro peut varier (`__3-Gerber.zip` est reconnu
+  comme `_3-Gerber.zip`) ; un fichier qui ne suit aucun nom du tableau n'est pas montré, et le build
+  le signale.
+- **Une seule release est lue par produit** : la plus récente qui porte un fichier lu, logiciel ou
+  fabrication (§ 6, « La release retenue »). Une release porte donc **tout** ce que le produit
+  publie : une release qui ne porterait que la fabrication ferait disparaître l'install de la page,
+  et une qui ne porterait que le logiciel, les fichiers de fabrication.
+
 ## 6. Publier un logiciel
 
 Un produit publie le logiciel de sa carte dans une release GitHub, construite par GitHub Actions. Le
@@ -343,11 +368,15 @@ jobs:
 ```
 <%={{ }}=%>
 
-**La release retenue.** La plus récente release publiée (brouillons exclus, prereleases comprises)
-**qui porte au moins un fichier installable** : `{{{espManifest}}}`, un `*.hex` ou un `*.img.xz`. Une
-release plus récente sans fichier installable laisse publiée la précédente : c'est le cas normal
-pendant qu'une release se construit. La version installée est le tag de cette release ; elle peut
-être plus ancienne que la version affichée du produit.
+**La release retenue.** Le site lit **une seule release** par produit : la plus récente release
+publiée (brouillons exclus, prereleases comprises) **qui porte au moins un fichier lu** — un fichier
+installable, `{{{espManifest}}}`, un `*.hex` ou un `*.img.xz`, ou un fichier de fabrication (§ 5,
+« Les fichiers de fabrication dans la release »). Une release porte donc **tout** ce que le produit
+publie, logiciel et fabrication : une release plus récente qui ne porterait que les fichiers de
+fabrication serait la release retenue, et l'install disparaîtrait de la page. Une release plus
+récente sans aucun fichier lu laisse publiée la précédente : c'est le cas normal pendant qu'une
+release se construit. La version installée est le tag de cette release ; elle peut être plus
+ancienne que la version affichée du produit.
 
 ### ESP : ESP Web Tools
 
@@ -507,6 +536,11 @@ Quand le produit a quelque chose à installer (§ 6), le bloc **Install** du sit
 téléchargements, banc) est dans l'onglet **Setup**, après le texte du projet, et dans aucun autre.
 Un produit qui a un manuel et quelque chose à installer a un onglet Setup même sans `setup.*.md` :
 il ne porte alors que le bloc Install. L'ancre `#install` de la page ouvre l'onglet Setup.
+
+De même, quand la release du produit porte des fichiers de fabrication (§ 5), le bloc **Fabriquer**
+du site est dans l'onglet **Assembly**, après le texte du projet, et dans aucun autre ; un produit
+qui a un manuel et des fichiers de fabrication a un onglet Assembly même sans `assembly.*.md`. L'ancre
+`#fab` de la page ouvre l'onglet Assembly.
 
 Chaque onglet a son ancre, stable, son nom de fichier sans la langue : {{#manualTabs}}`{{{siteUrl}}}/<slug>/#{{{id}}}`{{^last}}, {{/last}}{{/manualTabs}}.
 Sans ancre, la page s'ouvre sur son premier onglet.

@@ -305,7 +305,15 @@ test('7. the README kit is generated from the built catalog: one header per prod
   assert.ok(guide.includes('Install it from your browser on the [product page](https://zurp-astronomics.github.io/<slug>/).\n'));
   assert.ok(guide.includes('## 6. Publier un logiciel'));
   // The values of the site's domain in § 6 come from the site's interpretation (`readmeKitValues`), never the engine.
-  assert.ok(guide.includes("**qui porte au moins un fichier installable** : `manifest.json`, un `*.hex` ou un `*.img.xz`."), 'the manifest\'s exact name');
+  assert.ok(guide.includes("**qui porte au moins un fichier lu** — un fichier\ninstallable, `manifest.json`, un `*.hex` ou un `*.img.xz`, ou un fichier de fabrication (§ 5,"), 'the manifest\'s exact name; the release read, the fabrication files of § 5 included (ticket #156)');
+  // Ticket #156: § 5 says the name of the zip of fabrication, from the site's value, that it is
+  // attached to the release, that the files of § 5 may be attached one by one, and that one release
+  // is read — it carries all the product publishes, a release of the fabrication alone takes the install away.
+  assert.ok(guide.includes('### Les fichiers de fabrication dans la release'));
+  assert.ok(guide.includes(`\`<Produit>-v<version>${readmeKitValues.fabZip}\``) && guide.includes(`\`<Produit>-<Carte>-v<version>${readmeKitValues.fabZip}\``), 'the name of the zip, one per board');
+  assert.ok(guide.includes('- **On l\'attache à la release**') && guide.includes('- **On peut aussi attacher les fichiers du tableau un par un**'));
+  assert.ok(guide.includes('- **Une seule release est lue par produit**') && guide.includes('une release qui ne porterait que la fabrication ferait disparaître l\'install de la page'));
+  assert.doesNotMatch(guide, /sans fichier installable laisse publiée/, 'no rule of the release read by its installable files alone');
   assert.ok(guide.includes(`  ${ESP_WEB_TOOLS_VERSION}, la version que charge le site : ${ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', ')}.\n`), 'the ESP Web Tools version and its chip families');
   assert.doesNotMatch(guide, /launchpad|zurp-firmware|flashConfigURL/i);
   // Ticket #119: § 7's table of the tabs and their anchors come from the vocabulary of

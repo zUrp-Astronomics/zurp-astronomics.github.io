@@ -51,6 +51,11 @@
 //     built catalog says — one block (id="install") with the version, the ESP Web Tools button on
 //     the copied manifest and a script of the page that defines it, the download links of the
 //     catalog; none, and no button, without an install;
+//   - for EVERY product (ticket #156, scripts/lib/check-fab.mjs): its page's #fab block is not what
+//     the built catalog says — one block (id="fab") with, per board in the catalog's order, the link
+//     to its zip and one link per file, each to the file's URL in the release; none, and no element
+//     of it, without fabrication files; zurp-o-matic.yml does not declare the fabrication kinds as
+//     src/lib/fab.mjs reads them;
 //   - for a product whose built catalog holds a web bench (ticket #107): its file
 //     <slug>/bench/<id>/<file> is missing or not the catalog's byte for byte, its folder holds
 //     anything else; the #install block has not exactly one bench button on that file, one « new
@@ -59,7 +64,7 @@
 //   - for EVERY product (ticket #111, scripts/lib/check-manual.mjs): its page's manual is not what
 //     the built catalog says — without a manual: any tab, and no « About »; with one: its tabs and
 //     panels in the catalog's order, titled by content/site.yml, the first one shown, each text in
-//     its file's language, the #install block in the Setup tab, « About » only without the tab
+//     its file's language, the #install block in the Setup tab, the #fab block in the Assembly tab, « About » only without the tab
 //     marked `replacesAbout` in content/site.yml (Overview),
 //     every image of the panels a file of dist/, those of the texts the site's WebP variants at
 //     most 1600 px wide; a file of dist/ is the original of an image of the manual, byte for byte
@@ -89,6 +94,8 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { installArtifactProblems, installBlockProblems, installDistProblems } from './lib/check-install.mjs';
+import { fabBlockProblems } from './lib/check-fab.mjs';
+import { fabArtifactProblems } from '../src/lib/fab.mjs';
 import { languageSwitchProblems, manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
@@ -174,7 +181,18 @@ console.log(
     `ESP Web Tools manifest: ${withEsp.join(', ') || 'none'}; bench: ${withBench.join(', ') || 'none'}`,
 );
 
-// --- 4. The manual of each product: its tabs, the #install block in Setup, its images ---------------
+// --- 3b. What each product offers to fabricate: its page's #fab block (ticket #156) -------------------
+// The fabrication files of its release, linked where GitHub serves them: never a file of dist/.
+errors.push(...fabArtifactProblems(readConfig(repoRoot).artifacts).map((p) => `zurp-o-matic.yml: ${p}`));
+for (const p of catalog.products) {
+  const page = join(distDir, p.slug, 'index.html');
+  if (existsSync(page)) errors.push(...fabBlockProblems(readFileSync(page, 'utf8'), p));
+}
+console.log(
+  `Fabrication: #fab block on ${catalog.products.filter((p) => p.fab).length} page(s) (${catalog.products.filter((p) => p.fab).map((p) => `${p.slug}: ${p.fab.boards.length} board(s)`).join(', ') || 'none'}), absent from ${catalog.products.filter((p) => !p.fab).length}`,
+);
+
+// --- 4. The manual of each product: its tabs, the #install block in Setup, the #fab block in Assembly, its images
 // The manual of a page with the FR/EN button is checked in English too (content/en.yml).
 const manualText = manualTexts(siteContent(repoRoot));
 const manualEnglish = englishContent(repoRoot).product.manual;
@@ -245,4 +263,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the FR/EN button on the pages whose sheet writes English and on no other, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every #fab block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the FR/EN button on the pages whose sheet writes English and on no other, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');

@@ -31,7 +31,7 @@ import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { assembleCatalog } from '../zurp-o-matic/catalog/assemble.mjs';
 import { DEFAULT_NATURES, manualNamesRequired } from '../zurp-o-matic/catalog/natures.mjs';
 import { INSTALL_ARTIFACTS } from '../zurp-o-matic/install/install.mjs';
-import { MANUAL_INSTALL_TAB, catalogContent, manualTabIds, siteContent } from '../src/lib/content.mjs';
+import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, catalogContent, manualTabIds, siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'zurp-o-matic');
@@ -105,8 +105,16 @@ test('3. the site’s configuration holds the organisation’s current values, a
       bench: { match: '*_bench.html', fetch: 'download' },
       hex: { match: '*.hex', fetch: 'link' },
       img: { match: '*.img.xz', fetch: 'link' },
+      // Ticket #156: the fabrication files of the boards (src/lib/fab.mjs), linked, selecting the release.
+      'board-readme': { match: '*_0-README.txt', fetch: 'link' },
+      'board-schematics': { match: '*_1-Schematics.*', fetch: 'link' },
+      'board-views': { match: '*_2-view_*', fetch: 'link' },
+      'board-gerber': { match: '*_3-Gerber.zip', fetch: 'link' },
+      'board-bom': { match: '*_4-BoM.xlsx', fetch: 'link' },
+      'board-pnp': { match: '*_5-PnP.xlsx', fetch: 'link' },
+      'board-fab': { match: '*_fab.zip', fetch: 'link' },
     },
-    select: ['esp-manifest', 'hex', 'img'],
+    select: ['esp-manifest', 'hex', 'img', 'board-readme', 'board-schematics', 'board-views', 'board-gerber', 'board-bom', 'board-pnp', 'board-fab'],
   });
   assert.deepEqual(config.repoFiles, ['LICENSE-HARDWARE']);
   assert.equal(config.files.interpretation, join(ROOT, 'src', 'lib', 'catalog-interpretation.mjs'), 'the site\'s interpretation, the module src/data/catalog.ts calls too');
@@ -137,6 +145,7 @@ test('3. the site’s configuration holds the organisation’s current values, a
   // The tab that holds the Install block is the site's rule (src/lib/manual.mjs), not the engine's.
   assert.ok(!('installTab' in config.vocabulary), 'no Install tab in the engine\'s configuration');
   assert.ok(config.vocabulary.manualTabs.includes(MANUAL_INSTALL_TAB), 'the site\'s Install tab is a tab of the vocabulary');
+  assert.ok(config.vocabulary.manualTabs.includes(MANUAL_FAB_TAB), 'the site\'s tab of the fabrication files is a tab of the vocabulary');
   assert.equal(siteContent(ROOT).org.url.replace(/\/+$/, ''), `https://github.com/${config.org}`, 'the organisation of content/site.yml');
   // The site reads its URL there; the deployment, the repository of the organisation README.
   assert.doesNotMatch(readFileSync(join(ROOT, 'astro.config.mjs'), 'utf8'), /zurp-astronomics\.github\.io/i, 'no site URL in astro.config.mjs');

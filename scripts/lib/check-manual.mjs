@@ -25,7 +25,8 @@
 //     not (-1); one panel (role="tabpanel", `id="<tab>"`, aria-labelledby its tab) per tab, in the
 //     same order, only the first one without `hidden`; a panel with a file has its text
 //     ([data-manual-text]) in the file's language (`lang`); the Install block ([data-install]),
-//     when the product has one, inside the Setup panel; no « About » section when there is an
+//     when the product has one, inside the Setup panel; the block of the fabrication files
+//     ([data-fab], ticket #156), when the product has one, inside the Assembly panel; no « About » section when there is an
 //     Overview tab, one when there is none; every image of a panel a file of dist/, those of its
 //     text the site's variants: WebP, at most MANUAL_IMAGE_WIDTH wide (src/lib/manual.mjs);
 //   - THE GITHUB LINK (ticket #117), on every product page: exactly one <a data-repo-link> to the
@@ -50,7 +51,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { MANUAL_IMAGE_WIDTH, manualTabs } from '../../src/lib/manual.mjs';
-import { MANUAL_INSTALL_TAB, fill } from '../../src/lib/content.mjs';
+import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, fill } from '../../src/lib/content.mjs';
 import { OTHER_LANGUAGE, PAGE_LANGUAGE, hasEnglish } from '../../src/lib/page-language.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
 
@@ -68,7 +69,7 @@ const markedAt = (html, marker) =>
 /**
  * The problems of the manual on the page of `product`.
  * @param {string} html the page, dist/<slug>/index.html
- * @param {{ slug: string, install?: unknown, manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string, markdown: string }> }>, images: Array<{ name: string }> } }} product from the built catalog
+ * @param {{ slug: string, install?: unknown, fab?: unknown, manual?: null | { tabs: Array<{ id: string, files: Array<{ lang: string, file: string, markdown: string }> }>, images: Array<{ name: string }> } }} product from the built catalog
  * @param {{ texts: { tabs: Record<string, string>, aboutTab: string | null }, english?: { label: string, tabs: Record<string, string> }, distDir: string }} options
  *   `texts`: src/lib/manual.mjs manualTexts(content/site.yml); `english`: content/en.yml
  *   `product.manual` (englishContent), needed for the page of a product with the FR/EN button
@@ -134,7 +135,7 @@ export function manualPageProblems(html, product, { texts, english, distDir }) {
     const segment = html.slice(panel.at, panels[i + 1]?.at ?? html.length);
     const text = markedAt(segment, 'data-manual-text');
     if (want.file === null) {
-      if (text.length) problems.push(`${where}: the ${want.id} panel has a text, the catalog holds no file for it (Install only)`);
+      if (text.length) problems.push(`${where}: the ${want.id} panel has a text, the catalog holds no file for it (${want.fab ? 'fabrication files' : 'Install'} only)`);
     } else if (text.length !== 1) {
       problems.push(`${where}: the ${want.id} panel has ${text.length} text(s), expected 1`);
     } else if (text[0].attrs.lang !== want.lang) {
@@ -151,6 +152,18 @@ export function manualPageProblems(html, product, { texts, english, distDir }) {
     if (s < 0) problems.push(`${where}: no Setup tab, the product has something to install`);
     else if (install.length !== 1 || !(install[0].at > start && install[0].at < end)) {
       problems.push(`${where}: the #install block is not in the Setup tab (${install.length} block(s))`);
+    }
+  }
+
+  // The block of the fabrication files, in the Assembly panel and in no other (ticket #156).
+  const fab = markedAt(html, 'data-fab');
+  if (product.fab) {
+    const a = ids.indexOf(MANUAL_FAB_TAB);
+    const start = panels[a]?.at;
+    const end = panels[a + 1]?.at ?? html.length;
+    if (a < 0) problems.push(`${where}: no Assembly tab, the product has fabrication files`);
+    else if (fab.length !== 1 || !(fab[0].at > start && fab[0].at < end)) {
+      problems.push(`${where}: the #fab block is not in the Assembly tab (${fab.length} block(s))`);
     }
   }
 

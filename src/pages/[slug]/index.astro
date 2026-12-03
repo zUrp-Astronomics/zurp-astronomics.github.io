@@ -60,6 +60,7 @@ import { accessibleFill, onAccent } from '../../lib/color';
 import { catalogContent, englishContent, fill, licenseContent, siteContent } from '../../lib/content.mjs';
 import { licenseStamps } from '../../lib/license-stamp.mjs';
 import { installPage } from '../../lib/install.mjs';
+import { fabPage } from '../../lib/fab.mjs';
 import { brandSocialPath } from '../../lib/brand-images';
 import EspInstallButton from '../../components/v2/EspInstallButton.astro';
 import ManualTabs from '../../components/v2/ManualTabs.astro';
@@ -114,9 +115,27 @@ const install = view && {
   })),
 };
 
+// The #fab block (ticket #156): present only when the release the engine reads carries fabrication
+// files named as § 5 of the guide says (src/lib/fab.mjs, fabPage) — each board's files, linked where
+// GitHub serves them, and its zip, the « download all »; the files of one board never mixed with
+// another's. Each element takes the attributes fabPage gives it (spread), which the guard of dist/
+// reads (scripts/lib/check-fab.mjs); the texts are content/site.yml's (`product.fab`).
+const fabTexts = site.product.fab;
+const fabView = fabPage(product);
+const fab = fabView && {
+  ...fabView,
+  version: fill(fabTexts.version, { tag: fabView.tag }),
+  boards: fabView.boards.map((b) => ({
+    ...b,
+    title: b.board === null ? null : fill(fabTexts.board, { board: b.board }),
+    zip: b.zip && { ...b.zip, text: fill(fabTexts.all, { file: b.zip.name }) },
+    files: b.files.map((f) => ({ ...f, text: fill(fabTexts.file, { label: fabTexts.files[f.id], file: f.name }) })),
+  })),
+};
+
 // The manual (ticket #111): its tabs in order (null without a manual: the page as it was), the
-// #install block given to ManualTabs, which places it in the Setup tab — or, without a manual, right
-// where it was. The tab marked `replacesAbout` in the vocabulary (content/site.yml: Overview)
+// #install block given to ManualTabs, which places it in the Setup tab, and the #fab block, which it
+// places in the Assembly tab (ticket #156) — or, without a manual, right where they were. The tab marked `replacesAbout` in the vocabulary (content/site.yml: Overview)
 // replaces « About ». The engine delivers the Markdown as written and the images in their original
 // bytes: the page renders each text (src/lib/manual.mjs, renderManualText) and produces the variant
 // of each image a text shows with Astro's getImage — its `image` is given to getImage only, never
@@ -236,6 +255,40 @@ const tint = [
 
         <ManualTabs tabs={tabs} texts={manual} product={product.name} english={english?.manual}>
         <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link>{english ? <span data-en={english.repoLink}>{site.product.repoLink}</span> : site.product.repoLink} <span aria-hidden="true">{site.product.newTabArrow}</span></a>
+        <Fragment slot="fab">
+          {fab && (
+            <section class="fab" {...fab.block}>
+              <h2 class="z2-band" data-en={english?.fab.title}>{fabTexts.title}</h2>
+              <p class="fab-version" data-en={english?.fab.version}>{fab.version}</p>
+              <p data-en={english?.fab.intro}>{fabTexts.intro}</p>
+              {fab.boards.map((b) => (
+                <div class="fab-board" {...b.attributes}>
+                  {b.title && <h3 data-en={english?.fab.board(b.board)}>{b.title}</h3>}
+                  {b.zip && (
+                    <p class="fab-all">
+                      <a class="repo-link" {...b.zip.attributes}>
+                        <span class="repo-icon" aria-hidden="true">{site.product.downloadArrow}</span>
+                        <span class="repo-url" data-en={english?.fab.all(b.zip.name)}>{b.zip.text}</span>
+                      </a>
+                    </p>
+                  )}
+                  {b.files.length > 0 && (
+                    <ul class="fab-files">
+                      {b.files.map((f) => (
+                        <li>
+                          <a class="fab-file" {...f.attributes}>
+                            <span aria-hidden="true">{site.product.downloadArrow}</span>
+                            <span data-en={english?.fab.file(f.id, f.name)}>{f.text}</span>
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </div>
+              ))}
+            </section>
+          )}
+        </Fragment>
         {install && (
           <section class="install" {...install.block}>
             <h2 class="z2-band" data-en={english?.install.title}>{texts.title}</h2>
@@ -529,8 +582,9 @@ const tint = [
     white-space: nowrap;
   }
 
-  /* An anchor (#install) scrolls it under the sticky header of product pages, not behind it. */
-  .install {
+  /* An anchor (#install, #fab) scrolls it under the sticky header of product pages, not behind it. */
+  .install,
+  .fab {
     scroll-margin-top: 7rem;
   }
 
@@ -570,6 +624,53 @@ const tint = [
   .install .install-version {
     font-family: var(--z2-font-type);
     letter-spacing: 0.04em;
+  }
+
+  /* The #fab block (ticket #156): per board, its zip as the download button of the page, then its
+     files, a plain list of links (the site's underlined link). */
+  .fab p {
+    color: var(--z2-ink);
+    font-size: 1.05rem;
+    line-height: 1.7;
+    max-width: 680px;
+  }
+
+  .fab .fab-version {
+    font-family: var(--z2-font-type);
+    letter-spacing: 0.04em;
+  }
+
+  .fab-board {
+    margin-top: 1.6rem;
+  }
+
+  .fab-board h3 {
+    margin-bottom: 0.9rem;
+    color: var(--z2-ink);
+    font-family: var(--z2-font-type);
+    font-size: 1.3rem;
+    letter-spacing: 0.04em;
+  }
+
+  .fab .fab-all {
+    margin-bottom: 1rem;
+  }
+
+  .fab-files {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .fab-files li + li {
+    margin-top: 0.35rem;
+  }
+
+  .fab-file {
+    color: var(--z2-ink);
+    font-family: var(--z2-font-type);
+    font-size: 0.98rem;
+    overflow-wrap: anywhere;
   }
 
   .install-esp,

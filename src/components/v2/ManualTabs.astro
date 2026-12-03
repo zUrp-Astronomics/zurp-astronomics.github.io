@@ -8,16 +8,19 @@
 //   `.z2-tabrow` (src/layouts/V2Layout.astro), the page's GitHub link (the `link` slot) at its right
 //   end — a link beside the tab list, never in it: out of the arrow keys, in the Tab order
 //
-// Used by src/pages/[slug]/index.astro around its #install block (the default slot):
-//   - WITHOUT a manual (`tabs` null), it renders its default slot and nothing else: the #install
-//     block in its place (the slot's markup is the page's, with the page's scoped styles); the page
-//     draws the row of its GitHub link itself, under the pitch;
+// Used by src/pages/[slug]/index.astro around its #install block (the default slot) and its #fab
+// block (the `fab` slot: the fabrication files of the product's boards, ticket #156):
+//   - WITHOUT a manual (`tabs` null), it renders its `fab` slot, then its default slot, and nothing
+//     else: the two blocks in their place (the slots' markup is the page's, with the page's scoped
+//     styles); the page draws the row of its GitHub link itself, under the pitch;
 //   - WITH a manual, the tabs of src/lib/manual.mjs (manualTabs): a row holding the tab list and the
-//     `link` slot (the page's GitHub link), then one panel per tab, the first one shown; the default
-//     slot (the #install block) in the Setup panel, after the project's text.
+//     `link` slot (the page's GitHub link), then one panel per tab, the first one shown; the `fab`
+//     slot in the Assembly panel and the default slot (the #install block) in the Setup panel, each
+//     after the project's text.
 // The WAI-ARIA tabs pattern: role tablist / tab / tabpanel, aria-selected, aria-controls,
 // aria-labelledby, one tab in the Tab order (tabindex 0, the others -1). The behaviour — the click,
-// the arrow, Home and End keys, the anchors (`#overview`…, `#install` opening Setup) — is in the
+// the arrow, Home and End keys, the anchors (`#overview`…, `#install` opening Setup, `#fab` opening
+// Assembly) — is in the
 // script of the page, which every product page already loads: a script here would add a tag to the
 // pages without a manual.
 //
@@ -28,7 +31,7 @@
 import { fill } from '../../lib/content.mjs';
 
 interface Props {
-  tabs: Array<{ id: string; lang: string | null; html: string | null; install: boolean }> | null;
+  tabs: Array<{ id: string; lang: string | null; html: string | null; install: boolean; fab: boolean }> | null;
   texts: { label: string; tabs: Record<string, string> } | null;
   product: string;
   /**
@@ -68,12 +71,16 @@ const { tabs, texts, product, english = null } = Astro.props;
       {tabs.map((t, i) => (
         <div class="manual-panel" role="tabpanel" id={t.id} aria-labelledby={`tab-${t.id}`} tabindex="0" hidden={i !== 0} data-tab-panel={t.id}>
           {t.html !== null && <div class="manual-text" lang={t.lang ?? undefined} data-manual-text set:html={t.html} />}
+          {t.fab && <slot name="fab" />}
           {t.install && <slot />}
         </div>
       ))}
     </div>
   ) : (
-    <slot />
+    <>
+      <slot name="fab" />
+      <slot />
+    </>
   )
 }
 
@@ -124,7 +131,7 @@ const { tabs, texts, product, english = null } = Astro.props;
     padding-top: 2rem;
   }
 
-  /* The install block after the project's text, apart from it. */
+  /* The install block, or the fabrication block, after the project's text, apart from it. */
   .manual-text + :global(section) {
     margin-top: 2rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);

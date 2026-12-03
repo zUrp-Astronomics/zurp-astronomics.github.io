@@ -57,6 +57,7 @@ import {
   isBareFileName,
 } from '../src/lib/install.mjs';
 import { interpret, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
+import { FAB_ARTIFACTS } from '../src/lib/fab.mjs';
 import { fill, siteContent } from '../src/lib/content.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { benchDirProblems, espDirProblems, installBlockProblems, strayBenchProblems } from '../scripts/lib/check-install.mjs';
@@ -644,8 +645,12 @@ test('9. the kinds of zurp-o-matic.yml are the ones the site interprets: the web
   }
   assert.equal(kinds[ARTIFACT_KINDS.bench].match, `*${BENCH_SUFFIX}`);
   assert.ok(!select.includes(ARTIFACT_KINDS.bench), 'a bench does not make a release installable');
-  assert.deepEqual([...select].sort(), [ARTIFACT_KINDS.manifest, ARTIFACT_KINDS.hex, ARTIFACT_KINDS.img].sort(), 'manifest.json, a .hex or an .img.xz select the release');
-  assert.deepEqual(Object.keys(kinds).sort(), Object.values(ARTIFACT_KINDS).sort(), 'the kinds the site interprets, and no other');
+  // Ticket #156: beside the kinds of the install, the fabrication files of the boards (src/lib/fab.mjs,
+  // FAB_ARTIFACTS: test/fab.test.mjs), which select the release too — each kind of the install as it
+  // was, the same pattern, the same fetch, the same part in `select`.
+  const fab = Object.keys(FAB_ARTIFACTS.kinds);
+  assert.deepEqual([...select].filter((k) => !fab.includes(k)).sort(), [ARTIFACT_KINDS.manifest, ARTIFACT_KINDS.hex, ARTIFACT_KINDS.img].sort(), 'of the install, manifest.json, a .hex or an .img.xz select the release');
+  assert.deepEqual(Object.keys(kinds).filter((k) => !fab.includes(k)).sort(), Object.values(ARTIFACT_KINDS).sort(), 'the kinds of the install the site interprets, and no other but the fabrication files');
   assert.deepEqual(kinds[ARTIFACT_KINDS.manifest], { match: ESP_MANIFEST, fetch: 'download' });
   assert.deepEqual(kinds[ARTIFACT_KINDS.image], { match: '*.bin', fetch: 'download' });
   assert.deepEqual(kinds[ARTIFACT_KINDS.bench].fetch, 'download', 'served by the site: Web Serial needs its origin');

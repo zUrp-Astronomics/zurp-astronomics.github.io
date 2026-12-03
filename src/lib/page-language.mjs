@@ -7,7 +7,7 @@
 // French only, and stays as it was: none of the attributes below, no button, no script.
 //
 // WHAT IT SHOWS IN ENGLISH: the texts of the page's interface, those of content/en.yml (header, titles,
-// the manual's tabs, the Install block, the badges, the footer), and each field of the sheet that
+// the manual's tabs, the Install block, the block of the fabrication files, the badges, the footer), and each field of the sheet that
 // has its English version; a field without one shows its French (the fall-back), marked `lang="fr"`.
 // The manual keeps its own language in both modes (src/lib/manual.mjs, MANUAL_LANGS_SHOWN), and the
 // page's <head> stays French.
@@ -111,7 +111,7 @@ export function descriptionParagraphs(product, bilingual) {
  */
 export function pageEnglish(product, { en, site, licences }) {
   if (!hasEnglish(product)) return null;
-  const { install, manual } = en.product;
+  const { install, manual, fab } = en.product;
   const { bench } = install;
   const stamps = licenseStamps(product, {
     ...licences,
@@ -135,6 +135,14 @@ export function pageEnglish(product, { en, site, licences }) {
       hex: install.hex,
       img: install.img,
       bench: { intro: bench.intro, button: bench.button, tab: bench.tab, close: bench.close, frame: fill(bench.frame, { product: product.name }) },
+    },
+    fab: {
+      title: fab.title,
+      version: product.fab ? fill(fab.version, { tag: product.fab.tag }) : null,
+      intro: fab.intro,
+      board: (board) => fill(fab.board, { board }),
+      all: (file) => fill(fab.all, { file }),
+      file: (id, file) => fill(fab.file, { label: fab.files[id], file }),
     },
     footer: {
       orgLabel: en.footer.orgLabel,

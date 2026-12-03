@@ -34,3 +34,13 @@ posterAlt: >-
   front of the full moon, deep violet rays and blueprint sketches of a horse head, above the slogan
   “Small but effective”.
 accent: '#6109aa'         # couleur des rayons de l'affiche (médiane relevée sur la 2.7)
+
+# The English of the sheet (zurp-o-matic.yml, `sheetFields`): the FR/EN button of its page shows it,
+# the block of the fabrication files of its release included (ticket #156). No `posterAltEn`: in
+# English, the page keeps the poster's `posterAlt`, marked French.
+taglineEn: Small but effective controller for astronomical mounts, the size of a Tic-Tac box.
+categoryEn: Controller
+descriptionEn:
+  - >-
+    Unicorn is a pocket-sized controller for astronomical mounts, in a Tic-Tac box. Built on the
+    TeenAstro project, made as small and as portable as it gets.

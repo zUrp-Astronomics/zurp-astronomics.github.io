@@ -84,9 +84,12 @@ sheetFields:
 # by kind: `match`, a file name where `*` stands for one character or more (case included), and
 # `fetch`, `download` (its bytes, beside the snapshot) or `link` (its URL only). A file of no kind is
 # not read. Only ONE release is read: the latest published one (drafts left out, prereleases
-# included) carrying a file of a kind of `select`. What the files mean is the site's interpretation
-# (`files.interpretation`): the ESP Web Tools manifest and the images it names, the web bench (beside
-# an install only), the STM32 .hex and the Raspberry Pi .img.xz (src/lib/install.mjs).
+# included) carrying a file of a kind of `select` — a firmware or a fabrication file: a release must
+# carry ALL a product publishes (§ 6 of the README kit's guide). What the files mean is the site's
+# interpretation (`files.interpretation`): the ESP Web Tools manifest and the images it names, the web
+# bench (beside an install only), the STM32 .hex and the Raspberry Pi .img.xz (src/lib/install.mjs);
+# the fabrication files of the boards, named as § 5 of the guide says, and the zip of each board
+# (src/lib/fab.mjs) — linked where GitHub serves them, never downloaded.
 artifacts:
   kinds:
     esp-manifest: { match: manifest.json, fetch: download }
@@ -94,8 +97,18 @@ artifacts:
     bench: { match: '*_bench.html', fetch: download }
     hex: { match: '*.hex', fetch: link }
     img: { match: '*.img.xz', fetch: link }
+    # The fabrication files, one kind per row of the table of § 5 (`<n>-<Nature>`), and the zip of a
+    # board (its « download all »). Loose patterns: the site recognises the exact names and reports
+    # the others.
+    board-readme: { match: '*_0-README.txt', fetch: link }
+    board-schematics: { match: '*_1-Schematics.*', fetch: link }
+    board-views: { match: '*_2-view_*', fetch: link }
+    board-gerber: { match: '*_3-Gerber.zip', fetch: link }
+    board-bom: { match: '*_4-BoM.xlsx', fetch: link }
+    board-pnp: { match: '*_5-PnP.xlsx', fetch: link }
+    board-fab: { match: '*_fab.zip', fetch: link }
   # A bench alone does not make a release the one read: it follows an install.
-  select: [esp-manifest, hex, img]
+  select: [esp-manifest, hex, img, board-readme, board-schematics, board-views, board-gerber, board-bom, board-pnp, board-fab]
 
 # The files at the root of a member repository the engine reads, each delivered as its text (null
 # when absent): the hardware licence (src/lib/license-stamp.mjs).
@@ -127,6 +140,6 @@ files:
   # (zurp-o-matic/kit-urls.mjs, after the build and the kit).
   dist: dist
   # The site's interpretation of what the engine reads (zurp-o-matic/catalog/interpretation.mjs): what
-  # a product installs and its hardware licence, the problems of its release, the values of § 6 of
+  # a product installs, the fabrication files of its boards and its hardware licence, the problems of its release, the values of § 6 of
   # the README kit's guide. The one module of the site the engine imports.
   interpretation: src/lib/catalog-interpretation.mjs

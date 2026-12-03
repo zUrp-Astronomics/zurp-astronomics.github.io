@@ -1,0 +1,10 @@
+# Hydra n'écrit que ce que le moteur lit — `name`, `section`, `status`, et son affiche — et aucun des
+# champs de l'organisation (`sheetFields` de zurp-o-matic.yml). Le moteur le publie sans eux, avec un
+# avis `sheet-field-missing` pour chacun de ceux qu'elle attend (ceux qui ne sont pas `optional`) ; le
+# site le rend sans eux. Son affiche n'a donc pas de `posterAlt` : le site lui donne son nom pour
+# texte alternatif, sur sa tuile et sur sa page (une affiche de démonstration, 1254 × 1254).
+
+name: Hydra
+section: mounts
+status: wip
+poster: hydra.png

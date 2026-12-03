@@ -1,0 +1,20 @@
+# Golem écrit un statut hors du vocabulaire de l'organisation (`vocabulary.statuses` de
+# zurp-o-matic.yml : wip | future | released). Le moteur le publie tel qu'écrit, avec un avis
+# `sheet-off-vocabulary` au rapport et un avertissement du contrôle d'un membre ; le site le montre
+# sans libellé à lui. Pas d'affiche : le site le rend sans image.
+
+name: Golem
+tagline: A product whose sheet names a status the organisation does not have.
+slogan: Out of the list
+category: Prototype
+section: mounts
+status: retired
+
+description:
+  - >-
+    Golem is a product of the simulator: its status, `retired`, is none of the organisation's. It
+    is published at it, as written.
+
+posterAlt: >-
+  Golem has no poster.
+accent: '#7a5a3a'

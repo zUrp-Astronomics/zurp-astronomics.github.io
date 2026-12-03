@@ -60,7 +60,7 @@
 //                               failed read: there is no fallback copy. Besides the products (each
 //                               with its URL and its two licences, so the page and the README kit
 //                               see the same ones), it keeps what was left out, ONE list of
-//                               `problems` of one model (problems.mjs: a product skipped, a field of its sheet ignored, left out or under the fallback, a release
+//                               `problems` of one model (problems.mjs: a product skipped, a field of its sheet ignored, left out or missing, a section or a status out of the vocabulary, a release
 //                               ignored, what is wrong in a manual, what the organisation's
 //                               interpretation leaves out, and what the comparison finds), and the
 //                               `comparison` with the snapshot the previous deployment published
@@ -84,6 +84,7 @@ import { comparePublished, readPublished } from './compare.mjs';
 import { failsStrict, problemShapeError } from './problems.mjs';
 import { MEMBER_FILES_NAME, readMemberFiles } from './member-kit.mjs';
 import { issueProblems, productSchema } from './schema.mjs';
+import { vocabularyNotices } from './natures.mjs';
 
 export const SNAPSHOT_DIR = '.zurp-catalog';
 export const SNAPSHOT_FILE = `${SNAPSHOT_DIR}/remote.json`;
@@ -92,7 +93,7 @@ export const SNAPSHOT_FILE = `${SNAPSHOT_DIR}/remote.json`;
  * it reads. Changes whenever the shape of the snapshot does, so that a snapshot written by another
  * engine is refused (rebuild), never read askew.
  */
-export const SNAPSHOT_CONTRACT = 11;
+export const SNAPSHOT_CONTRACT = 12;
 /** Where the build keeps the bytes of an artifact it downloaded (artifacts.mjs), named after their SHA-256. */
 export const artifactFile = (root, sha256) => join(root, SNAPSHOT_DIR, 'artifacts', sha256);
 /** Where the build keeps the original bytes of an image of a manual: its `file`, named after their SHA-256. */
@@ -100,7 +101,10 @@ export const manualFile = (root, file) => join(root, SNAPSHOT_DIR, 'manual', fil
 
 /**
  * Reads the named source, compares it with the snapshot published (compare.mjs, through the same
- * backend) and writes .zurp-catalog/ under `root`. Returns the snapshot, every problem in it.
+ * backend) and writes .zurp-catalog/ under `root`. Returns the snapshot, every problem in it, and
+ * the notices of the configuration (`notices`: the requirements of its natures out of its tabs of a
+ * manual, natures.mjs vocabularyNotices — each a line of the build's log, never in the snapshot:
+ * they are the organisation's configuration, no member repository's).
  * Throws, listing them, when the configuration is strict and there is a problem that fails it
  * (STRICT_KINDS of problems.mjs: never the comparison's) — then nothing is written.
  * `config`: the engine's configuration (default: zurp-o-matic.yml under `root`, ../config.mjs) —
@@ -153,7 +157,8 @@ export async function readAndSnapshot({ root, env = process.env, config, backend
   };
   writeFileSync(join(root, SNAPSHOT_FILE), JSON.stringify(snapshot, null, 2) + '\n');
   writeFileSync(join(outDir, MEMBER_FILES_NAME), JSON.stringify(memberFiles, null, 2) + '\n');
-  return { snapshot, memberFiles, requests: be.requests };
+  const notices = vocabularyNotices(cfg.natures, cfg.vocabulary.manualTabs).map((n) => `${relative(cfg.root, cfg.file).split('\\').join('/')}: ${n.message}`);
+  return { snapshot, memberFiles, requests: be.requests, notices };
 }
 
 /**
@@ -211,7 +216,7 @@ export function repoProductsLoader() {
     name: 'zurp-repo-products',
     async load({ store, parseData, logger, config }) {
       const root = fileURLToPath(config.root);
-      const { snapshot, requests } = await readAndSnapshot({ root });
+      const { snapshot, requests, notices } = await readAndSnapshot({ root });
       store.clear();
       for (const p of snapshot.products) {
         const { posterFile, ...fields } = p;
@@ -225,6 +230,8 @@ export function repoProductsLoader() {
         store.set({ id: p.slug, data, filePath: SNAPSHOT_FILE });
       }
       for (const p of snapshot.problems) logger.warn(problemWarning(p));
+      // The configuration's notices (natures.mjs, vocabularyNotices): said, the build goes on.
+      for (const n of notices) logger.warn(n);
       logger.info(
         `catalog source: ${snapshot.read} — ${snapshot.products.length} product(s) with a sheet` +
           (snapshot.problems.length ? `, ${snapshot.problems.length} problem(s)` : '') +

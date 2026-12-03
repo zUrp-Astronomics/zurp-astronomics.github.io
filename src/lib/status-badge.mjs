@@ -31,11 +31,13 @@ export const shieldsEndpoint = (jsonUrl) => `https://img.shields.io/endpoint?url
 
 /**
  * The endpoint JSON of `product` (its `status`, its `release` or null), from the texts of
- * content/catalog.yml (`catalogContent()`: `statuses`, `statusBadge`).
+ * content/catalog.yml (`catalogContent()`: `statuses`, `statusBadge`) — a status out of them, its
+ * identifier on a grey badge.
  */
 export function statusBadge(product, { statuses, statusBadge: texts }) {
-  const status = statuses[product.status];
-  if (!status) throw new Error(`status badge: no status ${JSON.stringify(product.status)} in content/catalog.yml`);
+  // A status none of content/catalog.yml (the engine publishes it as the sheet writes it, the human's
+  // principle of 2026-12-03): its identifier for label, a neutral grey of shields.io.
+  const status = statuses[product.status] ?? { label: product.status, badgeColor: 'lightgrey' };
   const message = fill(texts.message, { status: status.label, release: product.release?.tag ?? null }).trim();
   return { schemaVersion: 1, label: texts.label, message, color: status.badgeColor };
 }

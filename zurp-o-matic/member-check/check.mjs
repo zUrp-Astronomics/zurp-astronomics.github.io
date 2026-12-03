@@ -14,12 +14,13 @@
 // engine on 2026-12-02):
 //   - error    what the build would skip the product for (`product-skipped`: its sheet, its slug),
 //              word for word the message of the build;
-//   - warning  what the build publishes without, or under another value (`sheet-field-ignored`,
-//              `sheet-field-left-out`, `poster-left-out`, `sheet-fallback`: a field of its sheet
-//              unknown or deduced, an optional one ill-formed — a poster out of the assets folder or
-//              of a refused extension included —, no poster — none declared, its file absent or not
-//              decoding —, a section or a status out of the vocabulary), word for word the notice of
-//              the build. REACTIVATE the red for the poster (the human's decision of 2026-12-02
+//   - warning  what the build publishes without, or out of the vocabulary (`sheet-field-ignored`,
+//              `sheet-field-left-out`, `sheet-field-missing`, `poster-left-out`,
+//              `sheet-off-vocabulary`: a field of its sheet unknown or deduced, one ill-formed — a
+//              poster out of the assets folder or of a refused extension included —, one the
+//              organisation expects not written, no poster — none declared, its file absent or not
+//              decoding —, a section or a status out of the vocabulary, published as written), word
+//              for word the notice of the build. REACTIVATE the red for the poster (the human's decision of 2026-12-02
 //              turned it into a warning) if a site comes to need a poster to render a product;
 //   - warning  a poster whose extension is not the format of its bytes: the build publishes it, its
 //              bytes decoded whatever its name. REACTIVATE the red if a site comes to serve the

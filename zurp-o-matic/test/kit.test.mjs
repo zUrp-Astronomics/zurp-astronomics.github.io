@@ -510,7 +510,7 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   config.artifacts = { kinds: { crate: { match: '*.crate', fetch: 'download' }, notes: { match: 'NOTES.txt', fetch: 'link' } }, select: ['crate'] };
   config.repoFiles = ['CHANGELOG.md'];
   // A nature the organisation adds (`natures`): named among those `kinds` may hold.
-  config.natures = { robot: { requires: [{ manual: 'assembly' }] } };
+  config.natures = { ...config.natures, robot: { requires: [{ manual: 'assembly' }] } };
   writeFileSync(file, yaml.dump(config));
   await readAndSnapshot({ root, env: SIMULATOR });
   const run = kitOf(root);
@@ -964,7 +964,7 @@ test('12. the line of CI, played as a member\'s CI plays it, the kit served on 1
     for (const [path, content] of Object.entries(files)) put(join(box, name, path), content);
     return join(box, name);
   };
-  const broken = member('broken', acmeRepo(ACME_SHEET.replace('section: tools', 'section: optics')));
+  const broken = member('broken', acmeRepo(ACME_SHEET.replace('section: tools', 'section: [optics]')));
   // What the kit gives the member: the header and the footer of its README, its signal workflow, the line in its CI.
   assert.ok(existsSync(join(out, KIT_SIGNAL)), 'the kit writes the signal workflow');
   const kitText = (file) => readFileSync(join(out, file), 'utf8');
@@ -1029,7 +1029,7 @@ test('12. the line of CI, played as a member\'s CI plays it, the kit served on 1
 
     r = await shell(localLine, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/broken' } });
     assert.equal(r.code, 1, 'it exits as the check: red');
-    assert.ok(r.stdout.includes('error: repository broken (hardware/product.yml): field `section`: unknown section "optics" (expected one of: tools, lamps, future)\n'), r.stdout);
+    assert.ok(r.stdout.includes('error: repository broken (hardware/product.yml): field `section`: must be a non-empty text\n'), r.stdout);
     assert.match(r.stdout, /\n\d+ errors?, \d+ warnings?: the check fails\n$/);
     // Its name from GITHUB_REPOSITORY, not from its folder.
     r = await shell(localLine, { cwd: broken, env: { GITHUB_REPOSITORY: 'Acme-Tools/Lamp' } });
@@ -1107,7 +1107,7 @@ test('13. the example of a sheet, drawn from the schema of the organisation: eve
     c.sheetFields.weight = { type: 'number', optional: true };
     c.sheetFields.extra = { type: 'opaque', optional: true };
     c.sheetFields.sizes = { type: 'list', items: { type: 'list', items: { type: 'number' } }, optional: true };
-    c.natures = { robot: { requires: [{ manual: 'assembly' }] } };
+    c.natures = { ...c.natures, robot: { requires: [{ manual: 'assembly' }] } };
   }));
   const after = kit.get(EXAMPLE);
   const withRobot = fields.map(([rule, line]) => [rule.replace('`web`, `custom`', '`web`, `custom`, `robot`'), line]);
@@ -1122,7 +1122,7 @@ test('13. the example of a sheet, drawn from the schema of the organisation: eve
 });
 
 // 14 -----------------------------------------------------------------------------------------------
-test('14. the example of a sheet copied as is to the sheet is refused — the build skips the product, the check of a member fails, both naming each required field, word for word the same —; filled with valid values, nothing else changed, it is published and passes the check; an example in the assets of a repository is never read: alone, no member and no problem; beside a sheet, nothing more', async () => {
+test('14. the example of a sheet copied as is to the sheet is refused — the build skips the product, the check of a member fails, both naming each field it cannot do without, word for word the same —; those filled alone, it is published, each other required field said expected, a warning of the check; filled with valid values, nothing else changed, it is published and passes the check; an example in the assets of a repository is never read: alone, no member and no problem; beside a sheet, nothing more', async () => {
   const { root, kit } = await acmeKit();
   const example = kit.get(EXAMPLE);
   /** `text`, each line `from` (as a whole line) replaced by `to`. */
@@ -1132,11 +1132,13 @@ test('14. the example of a sheet copied as is to the sheet is refused — the bu
       assert.match(t, line, from);
       return t.replace(line, to);
     }, text);
-  const filled = fill(example, [
+  const base = fill(example, [
     ['name:', 'name: Gizmo'],
     ['section:', 'section: tools'],
     ['status:', 'status: draft'],
     ['# poster:', 'poster: poster.png'],
+  ]);
+  const filled = fill(base, [
     ['tagline:', 'tagline: A gizmo.'],
     ['description:', 'description:\n  - First paragraph.'],
     ['accent:', "accent: '#123456'"],
@@ -1150,6 +1152,7 @@ test('14. the example of a sheet copied as is to the sheet is refused — the bu
   const { 'hardware/product.yml': _, ...noSheet } = acmeRepo();
   const sim = makeSim({
     blank: acmeRepo(example),
+    base: acmeRepo(base),
     filled: acmeRepo(filled),
     fuller: acmeRepo(fuller),
     starter: { ...noSheet, 'hardware/product.yml.example': example },
@@ -1159,12 +1162,15 @@ test('14. the example of a sheet copied as is to the sheet is refused — the bu
   // The build: the copy left unfilled skipped, each required field named; the filled ones published; the example never read.
   const config = acmeConfig();
   const { products, problems } = await readRepoProducts(simulatorBackend(sim, { org: config.org }), { config });
-  assert.deepEqual(products.map((p) => p.slug), ['beside', 'filled', 'fuller']);
-  const REQUIRED = ['name', 'section', 'status', 'tagline', 'description', 'accent'];
+  assert.deepEqual(products.map((p) => p.slug), ['base', 'beside', 'filled', 'fuller']);
+  const REQUIRED = ['name', 'section', 'status'];
   const skipped = problems.filter((p) => p.repo === 'blank');
   assert.deepEqual(skipped.map((p) => [p.kind, p.file, p.field]), REQUIRED.map((f) => ['product-skipped', 'hardware/product.yml', f]));
   for (const p of skipped) assert.ok(p.message.startsWith(`repository blank (hardware/product.yml): field \`${p.field}\`: `), p.message);
-  assert.deepEqual(problems.filter((p) => p.repo !== 'blank'), [], 'filled, published without a problem; an example, never read');
+  // Its base filled alone: published, each field of the organisation left empty said expected.
+  const expected = problems.filter((p) => p.repo === 'base');
+  assert.deepEqual(expected.map((p) => [p.kind, p.field]), ['tagline', 'description', 'accent'].map((f) => ['sheet-field-missing', f]));
+  assert.deepEqual(problems.filter((p) => !['blank', 'base'].includes(p.repo)), [], 'filled, published without a problem; an example, never read');
   const fullerProduct = products.find((p) => p.slug === 'fuller');
   assert.deepEqual([fullerProduct.kinds, fullerProduct.url, fullerProduct.basedOn], [['web'], 'https://example.org/gizmo', 'The gizmo of old.']);
 
@@ -1180,6 +1186,9 @@ test('14. the example of a sheet copied as is to the sheet is refused — the bu
   let r = check('blank');
   assert.equal(r.code, 1, r.log);
   assert.deepEqual(r.said, skipped.map((p) => `error: ${p.message}`), 'the reason of the build, word for word');
+  r = check('base');
+  assert.equal(r.code, 0, r.log);
+  assert.deepEqual(r.said, [...expected.map((p) => `warning: ${p.message}`), 'warning: repository base (hardware/product.yml): field `kinds`: no nature declared']);
   r = check('filled');
   assert.equal(r.code, 0, r.log);
   assert.deepEqual(r.said, ['warning: repository filled (hardware/product.yml): field `kinds`: no nature declared']);
@@ -1266,7 +1275,7 @@ test('15. the skeleton of a member\'s README says where the header block of its 
 const guideOf = (root) => readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
 
 test('16. every template is given the natures a sheet may declare, resolved — each its id and its requirements, every form a key — and the status published; the engine\'s guide says what each nature requires from them, and that the check says each finding as a warning: a nature added and a requirement replaced by the organisation are in it with no change of code; a key of kit.yml named `natures` is refused', async () => {
-  // The engine's natures, Acme-Tools publishing at `done`: each requirement said from the view.
+  // Acme-Tools' natures (its `natures`: the engine's require nothing), publishing at `done`: each requirement said from the view.
   let { root } = await acmeKit();
   let guide = guideOf(root);
   const has = (text) => assert.ok(guide.includes(text), `${text}\n---\n${guide}`);
@@ -1277,18 +1286,19 @@ test('16. every template is given the natures a sheet may declare, resolved — 
     '- `web` requires the field `url` in the sheet.',
     '- `custom` requires nothing but its label: `custom:` in the sheet, what the project is, written when `kinds:` holds `custom`, and only then.',
   ];
-  has(`declares none. Each nature requires what the site reads of the project:\n\n${natures.join('\n')}\n\n`);
+  has(`declares none. What each nature requires is what Acme-Tools declares of it — nothing\nwhen it declares nothing —, read by the site of the project:\n\n${natures.join('\n')}\n\n`);
   has('- a fault of the declaration — a nature that is none of these, one listed twice,\n  `custom` without its label (`custom:`) or that label without `custom` —\n  is a warning, whatever the status;\n');
   has('- a requirement not met is a warning, whatever the status — at `done`, the\n  status Acme-Tools publishes, the report of the build lists it apart.\n');
   has('None of them fails the check. The build of the site publishes the project whatever its natures, the\nstrict mode included: a fault of the declaration and a requirement not met are each a notice of its\nreport, in the words of the check, never a reason to leave the project out.\n');
   assert.ok(!/the check fails|blocking|blocks/.test(guide.slice(guide.indexOf('### Natures'), guide.indexOf('## 3.'))), 'nothing of the natures said to fail or block the check');
   rmSync(root, { recursive: true, force: true });
 
-  // A requirement of the engine's nature replaced (an `anyOf` nested in another, and a field of the
+  // A requirement of a nature replaced (an `anyOf` nested in another, and a field of the
   // organisation), two natures added — one requiring a file of the root, one nothing —: in the
   // guide, in the configuration's order, with no change of code.
   ({ root } = await acmeKit((c) => {
     c.natures = {
+      ...c.natures,
       firmware: { requires: [{ anyOf: [{ repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'url' }, { manual: 'build' }] }] }, { field: 'tagline' }] },
       robot: { requires: [{ manual: 'assembly' }, { repoFile: 'NOTICE.txt' }] },
       toy: { requires: [] },
@@ -1302,24 +1312,26 @@ test('16. every template is given the natures a sheet may declare, resolved — 
     '- `robot` requires a file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough); and the file `NOTICE.txt` at the root of the repository.',
     '- `toy` requires nothing.',
   ];
-  has(`declares none. Each nature requires what the site reads of the project:\n\n${resolved.join('\n')}\n\n`);
+  has(`declares none. What each nature requires is what Acme-Tools declares of it — nothing\nwhen it declares nothing —, read by the site of the project:\n\n${resolved.join('\n')}\n\n`);
   rmSync(root, { recursive: true, force: true });
 
-  // An organisation that publishes no status (Gizmo-Works, no `readmeKit`): no status named.
+  // An organisation that publishes no status (Gizmo-Works, no `readmeKit`): no status named. It
+  // declares no `natures`: the engine's natures require nothing, and the guide promises nothing.
   root = await gizmoRoot();
   assert.equal(kitOf(root).status, 0);
   guide = guideOf(root);
   has('- a requirement not met is a warning, whatever the status.\n');
   has('in the words of the check, never a reason to leave the project out.\n');
   assert.ok(!guide.includes('lists it apart'), 'no status published: none said apart');
-  has('- `firmware` requires a file of the manual, `Assets/docs/setup.<lang>.md`, not empty (one language is enough).\n');
+  has('What each nature requires is what Gizmo-Works declares of it — nothing\nwhen it declares nothing —, read by the site of the project:\n\n- `hardware` requires nothing.\n- `firmware` requires nothing.\n- `software` requires nothing.\n- `web` requires nothing.\n- `custom` requires nothing but its label');
+  assert.ok(!/requires (a file|the field|the file|one of)/.test(guide.slice(guide.indexOf('### Natures'), guide.indexOf('## 3.'))), 'no requirement promised that the organisation does not declare');
   rmSync(root, { recursive: true, force: true });
 
   // The view itself, in every template of the organisation: each nature, its requirements and their
   // forms, the status. Each template keeps what the kit demands of it (the line of the check, a sheet in YAML).
   root = acmeRoot((c) => {
     c.files.readmeKitTemplates = 'kit';
-    c.natures = { robot: { requires: [{ manual: 'assembly' }, { anyOf: [{ repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'url' }, { field: 'docs' }] }] }] } };
+    c.natures = { ...c.natures, robot: { requires: [{ manual: 'assembly' }, { anyOf: [{ repoFile: 'NOTICE.txt' }, { anyOf: [{ field: 'url' }, { field: 'docs' }] }] }] } };
   });
   await readAndSnapshot({ root, env: SIMULATOR });
   mkdirSync(join(root, 'kit'));
@@ -1469,5 +1481,47 @@ test('18. a product published without a poster: its header block and its row of 
   check = urls();
   assert.equal(check.status, 1, check.stdout);
   assert.match(check.stderr + check.stdout, /posters\/anvil\.png/);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 19 -----------------------------------------------------------------------------------------------
+test('19. every product is in the organisation README, a section out of the vocabulary included: after the sections of the vocabulary, by name, titled by its identifier; an identifier the site\'s file of texts does not title — a section, of the vocabulary or not, a tab of the manual — takes its identifier for title, with a notice, never an error', async () => {
+  const root = acmeRoot(
+    (c) => Object.assign(c.files, { readmeKitSections: 'texts/catalog.yml', readmeKitSiteTexts: 'texts/site.yml' }),
+    (sim) => {
+      const sheet = join(sim, 'repos', 'Compass', 'hardware', 'product.yml');
+      const text = readFileSync(sheet, 'utf8');
+      assert.ok(text.includes('section: future\nstatus: future\n'));
+      writeFileSync(sheet, text.replace('section: future\nstatus: future\n', 'section: optics\nstatus: beta\n'));
+    },
+  );
+  mkdirSync(join(root, 'texts'));
+  // Titles for two sections of three, and for two tabs of four.
+  writeFileSync(join(root, 'texts', 'catalog.yml'), yaml.dump({ sections: [{ id: 'tools', title: 'The tools' }, { id: 'lamps', title: 'The lamps' }] }));
+  writeFileSync(
+    join(root, 'texts', 'site.yml'),
+    yaml.dump({ name: 'Acme-Tools', tagline: 'Tools.', product: { manual: { tabs: [{ id: 'intro', title: 'Introduction', holds: 'what it is' }, { id: 'build', title: 'Building', holds: 'how to build it' }] } } }),
+  );
+  const { products, sections, problems } = await built(root);
+  assert.deepEqual(sections.map((s) => s.id), ['tools', 'lamps', 'future', 'optics'], 'the vocabulary, then the section out of it');
+  assert.deepEqual(products.map((p) => [p.slug, p.section, p.status]), [['anvil', 'tools', 'done'], ['lantern', 'lamps', 'draft'], ['compass', 'optics', 'beta']]);
+  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => p.field), ['section', 'status']);
+  const run = kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  assert.deepEqual(run.stdout.split('\n').filter((l) => l.startsWith('README kit: notice: ')), [
+    'README kit: notice: section "future" has no title in texts/catalog.yml — titled by its identifier',
+    'README kit: notice: section "optics" has no title in texts/catalog.yml — titled by its identifier',
+    'README kit: notice: tab "setup" has no title and holds in texts/site.yml — titled by its identifier',
+    'README kit: notice: tab "howto" has no title and holds in texts/site.yml — titled by its identifier',
+  ]);
+  const org = readKit(join(root, KIT_DIR)).get('profile/README.md');
+  const headings = org.split('\n').filter((l) => l.startsWith('## '));
+  assert.deepEqual(headings, ['## The tools', '## The lamps', '## optics'], 'every product, its section after those of the vocabulary, titled by its identifier');
+  assert.ok(org.slice(org.indexOf('## optics')).includes('https://github.com/Acme-Tools/Compass'), 'Compass under its section');
+  // The guide: the rule of the sections is the vocabulary's, each titled or not; the tabs the same.
+  const guide = readKit(join(root, KIT_DIR)).get('readme-kit/README.md');
+  assert.ok(guide.includes('- `tools` — The tools\n- `lamps` — The lamps\n- `future`\n'), guide);
+  assert.ok(!guide.includes('`optics`'), 'a section out of the vocabulary is no rule of the guide');
+  assert.ok(guide.includes('it is published as written, never replaced'), 'the guide says a section or a status out of the vocabulary is published as written');
   rmSync(root, { recursive: true, force: true });
 });

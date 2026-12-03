@@ -125,12 +125,24 @@ const about = !tabs?.some((t) => t.id === manualSite.aboutTab);
 // is the page's title. The minimal rendering: the site's to dress.
 const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1000, format: 'jpg', quality: 78 })).src : `/${brandSocialPath(product.slug)}`;
 
+// A product out of the site's baseline: the engine publishes it as its sheet writes it (the human's
+// principle of 2026-12-03) — a field of the organisation absent, a section or a status none of the
+// vocabulary. The page renders it all the same, minimally, its sections in their place: without an
+// accent, the site's own (the red of --z2-accent, V2Layout); a status without a label of
+// content/catalog.yml, its identifier; a field absent, nothing in its place (an empty pitch, an
+// « About » without paragraphs). The site's to dress.
+const accent = product.accent ?? '#dc2a1c';
+const statusLabel = statuses[product.status]?.label ?? product.status;
+// A poster without the `posterAlt` of its sheet: the product's name for alternative text, the surest
+// description there is (the sheet's words, none of the site's) — as on its tile (src/pages/index.astro).
+const posterAlt = product.posterAlt ?? product.name;
+
 // The status badge carries text on the accent: its fill is the accent nudged (only if needed) to
 // reach 4.5:1 with its text. Kaiju's red is the one that needs it; the others pass as they are.
-const badge = accessibleFill(product.accent);
+const badge = accessibleFill(accent);
 const tint = [
-  `--z2-accent: ${product.accent}`,
-  `--z2-on-accent: ${onAccent(product.accent)}`,
+  `--z2-accent: ${accent}`,
+  `--z2-on-accent: ${onAccent(accent)}`,
   `--z2-badge-fill: ${badge.fill}`,
   `--z2-on-badge: ${badge.text}`,
 ].join('; ');
@@ -158,7 +170,7 @@ const tint = [
           <span class="rivet br" aria-hidden="true"></span>
           <Image
             src={product.poster}
-            alt={product.posterAlt}
+            alt={posterAlt}
             widths={[400, 640, 960, 1254]}
             sizes="(max-width: 720px) calc(100vw - 4rem), 660px"
             format="webp"
@@ -168,10 +180,10 @@ const tint = [
           />
         </div>}
 
-        <p class="category">{product.category.toUpperCase()}</p>
+        {product.category && <p class="category">{product.category.toUpperCase()}</p>}
 
         <div class="badges">
-          <span class={`badge badge-${product.status}`}>{statuses[product.status].label}</span>
+          <span class={`badge badge-${product.status}`}>{statusLabel}</span>
           {product.release && <span class="badge badge-version">{product.release.tag}</span>}
           {licenses.software && <span class="badge badge-license" data-licence="software" title={licenses.software.title ?? undefined}>{licenses.software.text}</span>}
           {licenses.hardware && <span class="badge badge-license" data-licence="hardware" title={licenses.hardware.title ?? undefined}>{licenses.hardware.text}</span>}
@@ -199,7 +211,7 @@ const tint = [
         {about && (
           <section class="description">
             <h2 class="z2-band">{site.product.aboutTitle}</h2>
-            {product.description.map((paragraph) => <p>{paragraph}</p>)}
+            {(product.description ?? []).map((paragraph) => <p>{paragraph}</p>)}
           </section>
         )}
 

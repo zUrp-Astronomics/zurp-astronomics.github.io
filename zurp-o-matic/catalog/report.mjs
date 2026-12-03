@@ -63,11 +63,11 @@
 // A part its organisation leaves out (`org-left-out`) is noted where it is: in the manual when the
 // problem names a file of the product's manual, with the artifacts otherwise.
 //
-// THE SHEET. What the build reads of a sheet and publishes without, or under another value
+// THE SHEET. What the build reads of a sheet and publishes without, or out of the vocabulary
 // (schema.mjs, read.mjs), is said like the rest, each kind its warning and its section: a field
-// ignored (unknown or deduced), an optional field left out (ill-formed), a section or a status taken
-// from the organisation's fallback — the message the upstream check prints, word for word, as a
-// warning.
+// left out (ill-formed), a field the organisation expects and the sheet does not write, a field
+// ignored (unknown or deduced), a section or a status out of the vocabulary, published as written —
+// the message the upstream check prints, word for word, as a warning.
 //
 // THE NATURES. What the build notes of a product's natures (natures.mjs, read.mjs) are problems like
 // the others, each kind its warning and its section: a fault of their declaration, a requirement not
@@ -155,9 +155,10 @@ function manualState(product, problems) {
 const LABELS = [
   { kinds: ['product-skipped'], warning: 'product skipped', section: 'Products skipped (not published)' },
   { kinds: ['sheet-field-left-out'], warning: 'field of the sheet left out, ill-formed (product published without it)', section: 'Fields of a sheet left out, ill-formed (the product is published without them)' },
+  { kinds: ['sheet-field-missing'], warning: 'field of the sheet expected, missing (product published without it)', section: 'Fields of a sheet expected and missing (the product is published without them)' },
   { kinds: ['poster-left-out'], warning: 'no poster (product published without one)', section: 'Products without a poster (the product is published without one)' },
   { kinds: ['sheet-field-ignored'], warning: 'field of the sheet ignored, unknown or deduced (product published)', section: 'Fields of a sheet ignored, unknown or deduced (the product is published)' },
-  { kinds: ['sheet-fallback'], warning: 'section or status out of the vocabulary, the fallback taken (product published)', section: "Sections or statuses out of the vocabulary (the product is published under the organisation's fallback)" },
+  { kinds: ['sheet-off-vocabulary'], warning: 'section or status out of the vocabulary (product published as written)', section: 'Sections or statuses out of the vocabulary (the product is published with them as written)' },
   { kinds: ['release-ignored'], warning: null, section: 'Releases ignored' },
   { kinds: ['org-left-out'], warning: 'left out by the organisation (product published)', section: 'Parts left out by the organisation (the product is published)' },
   { kinds: ['org-notice'], warning: 'notice of the organisation', section: 'Notices of the organisation' },

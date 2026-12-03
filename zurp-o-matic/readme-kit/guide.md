@@ -1,6 +1,6 @@
 ---
 Template: the guide of the members, readme-kit/README.md, regenerated at each deployment of the site: the contract a member repository keeps, from the configuration (zurp-o-matic.yml), and how to paste the header and the footer of its README. The engine's default, in English; an organisation replaces it with a guide.md of its own in its folder of templates.
-View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, each replaced by the organisation's of the same name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). fallbackSection, fallbackStatus (the section and the status a sheet out of the vocabulary is published under, `vocabulary.fallbackSection` and `vocabulary.fallbackStatus` of the configuration; each null when the organisation declares none: then such a sheet leaves the project out). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
+View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
 ---
 
 <!-- Generated by zurp-o-matic at each deployment of the site, from its catalog: do not edit it by hand, the next deployment overwrites it. -->
@@ -35,9 +35,9 @@ project's:
 
 1. **Its sheet.** Copy [`{{{sheetExample}}}`]({{{sheetExample}}}) to `{{{members.sheet}}}` in the
    repository, then fill it: each field is under a comment that says what it must be (§ 2). A
-   required field is empty until it is filled, and the site leaves the project out of its catalog
-   until each one is, its report naming each field; an optional field is commented out, to uncomment
-   when it is written. Put the poster it names, if any, in `{{{members.assets}}}/` (§ 3). The site never
+   required field is empty until it is filled: the site leaves the project out of its catalog until
+   its `name`, `section` and `status` are, and publishes it without each other one, its report
+   naming each field; an optional field is commented out, to uncomment when it is written. Put the poster it names, if any, in `{{{members.assets}}}/` (§ 3). The site never
    reads the `.example` file.
 2. **Its README.** Copy [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) to `README.md`: it says where
    to paste the header of the project — its file in [`repos/`](repos/), there once the site has
@@ -63,23 +63,24 @@ holds its sheet, `{{{members.sheet}}}`. What the site reads of it is in `{{{memb
 - `{{{members.manual}}}/`, the manual, if it has one (§ 4).
 
 The product's slug — the name of its header file — is the name of its repository, in lower case.
-A sheet without one of its required fields, or with one the site cannot read (§ 2), leaves the
-product out of the catalog: the report of the site's build names the repository and the field. What
-else the sheet gets wrong is published without, and said — a poster missing or that is not one
-(§ 3) included.
+A sheet without its `name`, its `section` or its `status`, or with one of them that is not a text
+(§ 2), leaves the product out of the catalog: the report of the site's build names the repository
+and the field. What else the sheet gets wrong is published without, or as written, and said — a
+poster missing or that is not one (§ 3) included.
 
 ## 2. The sheet
 
 `{{{members.sheet}}}` is a YAML file. It holds these fields:
 
-- a **required** field missing, or not of its type, leaves the product out of the catalog;
-- an **optional** field not of its type (a wrong type, an empty text, a text out of its pattern, an
-  empty list, an address that is not `https://`) is left out: the product is published without it;
+- `name`, `section` or `status` missing, or not a text, leaves the product out of the catalog;
+- another **required** field missing is said: the product is published without it;
+- a field not of its type (a wrong type, an empty text, a text out of its pattern, an empty list,
+  an address that is not `https://`) is left out: the product is published without it;
 - a field that is none of these — a typo, a field of another organisation, a field the site
   deduces — is ignored: the product is published without it.
 
 Each is named, with its field, by the report of the site's build and by the check of a member
-(§ 8): a field left out or ignored is a warning there.
+(§ 8): a field left out, missing or ignored is a warning there.
 
 {{#sheetFields}}
 - **`{{{name}}}`** — {{#required}}required{{/required}}{{^required}}optional{{/required}}; {{{type}}}{{#items}} of {{{type}}}{{#items}} of {{{type}}}{{/items}}{{/items}}{{#means}}: {{{means}}}{{/means}}{{#pattern}} — it matches the regular expression `{{{pattern}}}`{{/pattern}}{{#values}}: one of {{#ids}}`{{{id}}}`{{^last}}, {{/last}}{{/ids}}{{/values}}{{#poster}}: the path of the poster in `{{{members.assets}}}/` (§ 3){{/poster}}.
@@ -112,15 +113,16 @@ repository's `LICENSE`), the manual, the poster's path.
 by hand, never deduced from the releases.
 
 A `section:` or a `status:` missing, or that is not a text, leaves the product out. Written as a
-text that is none of these, a section {{#fallbackSection}}is published as `{{{fallbackSection}}}`, the fallback section of
-{{{org}}}{{/fallbackSection}}{{^fallbackSection}}leaves the product out ({{{org}}} declares no fallback section){{/fallbackSection}}, and a status {{#fallbackStatus}}as `{{{fallbackStatus}}}`, its fallback
-status{{/fallbackStatus}}{{^fallbackStatus}}leaves it out ({{{org}}} declares no fallback status){{/fallbackStatus}}: the report of the build and the check of a member (§ 8) say the value
-written, and the value taken when the product is published.
+text that is none of these, it is published as written, never replaced: the report of the build
+and the check of a member (§ 8) say the value written and the values expected, and the site of
+{{{org}}} shows it as it chooses. A typo is corrected in the sheet; a section or a status the
+project wants is asked of {{{org}}}, which adds it to its list or answers.
 
 ### Natures
 
 `kinds:` says what the project is: its natures, each one of those below — an empty list, or no
-`kinds:`, declares none. Each nature requires what the site reads of the project:
+`kinds:`, declares none. What each nature requires is what {{{org}}} declares of it — nothing
+when it declares nothing —, read by the site of the project:
 
 {{#natures}}
 - `{{{id}}}` requires {{#custom}}nothing but its label: `{{{field}}}:` in the sheet, what the project is, written when `kinds:` holds `{{{id}}}`, and only then{{/custom}}{{^custom}}{{^requires}}nothing{{/requires}}{{#requires}}{{#manual}}a file of the manual, `{{{manualFile}}}`, not empty (one language is enough){{/manual}}{{#field}}the field `{{{field}}}` in the sheet{{/field}}{{#repoFile}}the file `{{{repoFile}}}` at the root of the repository{{/repoFile}}{{#anyOf}}one of: {{#requires}}{{#manual}}a file of the manual, `{{{manualFile}}}`, not empty (one language is enough){{/manual}}{{#field}}the field `{{{field}}}` in the sheet{{/field}}{{#repoFile}}the file `{{{repoFile}}}` at the root of the repository{{/repoFile}}{{#anyOf}}{{{said}}}{{/anyOf}}{{^last}}; or {{/last}}{{/requires}}{{/anyOf}}{{^last}}; and {{/last}}{{/requires}}{{/custom}}.

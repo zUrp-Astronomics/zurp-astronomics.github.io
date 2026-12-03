@@ -104,9 +104,10 @@ function wallSvg(blocks: string): Buffer {
  * import: only its `fsPath` is read, for the reason given in src/lib/brand-images.ts (reading any
  * other property would make Astro copy the heavy original into dist/). Null for a product the
  * engine publishes without a poster (zurp-o-matic/catalog/read.mjs): the card is its wall and its
- * right column alone, the left one bare.
+ * right column alone, the left one bare. `slogan` undefined for a product whose sheet writes none
+ * (the engine publishes it without that field): the card has no slogan line.
  */
-export async function socialCard(poster: ImageMetadata | null, name: string, slogan: string, signature: string): Promise<Response> {
+export async function socialCard(poster: ImageMetadata | null, name: string, slogan: string | undefined, signature: string): Promise<Response> {
   if (!existsSync(FONT_FILE)) {
     throw new Error(`social card: font not found at ${FONT_FILE} — run the build from the repository root`);
   }
@@ -123,22 +124,21 @@ export async function socialCard(poster: ImageMetadata | null, name: string, slo
     92,
     PANEL_W - 64,
   );
-  const sloganText = await textLine(
-    `<span foreground="${CREAM_DIM}" letter_spacing="3000">${escapeMarkup(slogan.toUpperCase())}</span>`,
-    26,
-    PANEL_W,
-  );
+  const sloganText = slogan
+    ? await textLine(`<span foreground="${CREAM_DIM}" letter_spacing="3000">${escapeMarkup(slogan.toUpperCase())}</span>`, 26, PANEL_W)
+    : null;
   const signText = await textLine(`<span foreground="${CREAM_DIM}">${escapeMarkup(signature)}</span>`, 20, PANEL_W / 2);
 
   const blockH = nameText.height + 56;
   const gap = 34;
-  const totalH = blockH + gap + sloganText.height + gap + signText.height;
+  const sloganH = sloganText ? sloganText.height + gap : 0;
+  const totalH = blockH + gap + sloganH + signText.height;
   const top = Math.round((SOCIAL_CARD_HEIGHT - totalH) / 2);
   const centreX = (w: number) => Math.round(PANEL_X + (PANEL_W - w) / 2);
 
   const blockY = top;
   const sloganY = blockY + blockH + gap;
-  const signY = sloganY + sloganText.height + gap;
+  const signY = sloganY + sloganH;
   const signX = centreX(signText.width);
   const ruleY = Math.round(signY + signText.height / 2) - 2;
 
@@ -153,7 +153,7 @@ export async function socialCard(poster: ImageMetadata | null, name: string, slo
     .composite([
       ...(posterPng ? [{ input: posterPng, left: MARGIN, top: MARGIN }] : []),
       { input: nameText.data, left: centreX(nameText.width), top: blockY + Math.round((blockH - nameText.height) / 2) },
-      { input: sloganText.data, left: centreX(sloganText.width), top: sloganY },
+      ...(sloganText ? [{ input: sloganText.data, left: centreX(sloganText.width), top: sloganY }] : []),
       { input: signText.data, left: signX, top: signY },
     ])
     .flatten({ background: SOOT })

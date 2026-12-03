@@ -36,6 +36,7 @@ import { simulatorBackend } from '../catalog/source.mjs';
 import { CHECK_STEP, KIT_FOOTER, KIT_SIGNAL, MEMBER_CI, SIGNAL_WORKFLOW, checkLine, checkSource, kitHeader, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
 import { KIT_VAR } from '../member-check/check.mjs';
+import { vocabularyNotices } from '../catalog/natures.mjs';
 import { extensionProblem, inspectImage } from '../member-check/image.mjs';
 import { ACME, ACME_SHEET, DATA, PNG, acmeConfig, acmeRepo, buildSim, makeSim, md, put } from './support.mjs';
 
@@ -146,9 +147,9 @@ test('1. the check is one file the engine makes (bundle.mjs): it imports only No
   assert.equal(ok.stderr, '');
   assert.doesNotMatch(ok.lines.join('\n') + ok.stderr, /usage: node zurp-o-matic\/config\.mjs/, 'the command of config.mjs is not run');
 
-  const red = run(member('broken', acmeRepo(edit('section: tools', 'section: optics'))));
+  const red = run(member('broken', acmeRepo(edit('section: tools', 'section: [optics]'))));
   assert.equal(red.code, 1);
-  assert.deepEqual(errors(red), ['repository broken (hardware/product.yml): field `section`: unknown section "optics" (expected one of: tools, lamps, future)']);
+  assert.deepEqual(errors(red), ['repository broken (hardware/product.yml): field `section`: must be a non-empty text']);
 });
 
 // 2 -------------------------------------------------------------------------------------------------
@@ -157,7 +158,7 @@ const decoder = (m) => m.replace(/does not decode as an image \(.*\)/, 'does not
 /** A finding of the natures (evaluateNatures): the build only notes them, the check says them. */
 const isNature = (m) => /\): (field `kinds`: (unknown nature|nature .* listed twice|no nature declared)|field `custom`: (`kinds` holds|the label)|nature \S+: requires)/.test(m);
 
-test('2. the check reads a repository as the build: every product the build publishes passes, every product it skips is red, each of its problems word for word — the sheet, the slug; what the build publishes without a part of its manual, or without a field of its sheet or its poster, or under a fallback, is a warning of the same words', async () => {
+test('2. the check reads a repository as the build: every product the build publishes passes, every product it skips is red, each of its problems word for word — the sheet, the slug; what the build publishes without a part of its manual, or without a field of its sheet or its poster, or with a section or a status out of the vocabulary, is a warning of the same words', async () => {
   const repos = {
     alpha: acmeRepo(edit('name: Gizmo\n', '')),
     bravo: acmeRepo(edit('tagline: A gizmo.', 'tagline: 12')),
@@ -179,12 +180,17 @@ test('2. the check reads a repository as the build: every product the build publ
     quebec: acmeRepo(sheet('kinds: hardware\n')),
     romeo: acmeRepo(sheet('kinds: [hardware]\n'), { 'hardware/manual/assembly.en.md': `${page}\n\n![Gone](../gone.png)\n![Broken](../broken.png)\n`, 'hardware/broken.png': 'not an image', 'hardware/manual/Notes.md': '# notes' }),
     sierra: acmeRepo(sheet('kinds: [hardwre]\n')),
+    tango: acmeRepo(edit('tagline: A gizmo.', 'taglne: A gizmo.')),
     zulu: acmeRepo(`${ACME_SHEET}basedOn: '  The Gizmo of old.  '\n`),
   };
   const sim = makeSim(repos);
   const config = { ...acmeConfig(), files: { ...acmeConfig().files, interpretation: null } };
   const { products, problems } = await readRepoProducts(simulatorBackend(sim, { org: config.org }), { config });
-  assert.deepEqual(products.map((p) => p.slug), ['foxtrot', 'golf', 'hotel', 'kilo', 'lima', 'november', 'oscar', 'quebec', 'romeo', 'sierra', 'zulu'], 'the build publishes eleven of them: a field unknown, deduced or optional and ill-formed, a poster absent, refused or undecodable, is no reason to skip');
+  assert.deepEqual(
+    products.map((p) => p.slug),
+    ['bravo', 'charlie', 'delta', 'echo', 'foxtrot', 'golf', 'hotel', 'kilo', 'lima', 'mike', 'november', 'oscar', 'papa', 'quebec', 'romeo', 'sierra', 'tango', 'zulu'],
+    'the build publishes eighteen of them: a field unknown, deduced, ill-formed or missing, a section or a status out of the vocabulary, a poster absent, refused or undecodable, is no reason to skip',
+  );
   const skippedOf = (repo) => problems.filter((p) => p.repo === repo && p.kind === 'product-skipped').map((p) => decoder(p.message));
   const leftOutOf = (repo) => problems.filter((p) => p.repo === repo && (p.kind === 'manual-left-out' || SHEET_KINDS.includes(p.kind))).map((p) => decoder(p.message));
   for (const name of Object.keys(repos)) {
@@ -197,24 +203,41 @@ test('2. the check reads a repository as the build: every product the build publ
     assert.equal(r.code, errors(r).length ? 1 : 0, `${name}: exit code`);
   }
   assert.ok(leftOutOf('romeo').length === 3, 'the cases hold what they test');
-  assert.deepEqual(['kilo', 'lima', 'november', 'quebec', 'foxtrot', 'golf', 'hotel', 'oscar'].map((name) => leftOutOf(name).length), [1, 2, 1, 1, 1, 1, 1, 1], 'the notices of the sheet, its poster included: each a warning upstream');
+  assert.deepEqual(
+    ['bravo', 'charlie', 'delta', 'echo', 'kilo', 'lima', 'mike', 'november', 'papa', 'quebec', 'tango', 'foxtrot', 'golf', 'hotel', 'oscar'].map((name) => leftOutOf(name).length),
+    [1, 1, 1, 1, 1, 2, 1, 1, 1, 1, 2, 1, 1, 1, 1],
+    'the notices of the sheet, its poster included: each a warning upstream',
+  );
+  // A typo of a field the organisation expects: both notices, the field unknown and the field expected missing, warnings upstream.
+  assert.deepEqual(problems.filter((p) => p.repo === 'tango').map((p) => [p.kind, p.field]), [['sheet-field-ignored', 'taglne'], ['sheet-field-missing', 'tagline']]);
+  const tango = run(join(sim, 'repos', 'tango'));
+  assert.deepEqual(
+    [tango.code, errors(tango), warnings(tango).filter((m) => !isNature(m)).filter((m) => /field `tagl/.test(m))],
+    [
+      0,
+      [],
+      [
+        'repository tango (hardware/product.yml): field `taglne`: unknown field — ignored, the product is published without it',
+        'repository tango (hardware/product.yml): field `tagline`: missing — expected by the organisation, the product is published without it',
+      ],
+    ],
+  );
   assert.deepEqual(['foxtrot', 'hotel'].map((name) => problems.filter((p) => p.repo === name).map((p) => p.kind)), [['poster-left-out'], ['poster-left-out']], 'a poster absent or undecodable: its own kind');
   const sierra = run(join(sim, 'repos', 'sierra'));
   assert.deepEqual([sierra.code, errors(sierra)], [0, []], 'sierra: the build publishes it, its natures are a warning upstream');
   assert.ok(warnings(sierra).some(isNature));
 
-  // A section and a status out of the vocabulary, the organisation declaring its fallbacks: the
-  // build publishes the product under them, the check says each notice as a warning, word for word.
-  const fallbacks = (raw) => Object.assign(raw.vocabulary, { fallbackSection: 'lamps', fallbackStatus: 'future' });
-  const raw = structuredClone(ACME);
-  fallbacks(raw);
+  // A section and a status out of the vocabulary: the build publishes the product with them as
+  // written, the check says each notice as a warning, word for word — never red.
   const outside = makeSim({ outside: acmeRepo(edit('section: tools', 'section: optics').replace('status: draft', 'status: beta')) });
-  const withFallbacks = { ...parseConfig(raw, { root: DATA }), files: { ...acmeConfig().files, interpretation: null } };
-  const read = await readRepoProducts(simulatorBackend(outside, { org: withFallbacks.org }), { config: withFallbacks });
-  assert.deepEqual(read.products.map((p) => [p.slug, p.section, p.status]), [['outside', 'lamps', 'future']]);
-  const notices = read.problems.filter((p) => p.kind === 'sheet-fallback').map((p) => p.message);
-  assert.equal(notices.length, 2);
-  const checked = run(join(outside, 'repos', 'outside'), { config: orgConfig(fallbacks) });
+  const read = await readRepoProducts(simulatorBackend(outside, { org: config.org }), { config });
+  assert.deepEqual(read.products.map((p) => [p.slug, p.section, p.status]), [['outside', 'optics', 'beta']]);
+  const notices = read.problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => p.message);
+  assert.deepEqual(notices, [
+    'repository outside (hardware/product.yml): field `section`: "optics" is not a section of the vocabulary (expected one of: tools, lamps, future) — published as written',
+    'repository outside (hardware/product.yml): field `status`: "beta" is not a status of the vocabulary (expected one of: draft, future, done) — published as written',
+  ]);
+  const checked = run(join(outside, 'repos', 'outside'));
   assert.deepEqual([checked.code, errors(checked)], [0, []], checked.lines.join('\n'));
   assert.deepEqual(warnings(checked).filter((m) => !isNature(m)), notices, 'the notices of the build, word for word, warnings');
 });
@@ -251,7 +274,7 @@ test('3. the natures, by evaluateNatures: a fault of declaration, a requirement 
 
   // A file of the root (`repoFile`) and a field of the organisation (`field`), of a nature the organisation adds.
   const kit = orgConfig((raw) => {
-    raw.natures = { kit: { requires: [{ repoFile: 'NOTICE.txt' }, { field: 'basedOn' }] } };
+    raw.natures = { ...raw.natures, kit: { requires: [{ repoFile: 'NOTICE.txt' }, { field: 'basedOn' }] } };
   });
   const done = edit('status: draft', 'status: done').concat('kinds: [kit]\n');
   const lacking = run(member('kit-lacking', acmeRepo(done)), { config: kit });
@@ -264,6 +287,20 @@ test('3. the natures, by evaluateNatures: a fault of declaration, a requirement 
   const holding = run(member('kit-holding', acmeRepo(`${done}basedOn: The first kit.\n`, { 'NOTICE.txt': 'Notice.\n' })), { config: kit });
   assert.equal(holding.code, 0, holding.lines.join('\n'));
   assert.deepEqual([errors(holding), warnings(holding)], [[], []]);
+
+  // The requirements are the organisation's, published with its configuration: without its
+  // `natures`, the engine's natures require nothing — every nature declared, nothing held, no
+  // warning; a fault of declaration is said as before.
+  const bare = orgConfig((raw) => delete raw.natures);
+  const every = run(member('every-bare', acmeRepo(edit('status: draft', 'status: done').concat('kinds: [hardware, firmware, software, web]\n'))), { config: bare });
+  assert.deepEqual([every.code, errors(every), warnings(every)], [0, [], []], every.lines.join('\n'));
+  const typo = run(member('typo-bare', acmeRepo(sheet('kinds: [hardwre]\n'))), { config: bare });
+  assert.deepEqual([typo.code, warnings(typo)], [0, [at('typo-bare', SHEET, 'field `kinds`: unknown nature "hardwre" (expected one of: hardware, firmware, software, web, custom)')]]);
+  // Acme-Tools' requirements name files out of its tabs (`assembly`, `docs`: a notice of its build,
+  // natures.mjs vocabularyNotices): the check is not the place of a fault of the organisation's
+  // configuration — it passes, and says nothing of it.
+  assert.equal(vocabularyNotices(acmeConfig().natures, acmeConfig().vocabulary.manualTabs).length, 2);
+  for (const r of [lacking, holding, every]) assert.ok(!r.lines.some((l) => /manualTabs/.test(l)) && !/manualTabs/.test(r.stderr), r.lines.join('\n'));
 });
 
 // 4 -------------------------------------------------------------------------------------------------
@@ -370,7 +407,7 @@ test('5. the log: its first line says the status published and the project\'s �
     '0 errors, 3 warnings: the check passes',
   ]);
 
-  const refused = run(member('log-refused', acmeRepo(edit('section: tools', 'section: optics'))));
+  const refused = run(member('log-refused', acmeRepo(edit('section: tools', 'section: [optics]'))));
   assert.equal(refused.lines[0], 'repository log-refused: Acme-Tools publishes at status `done`; its sheet is refused (below), its natures are not evaluated, nor is it compared with the README kit');
   assert.deepEqual(kitSaid(refused), [], 'a sheet refused: the build publishes nothing of it, nothing is compared with the kit');
 
@@ -415,7 +452,7 @@ test('6. the configuration is given (--config), not found in the repository, and
 // 7 -------------------------------------------------------------------------------------------------
 test('7. the check and the build say the same requirements: each requirement not met the check says of a repository is a notice of the build on it, and each such notice of the build a finding of the check — the same text, byte for byte; `nature-unmet-blocking` at the status published, a warning of the check as the others — of every form, at the status published and at another', async () => {
   const natures = { kit: { requires: [{ repoFile: 'NOTICE.txt' }, { field: 'basedOn' }] } };
-  const withKit = (raw) => (raw.natures = natures);
+  const withKit = (raw) => (raw.natures = { ...raw.natures, ...natures });
   const done = (more) => sheet(more).replace('status: draft', 'status: done');
   const repos = {};
   for (const [status, at] of [['done', done], ['draft', sheet]]) {
@@ -579,7 +616,7 @@ test('8. the gaps with the README kit: the check says the build\'s notices on th
     ...noticesOf('ci-without'),
     `repository ci-without: kit comparison not run for ${kitHeader('ci-without')} (ECONNREFUSED), ${KIT_FOOTER} (ECONNREFUSED), ${KIT_SIGNAL} (ECONNREFUSED) — not read from the README kit at ${url}; the rest is checked`,
   ]);
-  const red = await runAsync(member('kit-red', { ...holding('kit-red'), 'hardware/product.yml': edit('section: tools', 'section: optics') }), { kit: url });
+  const red = await runAsync(member('kit-red', { ...holding('kit-red'), 'hardware/product.yml': edit('section: tools', 'section: [optics]') }), { kit: url });
   assert.equal(red.code, 1, 'the exit is the sheet\'s');
   assert.deepEqual(kitSaid(red), [], 'a sheet refused: nothing compared');
 

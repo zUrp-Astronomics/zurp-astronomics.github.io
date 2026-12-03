@@ -22,14 +22,15 @@
 //     problems of the catalog (problems.mjs) and its comparison with the snapshot published
 //     (compare.mjs), for the catalog report (report.mjs);
 //   - the sections, in their order: the configuration's (zurp-o-matic.yml, ../config.mjs), the
-//     order the site assembles its catalog in. Their titles are the site's: the catalog gives their
-//     ids only;
+//     order the site assembles its catalog in, then those its products write out of them, by name
+//     (assemble.mjs, catalogSections). Their titles are the site's: the catalog gives their ids
+//     only;
 //   - the order inside a section: the organisation's (`compareInSection` of its interpretation,
 //     interpretation.mjs), the one the site passes too; without it, the engine's default.
 
 import { join } from 'node:path';
 import { readConfig, siteRoot } from '../config.mjs';
-import { assembleCatalog } from './assemble.mjs';
+import { assembleCatalog, catalogSections } from './assemble.mjs';
 import { loadInterpretation } from './interpretation.mjs';
 import { SNAPSHOT_FILE, readSnapshot as readSnapshotFile } from './loader.mjs';
 
@@ -52,7 +53,8 @@ export async function loadBuiltCatalog({ snapshotFile, root = siteRoot, config =
   const interpretation = await loadInterpretation(config);
   return {
     products: assembleCatalog({ products: snapshot.products, sections, order: interpretation?.compareInSection }),
-    sections,
+    // The vocabulary's, then those out of it the products write, by name.
+    sections: catalogSections(sections, snapshot.products),
     source: snapshot.source,
     org: snapshot.org,
     read: snapshot.read,

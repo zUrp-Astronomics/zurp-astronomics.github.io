@@ -47,7 +47,8 @@
 //
 // The folders are the organisation's configuration (zurp-o-matic.yml, ../config.mjs): <assets> is
 // `members.assets`, <manual> `members.manual`. readManual is given it. Its `vocabulary.manualTabs`
-// is not read here: it tells the README kit which tabs the organisation's site shows (readme-kit.mjs).
+// is not read here: it tells the README kit which tabs the organisation's site shows (readme-kit.mjs),
+// and the build which requirement of a nature names none of them (natures.mjs, vocabularyNotices).
 
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';

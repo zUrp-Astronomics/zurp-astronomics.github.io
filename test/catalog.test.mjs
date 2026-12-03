@@ -44,7 +44,7 @@ import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { LICENSE_KINDS, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { LICENSE_KINDS, catalogContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
@@ -336,15 +336,21 @@ test('7. the README kit is generated from the built catalog: one header per prod
 });
 
 // 8 -------------------------------------------------------------------------------------------------
-test('8. the offline build publishes every product of the simulator — the eight of the organisation, Cyclops and Wraith included — each with its repository as « Source » link', async () => {
+test('8. the offline build publishes every product of the simulator — the eleven of the organisation, Cyclops and Wraith included, and the three out of its baseline: Chimera (a section out of the vocabulary), Golem (a status out of it), Hydra (no field of the organisation) — each with its repository as « Source » link', async () => {
   const orgUrl = siteContent(ROOT).org.url.replace(/\/+$/, '');
   const { products, problems } = await built(tempRoot());
   const skipped = kindByRepo(problems, 'product-skipped');
   assert.deepEqual(skipped, [], 'no sheet of the simulator is skipped');
   const repos = readdirSync(join(SIM, 'repos'), { withFileTypes: true }).filter((e) => e.isDirectory()).map((e) => e.name);
   assert.deepEqual(products.map((p) => p.slug).sort(), repos.map((r) => r.toLowerCase()).sort(), 'one product per repository of the simulator');
-  assert.equal(products.length, 8, 'the eight products of the organisation');
-  for (const slug of ['cyclops', 'wraith']) assert.ok(products.some((p) => p.slug === slug), `${slug} is published`);
+  assert.equal(products.length, 11, 'the eleven products of the organisation');
+  for (const slug of ['cyclops', 'wraith', 'chimera', 'golem', 'hydra']) assert.ok(products.some((p) => p.slug === slug), `${slug} is published`);
+  // Out of the baseline, published as written, each said by its notice (the human's principle of 2026-12-03).
+  const by = Object.fromEntries(products.map((p) => [p.slug, p]));
+  assert.deepEqual([by.chimera.section, by.golem.status], ['observatories', 'retired']);
+  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => [p.repo, p.field]), [['chimera', 'section'], ['golem', 'status']]);
+  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-field-missing').map((p) => [p.repo, p.field]), ['tagline', 'slogan', 'category', 'description', 'posterAlt', 'accent'].map((f) => ['hydra', f]));
+  assert.deepEqual(Object.keys(by.hydra).filter((k) => ['tagline', 'slogan', 'category', 'description', 'posterAlt', 'accent'].includes(k)), [], 'Hydra carries none of them');
   for (const p of products) assert.equal(p.repo, `${orgUrl}/${p.slug}`, `${p.slug}: its « Source » link is its repository`);
 });
 
@@ -406,7 +412,8 @@ test('11. a field absent from a product is empty in the README kit: never the va
   assert.ok(row(kraken).includes(`>Kraken</a></b> —  <a href="${kraken.repo}">`), 'Kraken’s tagline: empty');
   assert.ok(!row(kraken).includes(siteTagline), 'not the site’s');
   const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-  for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${html(p.tagline)} <a href=`), `${p.slug}: its own tagline`);
+  // Hydra writes no tagline either (the simulator's product without the fields of the site): empty too.
+  for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${p.tagline === undefined ? '' : html(p.tagline)} <a href=`), `${p.slug}: its own tagline`);
 });
 
 // 12 ------------------------------------------------------------------------------------------------
@@ -541,5 +548,48 @@ test('13. a product without a poster (the simulator\'s Berserker), in the dist/ 
     assert.ok(r.stderr.includes('dist/brand/posters/berserker.webp is served: berserker has no poster'), r.stderr);
   } finally {
     rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+// 14 ------------------------------------------------------------------------------------------------
+test('14. the products out of the baseline (the simulator\'s Chimera, Golem and Hydra), in the dist/ the build wrote: each has its page; Chimera\'s section, none of content/catalog.yml, has its shelf on the home page after the known ones, titled by its identifier; Golem\'s status, none of content/catalog.yml, is shown by its identifier, on its page and in its status badge; Hydra, without a field of the site, has its page all the same', { skip: !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first' }, () => {
+  for (const slug of ['chimera', 'golem', 'hydra']) assert.ok(existsSync(join(DIST, slug, 'index.html')), `${slug}: its page`);
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  const shelves = [...home.matchAll(/<section class="shelf"[^>]*aria-labelledby="shelf-([^"]+)"/g)].map((m) => m[1]);
+  const known = catalogContent(ROOT).sections.map((s) => s.id);
+  assert.equal(shelves.at(-1), 'observatories', `the section out of the vocabulary, last: ${shelves.join(', ')}`);
+  assert.deepEqual(shelves.slice(0, -1), known.filter((id) => shelves.includes(id)), 'the known sections before it, in their order');
+  const shelf = home.slice(home.indexOf('aria-labelledby="shelf-observatories"'));
+  assert.match(shelf, /<h3 id="shelf-observatories"[^>]*>\s*<span[^>]*>observatories<\/span>/, 'titled by its identifier');
+  assert.match(shelf, /href="\/chimera\/"/, 'Chimera on its shelf');
+  const golem = readFileSync(join(DIST, 'golem', 'index.html'), 'utf8');
+  assert.match(golem, /class="badge badge-retired"[^>]*>retired<\/span>/, 'Golem\'s status, by its identifier');
+  assert.deepEqual(JSON.parse(readFileSync(join(DIST, 'brand', 'status', 'golem.json'), 'utf8')), { schemaVersion: 1, label: catalogContent(ROOT).statusBadge.label, message: 'retired', color: 'lightgrey' });
+  const hydra = readFileSync(join(DIST, 'hydra', 'index.html'), 'utf8');
+  assert.match(hydra, /<h1[^>]*>Hydra<\/h1>/, 'Hydra, its name');
+  assert.doesNotMatch(hydra, /undefined/, 'no field absent written as « undefined »');
+});
+
+// 15 ------------------------------------------------------------------------------------------------
+test('15. a poster without the `posterAlt` of its sheet (the simulator\'s Hydra) has the product\'s name for alternative text, on its tile and on its page; a poster with one (every other product with a poster) has its `posterAlt`, unchanged', { skip: !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first' }, async () => {
+  const { products } = await built(tempRoot());
+  const hydra = products.find((p) => p.slug === 'hydra');
+  assert.ok(hydra.posterPath && hydra.posterAlt === undefined, 'Hydra: a poster, no posterAlt — the case is exercised');
+  const withPoster = products.filter((p) => p.posterPath);
+  assert.ok(withPoster.length > 1 && withPoster.filter((p) => p.posterAlt !== undefined).length === withPoster.length - 1, 'every other product with a poster writes its posterAlt');
+  const unescape = (t) => t.replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  // An empty alt is written bare (`alt`), as the DOM allows: it reads as the empty text.
+  const alt = (img) => unescape((img.match(/\salt(?:="([^"]*)")?(?=[\s/>])/) ?? assert.fail(`no alt: ${img}`))[1] ?? '');
+  const home = readFileSync(join(DIST, 'index.html'), 'utf8');
+  for (const p of withPoster) {
+    const expected = p.posterAlt ?? p.name;
+    const tile = home.match(new RegExp(`<a class="tile"[^>]*href="/${p.slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1];
+    const tileImg = tile?.match(/<img\b[^>]*data-catalog-tile[^>]*>/)?.[0];
+    assert.ok(tileImg, `${p.slug}: its tile shows its poster`);
+    assert.equal(alt(tileImg), expected, `${p.slug}: the alt of its tile`);
+    const page = readFileSync(join(DIST, p.slug, 'index.html'), 'utf8');
+    const heroImg = page.match(/<div class="mount"[^>]*>[\s\S]*?(<img\b[^>]*>)/)?.[1];
+    assert.ok(heroImg, `${p.slug}: its page shows its poster`);
+    assert.equal(alt(heroImg), expected, `${p.slug}: the alt of its page's poster`);
   }
 });

@@ -16,7 +16,9 @@
 //     product in no repository of the organisation is not in the catalog, and its URLs are not
 //     generated;
 //   - sections keep their fixed order (the configuration's, zurp-o-matic.yml `vocabulary.sections`):
-//     no organisation changes it;
+//     no organisation changes it. A section a product writes out of it is published as written (the
+//     human's principle of 2026-12-03: the engine respects the intention, says the inattention —
+//     schema.mjs): after the sections given, the sections out of them, by name (catalogSections);
 //   - inside a section, the ENGINE'S DEFAULT (`compareInSection` below): the products with a release
 //     first, the latest release on top (by its `published_at`); then those without a release, by
 //     name in alphabetical order. There is no `order` field of a sheet.
@@ -49,12 +51,35 @@ export function compareInSection(a, b) {
   return byName(a, b);
 }
 
+/** Two identifiers of a section by name: case aside first, then as written — never two equal. */
+const byId = (a, b) => {
+  const c = a.localeCompare(b, 'en', { sensitivity: 'base' });
+  return c !== 0 ? c : a < b ? -1 : a > b ? 1 : 0;
+};
+
+/**
+ * The sections of a catalog, in display order: `sections` (the organisation's, in their order), then
+ * each section the products write that is none of them, by name (byId) — a section out of the
+ * vocabulary, published as written (schema.mjs). Each one `{ id }` of `sections` as given; one out of
+ * them, `{ id }` alone.
+ * @template {{ id: string }} S
+ * @param {readonly S[]} sections
+ * @param {readonly { section: string }[]} products
+ * @returns {Array<S | { id: string }>}
+ */
+export function catalogSections(sections, products) {
+  const known = new Set(sections.map((s) => s.id));
+  const others = [...new Set(products.map((p) => p.section).filter((id) => !known.has(id)))].sort(byId);
+  return [...sections, ...others.map((id) => ({ id }))];
+}
+
 /**
  * @template {{ slug: string, name: string, section: string, release?: { tag: string, publishedAt: string } | null, origin?: string }} P
  * @param {{ products: P[], sections: readonly { id: string }[], order?: ((a: P, b: P) => number) | null }} input
  *   `order`: the organisation's order inside a section (its interpretation's `compareInSection`);
  *   left out or null, the engine's default.
- * @returns {P[]} the products in display order (by section, then by the in-section order).
+ * @returns {P[]} the products in display order (by section — those of `sections`, then those out of
+ *   them by name: catalogSections —, then by the in-section order).
  */
 export function assembleCatalog({ products, sections, order = null }) {
   const compare = order ?? compareInSection;
@@ -68,12 +93,8 @@ export function assembleCatalog({ products, sections, order = null }) {
     if (seen.has(p.slug)) problems.push(`slug \`${p.slug}\` is read twice: in ${seen.get(p.slug)} and in ${where(p)}`);
     else seen.set(p.slug, where(p));
   }
-  const sectionIds = sections.map((s) => s.id);
-  for (const p of products) {
-    if (!sectionIds.includes(p.section)) problems.push(`slug \`${p.slug}\` (${where(p)}): unknown section ${JSON.stringify(p.section)}`);
-  }
   if (problems.length) {
     throw new Error(`catalog: ${problems.length} problem(s):\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   }
-  return sections.flatMap((s) => products.filter((p) => p.section === s.id).sort(compare));
+  return catalogSections(sections, products).flatMap((s) => products.filter((p) => p.section === s.id).sort(compare));
 }

@@ -40,7 +40,7 @@
 //                                      organisation's sheet, each said by a comment (its type,
 //                                      whether it is required, what it must be), drawn from the
 //                                      schema — the required ones empty, so that a copy left unfilled
-//                                      is refused by the build and the check, naming each field; the
+//                                      is said by the build and the check, naming each field; the
 //                                      optional ones commented out (see sheetExample below)
 //   readme-kit/member-readme.md        the skeleton of a member's README, to copy ONCE: where to
 //                                      paste the header block and the footer block, no licence
@@ -104,10 +104,12 @@
 //     given to every template; a key the engine gives a view itself is refused);
 //   - `files.readmeKitSiteTexts`, the site's texts: its `name`, `tagline` and `signature` (its
 //     {{name}} / {{affiliation}} filled) for the organisation README, the titles of the manual's
-//     tabs and what each holds (`product.manual.tabs`, when it has them: every tab of the
-//     vocabulary then);
-//   - `files.readmeKitSections`, the titles of the sections (`sections[].title`, every section);
-//     without it, a section's title is its identifier;
+//     tabs and what each holds (`product.manual.tabs`, when it has them);
+//   - `files.readmeKitSections`, the titles of the sections (`sections[].title`); without it, a
+//     section's title is its identifier;
+// these two files are a dictionary of titles — the vocabulary fixes the list and the order: an
+// identifier one of them, when the site gives it, does not title is titled by itself, said by a
+// notice of the kit's log (`README kit: notice: …`), never a failure;
 //   - `files.readmeKitPitch`, the pitch of the organisation README (Markdown with a front matter);
 // and the module of the organisation's interpretation (`files.interpretation`), for the values of
 // its domain the guide shows (`readmeKitValues`). A text of the site is read here as the site reads
@@ -221,7 +223,7 @@ const template = (name) => readMarkdown(templateFile(name));
 
 // --- Sources ---------------------------------------------------------------------------------------
 
-const { products } = await loadBuiltCatalog({ snapshotFile, root: config.root, config });
+const { products, sections: builtSections } = await loadBuiltCatalog({ snapshotFile, root: config.root, config });
 
 /** The organisation's short texts of its templates (kit.yml in its folder of templates), or none. */
 const kitFile = orgTemplates === null ? null : join(orgTemplates, 'kit.yml');
@@ -233,26 +235,49 @@ const siteTexts = config.files.readmeKitSiteTexts === null ? null : readYaml(con
 const fill = (text) => (typeof text === 'string' ? Mustache.render(text, { name: siteTexts.name, affiliation: siteTexts.affiliation }, {}, { escape: (v) => String(v) }) : text);
 const site = siteTexts === null ? null : { ...siteTexts, signature: fill(siteTexts.signature) };
 
-/** The sections in the configuration's order, each with its title: the site's, or its identifier (`titled` says which). */
+/**
+ * The notices of the kit: an identifier the site's file of texts gives no title, its title then the
+ * identifier itself (the vocabulary fixes the list and the order, the files of texts are a
+ * dictionary of titles). Each a line of the kit's log, never a failure: the kit is written.
+ */
+const kitNotices = [];
+
+/**
+ * The sections of the catalog, each with its title: the site's, or its identifier (`titled` says
+ * which). `sections`, the configuration's in its order — the rule the guide says; `catalogSections`,
+ * those then the sections the products write out of them, by name (catalog/assemble.mjs) — the
+ * organisation README shows every product. A section the site's file of titles does not title is
+ * titled by its identifier, with a notice, when the site has such a file (`files.readmeKitSections`):
+ * without one, every title is its identifier, said by nothing.
+ */
 const sectionTitles = config.files.readmeKitSections === null ? null : (readYaml(config.files.readmeKitSections)?.sections ?? []);
-const sections = config.vocabulary.sections.map((id) => {
+const titledSection = (id) => {
   if (sectionTitles === null) return { id, title: id, titled: false };
-  const title = sectionTitles.find((s) => s?.id === id)?.title;
-  if (typeof title !== 'string') throw new Error(`readme-kit: section ${JSON.stringify(id)} has no title in ${fileLabel(config.files.readmeKitSections)}`);
+  const title = Array.isArray(sectionTitles) ? sectionTitles.find((s) => s?.id === id)?.title : undefined;
+  if (typeof title !== 'string') {
+    kitNotices.push(`section ${JSON.stringify(id)} has no title in ${fileLabel(config.files.readmeKitSections)} — titled by its identifier`);
+    return { id, title: id, titled: false };
+  }
   return { id, title, titled: true };
-});
+};
+const sections = config.vocabulary.sections.map(titledSection);
+const catalogSections = builtSections.map(({ id }) => sections.find((s) => s.id === id) ?? titledSection(id));
 
 /**
  * The manual's tabs in the configuration's order (`vocabulary.manualTabs`: the names of the manual
  * the organisation's site shows, the only use of that key), each with its title and what it holds: the
- * site's (`product.manual.tabs` of its texts, when it has them: then every tab must be there), or
- * its identifier and nothing (`titled` says which).
+ * site's (`product.manual.tabs` of its texts, when it has them), or its identifier and nothing
+ * (`titled` says which) — a tab the site's texts do not title and say, when they have tabs, with a
+ * notice.
  */
 const tabTexts = site?.product?.manual?.tabs;
 const manualTabs = config.vocabulary.manualTabs.map((id) => {
   if (!Array.isArray(tabTexts)) return { id, title: id, holds: null, titled: false };
   const t = tabTexts.find((tab) => tab?.id === id);
-  if (typeof t?.title !== 'string' || typeof t?.holds !== 'string') throw new Error(`readme-kit: tab ${JSON.stringify(id)} has no title and holds in ${fileLabel(config.files.readmeKitSiteTexts)}`);
+  if (typeof t?.title !== 'string' || typeof t?.holds !== 'string') {
+    kitNotices.push(`tab ${JSON.stringify(id)} has no title and holds in ${fileLabel(config.files.readmeKitSiteTexts)} — titled by its identifier`);
+    return { id, title: id, holds: null, titled: false };
+  }
   return { id, title: t.title.trim(), holds: t.holds.trim(), titled: true };
 });
 
@@ -388,11 +413,11 @@ function render(name, values, partials = {}) {
 
 // --- The natures of a project, as every template is given them ---------------------------------------
 //
-// The natures a sheet may declare (`kinds`), resolved from the configuration — the engine's, each
-// replaced by the organisation's of the same name, then the organisation's own (catalog/natures.mjs,
-// naturesOf) —, each with its requirements, so that a guide says what each one requires from the
-// data, never from a copy: a requirement changed in the engine or in `natures` of zurp-o-matic.yml
-// changes the guide at the next deployment. Logic-less: a requirement holds every form of
+// The natures a sheet may declare (`kinds`), resolved from the configuration — the engine's, which
+// require nothing, each given the organisation's requirements under its name, then the
+// organisation's own (catalog/natures.mjs, naturesOf) —, each with its requirements, so that a guide
+// says what each one requires from the data, never from a copy: a requirement changed in `natures`
+// of zurp-o-matic.yml changes the guide at the next deployment. Logic-less: a requirement holds every form of
 // REQUIREMENT_FORMS as a key, the one it is holding what it names, the others null, so that
 // `{{#manual}}…{{/manual}}` shows only for its form; `anyOf` is a mapping (its `requires`, the
 // requirements one of which is enough, of the same shape), shown once by `{{#anyOf}}`; `said` is the
@@ -446,9 +471,13 @@ const projectView = (p) => ({
   ...p,
 });
 
-/** Products of `list`, one entry per catalog section (sections order, empty ones skipped). */
+/**
+ * Products of `list`, one entry per catalog section (sections order — the vocabulary's, then those
+ * out of it by name, each titled by its identifier when the site gives it no title —, empty ones
+ * skipped): every product, whatever its section.
+ */
 const bySection = (list) =>
-  sections
+  catalogSections
     .map((s) => ({ id: s.id, title: s.title, products: list.filter((p) => p.section === s.id).map(projectView) }))
     .filter((s) => s.products.length > 0);
 
@@ -466,7 +495,7 @@ function grouping() {
   const future = notReleased.filter((p) => p.section === FUTURE);
   return {
     wipSections: bySection(notReleased.filter((p) => p.section !== FUTURE)),
-    future: future.length ? { title: sections.find((s) => s.id === FUTURE).title, products: future.map(projectView) } : null,
+    future: future.length ? { title: catalogSections.find((s) => s.id === FUTURE).title, products: future.map(projectView) } : null,
     releasedSections: bySection(released),
   };
 }
@@ -599,7 +628,8 @@ const naturesSaid = Object.keys(config.natures).map((id) => `\`${id}\``).join(',
 
 /**
  * The rule of each field of the engine's base (catalog/schema.mjs, sheetShape) the guide says: a
- * text; one of the sections; one of the statuses; the file of the poster, optional (without one,
+ * text; one of the sections; one of the statuses — the vocabulary: another text is published as
+ * written, said (catalog/schema.mjs, readSheet); the file of the poster, optional (without one,
  * the product is published without a poster: catalog/read.mjs); the natures of the project, the
  * label of its `custom` nature, the URL of its page and of its documentation, optional
  * (catalog/natures.mjs).
@@ -645,9 +675,10 @@ const fieldsOfSheet = [
 // sheet is drawn from the schema of the organisation — the fields of a sheet, the engine's base then
 // `sheetFields`, in their order (fieldsOfSheet above) —, each field under a comment that says its
 // rule: a field added to `sheetFields` is in it, with no change here. A required field is written
-// empty (`name:`, null), so that a copy left unfilled is refused — the build skips the product, the
-// check of a member fails —, each problem naming a field to fill (catalog/schema.mjs); an optional
-// field is commented out, absent until it is uncommented. The engine never reads the example: a
+// empty (`name:`, null), so that a copy left unfilled is said — the build skips the product for an
+// empty `name`, `section` or `status`, the check of a member fails on it; a field of the
+// organisation written empty is left out, said —, each naming a field to fill (catalog/schema.mjs);
+// an optional field is commented out, absent until it is uncommented. The engine never reads the example: a
 // repository is a member when it holds `members.sheet`, and the example is named after it,
 // `.example` added. The skeleton of the README says where the header block and the footer block go,
 // and holds no licence: that is each project's choice.
@@ -702,10 +733,6 @@ function guide() {
     sheetFields: withLast(fieldsOfSheet),
     sections: withLast(sections),
     statuses: withLast(config.vocabulary.statuses.map((id) => ({ id }))),
-    // Where a sheet whose section or status is out of the vocabulary is published, each null when
-    // the organisation declares no fallback (catalog/schema.mjs, readSheet).
-    fallbackSection: config.vocabulary.fallbackSection ?? null,
-    fallbackStatus: config.vocabulary.fallbackStatus ?? null,
     posterFormats: withLast(posterFormats.map((ext) => ({ ext }))),
     // The vocabulary of the manual's tabs: the names the organisation's site shows, in the order of
     // its page, each with its file (`vocabulary.manualTabs`; the engine delivers every name).
@@ -766,6 +793,7 @@ for (const [path, content] of files) {
   writeFileSync(abs, content);
 }
 console.log(`README kit written to ${outDir} (${files.size} files, ${products.length} products): ${[...files.keys()].join(', ')}`);
+for (const notice of kitNotices) console.log(`README kit: notice: ${notice}`);
 if (signal === null) {
   console.log(
     `README kit: no signal workflow written — the site's repository is unknown: ${SITE} is not ${config.org}'s GitHub Pages site (<org>.github.io), and ${configLabel} declares no \`siteRepo\``,

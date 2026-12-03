@@ -35,7 +35,9 @@ members:
   sheet: zurp.yml
   manual: manual
 
-# The identifiers of the catalog. Their titles, labels and colours are the site's (content/).
+# The identifiers of the catalog. Their titles, labels and colours are the site's (content/). A
+# sheet whose section or status is none of them is published as written, and said: the site shows a
+# section out of them after the others, a status out of them by its identifier.
 vocabulary:
   # The sections of the catalog, in display order.
   sections: [mounts, cameras, gadgets, future]
@@ -54,13 +56,14 @@ readmeKit:
 # The fields of a member's sheet that are this organisation's own, in the order of a product. The
 # engine's own fields (name, section, status, poster; kinds, custom, url, docs, the natures of a
 # project: zurp-o-matic/catalog/natures.mjs; and those it deduces: slug, release…) are not
-# declared here, and cannot be: zurp-o-matic/catalog/fields.mjs. A sheet holding a field that is
-# neither the engine's nor declared here is skipped (a typo is caught). Each field has a `type`:
+# declared here, and cannot be: zurp-o-matic/catalog/fields.mjs. A field of a sheet that is
+# neither the engine's nor declared here is ignored, and said (a typo is caught). Each field has a `type`:
 #   text    a non-empty text, trimmed; `pattern`: a regular expression the text as written matches,
 #           `means`: what it is, for the message;
 #   number  a number;
 #   list    a non-empty list, each item of the type `items` declares;
-# and is required unless `optional: true`.
+# and is required unless `optional: true`: a sheet without it is published without it, and the
+# build says it expected (a field ill-formed, required or not, is left out, and said).
 sheetFields:
   tagline: { type: text }
   slogan: { type: text }
@@ -90,6 +93,16 @@ artifacts:
 # The files at the root of a member repository the engine reads, each delivered as its text (null
 # when absent): the hardware licence (src/lib/license-stamp.mjs).
 repoFiles: [LICENSE-HARDWARE]
+
+# What each nature a member's sheet may declare (`kinds`) requires of it, in the names of this
+# organisation's manual (`vocabulary.manualTabs`): the engine's natures require nothing
+# (zurp-o-matic/catalog/natures.mjs). A requirement not met is a notice of the build and a warning
+# of the check of a member, never a reason to leave the product out.
+natures:
+  hardware: { requires: [{ manual: assembly }] }
+  firmware: { requires: [{ manual: setup }] }
+  software: { requires: [{ anyOf: [{ manual: usage }, { field: docs }] }] }
+  web: { requires: [{ field: url }] }
 
 # The files of the site the engine reads, and nothing else.
 files:

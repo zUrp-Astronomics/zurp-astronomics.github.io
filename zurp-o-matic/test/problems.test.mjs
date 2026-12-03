@@ -59,8 +59,8 @@ const build = (sim, cfg = config) => buildSim(sim, cfg);
 test('1. one model: every gap of the read is one problem of the list, with its repository, release, file, field, severity and message — the engine\'s and the organisation\'s interpretation\'s', async () => {
   const sim = makeSim(
     {
-      // A sheet with a field of the wrong type: skipped, the sheet and the field named.
-      alpha: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: beta') }),
+      // A sheet whose status is not a text: skipped, the sheet and the field named.
+      alpha: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: [beta]') }),
       // Unreadable YAML: skipped, the sheet named, no field.
       bravo: gizmo({ 'hardware/product.yml': 'name: [' }),
       // A release with an unreadable date, a firmware image the organisation refuses and its notes beside nothing published.
@@ -92,7 +92,7 @@ test('1. one model: every gap of the read is one problem of the list, with its r
     ['manual-left-out', 'partial', 'delta', null, 'hardware/manual/intro.en.md', null],
   ]);
   const messages = snapshot.problems.map((p) => p.message);
-  assert.match(messages[0], /^repository alpha \(hardware\/product\.yml\): field `status`: "beta" is not one of/);
+  assert.match(messages[0], /^repository alpha \(hardware\/product\.yml\): field `status`: must be a non-empty text$/);
   assert.match(messages[1], /^repository bravo \(hardware\/product\.yml\): not valid YAML — /);
   assert.match(messages[2], /^repository charlie: release "v0": unreadable published_at "yesterday" — release ignored$/);
   assert.match(messages[3], /^repository charlie, release "v1" \(gizmo-1\.0\.0\.fw\): not a firmware image — not published$/);
@@ -109,8 +109,9 @@ test('2. the severity is the kind\'s, from the one table: a product not publishe
     'product-skipped': 'unpublished',
     'sheet-field-left-out': 'partial',
     'poster-left-out': 'partial',
+    'sheet-field-missing': 'partial',
     'sheet-field-ignored': 'notice',
-    'sheet-fallback': 'notice',
+    'sheet-off-vocabulary': 'notice',
     'release-ignored': 'partial',
     'org-left-out': 'partial',
     'org-notice': 'notice',
@@ -154,7 +155,7 @@ test('3. the comparison with the snapshot published: a product gone (skipped or 
   // Since: alpha's v1.1.0 deleted, bravo's sheet broken, charlie's repository gone, delta's only
   // release deleted; echo unchanged.
   writeFileSync(join(sim, 'releases', 'alpha.json'), JSON.stringify([rel('v1.0.0', '2026-09-01T00:00:00Z')]));
-  writeFileSync(join(sim, 'repos', 'bravo', 'hardware', 'product.yml'), SHEET.replace('section: tools', 'section: optics'));
+  writeFileSync(join(sim, 'repos', 'bravo', 'hardware', 'product.yml'), SHEET.replace('section: tools', 'section: [optics]'));
   rmSync(join(sim, 'repos', 'charlie'), { recursive: true });
   writeFileSync(join(sim, 'releases', 'delta.json'), '[]');
   const { snapshot } = await build(sim);
@@ -243,7 +244,7 @@ test('5. no snapshot published: nothing compared, one line of the report, no pro
 test('6. the strict mode: the same catalog in fault is published and reported when off (the default), fails the build on what the read leaves out when on, listing it and what is only reported — nothing written', async () => {
   const sim = makeSim({
     alpha: gizmo(),
-    bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: beta') }),
+    bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: [beta]') }),
     charlie: gizmo({ 'hardware/manual/intro.en.md': '# Title\n' }),
   });
   assert.equal(config.strict, false, 'Acme-Tools is not strict: its configuration says nothing of it');
@@ -282,19 +283,21 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
 });
 
 // 7 --------------------------------------------------------------------------------------------------
-test('7. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, sheet-field-left-out, poster-left-out, release-ignored, org-left-out, manual-left-out (STRICT_KINDS) — the others are only reported', async () => {
-  assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'poster-left-out', 'product-skipped', 'release-ignored', 'sheet-field-left-out']);
+test('7. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, sheet-field-left-out, sheet-field-missing, poster-left-out, release-ignored, org-left-out, manual-left-out — and on a section or a status out of the vocabulary, sheet-off-vocabulary (STRICT_KINDS) — the others are only reported', async () => {
+  assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'poster-left-out', 'product-skipped', 'release-ignored', 'sheet-field-left-out', 'sheet-field-missing', 'sheet-off-vocabulary']);
   assert.deepEqual(
     Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(),
-    ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'product-gone', 'release-receded', 'sheet-fallback', 'sheet-field-ignored'],
-    'the comparison\'s, the notice of the organisation, the members against the README kit, a field of a sheet ignored or under the fallback, the natures declared wrong and their requirements not met: reported only',
+    ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'product-gone', 'release-receded', 'sheet-field-ignored'],
+    'the comparison\'s, the notice of the organisation, the members against the README kit, a field of a sheet ignored, the natures declared wrong and their requirements not met: reported only',
   );
   for (const k of Object.keys(KINDS)) assert.equal(failsStrict({ kind: k }), STRICT_KINDS.includes(k), k);
 
   const strict = { ...config, strict: true };
   for (const [kind, sim] of [
-    ['product-skipped', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: beta') }) })],
+    ['product-skipped', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: [beta]') }) })],
     ['sheet-field-left-out', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': `${SHEET}url: http://gizmo.example.org\n` }) })],
+    ['sheet-field-missing', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('tagline: A gizmo.\n', '') }) })],
+    ['sheet-off-vocabulary', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: beta') }) })],
     ['poster-left-out', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('poster: poster.png', 'poster: gone.png') }) })],
     ['release-ignored', makeSim({ alpha: gizmo() }, { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z'), rel('v0', 'yesterday')] } })],
     [
@@ -361,7 +364,7 @@ test('8. the strict mode never fails on the comparison: a product removed on pur
 
   // A problem of the read still fails it, the comparison's listed as only reported.
   publish(sim, readFileSync(join(first.root, SNAPSHOT_FILE)));
-  writeFileSync(join(sim, 'repos', 'alpha', 'hardware', 'product.yml'), SHEET.replace('status: draft', 'status: beta'));
+  writeFileSync(join(sim, 'repos', 'alpha', 'hardware', 'product.yml'), SHEET.replace('status: draft', 'status: [beta]'));
   const root = mkdtempSync(join(tmpdir(), 'engine-root-'));
   await assert.rejects(readAndSnapshot({ root, env: SIMULATOR, config: strict, backend: simulatorBackend(sim, { org }) }), (e) => {
     assert.match(e.message, /^catalog: 1 problem\(s\), and .*\n  \[unpublished\] repository alpha .*\nand 2 problem\(s\) only reported, which never fail it —\n  \[unpublished\] product alpha: .*\n  \[unpublished\] product bravo: /s);
@@ -373,7 +376,7 @@ test('8. the strict mode never fails on the comparison: a product removed on pur
 // 9 --------------------------------------------------------------------------------------------------
 test('9. the report is rendered from the one list, the comparison\'s problems included, and is the same text for the same catalog: no date, so a deployment that changes nothing commits nothing', async () => {
   const sim = makeSim(
-    { alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: beta') }) },
+    { alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: [beta]') }) },
     { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z')] } },
   );
   publish(sim, JSON.stringify({ contract: SNAPSHOT_CONTRACT, products: [{ slug: 'alpha', release: { tag: 'v2', publishedAt: '2026-10-01T00:00:00.000Z' } }, { slug: 'zulu', release: null }] }));

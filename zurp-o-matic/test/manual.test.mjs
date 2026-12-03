@@ -428,9 +428,11 @@ test('7. the engine does not read `vocabulary.manualTabs`: the same manual is de
   // Without the key at all.
   const { manualTabs: _, ...without } = config.vocabulary;
   assert.deepEqual(await delivered(without), base, 'no vocabulary of tabs: the same manual');
-  // And the code of the engine names the key only where the README kit reads it.
+  // And the code of the engine names the key only where the README kit reads it, and where the build
+  // says a requirement of a nature that names none of the tabs (catalog/natures.mjs vocabularyNotices,
+  // said by catalog/loader.mjs) — never where a manual is read.
   const users = engineCode()
     .filter((f) => readFileSync(f, 'utf8').split('\n').some((l) => /manualTabs/.test(l) && !/^\s*(\/\/|\*)/.test(l)))
     .map((f) => relative(ENGINE, f).split(sep).join('/'));
-  assert.deepEqual(users.sort(), ['config.mjs', 'readme-kit.mjs'], 'read by the configuration (its check) and the README kit only');
+  assert.deepEqual(users.sort(), ['catalog/loader.mjs', 'catalog/natures.mjs', 'config.mjs', 'readme-kit.mjs'], 'read by the configuration (its check), the README kit and the notice of the natures only');
 });

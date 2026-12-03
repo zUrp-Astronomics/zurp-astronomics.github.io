@@ -2,9 +2,10 @@
 // (`sheetFields` of zurp-o-matic.yml, ../config.mjs), as zod schemas. Everything that says what a
 // product is reads it here, and nowhere else:
 //   - the reading of a member's sheet (readSheet, called by read.mjs): what skips its product (a
-//     required field missing or ill-formed), what is published and said (a field unknown or
-//     deduced, ignored; an optional field ill-formed, left out; a section or a status out of the
-//     vocabulary, under the organisation's fallback), each named by its field;
+//     field of the base it cannot do without — name, section, status — missing or not a text), what
+//     is published and said (a field unknown or deduced, ignored; a field ill-formed, left out; a
+//     field of the organisation it expects, missing; a section or a status out of the vocabulary,
+//     published as written), each named by its field;
 //   - the schema of the site's content collection (collectionSchema, src/content.config.ts), whose
 //     type is the type of the products the pages read;
 //   - the check of the catalog snapshot when it is read back (productSchema, loader.mjs).
@@ -112,21 +113,31 @@ const kindsSchema = () =>
 /**
  * The fields of a sheet: the base's a member writes (name, section, status; poster, kinds, custom,
  * url, docs, optional — fields.mjs), then the organisation's, in their order.
- * @param {{ members: { assets: string }, vocabulary: { sections: readonly string[], statuses: readonly string[] }, sheetFields: Record<string, any> }} config
+ *
+ * WHAT A PRODUCT CARRIES, NOT WHAT THE ORGANISATION EXPECTS. `section` and `status` are any text: a
+ * value out of the vocabulary (`vocabulary.sections`, `vocabulary.statuses`) is published as
+ * written, said by a notice (readSheet), never rewritten — the human's principle of 2026-12-03, « le
+ * moteur bloque le danger, signale l'inattention, respecte l'intention »: the engine cannot tell a
+ * typo from a choice, the site renders a value out of its vocabulary as it decides. Every field of
+ * the organisation is optional here, `optional` or not in its declaration: a product is published
+ * without one missing or ill-formed, said (readSheet: a field it declares required and the sheet
+ * does not write is « expected »). The snapshot and the content collection read this shape
+ * (productSchema, collectionSchema): a page reads a product whose field of the organisation may be
+ * absent, and whose section or status may be none of the vocabulary.
+ * @param {{ members: { assets: string }, sheetFields: Record<string, any> }} config
  */
-export function sheetShape({ members: { assets }, vocabulary: { sections, statuses }, sheetFields }) {
-  const ids = (list) => /** @type {[string, ...string[]]} */ ([...list]);
+export function sheetShape({ members: { assets }, sheetFields }) {
   return {
     name: fieldSchema({ type: 'text' }),
-    section: z.enum(ids(sections), { error: missingOr((v) => `unknown section ${JSON.stringify(v)} (expected one of: ${sections.join(', ')})`) }),
-    status: z.enum(ids(statuses), { error: missingOr((v) => `${JSON.stringify(v)} is not one of: ${statuses.join(', ')}`) }),
+    section: fieldSchema({ type: 'text' }),
+    status: fieldSchema({ type: 'text' }),
     poster: posterSchema(assets).optional(),
     kinds: kindsSchema(),
     // The label of the nature `custom` (natures.mjs): a non-empty text — written empty, it is ill-typed.
     custom: z.string({ error: 'must be a non-empty text (the label of the nature custom)' }).trim().min(1, { error: 'must be a non-empty text (the label of the nature custom)' }).optional(),
     url: httpsUrlSchema(),
     docs: httpsUrlSchema(),
-    ...Object.fromEntries(Object.entries(sheetFields).map(([name, spec]) => [name, fieldSchema(spec)])),
+    ...Object.fromEntries(Object.entries(sheetFields).map(([name, spec]) => [name, fieldSchema({ ...spec, optional: true })])),
   };
 }
 
@@ -156,59 +167,59 @@ const ignoredText = (key) =>
 
 /**
  * Reads a parsed sheet against the schema of the organisation (sheetShape). Only what leaves nothing
- * to publish, or would publish something false, skips the product (the doctrine « blocking by danger
- * only », adopted for the engine on 2026-12-02); the rest is published and said:
- *   problems  the product is skipped: the sheet is not a mapping, or a REQUIRED field (name, section,
- *             status, an organisation's field not `optional`) is missing or ill-formed — a
- *             section or a status that is not a text included, or a text out of the vocabulary when
- *             the organisation declares no fallback for it;
- *   ignored   a field that is not of the schema — unknown (a typo, a field of another organisation)
- *             or deduced by the engine (DEDUCED, whose value the engine keeps): left out of the
- *             product, which is published. REACTIVATE the skip (a problem) if a field unknown to the
- *             schema can change what a page or the README kit says — today nothing reads a field
- *             the schema does not declare;
- *   leftOut   an OPTIONAL field ill-formed (of the wrong type, empty, out of its pattern, an empty
- *             list, an URL that is not https://, a poster out of the assets folder or of a format
- *             not admitted): left out of the product, never published as written. REACTIVATE the
- *             skip if a product without an optional field can be false — today each optional field
- *             may be absent, and the pages render a product without it;
- *   fallback  a section or a status written as a text out of the vocabulary, when the organisation
- *             declares a fallback for it (`vocabulary.fallbackSection`, `vocabulary.fallbackStatus`
- *             of ../config.mjs): the product is published under the fallback, the notice saying the
- *             value written and the value taken. REACTIVATE the skip for an organisation by removing
- *             its fallback; the configuration refuses a fallback status that is the status published
- *             (`readmeKit.releasedStatus`): that one would be a lie.
+ * to publish skips the product (the doctrine « blocking by danger only », adopted for the engine on
+ * 2026-12-02, and the human's principle of 2026-12-03: the engine blocks the danger, says the
+ * inattention, respects the intention); the rest is published and said:
+ *   problems      the product is skipped: the sheet is not a mapping, or a field of the base it
+ *                 cannot do without (`name`, `section`, `status`) is missing or not a non-empty text;
+ *   ignored       a field that is not of the schema — unknown (a typo, a field of another
+ *                 organisation) or deduced by the engine (DEDUCED, whose value the engine keeps):
+ *                 left out of the product, which is published. REACTIVATE the skip (a problem) if a
+ *                 field unknown to the schema can change what a page or the README kit says — today
+ *                 nothing reads a field the schema does not declare;
+ *   leftOut       a field ill-formed (of the wrong type, empty, out of its pattern, an empty list, an
+ *                 URL that is not https://, a poster out of the assets folder or of a format not
+ *                 admitted) — an optional one of the base, or one of the organisation, `optional` or
+ *                 not: left out of the product, never published as written;
+ *   missing       a field of the organisation it declares required (not `optional`) and the sheet
+ *                 does not write (absent, or written empty: `null`): the product is published
+ *                 without it, the notice saying it is expected — the oversight a member wants to see.
+ *                 An optional one not written is said by nothing;
+ *   offVocabulary a section or a status written as a text out of the vocabulary
+ *                 (`vocabulary.sections`, `vocabulary.statuses` of ../config.mjs): published as
+ *                 written, the notice naming the value and the values expected. The engine never
+ *                 rewrites it: the site renders it as it decides.
  * Each is a list of { field, text }: the field of the sheet (its first level), and the text
  * `field \`<field>\`: …` that says it. `fields`, when the product is not skipped: the fields as a
- * product carries them (texts trimmed; an optional field ill-formed, or an optional opaque one
- * written `null`, left out; the fallback in place of a value out of the vocabulary).
- * sheetShape itself is not loosened: the snapshot and the content collection read it as it is, and
- * a product out of it is refused there (loader.mjs).
+ * product carries them (texts trimmed; a field ill-formed, or an opaque one written `null`, left
+ * out).
  * @param {unknown} sheet
- * @param {Parameters<typeof sheetShape>[0] & { vocabulary: { fallbackSection?: string | null, fallbackStatus?: string | null } }} config
+ * @param {Parameters<typeof sheetShape>[0] & { vocabulary: { sections: readonly string[], statuses: readonly string[] } }} config
  *   the engine's configuration (../config.mjs)
- * @returns {{ problems: string[], ignored: Array<{ field: string, text: string }>, leftOut: Array<{ field: string, text: string }>, fallback: Array<{ field: string, text: string }>, fields: Record<string, unknown> | null }}
+ * @returns {{ problems: string[], ignored: Array<{ field: string, text: string }>, leftOut: Array<{ field: string, text: string }>, missing: Array<{ field: string, text: string }>, offVocabulary: Array<{ field: string, text: string }>, fields: Record<string, unknown> | null }}
  */
 export function readSheet(sheet, config) {
-  const notices = { ignored: [], leftOut: [], fallback: [] };
+  const notices = { ignored: [], leftOut: [], missing: [], offVocabulary: [] };
   if (!isMapping(sheet)) return { problems: ['the sheet is not a YAML mapping of fields'], ...notices, fields: null };
   const shape = sheetShape(config);
   const problems = [];
   for (const key of Object.keys(sheet)) if (!Object.hasOwn(shape, key)) notices.ignored.push({ field: key, text: ignoredText(key) });
-  const { sections, statuses, fallbackSection = null, fallbackStatus = null } = config.vocabulary;
+  const vocabulary = { section: config.vocabulary.sections, status: config.vocabulary.statuses };
   const fields = {};
   for (const [key, schema] of Object.entries(shape)) {
-    let value = sheet[key];
-    const fallback = key === 'section' ? fallbackSection : key === 'status' ? fallbackStatus : null;
-    if (fallback !== null && isText(value) && !(key === 'section' ? sections : statuses).includes(value)) {
-      const [why] = issueProblems(schema.safeParse(value).error.issues.map((i) => ({ ...i, path: [key, ...i.path] })));
-      notices.fallback.push({ field: key, text: `${why} — published ${key === 'section' ? 'in the fallback section' : 'at the fallback status'} \`${fallback}\`` });
-      value = fallback;
-    }
+    const own = config.sheetFields[key];
+    // A field of the organisation it expects written empty (`tagline:`, null — the example of a sheet
+    // copied unfilled) is not written: said missing, as when absent.
+    const value = own && !own.optional && sheet[key] === null ? undefined : sheet[key];
     const parsed = schema.safeParse(value);
     if (parsed.success) {
-      // An optional opaque field written empty (`null`) is absent: left out, as when not written.
-      if (parsed.data !== undefined && !(parsed.data === null && config.sheetFields[key]?.type === 'opaque')) fields[key] = parsed.data;
+      // An opaque field written empty (`null`) is absent: left out, as when not written.
+      const absent = parsed.data === undefined || (parsed.data === null && own?.type === 'opaque');
+      if (!absent) fields[key] = parsed.data;
+      else if (own && !own.optional) notices.missing.push({ field: key, text: `field \`${key}\`: missing — expected by the organisation, the product is published without it` });
+      if (Object.hasOwn(vocabulary, key) && !vocabulary[key].includes(parsed.data)) {
+        notices.offVocabulary.push({ field: key, text: `field \`${key}\`: ${JSON.stringify(parsed.data)} is not ${key === 'section' ? 'a section' : 'a status'} of the vocabulary (expected one of: ${vocabulary[key].join(', ')}) — published as written` });
+      }
       continue;
     }
     const texts = issueProblems(parsed.error.issues.map((i) => ({ ...i, path: [key, ...i.path] })));

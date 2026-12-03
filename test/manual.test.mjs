@@ -891,7 +891,7 @@ test('11. a malformed vocabulary is the site’s fault: it fails the build, nami
   // engine any more, a tab listed twice.
   const sim = makeSim({ alpha: repo() });
   for (const [editConfig, error] of [
-    [(c) => (c.vocabulary.installTab = 'setup'), /zurp-o-matic\.yml: `vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs, fallbackSection, fallbackStatus\)/],
+    [(c) => (c.vocabulary.installTab = 'setup'), /zurp-o-matic\.yml: `vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
     [(c) => c.vocabulary.manualTabs.push('usage'), /zurp-o-matic\.yml: `vocabulary\.manualTabs\[4\]`: "usage" is listed twice/],
   ]) {
     const root = rootWithSite(() => {}, editConfig);
@@ -927,18 +927,16 @@ test('13. no tab of the vocabulary is named in the code (src/, scripts/, zurp-o-
   const code = [...walk(join(ROOT, 'src')), ...walk(join(ROOT, 'scripts')), ...walk(join(ROOT, 'zurp-o-matic')).filter((f) => !f.startsWith(engineSuite))].filter((f) => /\.(mjs|js|ts|astro)$/.test(f));
   assert.ok(code.some((f) => f.endsWith(join('zurp-o-matic', 'catalog', 'manual.mjs'))), 'the engine is read too');
   assert.ok(code.length > 20, `${code.length} files of code read`);
-  // The names of a manual the engine's own natures require (a `hardware` project has an `assembly`
-  // file: zurp-o-matic/catalog/natures.mjs) are the engine's, for every organisation, not a tab of
-  // this site's: in that module only, read from its export, never copied here.
-  const naturesModule = join(ROOT, 'zurp-o-matic', 'catalog', 'natures.mjs');
-  const naturesNames = manualNamesRequired(DEFAULT_NATURES);
+  // The engine's own natures require nothing (zurp-o-matic/catalog/natures.mjs): they name no tab,
+  // and no module of the engine is let off — what a nature requires is the site's (`natures` of its
+  // zurp-o-matic.yml).
+  assert.deepEqual(manualNamesRequired(DEFAULT_NATURES), [], 'the engine\'s natures name no file of a manual');
   const found = [];
   for (const file of code) {
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       for (const id of TABS) {
         if (!new RegExp(`(['"])${id}\\1`).test(line)) continue;
         if (file.endsWith(join('src', 'lib', 'content.mjs')) && line === `export const MANUAL_INSTALL_TAB = '${id}';`) continue;
-        if (file === naturesModule && naturesNames.includes(id)) continue;
         found.push(`${file.slice(ROOT.length + 1)}:${i + 1}: ${line.trim()}`);
       }
     });

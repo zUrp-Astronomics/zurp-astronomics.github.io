@@ -39,6 +39,17 @@ artifacts:
 
 repoFiles: [NOTICE.txt]
 
+# What its natures require: the engine's require nothing (catalog/natures.mjs). Acme-Tools declares
+# the requirements the engine held until 2026-12-03, so that the suite's findings stay those it was
+# written for. `assembly` and `docs` are none of its `manualTabs`: each is a notice of the build
+# (vocabularyNotices), the configuration accepted. A file of the root (`repoFile`) is required by
+# the natures the tests add (`kit`, `robot`).
+natures:
+  hardware: { requires: [{ manual: assembly }] }
+  firmware: { requires: [{ manual: setup }] }
+  software: { requires: [{ anyOf: [{ manual: docs }, { field: docs }] }] }
+  web: { requires: [{ field: url }] }
+
 files:
   simulator: sim
   dist: public_html

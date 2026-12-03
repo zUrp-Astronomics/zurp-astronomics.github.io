@@ -1,0 +1,20 @@
+# Chimera écrit une section hors du vocabulaire de l'organisation (`vocabulary.sections` de
+# zurp-o-matic.yml : mounts | cameras | gadgets | future). Le moteur la publie telle qu'écrite, avec un avis
+# `sheet-off-vocabulary` au rapport et un avertissement du contrôle d'un membre ; le site lui donne
+# une étagère après les sections connues. Pas d'affiche : le site la rend sans image.
+
+name: Chimera
+tagline: A product whose sheet names a section the organisation does not have.
+slogan: Out of the list
+category: Prototype
+section: observatories
+status: wip
+
+description:
+  - >-
+    Chimera is a product of the simulator: its section, `observatories`, is none of the
+    organisation's. It is published under it, as written.
+
+posterAlt: >-
+  Chimera has no poster.
+accent: '#5a7a3a'

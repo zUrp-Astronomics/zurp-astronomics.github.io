@@ -4,11 +4,29 @@
 // passes on in the snapshot, never a presentation — which tab, which anchor, which badge a site
 // makes of it is the site's.
 //
-// THE NATURES. The engine defines those of every organisation (DEFAULT_NATURES); an organisation
-// adds its own, or replaces one of the engine's definitions, in `natures` of its zurp-o-matic.yml
-// (../config.mjs, checked by naturesOf below). `custom` (CUSTOM_NATURE) is the outlet for a nature
-// not encoded yet: it requires nothing, its sheet carries its label (`custom: <what it is>`), and its
-// meaning is fixed — no organisation redefines it.
+// THE NATURES. The engine names those a sheet may declare (DEFAULT_NATURES: hardware, firmware,
+// software, web, custom) and requires NOTHING of any of them: what a nature requires is the
+// organisation's to declare, in the words of its own vocabulary, in `natures` of its zurp-o-matic.yml
+// (../config.mjs, checked by naturesOf below) — each of the engine's natures given its requirements,
+// or a nature of its own added. The engine is the mechanism (the forms of a requirement, their
+// evaluation, the notices), never the content: it does not know the names of an organisation's
+// manual, and requires nothing it does not know right for every organisation (the human's decision
+// of 2026-12-03, which makes the requirements of 2026-12-02 — software: `usage` or the field
+// `docs` — the declaration of the organisations, no longer a default of the engine). REACTIVATE a
+// requirement of the engine's natures only if it comes to rest on what every organisation holds
+// whatever its vocabulary — a field of the engine's base, never a name of a file of the manual —
+// and protects what a page or an install would get wrong without it. `custom` (CUSTOM_NATURE) is
+// the outlet for a nature not encoded yet: it requires nothing, its sheet carries its label
+// (`custom: <what it is>`), and its meaning is fixed — no organisation redefines it.
+//
+// THE VOCABULARY. A requirement `{ manual: <name> }` names a file of a member's manual; the
+// organisation names the files its site shows as tabs (`vocabulary.manualTabs`). A name out of them
+// asks a member for a page its site does not show: the build says it, a notice of its log for each
+// nature and name (vocabularyNotices), and goes on — the configuration is accepted, the
+// requirement kept, the upstream check unchanged (the doctrine « blocking by danger only »: an
+// incoherence of the organisation's declaration endangers nothing a page publishes). REACTIVATE a
+// refusal of the configuration (../config.mjs) only if a file of the manual out of the tabs comes
+// to be left out of what the engine delivers: the requirement could then never be met.
 //
 // THE REQUIREMENTS. Each rests on what the engine reads, and on nothing else, so that what a check
 // of a member's repository finds is what the engine's build finds (REQUIREMENT_FORMS):
@@ -47,14 +65,17 @@ export const CUSTOM_FIELD = 'custom';
 export const REQUIREMENT_FORMS = /** @type {const} */ (['manual', 'field', 'repoFile', 'anyOf']);
 
 /**
- * The engine's natures, every organisation's unless it replaces one (`natures` of zurp-o-matic.yml):
- * each its requirements.
+ * The engine's natures, those a sheet of every organisation may declare: none requires anything —
+ * what each one requires is the organisation's (`natures` of zurp-o-matic.yml, naturesOf).
+ * Until 2026-12-03 the engine required hardware a file of the manual `assembly`, firmware `setup`,
+ * software `docs` or the field `docs`, web the field `url`: names of an organisation's manual the
+ * engine cannot know. REACTIVATE one only on the condition said at the head of this file.
  */
 export const DEFAULT_NATURES = deepFreeze({
-  hardware: { requires: [{ manual: 'assembly' }] },
-  firmware: { requires: [{ manual: 'setup' }] },
-  software: { requires: [{ anyOf: [{ manual: 'docs' }, { field: 'docs' }] }] },
-  web: { requires: [{ field: 'url' }] },
+  hardware: { requires: [] },
+  firmware: { requires: [] },
+  software: { requires: [] },
+  web: { requires: [] },
   [CUSTOM_NATURE]: { requires: [] },
 });
 
@@ -84,6 +105,33 @@ export function manualNamesRequired(natures) {
   };
   for (const { requires } of Object.values(natures)) requires.forEach(walk);
   return names;
+}
+
+/**
+ * What the build says of the requirements of `natures` against the organisation's tabs of a manual
+ * (`vocabulary.manualTabs`): one notice per nature and per name of a file of the manual it requires
+ * (through `anyOf` too) that is none of `manualTabs`, in the order of the natures and of their
+ * requirements — each { nature, manual, message }, the message naming the nature, the file and the
+ * vocabulary. None without `manualTabs` (absent or empty): nothing to compare with. A notice only:
+ * the configuration is accepted and the requirement kept (see « THE VOCABULARY » above).
+ * @param {Record<string, { requires: any[] }>} natures the natures resolved (naturesOf)
+ * @param {readonly string[] | null | undefined} manualTabs
+ * @returns {Array<{ nature: string, manual: string, message: string }>}
+ */
+export function vocabularyNotices(natures, manualTabs) {
+  if (!Array.isArray(manualTabs) || !manualTabs.length) return [];
+  const out = [];
+  for (const [nature, { requires }] of Object.entries(natures)) {
+    for (const manual of manualNamesRequired({ [nature]: { requires } })) {
+      if (manualTabs.includes(manual)) continue;
+      out.push({
+        nature,
+        manual,
+        message: `\`natures.${nature}\`: requires a file of the manual named \`${manual}\`, which is none of \`vocabulary.manualTabs\` (${manualTabs.join(', ')}) — a member is asked for a page its site shows no tab of; the requirement is kept`,
+      });
+    }
+  }
+  return out;
 }
 
 /**
@@ -145,11 +193,11 @@ function requirementOf(raw, at, known, problems) {
 
 /**
  * The natures of an organisation (`natures` of zurp-o-matic.yml), checked and resolved: the engine's
- * (DEFAULT_NATURES), each replaced by the organisation's definition of the same name, then the
- * organisation's own, in their order. A nature is an identifier and holds `requires`, a list of
+ * (DEFAULT_NATURES, requiring nothing), each given the organisation's definition of the same name,
+ * then the organisation's own, in their order. A nature is an identifier and holds `requires`, a list of
  * requirements (REQUIREMENT_FORMS: a `field` one of the sheet's, a `repoFile` one of `repoFiles`);
  * `custom` is not the organisation's to define. Its problems are pushed on `problems`. Left out
- * (`raw` undefined): the engine's natures.
+ * (`raw` undefined): the engine's natures, none requiring anything.
  * @param {unknown} raw
  * @param {{ sheetFields: Record<string, unknown>, repoFiles: readonly string[] }} config the
  *   organisation's fields of a sheet and the files of a member's root it reads, checked

@@ -53,7 +53,7 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   identifiants y sont aussi dans `content/` (titres, libellés, couleurs : le rendu) : les deux se
   changent ensemble, `test/engine.test.mjs` le vérifie.
 - Le catalogue est lu au build dans les dépôts produit de l'organisation, et seulement là
-  (`9_Assets/zurp.yml`, son affiche + releases GitHub, `zurp-o-matic/catalog/`). Des fichiers attachés aux
+  (`9_Assets/zurp.yml`, son affiche s'il en a une, + releases GitHub, `zurp-o-matic/catalog/`). Des fichiers attachés aux
   releases, seule compte UNE release, la plus récente qui porte un fichier d'une sorte qui la retient
   (`zurp-o-matic/catalog/artifacts.mjs`) : le moteur en télécharge les sortes « téléchargées »
   (`manifest.json`, `*.bin`, `*_bench.html`, dans `.zurp-catalog/artifacts/<sha256>`) et donne le
@@ -74,7 +74,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   site ; les routes `src/pages/[slug]/firmware/[id]/[file].ts` et `src/pages/[slug]/bench/[id]/[file].ts`
   servent ce que dit `routes.mjs` ; `src/components/v2/EspInstallButton.astro` charge
   `esp-web-tools.mjs` ; `scripts/lib/check-install.mjs` réexporte la garde pour
-  `scripts/check-dist.mjs` et lui donne les textes attendus. Le site garde ses textes
+  `scripts/check-dist.mjs`, qui ne lui donne aucun texte : elle confronte le bloc au catalogue
+  (version, bouton, banc, liens), jamais ses mots. Le site garde ses textes
   (`content/site.yml`, `product.install`), son style, et la place du bloc dans la page : la page
   produit (`src/pages/[slug]/index.astro`) pose ce que donne `installPage`, charge
   `bench-dialog.mjs`, et donne le bloc à `src/components/v2/ManualTabs.astro`, qui le met dans
@@ -144,10 +145,14 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - `node zurp-o-matic/member-check/bundle.mjs [--out <fichier>]` — écrit le contrôle d'un membre en
   un seul fichier (`.zurp-catalog/member-check.mjs` par défaut), sans autre import que `node:` ; il
   se lance dans le dépôt d'un membre : `node <fichier> --config <zurp-o-matic.yml de l'org>
-  [--root <dépôt>] [--repo <nom>]` — rouge (sortie 1) sur ce que le build écarterait, une affiche dont
-  l'extension n'est pas le format, une faute de déclaration des natures, une exigence non remplie au
-  statut publié de l'org ; le reste en avertissement ; sortie 2 sur une configuration absente ou
-  refusée. `node zurp-o-matic/member-check/check.mjs` (mêmes arguments) le joue sans l'emballer.
+  [--root <dépôt>] [--repo <nom>] [--kit <kit>]` — rouge (sortie 1) seulement sur ce que le build écarterait
+  (`product-skipped` : la fiche, le slug) ; tout le reste en avertissement, la sortie à 0 : ce que le
+  build publie sans ou sous une autre valeur (champ inconnu ou optionnel mal formé, pas d'affiche,
+  section ou statut sous le repli), une affiche ou une image du manuel dont l'extension n'est pas le
+  format, une faute de déclaration des natures, une exigence non remplie à tout statut, aucune nature
+  déclarée, une part du manuel laissée de côté, un écart avec le kit README ; sortie 2 sur une
+  commande mal formée, une configuration absente ou refusée, ou un `--root` qui n'est pas un dossier.
+  `node zurp-o-matic/member-check/check.mjs` (mêmes arguments) le joue sans l'emballer.
 - `node zurp-o-matic/integrity.mjs` — le dossier du moteur contre son manifeste
   (`zurp-o-matic/SHA256SUMS`, le SHA-256 de chacun de ses fichiers) : échoue sur un fichier modifié,
   ajouté ou manquant, chacun nommé. Joué hors de `## Test`, à dessein : par une étape de la CI après
@@ -176,11 +181,19 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - `npm run readme-kit` et `scripts/check-dist.mjs` lisent le catalogue construit
   (`.zurp-catalog/`, ignoré par git) : lance un build avant ; `zurp-o-matic/kit-urls.mjs` lit le kit
   écrit et `dist/` : lance le kit avant.
-- Une fiche invalide dans un dépôt produit ne fait pas échouer le build : le produit est sauté, et
-  seul le rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
+- Une fiche invalide dans un dépôt produit ne fait pas échouer le build. Le produit n'est sauté
+  (`product-skipped`) que s'il ne peut être publié vrai (`zurp-o-matic/catalog/read.mjs`) : un champ
+  requis absent ou mal typé, une section ou un statut qui n'est pas un texte ou sort du vocabulaire
+  (`zurp-o-matic.yml` ne déclare ni `vocabulary.fallbackSection` ni `vocabulary.fallbackStatus`), un
+  YAML illisible, une fiche qui n'est pas un mapping, un slug réservé ou impossible. Le reste est
+  publié : un champ inconnu ou déduit est ignoré (`sheet-field-ignored`), un champ optionnel mal formé
+  retiré (`sheet-field-left-out`), un produit sans affiche valide (aucune déclarée, fichier absent,
+  illisible ou d'un format non admis) publié sans affiche (`poster-left-out`). Seul le rapport du
+  catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
   `zurp-o-matic.yml`, désactivé chez Astronomics), où tout problème de la lecture qui retire
-  quelque chose de la publication (produit sauté, release ignorée, part du manuel ou de
-  l'interprétation de l'org laissée de côté) fait échouer le build ; ce que la comparaison avec le
+  quelque chose de la publication (produit sauté, champ optionnel retiré, affiche laissée de côté,
+  release ignorée, part du manuel ou de l'interprétation de l'org laissée de côté) fait échouer le
+  build ; un champ ignoré, ce que la comparaison avec le
   déploiement précédent trouve (produit disparu, release reculée, snapshot publié illisible), une
   simple remarque de l'interprétation (`org-notice`) et une faute de déclaration des natures d'un
   produit (`nature-notice` : nature inconnue ou listée deux fois, `custom` et son libellé en

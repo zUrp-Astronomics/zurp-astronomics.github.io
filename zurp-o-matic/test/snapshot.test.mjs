@@ -28,7 +28,8 @@ test('1. the snapshot carries its contract version and is checked when read back
   const snapshot = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(snapshot.contract, SNAPSHOT_CONTRACT);
   const config = readConfig(root);
-  assert.deepEqual(readSnapshot(file, config).products.map((p) => p.slug), ['widget'], 'the snapshot it wrote is read');
+  // Gadget's status is none of this organisation's vocabulary: published as written (contract 12).
+  assert.deepEqual(readSnapshot(file, config).products.map((p) => [p.slug, p.status]), [['gadget', 'wip'], ['widget', 'draft']], 'the snapshot it wrote is read');
   const edited = (edit) => {
     const s = structuredClone(snapshot);
     edit(s);
@@ -37,61 +38,64 @@ test('1. the snapshot carries its contract version and is checked when read back
     return f;
   };
   for (const [edit, error] of [
-    [(s) => delete s.contract, /: a catalog snapshot without a contract version, this engine reads contract 11 only — rebuild/],
+    [(s) => delete s.contract, /: a catalog snapshot without a contract version, this engine reads contract 12 only — rebuild/],
+    // A snapshot of contract 11 (before a section or a status out of the vocabulary published as written and a field of the organisation absent: `sheet-fallback`) is no snapshot of this one.
+    [(s) => (s.contract = SNAPSHOT_CONTRACT - 1), /: a catalog snapshot of contract 11, this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 10 (before a product without a poster: `posterPath` and `posterFile` always texts, no `poster-left-out`) is no snapshot of this one.
-    [(s) => (s.contract = SNAPSHOT_CONTRACT - 1), /: a catalog snapshot of contract 10, this engine reads contract 11 only — rebuild/],
+    [(s) => (s.contract = 10), /: a catalog snapshot of contract 10, this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 9 (before the fields of a sheet ignored, left out or under the fallback, problems of their own kinds) is no snapshot of this one.
-    [(s) => (s.contract = 9), /: a catalog snapshot of contract 9, this engine reads contract 11 only — rebuild/],
+    [(s) => (s.contract = 9), /: a catalog snapshot of contract 9, this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 8 (before the requirements of the natures not met, problems of their own kinds) is no snapshot of this one.
-    [(s) => (s.contract = 8), /: a catalog snapshot of contract 8, this engine reads contract 11 only — rebuild/],
-    [(s) => (s.contract = SNAPSHOT_CONTRACT + 1), /: a catalog snapshot of contract 12, this engine reads contract 11 only — rebuild/],
-    [(s) => (s.contract = '11'), /: a catalog snapshot of contract "11", this engine reads contract 11 only — rebuild/],
+    [(s) => (s.contract = 8), /: a catalog snapshot of contract 8, this engine reads contract 12 only — rebuild/],
+    [(s) => (s.contract = SNAPSHOT_CONTRACT + 1), /: a catalog snapshot of contract 13, this engine reads contract 12 only — rebuild/],
+    [(s) => (s.contract = '12'), /: a catalog snapshot of contract "12", this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 7 (before the natures of the base: `kinds`, `custom`, `url`, `docs`) is no snapshot of this one.
-    [(s) => (s.contract = 7), /: a catalog snapshot of contract 7, this engine reads contract 11 only — rebuild/],
+    [(s) => (s.contract = 7), /: a catalog snapshot of contract 7, this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 6 (the manual's names closed on the vocabulary of the configuration, the
     // other files of the manual left out) is no snapshot of this one, even of the same shape.
-    [(s) => (s.contract = 6), /: a catalog snapshot of contract 6, this engine reads contract 11 only — rebuild/],
+    [(s) => (s.contract = 6), /: a catalog snapshot of contract 6, this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 5 (one file per tab, chosen by the engine, `en` before `fr`) is no snapshot of this one.
-    [(s) => ((s.contract = 5), (s.products[0].manual.tabs = s.products[0].manual.tabs.map(({ id, files: [f] }) => ({ id, ...f })))), /: a catalog snapshot of contract 5, this engine reads contract 11 only — rebuild/],
+    [(s) => ((s.contract = 5), (s.products[1].manual.tabs = s.products[1].manual.tabs.map(({ id, files: [f] }) => ({ id, ...f })))), /: a catalog snapshot of contract 5, this engine reads contract 12 only — rebuild/],
     // A snapshot of contract 2 (the manual rendered as HTML by the engine) is no snapshot of this one.
-    [(s) => ((s.contract = 2), (s.products[0].manual.tabs[0] = { id: 'intro', lang: 'en', file: 'Assets/docs/intro.en.md', html: '<h2>Intro</h2>' })), /contract 2, this engine reads contract 11 only/],
+    [(s) => ((s.contract = 2), (s.products[1].manual.tabs[0] = { id: 'intro', lang: 'en', file: 'Assets/docs/intro.en.md', html: '<h2>Intro</h2>' })), /contract 2, this engine reads contract 12 only/],
     // Nor one of contract 3 (its five lists, before the one list of problems).
-    [(s) => ((s.contract = 3), delete s.problems, delete s.comparison, Object.assign(s, { skipped: [], ignoredReleases: [], installRejected: [], benchProblems: [], manualProblems: [] })), /contract 3, this engine reads contract 11 only/],
+    [(s) => ((s.contract = 3), delete s.problems, delete s.comparison, Object.assign(s, { skipped: [], ignoredReleases: [], installRejected: [], benchProblems: [], manualProblems: [] })), /contract 3, this engine reads contract 12 only/],
     // Nor one of contract 4 (an install and a hardware licence of the engine's, before the artifacts and the files of the root).
-    [(s) => ((s.contract = 4), delete s.products[0].artifacts, delete s.products[0].repoFiles, Object.assign(s.products[0], { install: null, hardwareLicense: null })), /contract 4, this engine reads contract 11 only/],
+    [(s) => ((s.contract = 4), delete s.products[1].artifacts, delete s.products[1].repoFiles, Object.assign(s.products[1], { install: null, hardwareLicense: null })), /contract 4, this engine reads contract 12 only/],
     // The artifacts and the files of the root, of the organisation's declaration.
-    [(s) => delete s.products[0].artifacts, /: product widget does not satisfy the schema of a product \(field `artifacts`: .*\) — rebuild/],
-    [(s) => (s.products[0].artifacts = { tag: 'v1', publishedAt: '2026-11-01T00:00:00.000Z', files: [] }), /: product widget does not satisfy the schema of a product \(field `artifacts`: .*\) — rebuild/],
-    [(s) => (s.products[0].repoFiles = { 'LICENSE-HARDWARE': null }), /: product widget does not satisfy the schema of a product \(field `repoFiles\.LICENSE-HARDWARE`: unknown field\) — rebuild/],
-    [(s) => (s.products[0].install = null), /: product widget does not satisfy the schema of a product \(field `install`: unknown field\) — rebuild/],
+    [(s) => delete s.products[1].artifacts, /: product widget does not satisfy the schema of a product \(field `artifacts`: .*\) — rebuild/],
+    [(s) => (s.products[1].artifacts = { tag: 'v1', publishedAt: '2026-11-01T00:00:00.000Z', files: [] }), /: product widget does not satisfy the schema of a product \(field `artifacts`: .*\) — rebuild/],
+    [(s) => (s.products[1].repoFiles = { 'LICENSE-HARDWARE': null }), /: product widget does not satisfy the schema of a product \(field `repoFiles\.LICENSE-HARDWARE`: unknown field\) — rebuild/],
+    [(s) => (s.products[1].install = null), /: product widget does not satisfy the schema of a product \(field `install`: unknown field\) — rebuild/],
     // Its problems: of the model (problems.mjs), the severity their kind's.
     [(s) => delete s.problems, /: not a catalog snapshot \(products, problems, comparison\) — rebuild/],
     [(s) => delete s.comparison, /: not a catalog snapshot \(products, problems, comparison\) — rebuild/],
     [(s) => (s.problems[0].kind = 'skipped'), /: problem #1 is not a problem of the catalog \(unknown kind "skipped"\) — rebuild/],
-    [(s) => (s.problems[0].severity = 'notice'), /: problem #1 is not a problem of the catalog \(severity "notice", the kind product-skipped is unpublished\) — rebuild/],
+    [(s) => (s.problems[0].severity = 'unpublished'), /: problem #1 is not a problem of the catalog \(severity "unpublished", the kind sheet-off-vocabulary is notice\) — rebuild/],
     [(s) => s.problems.push({ kind: 'sheet-field-left-out', severity: 'notice', repo: 'Widget', release: null, file: 'Assets/card.yml', field: 'tags', message: 'x' }), /: problem #\d+ is not a problem of the catalog \(severity "notice", the kind sheet-field-left-out is partial\) — rebuild/],
     [(s) => delete s.problems[0].field, /: problem #1 is not a problem of the catalog \(`release`, `file` and `field` must each be a text or null\) — rebuild/],
-    [(s) => delete s.products[0].manual.tabs[0].files[0].markdown, /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.files\[0\]\.markdown`: .*\) — rebuild/],
-    [(s) => (s.products[0].manual.tabs[0].files[0].lang = 'English'), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.files\[0\]\.lang`: .*\) — rebuild/],
-    [(s) => (s.products[0].manual.tabs[0].files = []), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.files`: .*\) — rebuild/],
-    [(s) => delete s.products[0].posterPath, /: product widget does not satisfy the schema of a product \(field `posterPath`: .*\) — rebuild/],
-    // Without a poster, both its fields null (contract 11), never absent nor another value.
-    [(s) => delete s.products[0].posterFile, /: product widget does not satisfy the schema of a product \(field `posterFile`: .*\) — rebuild/],
-    [(s) => (s.products[0].posterPath = 12), /: product widget does not satisfy the schema of a product \(field `posterPath`: .*\) — rebuild/],
-    [(s) => (s.products[0].pages = '12'), /: product widget does not satisfy the schema of a product \(field `pages`: "12" is not a number\) — rebuild/],
-    [(s) => delete s.products[0].caseNumber, /: product widget does not satisfy the schema of a product \(field `caseNumber`: missing\) — rebuild/],
-    [(s) => (s.products[0].slogan = 'x'), /: product widget does not satisfy the schema of a product \(field `slogan`: unknown field\) — rebuild/],
-    [(s) => (s.products[0].status = 'wip'), /: product widget does not satisfy the schema of a product \(field `status`: "wip" is not one of: draft, done\) — rebuild/],
-    [(s) => delete s.products[0].release, /: product widget does not satisfy the schema of a product \(field `release`: .*\) — rebuild/],
+    [(s) => delete s.products[1].manual.tabs[0].files[0].markdown, /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.files\[0\]\.markdown`: .*\) — rebuild/],
+    [(s) => (s.products[1].manual.tabs[0].files[0].lang = 'English'), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.files\[0\]\.lang`: .*\) — rebuild/],
+    [(s) => (s.products[1].manual.tabs[0].files = []), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.files`: .*\) — rebuild/],
+    [(s) => delete s.products[1].posterPath, /: product widget does not satisfy the schema of a product \(field `posterPath`: .*\) — rebuild/],
+    // Without a poster, both its fields null (since contract 11), never absent nor another value.
+    [(s) => delete s.products[1].posterFile, /: product widget does not satisfy the schema of a product \(field `posterFile`: .*\) — rebuild/],
+    [(s) => (s.products[1].posterPath = 12), /: product widget does not satisfy the schema of a product \(field `posterPath`: .*\) — rebuild/],
+    [(s) => (s.products[1].pages = '12'), /: product widget does not satisfy the schema of a product \(field `pages`: "12" is not a number\) — rebuild/],
+    [(s) => (s.products[1].slogan = 'x'), /: product widget does not satisfy the schema of a product \(field `slogan`: unknown field\) — rebuild/],
+    [(s) => (s.products[1].status = 12), /: product widget does not satisfy the schema of a product \(field `status`: must be a non-empty text\) — rebuild/],
+    [(s) => delete s.products[1].section, /: product widget does not satisfy the schema of a product \(field `section`: missing\) — rebuild/],
+    [(s) => s.problems.push({ kind: 'sheet-fallback', severity: 'notice', repo: 'Widget', release: null, file: 'Assets/card.yml', field: 'status', message: 'x' }), /: problem #\d+ is not a problem of the catalog \(unknown kind "sheet-fallback"\) — rebuild/],
+    [(s) => delete s.products[1].release, /: product widget does not satisfy the schema of a product \(field `release`: .*\) — rebuild/],
     // The natures of the base (catalog/natures.mjs): `kinds` a list of texts, `custom` a text, `url` and `docs` https:// URLs.
-    [(s) => (s.products[0].kinds = 'hardware'), /: product widget does not satisfy the schema of a product \(field `kinds`: must be a list of natures \(\[\] for none\)\) — rebuild/],
-    [(s) => (s.products[0].kinds = ['hardware', '']), /: product widget does not satisfy the schema of a product \(field `kinds\[1\]`: must be a non-empty text \(a nature\)\) — rebuild/],
-    [(s) => (s.products[0].custom = 3), /: product widget does not satisfy the schema of a product \(field `custom`: must be a non-empty text \(the label of the nature custom\)\) — rebuild/],
-    [(s) => (s.products[0].url = 'http://widget.example.org'), /: product widget does not satisfy the schema of a product \(field `url`: "http:\/\/widget\.example\.org" is not an https:\/\/ URL\) — rebuild/],
-    [(s) => (s.products[0].docs = null), /: product widget does not satisfy the schema of a product \(field `docs`: null is not an https:\/\/ URL\) — rebuild/],
+    [(s) => (s.products[1].kinds = 'hardware'), /: product widget does not satisfy the schema of a product \(field `kinds`: must be a list of natures \(\[\] for none\)\) — rebuild/],
+    [(s) => (s.products[1].kinds = ['hardware', '']), /: product widget does not satisfy the schema of a product \(field `kinds\[1\]`: must be a non-empty text \(a nature\)\) — rebuild/],
+    [(s) => (s.products[1].custom = 3), /: product widget does not satisfy the schema of a product \(field `custom`: must be a non-empty text \(the label of the nature custom\)\) — rebuild/],
+    [(s) => (s.products[1].url = 'http://widget.example.org'), /: product widget does not satisfy the schema of a product \(field `url`: "http:\/\/widget\.example\.org" is not an https:\/\/ URL\) — rebuild/],
+    [(s) => (s.products[1].docs = null), /: product widget does not satisfy the schema of a product \(field `docs`: null is not an https:\/\/ URL\) — rebuild/],
     // A name of the manual is any name of a file, never one with a `.` or a `/`.
-    [(s) => (s.products[0].manual.tabs[0].id = 'intro.en'), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.id`: .*\) — rebuild/],
-    [(s) => (s.products[0].manual.tabs[0].id = ''), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.id`: .*\) — rebuild/],
+    [(s) => (s.products[1].manual.tabs[0].id = 'intro.en'), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.id`: .*\) — rebuild/],
+    [(s) => (s.products[1].manual.tabs[0].id = ''), /: product widget does not satisfy the schema of a product \(field `manual\.tabs\[0\]\.id`: .*\) — rebuild/],
   ]) {
     assert.throws(() => readSnapshot(edited(edit), config), error, edit.toString());
     await assert.rejects(loadBuiltCatalog({ root, config, snapshotFile: edited(edit) }), error, `${edit}: the scripts after the build refuse it too`);
@@ -100,8 +104,12 @@ test('1. the snapshot carries its contract version and is checked when read back
   const step = `(${SOURCE_VAR}=simulator|github)`;
   assert.throws(() => readSnapshot(join(root, 'none.json'), config), (e) => e.message.startsWith('no catalog snapshot at ') && e.message.endsWith(` — build the site first ${step}`) && !/npm/.test(e.message));
   assert.throws(() => readSnapshot(edited((s) => (s.contract = 5)), config), (e) => e.message.endsWith(` — rebuild the site ${step}`) && !/npm/.test(e.message));
+  // A field of the organisation absent, a section or a status out of the vocabulary: a product the
+  // build publishes (schema.mjs), read back as written.
+  const loose = readSnapshot(edited((s) => (delete s.products[1].caseNumber, (s.products[1].status = 'shipped'), (s.products[1].section = 'Misc'))), config).products[1];
+  assert.deepEqual([loose.slug, 'caseNumber' in loose, loose.status, loose.section], ['widget', false, 'shipped', 'Misc']);
   // The schema is the organisation's: another organisation's (Acme-Tools') refuses this organisation's product.
-  assert.throws(() => readSnapshot(file, acmeConfig()), /: product widget does not satisfy the schema of a product \(.*field `pages`: unknown field.*\) — rebuild/);
+  assert.throws(() => readSnapshot(file, acmeConfig()), /: product gadget does not satisfy the schema of a product \(.*field `pages`: unknown field.*\) — rebuild/);
   rmSync(root, { recursive: true, force: true });
 });
 

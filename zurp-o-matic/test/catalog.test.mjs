@@ -1,8 +1,8 @@
 // The read of the catalog: its source is named, never defaulted; a member is a repository holding
 // the organisation's sheet; a sheet with nothing to publish skips its product, the rest is published
-// and said — a field unknown or deduced ignored, an optional field ill-formed left out, a section or
-// a status out of the vocabulary under the organisation's fallback, a product without a poster
-// published without one —, each problem naming the
+// and said — a field unknown or deduced ignored, a field ill-formed left out, a field the
+// organisation expects missing, a section or a status out of the vocabulary published as written, a
+// product without a poster published without one —, each problem naming the
 // repository, the sheet and the field; the licence GitHub detects and the files of the root the
 // configuration declares are delivered as read; a failed request to GitHub fails the build.
 //
@@ -22,6 +22,8 @@ import { readRepoProducts } from '../catalog/read.mjs';
 import { SNAPSHOT_DIR, SNAPSHOT_FILE, readAndSnapshot, readSnapshot } from '../catalog/loader.mjs';
 import { collectionSchema } from '../catalog/schema.mjs';
 import { readConfig } from '../config.mjs';
+import { assembleCatalog, catalogSections } from '../catalog/assemble.mjs';
+import { loadBuiltCatalog } from '../catalog/built.mjs';
 import { STRICT_KINDS, failsStrict } from '../catalog/problems.mjs';
 import { catalogReport } from '../catalog/report.mjs';
 import { ACME_SHEET, PNG, acmeConfig, acmeRepo, acmeRoot, buildSim, kindByRepo, makeSim, place } from './support.mjs';
@@ -70,11 +72,11 @@ test('3. a repository without the organisation\'s sheet is not in the catalog, w
 });
 
 // 4 -------------------------------------------------------------------------------------------------
-test('4. the status is the sheet’s, the version is the tag of the latest release; an unknown status skips the product', async () => {
+test('4. the status is the sheet’s, the version is the tag of the latest release; a status out of the vocabulary is published as written, said; a status that is not a text skips the product', async () => {
   const sheet = (status) => ACME_SHEET.replace('status: draft', `status: ${status}`);
   const rel = (tag, at, more = {}) => ({ tag_name: tag, published_at: at, draft: false, prerelease: false, ...more });
   const sim = makeSim(
-    { alpha: acmeRepo(sheet('done')), bravo: acmeRepo(sheet('draft')), charlie: acmeRepo(sheet('future')), delta: acmeRepo(sheet('beta')) },
+    { alpha: acmeRepo(sheet('done')), bravo: acmeRepo(sheet('draft')), charlie: acmeRepo(sheet('future')), delta: acmeRepo(sheet('beta')), echo: acmeRepo(sheet('[beta]')) },
     {
       releases: {
         bravo: [rel('v1.0', '2026-09-01T00:00:00Z'), rel('v2.0-rc1', '2026-10-01T00:00:00Z', { prerelease: true }), rel('v3', '2026-10-05T00:00:00Z', { draft: true })],
@@ -88,8 +90,10 @@ test('4. the status is the sheet’s, the version is the tag of the latest relea
   assert.deepEqual([by.alpha.status, by.alpha.release], ['done', null], 'done by its sheet, without any release');
   assert.deepEqual([by.bravo.status, by.bravo.release?.tag], ['draft', 'v2.0-rc1'], 'a release does not change the status');
   assert.equal(by.charlie.status, 'future');
-  assert.deepEqual(skipped.map((s) => s.repo), ['delta']);
-  assert.match(skipped[0].problems.join('\n'), /field `status`: "beta" is not one of/);
+  assert.deepEqual([by.delta.status, by.delta.release?.tag], ['beta', 'v1.0'], 'a status out of the vocabulary: as written, its release read');
+  assert.deepEqual(kindByRepo(problems, 'sheet-off-vocabulary').map((s) => s.repo), ['delta']);
+  assert.deepEqual(skipped.map((s) => s.repo), ['echo']);
+  assert.match(skipped[0].problems.join('\n'), /field `status`: must be a non-empty text/);
 });
 
 // 5 -------------------------------------------------------------------------------------------------
@@ -164,7 +168,7 @@ test('6. GitHub: a failed request fails the build, except the 404 of a sheet, a 
 });
 
 // 7 -------------------------------------------------------------------------------------------------
-test('7. a sheet with nothing to publish skips its product, each problem naming the repository, the sheet and the field: a required field missing or of the wrong type, out of the vocabulary without a fallback, unreadable YAML, reserved slug; a typo is an unknown field and a deduced field is said as such — ignored, the product published; a poster absent, refused or undecodable skips nothing (test 10)', async () => {
+test('7. a sheet with nothing to publish skips its product, each problem naming the repository, the sheet and the field: `name`, `section` or `status` missing or not a text, unreadable YAML, reserved slug; a field of the organisation ill-formed — required or not — is left out, one it expects missing is said, the product published; a typo is an unknown field and a deduced field is said as such — ignored, the product published; a typo of an expected field says both; a poster absent, refused or undecodable skips nothing (test 10)', async () => {
   const edit = (from, to) => {
     assert.ok(ACME_SHEET.includes(from), from);
     return ACME_SHEET.replace(from, to);
@@ -187,31 +191,27 @@ test('7. a sheet with nothing to publish skips its product, each problem naming 
     november: acmeRepo(`${ACME_SHEET}basedOn: ''\n`),
     oscar: acmeRepo(edit('poster: poster.png', 'poster: ../poster.png')),
     papa: acmeRepo(edit('description:\n  - First paragraph.', 'description: []')),
+    quebec: acmeRepo(edit('tagline: A gizmo.', 'taglne: A gizmo.')),
+    romeo: acmeRepo(edit("accent: '#123456'\n", '').replace('tagline: A gizmo.\n', '').replace('description:\n  - First paragraph.\n', '')),
     zulu: acmeRepo(`${ACME_SHEET}basedOn: '  The Gizmo of old.  '\n`),
   });
   const { products, problems: all } = await readSim(sim);
   const skipped = kindByRepo(all, 'product-skipped');
   assert.deepEqual(
     products.map((p) => [p.slug, p.basedOn]),
-    [['foxtrot', undefined], ['golf', undefined], ['hotel', undefined], ['kilo', undefined], ['lima', undefined], ['november', undefined], ['oscar', undefined], ['zulu', 'The Gizmo of old.']],
-    'the valid sheet read, its texts trimmed; a field unknown, deduced or optional and ill-formed published without it; a poster absent, refused or undecodable published without it',
+    [['bravo', undefined], ['charlie', undefined], ['delta', undefined], ['echo', undefined], ['foxtrot', undefined], ['golf', undefined], ['hotel', undefined], ['kilo', undefined], ['lima', undefined], ['mike', undefined], ['november', undefined], ['oscar', undefined], ['papa', undefined], ['quebec', undefined], ['romeo', undefined], ['zulu', 'The Gizmo of old.']],
+    'the valid sheet read, its texts trimmed; a field unknown, deduced, ill-formed or missing published without it; a section or a status out of the vocabulary published; a poster absent, refused or undecodable published without it',
   );
   const problems = Object.fromEntries(skipped.map((s) => [s.repo, s.problems]));
   const at = (repo, ...list) => list.map((p) => `repository ${repo} (hardware/product.yml): ${p}`);
   assert.deepEqual(problems.alpha, at('alpha', 'field `name`: missing'));
-  assert.deepEqual(problems.bravo, at('bravo', 'field `tagline`: must be a non-empty text'));
-  assert.deepEqual(problems.charlie, at('charlie', 'field `description`: must be a list'));
-  assert.deepEqual(problems.delta, at('delta', 'field `section`: unknown section "optics" (expected one of: tools, lamps, future)'));
-  assert.deepEqual(problems.echo, at('echo', 'field `status`: "beta" is not one of: draft, future, done'));
   assert.equal(problems.india.length, 1);
   assert.match(problems.india[0], /^repository india \(hardware\/product\.yml\): not valid YAML — /);
   assert.deepEqual(problems.juliet, at('juliet', 'the sheet is not a YAML mapping of fields'));
   assert.deepEqual(problems.about, at('about', 'repository name: slug "about" cannot be a page of the site (lower-case letters, digits, - and _ only; not about)'));
-  assert.deepEqual(problems.mike, at('mike', 'field `accent`: "#12345" is not a #rrggbb colour'), 'a required field out of its pattern');
-  assert.deepEqual(problems.papa, at('papa', 'field `description`: must hold at least one item'));
-  assert.deepEqual(Object.keys(problems).sort(), ['about', 'alpha', 'bravo', 'charlie', 'delta', 'echo', 'india', 'juliet', 'mike', 'papa']);
+  assert.deepEqual(Object.keys(problems).sort(), ['about', 'alpha', 'india', 'juliet'], 'only what leaves nothing to publish');
 
-  // Published, and said: a typo, a deduced field (the engine's value kept), an optional field ill-formed.
+  // Published, and said: a typo, a deduced field (the engine's value kept), a field ill-formed, a field expected and missing, a value out of the vocabulary.
   const said = (kind) => Object.fromEntries(kindByRepo(all, kind).map((s) => [s.repo, s.problems]));
   assert.deepEqual(said('sheet-field-ignored'), {
     kilo: at('kilo', 'field `taglin`: unknown field — ignored, the product is published without it'),
@@ -220,22 +220,51 @@ test('7. a sheet with nothing to publish skips its product, each problem naming 
       "field `slug`: not allowed in the sheet (the slug is the repository name in lower case) — ignored, the engine's value is published",
       "field `release`: not allowed in the sheet (the release comes from the GitHub releases) — ignored, the engine's value is published",
     ),
+    quebec: at('quebec', 'field `taglne`: unknown field — ignored, the product is published without it'),
   });
+  const leftOut = (field, why) => `field \`${field}\`: ${why} — the field \`${field}\` is left out, the product is published without it`;
   assert.deepEqual(said('sheet-field-left-out'), {
-    golf: at('golf', 'field `poster`: "poster.gif" is not a PNG, JPEG, WebP or AVIF file — the field `poster` is left out, the product is published without it'),
-    november: at('november', 'field `basedOn`: must be a non-empty text — the field `basedOn` is left out, the product is published without it'),
-    oscar: at('oscar', 'field `poster`: "../poster.png" must be a path inside hardware/ (no leading /, no ..) — the field `poster` is left out, the product is published without it'),
+    bravo: at('bravo', leftOut('tagline', 'must be a non-empty text')),
+    charlie: at('charlie', leftOut('description', 'must be a list')),
+    golf: at('golf', leftOut('poster', '"poster.gif" is not a PNG, JPEG, WebP or AVIF file')),
+    mike: at('mike', leftOut('accent', '"#12345" is not a #rrggbb colour')),
+    november: at('november', leftOut('basedOn', 'must be a non-empty text')),
+    oscar: at('oscar', leftOut('poster', '"../poster.png" must be a path inside hardware/ (no leading /, no ..)')),
+    papa: at('papa', leftOut('description', 'must hold at least one item')),
+  });
+  const expected = (field) => `field \`${field}\`: missing — expected by the organisation, the product is published without it`;
+  assert.deepEqual(said('sheet-field-missing'), {
+    quebec: at('quebec', expected('tagline')),
+    romeo: at('romeo', expected('tagline'), expected('description'), expected('accent')),
+  }, 'a field the organisation expects, not written: said, the product published; an optional one not written (basedOn) is said by nothing');
+  assert.deepEqual(said('sheet-off-vocabulary'), {
+    delta: at('delta', 'field `section`: "optics" is not a section of the vocabulary (expected one of: tools, lamps, future) — published as written'),
+    echo: at('echo', 'field `status`: "beta" is not a status of the vocabulary (expected one of: draft, future, done) — published as written'),
   });
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
   assert.ok(!('taglin' in by.kilo) && !('basedOn' in by.november), 'never the field as written');
+  assert.ok(!('tagline' in by.bravo) && !('description' in by.charlie) && !('accent' in by.mike) && !('description' in by.papa), 'a field of the organisation ill-formed: never published as written');
+  assert.deepEqual(Object.keys(by.romeo).filter((k) => ['tagline', 'description', 'accent'].includes(k)), [], 'a field missing is absent from the product');
+  assert.deepEqual([by.delta.section, by.echo.status], ['optics', 'beta'], 'a value out of the vocabulary: published as written, never rewritten');
   assert.deepEqual([by.lima.slug, by.lima.release], ['lima', null], "a deduced field: the engine's value, never the sheet's");
   assert.deepEqual(all.filter((p) => p.kind.startsWith('sheet-')).map(place), [
+    ['sheet-field-left-out', 'partial', 'bravo', null, 'hardware/product.yml', 'tagline'],
+    ['sheet-field-left-out', 'partial', 'charlie', null, 'hardware/product.yml', 'description'],
+    ['sheet-off-vocabulary', 'notice', 'delta', null, 'hardware/product.yml', 'section'],
+    ['sheet-off-vocabulary', 'notice', 'echo', null, 'hardware/product.yml', 'status'],
     ['sheet-field-left-out', 'partial', 'golf', null, 'hardware/product.yml', 'poster'],
     ['sheet-field-ignored', 'notice', 'kilo', null, 'hardware/product.yml', 'taglin'],
     ['sheet-field-ignored', 'notice', 'lima', null, 'hardware/product.yml', 'slug'],
     ['sheet-field-ignored', 'notice', 'lima', null, 'hardware/product.yml', 'release'],
+    ['sheet-field-left-out', 'partial', 'mike', null, 'hardware/product.yml', 'accent'],
     ['sheet-field-left-out', 'partial', 'november', null, 'hardware/product.yml', 'basedOn'],
     ['sheet-field-left-out', 'partial', 'oscar', null, 'hardware/product.yml', 'poster'],
+    ['sheet-field-left-out', 'partial', 'papa', null, 'hardware/product.yml', 'description'],
+    ['sheet-field-ignored', 'notice', 'quebec', null, 'hardware/product.yml', 'taglne'],
+    ['sheet-field-missing', 'partial', 'quebec', null, 'hardware/product.yml', 'tagline'],
+    ['sheet-field-missing', 'partial', 'romeo', null, 'hardware/product.yml', 'tagline'],
+    ['sheet-field-missing', 'partial', 'romeo', null, 'hardware/product.yml', 'description'],
+    ['sheet-field-missing', 'partial', 'romeo', null, 'hardware/product.yml', 'accent'],
   ], 'each naming the repository, the sheet and the field');
   assert.deepEqual(kindByRepo(all, 'poster-left-out').map((s) => s.repo), ['foxtrot', 'hotel'], 'a poster absent or undecodable: published without it (test 10)');
   // A product skipped is said by its skip alone: a typo beside a missing name is no notice of a product published.
@@ -285,7 +314,7 @@ test('8. an optional field ill-formed — of the wrong type, an empty text, out 
 
   // Left out of the publication: what the strict mode fails on, as any part left out.
   assert.ok(STRICT_KINDS.includes('sheet-field-left-out') && failsStrict({ kind: 'sheet-field-left-out' }));
-  assert.ok(!failsStrict({ kind: 'sheet-field-ignored' }) && !failsStrict({ kind: 'sheet-fallback' }), 'nothing of the schema left out: reported only');
+  assert.ok(!failsStrict({ kind: 'sheet-field-ignored' }), 'nothing of the schema left out: reported only');
   const strict = { ...config, strict: true };
   await assert.rejects(buildSim(makeSim({ november: acmeRepo(`${ACME_SHEET}basedOn: ''\n`) }), strict), /the build fails, nothing is published —\n {2}\[partial\] repository november \(hardware\/product\.yml\): field `basedOn`: must be a non-empty text/);
   const { snapshot } = await buildSim(makeSim({ kilo: acmeRepo(`${ACME_SHEET}taglin: A typo.\n`) }), strict);
@@ -298,7 +327,7 @@ test('8. an optional field ill-formed — of the wrong type, an empty text, out 
 });
 
 // 9 -------------------------------------------------------------------------------------------------
-test('9. a section or a status written as a text out of the vocabulary: published under the fallback the organisation declares, the notice saying the value written and the value taken — without a fallback, skipped; missing or not a text, skipped either way', async () => {
+test('9. a section or a status written as a text out of the vocabulary: published as written, never rewritten, the notice naming the repository, the field, the value and the values expected; missing or not a text, skipped; the strict mode fails on it; the catalog orders a section out of the vocabulary after the others, by name', async () => {
   const edit = (from, to) => {
     assert.ok(ACME_SHEET.includes(from), from);
     return ACME_SHEET.replace(from, to);
@@ -306,54 +335,59 @@ test('9. a section or a status written as a text out of the vocabulary: publishe
   const sheets = {
     optics: acmeRepo(edit('section: tools', 'section: optics')),
     beta: acmeRepo(edit('status: draft', 'status: beta')),
-    both: acmeRepo(edit('section: tools', 'section: optics').replace('status: draft', 'status: beta')),
+    both: acmeRepo(edit('section: tools', 'section: Optics').replace('status: draft', 'status: beta')),
     nosection: acmeRepo(edit('section: tools\n', '')),
     numbered: acmeRepo(edit('section: tools', 'section: 12')),
     listed: acmeRepo(edit('status: draft', 'status: [draft]')),
     blank: acmeRepo(edit('status: draft', "status: ''")),
+    anchors: acmeRepo(edit('section: tools', 'section: anchors')),
+    lamp: acmeRepo(edit('section: tools', 'section: lamps')),
   };
   const sim = makeSim(sheets);
-  const read = async (fallback) => {
-    const config = readConfig(acmeRoot((c) => Object.assign(c.vocabulary, fallback)));
-    return readRepoProducts(simulatorBackend(sim, { org: config.org }), { config });
-  };
+  const read = await readSim(sim);
   const at = (repo, text) => `repository ${repo} (hardware/product.yml): ${text}`;
-  const SECTION = 'field `section`: unknown section "optics" (expected one of: tools, lamps, future)';
-  const STATUS = 'field `status`: "beta" is not one of: draft, future, done';
+  const SECTION = (v) => `field \`section\`: ${JSON.stringify(v)} is not a section of the vocabulary (expected one of: tools, lamps, future) — published as written`;
+  const STATUS = 'field `status`: "beta" is not a status of the vocabulary (expected one of: draft, future, done) — published as written';
 
-  // Both declared.
-  const declared = await read({ fallbackSection: 'lamps', fallbackStatus: 'future' });
-  const by = Object.fromEntries(declared.products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['beta', 'both', 'optics']);
-  assert.deepEqual([by.optics.section, by.optics.status], ['lamps', 'draft']);
-  assert.deepEqual([by.beta.section, by.beta.status], ['tools', 'future']);
-  assert.deepEqual([by.both.section, by.both.status], ['lamps', 'future']);
+  const by = Object.fromEntries(read.products.map((p) => [p.slug, p]));
+  assert.deepEqual(Object.keys(by).sort(), ['anchors', 'beta', 'both', 'lamp', 'optics']);
+  assert.deepEqual([by.optics.section, by.optics.status], ['optics', 'draft']);
+  assert.deepEqual([by.beta.section, by.beta.status], ['tools', 'beta']);
+  assert.deepEqual([by.both.section, by.both.status], ['Optics', 'beta']);
   assert.deepEqual(
-    declared.problems.filter((p) => p.kind === 'sheet-fallback').map((p) => [...place(p), p.message]),
+    read.problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => [...place(p), p.message]),
     [
-      ['sheet-fallback', 'notice', 'beta', null, 'hardware/product.yml', 'status', at('beta', `${STATUS} — published at the fallback status \`future\``)],
-      ['sheet-fallback', 'notice', 'both', null, 'hardware/product.yml', 'section', at('both', `${SECTION} — published in the fallback section \`lamps\``)],
-      ['sheet-fallback', 'notice', 'both', null, 'hardware/product.yml', 'status', at('both', `${STATUS} — published at the fallback status \`future\``)],
-      ['sheet-fallback', 'notice', 'optics', null, 'hardware/product.yml', 'section', at('optics', `${SECTION} — published in the fallback section \`lamps\``)],
+      ['sheet-off-vocabulary', 'notice', 'anchors', null, 'hardware/product.yml', 'section', at('anchors', SECTION('anchors'))],
+      ['sheet-off-vocabulary', 'notice', 'beta', null, 'hardware/product.yml', 'status', at('beta', STATUS)],
+      ['sheet-off-vocabulary', 'notice', 'both', null, 'hardware/product.yml', 'section', at('both', SECTION('Optics'))],
+      ['sheet-off-vocabulary', 'notice', 'both', null, 'hardware/product.yml', 'status', at('both', STATUS)],
+      ['sheet-off-vocabulary', 'notice', 'optics', null, 'hardware/product.yml', 'section', at('optics', SECTION('optics'))],
     ],
   );
-  assert.deepEqual(kindByRepo(declared.problems, 'product-skipped').map((s) => s.repo).sort(), ['blank', 'listed', 'nosection', 'numbered'], 'missing, or not a text: skipped all the same');
+  assert.deepEqual(kindByRepo(read.problems, 'product-skipped').map((s) => s.repo).sort(), ['blank', 'listed', 'nosection', 'numbered'], 'missing, or not a text: skipped');
   const skippedOf = (r, repo) => kindByRepo(r.problems, 'product-skipped').find((s) => s.repo === repo)?.problems;
-  assert.deepEqual(skippedOf(declared, 'nosection'), [at('nosection', 'field `section`: missing')]);
-  assert.deepEqual(skippedOf(declared, 'numbered'), [at('numbered', 'field `section`: unknown section 12 (expected one of: tools, lamps, future)')]);
+  assert.deepEqual(skippedOf(read, 'nosection'), [at('nosection', 'field `section`: missing')]);
+  assert.deepEqual(skippedOf(read, 'numbered'), [at('numbered', 'field `section`: must be a non-empty text')]);
+  assert.deepEqual(skippedOf(read, 'listed'), [at('listed', 'field `status`: must be a non-empty text')]);
+  assert.deepEqual(skippedOf(read, 'blank'), [at('blank', 'field `status`: must be a non-empty text')]);
 
-  // Neither declared: skipped, as before.
-  const none = await read({});
-  assert.deepEqual(none.products.map((p) => p.slug), []);
-  assert.deepEqual(skippedOf(none, 'optics'), [at('optics', SECTION)]);
-  assert.deepEqual(skippedOf(none, 'beta'), [at('beta', STATUS)]);
-  assert.deepEqual(none.problems.filter((p) => p.kind === 'sheet-fallback'), []);
+  // The fallbacks are gone: a configuration that writes one is refused, naming the key (config.test.mjs 4).
+  assert.throws(() => readConfig(acmeRoot((c) => (c.vocabulary.fallbackSection = 'lamps'))), /`vocabulary\.fallbackSection`: unknown key \(expected one of: sections, statuses, manualTabs\)/);
+  assert.throws(() => readConfig(acmeRoot((c) => (c.vocabulary.fallbackStatus = 'future'))), /`vocabulary\.fallbackStatus`: unknown key \(expected one of: sections, statuses, manualTabs\)/);
 
-  // One of them: the other keeps the skip.
-  const sectionOnly = await read({ fallbackSection: 'lamps' });
-  assert.deepEqual(sectionOnly.products.map((p) => p.slug), ['optics']);
-  assert.deepEqual(skippedOf(sectionOnly, 'beta'), [at('beta', STATUS)]);
-  assert.deepEqual(skippedOf(sectionOnly, 'both'), [at('both', STATUS)], 'its section would be taken, its status is not: skipped');
+  // The strict mode fails on it: the organisation's choice to turn the oversight into a failure.
+  assert.ok(STRICT_KINDS.includes('sheet-off-vocabulary') && failsStrict({ kind: 'sheet-off-vocabulary' }));
+  await assert.rejects(buildSim(makeSim({ optics: sheets.optics }), { ...config, strict: true }), /the build fails, nothing is published —\n {2}\[notice\] repository optics \(hardware\/product\.yml\): field `section`: "optics" is not a section/);
+
+  // Built, the snapshot and the scripts after it carry the value as written; the sections of the
+  // vocabulary keep their order, those out of it come after, by name (case aside first).
+  const { snapshot, root } = await buildSim(sim);
+  assert.deepEqual(snapshot.products.map((p) => [p.slug, p.section, p.status]).sort(), [['anchors', 'anchors', 'draft'], ['beta', 'tools', 'beta'], ['both', 'Optics', 'beta'], ['lamp', 'lamps', 'draft'], ['optics', 'optics', 'draft']]);
+  const built = await loadBuiltCatalog({ root, config });
+  assert.deepEqual(built.sections.map((s) => s.id), ['tools', 'lamps', 'future', 'anchors', 'Optics', 'optics']);
+  assert.deepEqual(built.products.map((p) => p.slug), ['beta', 'lamp', 'anchors', 'both', 'optics']);
+  assert.deepEqual(catalogSections([{ id: 'b', title: 'B' }, { id: 'a', title: 'A' }], [{ section: 'z' }, { section: 'a' }, { section: 'c' }, { section: 'z' }]), [{ id: 'b', title: 'B' }, { id: 'a', title: 'A' }, { id: 'c' }, { id: 'z' }], 'the given ones as given, in their order; each other once, by name');
+  assert.deepEqual(assembleCatalog({ products: [{ slug: 'x', name: 'X', section: 'nowhere' }], sections: [{ id: 'tools' }] }).map((p) => p.slug), ['x'], 'no error for a section out of the given ones');
 });
 
 // 10 ------------------------------------------------------------------------------------------------

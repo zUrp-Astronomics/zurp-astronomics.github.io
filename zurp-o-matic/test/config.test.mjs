@@ -47,7 +47,7 @@ test('1. another organisation’s configuration is read: its name, its assets fo
   // The build's chain on the simulator, the configuration read from the root.
   const { snapshot } = await readAndSnapshot({ root, env: SIMULATOR });
   assert.equal(snapshot.org, 'Other-Org', 'the organisation of the snapshot');
-  assert.deepEqual(snapshot.products.map((p) => p.slug), ['about', 'widget'], 'Widget read, by its sheet Assets/card.yml; Decoy (hardware/product.yml) is no member; about is no slug this organisation reserves');
+  assert.deepEqual(snapshot.products.map((p) => p.slug), ['about', 'gadget', 'widget'], 'Widget read, by its sheet Assets/card.yml; Decoy (hardware/product.yml) is no member; about is no slug this organisation reserves; Gadget, of a status out of this vocabulary, published as written');
   const widget = snapshot.products.find((p) => p.slug === 'widget');
   assert.equal(widget.posterPath, 'Assets/pic.png', 'the poster as its repository holds it, the file its sheet names');
   assert.equal(widget.repo, 'https://github.com/Other-Org/Widget', 'its « Source » link in its organisation');
@@ -64,13 +64,15 @@ test('1. another organisation’s configuration is read: its name, its assets fo
   assert.deepEqual(widget.manual.images.map((i) => [i.source, i.size]), [['Assets/pic.png', PNG.length]], 'delivered in its original bytes');
   assert.deepEqual(readFileSync(join(root, SNAPSHOT_DIR, 'manual', widget.manual.images[0].file)), PNG);
   const skipped = kindByRepo(snapshot.problems, 'product-skipped');
-  assert.deepEqual(skipped.map((s) => s.repo), ['Gadget', 'Shop']);
-  assert.match(skipped[0].problems.join('\n'), /repository Gadget \(Assets\/card\.yml\): field `status`: "wip" is not one of: draft, done/);
-  assert.deepEqual(skipped[1].problems, ['repository Shop (Assets/card.yml): repository name: slug "shop" cannot be a page of the site (lower-case letters, digits, - and _ only; not shop)']);
+  assert.deepEqual(skipped.map((s) => s.repo), ['Shop']);
+  assert.deepEqual(skipped[0].problems, ['repository Shop (Assets/card.yml): repository name: slug "shop" cannot be a page of the site (lower-case letters, digits, - and _ only; not shop)']);
+  // Gadget: a status of another organisation's vocabulary, not of this one's — published as written, said in this organisation's words.
+  assert.equal(snapshot.products.find((p) => p.slug === 'gadget').status, 'wip');
+  assert.deepEqual(kindByRepo(snapshot.problems, 'sheet-off-vocabulary'), [{ repo: 'Gadget', problems: ['repository Gadget (Assets/card.yml): field `status`: "wip" is not a status of the vocabulary (expected one of: draft, done) — published as written'] }]);
   // Each problem of the model: the repository, the file and the field of this organisation, the severity.
   const place = (p) => [p.kind, p.severity, p.repo, p.release, p.file, p.field];
-  assert.deepEqual(snapshot.problems.filter((p) => p.kind === 'product-skipped').map(place), [
-    ['product-skipped', 'unpublished', 'Gadget', null, 'Assets/card.yml', 'status'],
+  assert.deepEqual(snapshot.problems.filter((p) => ['product-skipped', 'sheet-off-vocabulary'].includes(p.kind)).map(place), [
+    ['sheet-off-vocabulary', 'notice', 'Gadget', null, 'Assets/card.yml', 'status'],
     ['product-skipped', 'unpublished', 'Shop', null, null, null],
   ], 'a field of the sheet: its file and its field; the slug: neither');
   // Without an interpretation, nothing of the manual is reported but what the engine could not read:
@@ -136,6 +138,8 @@ const WITH_ARTIFACTS = {
 function rootWithReleases(config, releases) {
   const root = otherRoot();
   writeFileSync(join(root, CONFIG_FILE), yaml.dump(config));
+  // Widget alone: Gadget, published at a status out of the vocabulary (test 1), says nothing of a release.
+  rmSync(join(root, 'sim', 'repos', 'Gadget'), { recursive: true, force: true });
   writeFileSync(join(root, 'sim', 'repos', 'Widget', 'CHANGELOG.md'), '# Changes\n\n- 2.0.0\n');
   mkdirSync(join(root, 'sim', 'releases'), { recursive: true });
   writeFileSync(join(root, 'sim', 'releases', 'Widget.json'), JSON.stringify(releases.map(({ files, ...r }) => r)));
@@ -339,17 +343,8 @@ test('4. a malformed configuration is refused, every problem named by its key; a
   for (const k of KIT_FILES) assert.equal(parse((c) => delete c.files[k]).files[k], null, `\`files.${k}\` alone left out`);
   assert.deepEqual(parse((c) => delete c.readmeKit.futureSection).readmeKit, { releasedStatus: 'done', futureSection: null }, 'either key of `readmeKit` may be left out');
   assert.deepEqual(parse(() => {}).readmeKit, { releasedStatus: 'done', futureSection: 'tools' });
-  // The fallback section and status may be left out (none: a sheet out of the vocabulary is skipped), each alone.
-  assert.deepEqual([parse(() => {}).vocabulary.fallbackSection, parse(() => {}).vocabulary.fallbackStatus], [null, null]);
-  assert.deepEqual(parse((c) => Object.assign(c.vocabulary, { fallbackSection: 'tools', fallbackStatus: 'draft' })).vocabulary, {
-    sections: ['tools'],
-    statuses: ['draft', 'done'],
-    manualTabs: ['intro', 'howto'],
-    fallbackSection: 'tools',
-    fallbackStatus: 'draft',
-  });
-  assert.equal(parse((c) => (c.vocabulary.fallbackStatus = 'draft')).vocabulary.fallbackSection, null, 'one without the other');
-  assert.equal(parse((c) => (delete c.readmeKit, (c.vocabulary.fallbackStatus = 'done'))).vocabulary.fallbackStatus, 'done', 'no status published: any status of the vocabulary');
+  // The vocabulary: its three lists, nothing else — no fallback (a sheet out of it is published as written, never rewritten).
+  assert.deepEqual(parse(() => {}).vocabulary, { sections: ['tools'], statuses: ['draft', 'done'], manualTabs: ['intro', 'howto'] });
   const kinds = (k) => ({ crate: { match: '*.crate', fetch: 'download' }, ...k });
   for (const [edit, error] of [
     [(c) => (c.artifacts = []), /`artifacts`: must be a mapping of kinds, select/],
@@ -385,12 +380,11 @@ test('4. a malformed configuration is refused, every problem named by its key; a
     [(c) => delete c.vocabulary.statuses, /`vocabulary\.statuses`: missing/],
     [(c) => (c.vocabulary.sections = []), /`vocabulary\.sections`: must be a non-empty list/],
     [(c) => (c.vocabulary.sections = ['Tools']), /`vocabulary\.sections\[0\]`: "Tools" is not an identifier/],
-    [(c) => (c.vocabulary.installTab = 'howto'), /`vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs, fallbackSection, fallbackStatus\)/],
-    // The fallback section and status: one of the vocabulary — the status never the one published (a lie).
-    [(c) => (c.vocabulary.fallbackSection = 'misc'), /`vocabulary\.fallbackSection`: "misc" is not one of `vocabulary\.sections` \(tools\)/],
-    [(c) => (c.vocabulary.fallbackStatus = 'wip'), /`vocabulary\.fallbackStatus`: "wip" is not one of `vocabulary\.statuses` \(draft, done\)/],
-    [(c) => (c.vocabulary.fallbackStatus = null), /`vocabulary\.fallbackStatus`: null is not one of `vocabulary\.statuses`/],
-    [(c) => (c.vocabulary.fallbackStatus = 'done'), /`vocabulary\.fallbackStatus`: "done" is `readmeKit\.releasedStatus` — a sheet whose status is not of the vocabulary is never published at the status the organisation publishes/],
+    [(c) => (c.vocabulary.installTab = 'howto'), /`vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
+    // The fallback section and status are gone (2026-12-03): refused as any key unknown, the key named.
+    [(c) => (c.vocabulary.fallbackSection = 'tools'), /`vocabulary\.fallbackSection`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
+    [(c) => (c.vocabulary.fallbackStatus = 'draft'), /`vocabulary\.fallbackStatus`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
+    [(c) => (c.vocabulary.fallbackStatus = null), /`vocabulary\.fallbackStatus`: unknown key/],
     [(c) => (c.vocabulary.manualLangs = ['en']), /`vocabulary\.manualLangs`: unknown key/],
     [(c) => (c.readmeKit.releasedStatus = 'released'), /`readmeKit\.releasedStatus`: "released" is not one of `vocabulary\.statuses`/],
     [(c) => (c.readmeKit.futureSection = 'future'), /`readmeKit\.futureSection`: "future" is not one of `vocabulary\.sections`/],
@@ -428,7 +422,7 @@ test('4. a malformed configuration is refused, every problem named by its key; a
 });
 
 // 5 ----------------------------------------------------------------------------------------------
-test('5. an organisation’s own fields (its `sheetFields`): a number, a list and a text of a pattern reach the product with their type, read and in the snapshot; a required one of a wrong type skips the product, naming the field, an optional one is left out; a field of another organisation is unknown to it, ignored', async () => {
+test('5. an organisation’s own fields (its `sheetFields`): a number, a list and a text of a pattern reach the product with their type, read and in the snapshot; one of a wrong type, required or not, is left out, naming the field, a required one missing is said expected, the product published either way; a field of another organisation is unknown to it, ignored', async () => {
   const root = otherRoot();
   const write = (path, content) => {
     mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -450,31 +444,26 @@ test('5. an organisation’s own fields (its `sheetFields`): a number, a list an
   const { products, problems } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
   const skipped = kindByRepo(problems, 'product-skipped');
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['empty', 'foreign', 'tagged', 'tags', 'widget']);
+  assert.deepEqual(Object.keys(by).sort(), ['case', 'empty', 'foreign', 'gadget', 'missing', 'pages', 'tagged', 'tags', 'widget']);
   assert.ok(!('tags' in by.empty) && !('tags' in by.tags) && !('tagline' in by.foreign) && !('accent' in by.foreign), 'published without them');
+  assert.ok(!('caseNumber' in by.case) && !('pages' in by.pages) && !('pages' in by.missing), 'a required field ill-formed or missing: published without it');
   assert.deepEqual([by.tagged.pages, by.tagged.tags, by.tagged.caseNumber], [3.5, ['red', 'blue'], 'ZE-0042'], 'the number as a number, the list as a list of trimmed texts');
   assert.deepEqual([by.widget.pages, 'tags' in by.widget], [12, false], 'an optional field left out is absent');
+  assert.deepEqual(skipped, [], 'nothing of a field of the organisation skips a product');
   assert.deepEqual(
-    Object.fromEntries(skipped.map((s) => [s.repo, s.problems])),
+    Object.fromEntries(kindByRepo(problems, 'sheet-field-left-out', 'sheet-field-ignored', 'sheet-field-missing').map((s) => [s.repo, s.problems])),
     {
-      Case: ['repository Case (Assets/card.yml): field `caseNumber`: "ZE-42" is not a case number ZE-nnnn'],
-      Gadget: ['repository Gadget (Assets/card.yml): field `status`: "wip" is not one of: draft, done'],
-      Missing: ['repository Missing (Assets/card.yml): field `pages`: missing'],
-      Pages: ['repository Pages (Assets/card.yml): field `pages`: "12" is not a number'],
-    },
-    'each problem names the repository, the sheet and the field',
-  );
-  assert.deepEqual(
-    Object.fromEntries(kindByRepo(problems, 'sheet-field-left-out', 'sheet-field-ignored').map((s) => [s.repo, s.problems])),
-    {
+      Case: ['repository Case (Assets/card.yml): field `caseNumber`: "ZE-42" is not a case number ZE-nnnn — the field `caseNumber` is left out, the product is published without it'],
       Empty: ['repository Empty (Assets/card.yml): field `tags`: must hold at least one item — the field `tags` is left out, the product is published without it'],
       Foreign: [
         'repository Foreign (Assets/card.yml): field `tagline`: unknown field — ignored, the product is published without it',
         'repository Foreign (Assets/card.yml): field `accent`: unknown field — ignored, the product is published without it',
       ],
+      Missing: ['repository Missing (Assets/card.yml): field `pages`: missing — expected by the organisation, the product is published without it'],
+      Pages: ['repository Pages (Assets/card.yml): field `pages`: "12" is not a number — the field `pages` is left out, the product is published without it'],
       Tags: ['repository Tags (Assets/card.yml): field `tags`: must be a list — the field `tags` is left out, the product is published without it'],
     },
-    'an optional field ill-formed is left out, a field of another organisation ignored: each named',
+    'a field ill-formed is left out, a required one missing said expected, a field of another organisation ignored: each named by the repository, the sheet and the field',
   );
 
   // The snapshot keeps them with their type, and is read back against this organisation's schema.
@@ -554,7 +543,7 @@ function opaqueRoot(sheets, fields = {}) {
 /** The sheet of the other organisation, as written, with `more` (YAML lines) after its fields. */
 const opaqueSheet = (name, more) => `name: ${name}\nsection: tools\nstatus: draft\nposter: pic.png\npages: 12\ncaseNumber: ZE-0042\n${more}\n`;
 
-test('7. an opaque field (`type: opaque`) is declared like the others; its value reaches the product as the sheet writes it — a mapping, a list of mappings, a text, a number, a boolean —, nothing of it checked; absent or null, it is left out when optional and skips the product, naming it, when required', async () => {
+test('7. an opaque field (`type: opaque`) is declared like the others; its value reaches the product as the sheet writes it — a mapping, a list of mappings, a text, a number, a boolean —, nothing of it checked; absent or null, it is left out — said by nothing when optional, said expected, naming it, when required', async () => {
   // The declaration: required or optional, no other key; never the items of a list.
   const raw = structuredClone(OTHER);
   raw.sheetFields.measurements = { type: 'opaque' };
@@ -591,7 +580,7 @@ test('7. an opaque field (`type: opaque`) is declared like the others; its value
   const config = readConfig(root);
   const { products, problems } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['absent', 'boolean', 'infinite', 'nested', 'number', 'text', 'unset', 'wrong']);
+  assert.deepEqual(Object.keys(by).sort(), ['absent', 'boolean', 'empty', 'infinite', 'missing', 'nested', 'number', 'text', 'unset', 'wrong']);
   assert.deepEqual(
     [by.nested.spec, by.nested.extra],
     [
@@ -604,13 +593,15 @@ test('7. an opaque field (`type: opaque`) is declared like the others; its value
   assert.deepEqual([by.wrong.spec, by.wrong.extra], [42, 'done']);
   assert.deepEqual(by.infinite.spec, { a: [1, '.inf'] }, 'an unquoted .inf: the text written, its product published');
   assert.ok(!('extra' in by.absent) && !('extra' in by.unset), 'an optional opaque field absent or null is left out of the product');
+  assert.ok(!('spec' in by.empty) && !('spec' in by.missing), 'a required opaque field absent or null too');
+  assert.deepEqual(kindByRepo(problems, 'product-skipped'), []);
   assert.deepEqual(
-    Object.fromEntries(kindByRepo(problems, 'product-skipped').map((s) => [s.repo, s.problems])),
+    Object.fromEntries(kindByRepo(problems, 'sheet-field-missing').map((s) => [s.repo, s.problems])),
     {
-      Empty: ['repository Empty (Assets/card.yml): field `spec`: is empty (null)'],
-      Missing: ['repository Missing (Assets/card.yml): field `spec`: missing'],
+      Empty: ['repository Empty (Assets/card.yml): field `spec`: missing — expected by the organisation, the product is published without it'],
+      Missing: ['repository Missing (Assets/card.yml): field `spec`: missing — expected by the organisation, the product is published without it'],
     },
-    'a required opaque field absent or null skips its product, naming the field',
+    'a required opaque field absent or null is said expected, naming the field, its product published',
   );
   assert.deepEqual(
     problems.filter((p) => !['Empty', 'Missing'].includes(p.repo)),
@@ -653,7 +644,7 @@ function nonFinite(value, path = '') {
   return Object.entries(value).flatMap(([k, v]) => nonFinite(v, Array.isArray(value) ? `${path}[${k}]` : path ? `${path}.${k}` : k));
 }
 
-test('9. a sheet is read without YAML\'s numbers that are not finite: an unquoted .inf, -.inf or .nan, in any case, is its text — in an opaque field at any depth, passed on and its product published, the same in the snapshot read back; in a text field, that text; in a number field, a text where a number is due, its product skipped naming the field, or the field left out when it is optional —, and no number that is not finite reaches the catalog or its snapshot; the other numbers and the dates are read as before', async () => {
+test('9. a sheet is read without YAML\'s numbers that are not finite: an unquoted .inf, -.inf or .nan, in any case, is its text — in an opaque field at any depth, passed on and its product published, the same in the snapshot read back; in a text field, that text; in a number field, a text where a number is due, the field left out naming it, required or optional —, and no number that is not finite reaches the catalog or its snapshot; the other numbers and the dates are read as before', async () => {
   const intact = 'spec:\n  numbers: [1e3, 0x1F, -0, 3.3, -0.0, 1.5e-3, 0o17, +12, .5]\n  date: 2026-11-20';
   const root = opaqueRoot(
     {
@@ -671,8 +662,9 @@ test('9. a sheet is read without YAML\'s numbers that are not finite: an unquote
   const config = readConfig(root);
   const { products, problems } = await readRepoProducts(simulatorBackend(config.files.simulator, { org: config.org }), { config });
   const by = Object.fromEntries(products.map((p) => [p.slug, p]));
-  assert.deepEqual(Object.keys(by).sort(), ['intact', 'labelled', 'opaque', 'readings']);
+  assert.deepEqual(Object.keys(by).sort(), ['intact', 'labelled', 'opaque', 'pages', 'readings']);
   assert.ok(!('readings' in by.readings), 'an optional list holding .nan: left out, never published');
+  assert.ok(!('pages' in by.pages), 'a required number written .inf: left out, never published');
 
   // Opaque: each the text written at its place, its case kept; a quoted one the same text.
   assert.deepEqual(
@@ -689,13 +681,13 @@ test('9. a sheet is read without YAML\'s numbers that are not finite: an unquote
   assert.deepEqual(
     Object.fromEntries(kindByRepo(problems, 'product-skipped', 'sheet-field-left-out').map((s) => [s.repo, s.problems])),
     {
-      Pages: ['repository Pages (Assets/card.yml): field `pages`: ".inf" is not a number'],
+      Pages: ['repository Pages (Assets/card.yml): field `pages`: ".inf" is not a number — the field `pages` is left out, the product is published without it'],
       Readings: ['repository Readings (Assets/card.yml): field `readings[1]`: ".nan" is not a number — the field `readings` is left out, the product is published without it'],
     },
-    'a number field written .inf or .nan: required, it skips its product; optional, it is left out — each naming the field',
+    'a number field written .inf or .nan, required or optional: left out — each naming the field',
   );
   assert.deepEqual(problems.filter((p) => !['Pages', 'Readings'].includes(p.repo)), [], 'no problem for the texts an opaque or a text field passes on');
-  assert.deepEqual(problems.map((p) => [p.kind, p.repo, p.field]), [['product-skipped', 'Pages', 'pages'], ['sheet-field-left-out', 'Readings', 'readings']]);
+  assert.deepEqual(problems.map((p) => [p.kind, p.repo, p.field]), [['sheet-field-left-out', 'Pages', 'pages'], ['sheet-field-left-out', 'Readings', 'readings']]);
 
   // The rest as before: the numbers as YAML's core schema reads them (-0 an integer zero, -0.0 a
   // negative zero), the date its text (test 8).
@@ -708,7 +700,7 @@ test('9. a sheet is read without YAML\'s numbers that are not finite: an unquote
   assert.deepEqual(nonFinite(products), [], 'the catalog read');
   assert.deepEqual(nonFinite(snapshot.products), [], 'the snapshot of the build');
   assert.deepEqual(nonFinite(built.products), [], 'the snapshot read back (remote.json)');
-  assert.deepEqual(built.products.map((p) => p.slug).sort(), ['intact', 'labelled', 'opaque', 'readings'], 'every product read is in the snapshot');
+  assert.deepEqual(built.products.map((p) => p.slug).sort(), ['intact', 'labelled', 'opaque', 'pages', 'readings'], 'every product read is in the snapshot');
   // The same values read and in the snapshot read back: JSON's (a negative zero is 0 there, as before).
   for (const product of products) {
     const { posterBytes, artifactFiles, manualFiles, ...read } = product;

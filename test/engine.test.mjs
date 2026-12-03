@@ -186,13 +186,11 @@ test('5. the code of the engine writes none of the organisation’s values (they
   // A kind of artifact that is also the name of an encoding of Node (`hex`: digest('hex')) is left out
   // as a whole string; its pattern (`*.hex`) is looked for.
   const kinds = Object.keys(config.artifacts.kinds).filter((k) => !Buffer.isEncoding(k));
-  // The names of a manual the engine's own natures require (zurp-o-matic/catalog/natures.mjs: a
-  // `hardware` project has an `assembly` file…) are the engine's, written in its code for every
-  // organisation; the site's vocabulary may share one (its tab `assembly`). They are left out as a
-  // whole string, read from the engine's export, never copied here; every other value stays looked for.
-  const naturesNames = manualNamesRequired(DEFAULT_NATURES);
-  assert.ok(naturesNames.length > 0, 'the names the engine\'s natures require are read');
-  const whole = [config.orgReadmeRepo.split('/')[1], ...config.vocabulary.sections, ...config.vocabulary.statuses, ...config.vocabulary.manualTabs, ...kinds, ...own].filter((v) => !naturesNames.includes(v));
+  // The engine's own natures require nothing (zurp-o-matic/catalog/natures.mjs): they name no file
+  // of a manual, and every tab of the site's vocabulary is looked for — what a nature requires is the
+  // site's, in its zurp-o-matic.yml (`natures`).
+  assert.deepEqual(manualNamesRequired(DEFAULT_NATURES), [], 'the engine\'s natures name no file of a manual');
+  const whole = [config.orgReadmeRepo.split('/')[1], ...config.vocabulary.sections, ...config.vocabulary.statuses, ...config.vocabulary.manualTabs, ...kinds, ...own];
   assert.ok(inside.includes('manifest.json') && whole.includes('bench') && !whole.includes('hex'), 'the kinds of artifact of the site are read');
   // The site's own files and folders, which the engine never reads on its own (astro.config.mjs by a
   // regex was the last one).

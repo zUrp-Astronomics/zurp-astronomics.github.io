@@ -82,17 +82,19 @@
 //     prerelease counts like any other. Only drafts are left out: they are not on the Releases page
 //     (no `published_at`, and invisible without push access anyway);
 //   - the sheets come from elsewhere, so they are read here (schema.mjs, readSheet). A product with
-//     nothing to publish, or that would be published false (a required field missing or ill-typed,
-//     a section or a status that is not a text, or out of the vocabulary without the
-//     organisation's fallback, unreadable YAML, a sheet that is no mapping, a slug reserved by the
-//     configuration (`reservedSlugs`) or that cannot be a page) is SKIPPED: each of its problems is a
+//     nothing to publish (a `name`, a `section` or a `status` missing or that is not a text,
+//     unreadable YAML, a sheet that is no mapping, a slug reserved by the configuration
+//     (`reservedSlugs`) or that cannot be a page) is SKIPPED: each of its problems is a
 //     `product-skipped`, naming the repository and the field, and the others are read (ticket #72,
 //     the human: « le site publie ce qu'il découvre »): the loader leaves it out of the catalog
 //     with a warning (loader.mjs). The rest is published and said (the doctrine « blocking by
-//     danger only », 2026-12-02): a field unknown or deduced is ignored (`sheet-field-ignored`), an
-//     optional field ill-formed is left out (`sheet-field-left-out`: a poster out of the assets
-//     folder or of a refused extension included, never read), a section or a status out of the
-//     vocabulary is published under the organisation's fallback (`sheet-fallback`), and a product
+//     danger only », 2026-12-02, and the human's principle of 2026-12-03: the engine blocks the
+//     danger, says the inattention, respects the intention): a field unknown or deduced is ignored
+//     (`sheet-field-ignored`), a field ill-formed is left out (`sheet-field-left-out`: a poster out
+//     of the assets folder or of a refused extension included, never read), a field the
+//     organisation expects and the sheet does not write is said missing (`sheet-field-missing`), a
+//     section or a status out of the vocabulary is published as written (`sheet-off-vocabulary`),
+//     never rewritten, and a product
 //     without a poster — none declared, the file absent, or bytes that do not decode as an image —
 //     is published without one (`poster-left-out`) — each naming the repository, the sheet and the
 //     field;
@@ -117,7 +119,7 @@
 //
 // THE ORGANISATION'S VALUES ARE ITS CONFIGURATION (zurp-o-matic.yml, ../config.mjs): the folder of
 // a member's assets (9_Assets above), the name of its sheet (zurp.yml), its manual's folder, the
-// sections and the statuses a sheet may declare. Every function below that needs one is given the
+// sections and the statuses of its vocabulary. Every function below that needs one is given the
 // configuration.
 
 import yaml from 'js-yaml';
@@ -244,8 +246,9 @@ export async function posterImageProblem(bytes) {
  * Reads every repository of the backend and returns the products it holds, in repository-name
  * order, with the problems found (problems.mjs), in the same order — never throws for a product:
  * an invalid one is skipped, each of its problems a `product-skipped` whose message is prefixed by
- * its place; what its sheet writes that is published without, or under another value, is said
- * (`sheet-field-ignored`, `sheet-field-left-out`, `sheet-fallback`), and so is a product published
+ * its place; what its sheet writes that is published without, or out of the vocabulary, is said
+ * (`sheet-field-ignored`, `sheet-field-left-out`, `sheet-field-missing`, `sheet-off-vocabulary`),
+ * and so is a product published
  * without a poster (`poster-left-out`). An error of the backend (a failed request) is not caught:
  * it throws.
  * The files of its root the organisation declares (`repoFiles`) and the artifacts of its release
@@ -284,7 +287,7 @@ export async function readRepoProducts(backend, { config }) {
       continue;
     }
     const slug = repoName.toLowerCase();
-    const { problems: own, ignored: unread, leftOut, fallback, fields } = readSheet(sheet, config);
+    const { problems: own, ignored: unread, leftOut, missing, offVocabulary, fields } = readSheet(sheet, config);
     // The slugs the site reserves are its configuration's (`reservedSlugs`): the engine has none.
     if (!SLUG.test(slug) || config.reservedSlugs.includes(slug)) {
       const reserved = config.reservedSlugs.length ? `; not ${config.reservedSlugs.join(', ')}` : '';
@@ -319,10 +322,10 @@ export async function readRepoProducts(backend, { config }) {
       continue;
     }
     if (posterMissing !== null) posterBytes = null;
-    // What the sheet writes that the product is published without, or under another value: each said
-    // by its notice, in the words of the upstream check (../member-check/check.mjs says them as its
-    // warnings). Said only of a product published: a product skipped is said by its skip alone.
-    for (const [kind, list] of [['sheet-field-ignored', unread], ['sheet-field-left-out', leftOut], ['sheet-fallback', fallback]]) {
+    // What the sheet writes that the product is published without, or out of the vocabulary: each
+    // said by its notice, in the words of the upstream check (../member-check/check.mjs says them as
+    // its warnings). Said only of a product published: a product skipped is said by its skip alone.
+    for (const [kind, list] of [['sheet-field-ignored', unread], ['sheet-field-left-out', leftOut], ['sheet-field-missing', missing], ['sheet-off-vocabulary', offVocabulary]]) {
       for (const { field, text } of list) problems.push(problem(kind, { repo: repoName, file: sheetPath, field, message: `${where}: ${text}` }));
     }
     if (posterMissing !== null) {

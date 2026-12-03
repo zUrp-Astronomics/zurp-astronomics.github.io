@@ -77,8 +77,8 @@ const place = (p) => [p.kind, p.severity, p.repo, p.release, p.file, p.field];
 test('1. one model: every gap the catalog reported in five lists is one problem of the list, with its repository, release, file, field, severity and message', async () => {
   const sim = makeSim(
     {
-      // A sheet with a field of the wrong type: skipped, the sheet and the field named.
-      alpha: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: beta') }),
+      // A sheet whose status is not a text: skipped, the sheet and the field named.
+      alpha: gizmo({ '9_Assets/zurp.yml': SHEET.replace('status: wip', 'status: [beta]') }),
       // Unreadable YAML: skipped, the sheet named, no field.
       bravo: gizmo({ '9_Assets/zurp.yml': 'name: [' }),
       // A release with an unreadable date, an ESP manifest invalid and a bench beside nothing installable.
@@ -111,7 +111,7 @@ test('1. one model: every gap the catalog reported in five lists is one problem 
     ['manual-left-out', 'partial', 'delta', null, '9_Assets/manual/overview.en.md', null],
   ]);
   const messages = snapshot.problems.map((p) => p.message);
-  assert.match(messages[0], /^repository alpha \(9_Assets\/zurp\.yml\): field `status`: "beta" is not one of/);
+  assert.match(messages[0], /^repository alpha \(9_Assets\/zurp\.yml\): field `status`: must be a non-empty text$/);
   assert.match(messages[1], /^repository bravo \(9_Assets\/zurp\.yml\): not valid YAML — /);
   assert.match(messages[2], /^repository charlie: release "v0": unreadable published_at "yesterday" — release ignored$/);
   assert.match(messages[3], /^repository charlie, release "v1" \(manifest\.json\): ESP manifest rejected, the ESP install not published — field `builds`: missing$/);

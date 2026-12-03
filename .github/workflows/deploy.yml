@@ -9,8 +9,14 @@
 # THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github, zurp-o-matic/catalog/): the sheets
 # 9_Assets/zurp.yml and the releases of the public repositories of zUrp-Astronomics, with this job's
 # GITHUB_TOKEN (1000 requests per hour; every read goes through api.github.com). The site publishes
-# what it discovers (ticket #72): a repository whose sheet or poster is invalid is skipped, with a
-# warning, and the rest is published; no list of products is kept by hand. If GitHub cannot be read,
+# what it discovers (ticket #72). A repository is skipped, with a warning, only when its product
+# cannot be published true (zurp-o-matic/catalog/read.mjs): a required field of its sheet absent or
+# ill-typed, a section or a status that is not a text or is out of the vocabulary (zurp-o-matic.yml
+# declares no `vocabulary.fallbackSection` nor `fallbackStatus`), unreadable YAML, a sheet that is no
+# mapping, or a slug reserved or impossible. The rest is published and said in a warning: a product
+# without a valid poster (none declared, its file absent, unreadable or of a format not admitted) is
+# published without one, an unknown field of its sheet is ignored, an ill-formed optional field is
+# left out. No list of products is kept by hand. If GitHub cannot be read,
 # the build fails and Pages keeps serving the previous deployment. The catalog found — each product, its origin, its « Source »
 # link — and what was skipped, with the reason, are in the build log and in the job summary of
 # `build` (zurp-o-matic/catalog/report.mjs, through GITHUB_STEP_SUMMARY).
@@ -31,8 +37,8 @@
 # workflows of a public repository after 60 days without activity: re-enable it in Actions then.
 #
 # WHAT A PRODUCT INSTALLS (ticket #101): the latest release carrying an installable file
-# (zurp-o-matic.yml `artifacts`, read by zurp-o-matic/catalog/artifacts.mjs, interpreted by
-# src/lib/install.mjs). Its manifest.json, *.bin and *_bench.html are downloaded through the API with
+# (zurp-o-matic.yml `artifacts`, read by zurp-o-matic/catalog/artifacts.mjs, interpreted by the
+# engine's install tool zurp-o-matic/install/, which src/lib/catalog-interpretation.mjs calls). Its manifest.json, *.bin and *_bench.html are downloaded through the API with
 # the same token; the manifest and the files it names are published as <slug>/firmware/<id>/ for the
 # product page's install button; its .hex and .img.xz are only linked where GitHub serves them. An
 # invalid manifest leaves the product without its ESP install, in the job summary.

@@ -88,7 +88,7 @@ import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
-import { installArtifactProblems, installBlockProblems, installDistProblems, installTexts } from './lib/check-install.mjs';
+import { installArtifactProblems, installBlockProblems, installDistProblems } from './lib/check-install.mjs';
 import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
@@ -158,13 +158,13 @@ console.log(`Catalog source of the build: ${catalog.read} — ${slugs.length} pr
 const readPages = new Set([HOME_PAGE, ...slugs.map((s) => `${s}/index.html`)]);
 
 // --- 3. What each product offers to install: its ESP folder, its page's #install block -------------
-// The guard of the engine's install tool (zurp-o-matic/install/check-dist.mjs), with the site's texts.
+// The guard of the engine's install tool (zurp-o-matic/install/check-dist.mjs): it reads the block
+// against the catalog, never its words, which are the site's.
 errors.push(...installArtifactProblems(readConfig(repoRoot).artifacts).map((p) => `zurp-o-matic.yml: ${p}`));
 errors.push(...installDistProblems(distDir, catalog.products));
-const texts = installTexts(siteContent(repoRoot).product.install);
 for (const p of catalog.products) {
   const page = join(distDir, p.slug, 'index.html');
-  if (existsSync(page)) errors.push(...installBlockProblems(readFileSync(page, 'utf8'), p, { texts, distDir }));
+  if (existsSync(page)) errors.push(...installBlockProblems(readFileSync(page, 'utf8'), p, { distDir }));
 }
 const withEsp = catalog.products.filter((p) => p.install?.esp).map((p) => p.slug);
 const withBench = catalog.products.filter((p) => p.install?.bench).map((p) => p.slug);

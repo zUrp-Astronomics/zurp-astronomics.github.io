@@ -37,7 +37,8 @@
 //   - the titles of the tabs are the site's (content/site.yml, `product.manual.tabs[].title`), never
 //     the product's: the same words on every page;
 //   - when the tab marked `replacesAbout` in the vocabulary (Overview) exists, it replaces the
-//     « About » section (the sheet's `description`, which stays required in the sheet).
+//     « About » section (the sheet's `description`, which the organisation still expects in the
+//     sheet: a product without one is published, said `sheet-field-missing`).
 //
 // THE TEXT OF A TAB (§ 7 of content/readme-kit/guide.md), rendered by markdown-it — CommonMark, no
 // typographic substitution, no autolink: the text comes out as written:

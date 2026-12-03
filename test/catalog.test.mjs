@@ -423,11 +423,13 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   const out = join(root, 'kit');
   execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--catalog', snapshotFile, '--out', out], { stdio: 'pipe' });
   const guide = readFileSync(join(out, 'readme-kit', 'README.md'), 'utf8');
-  /** The guide's § 8, to its end: the passage on the signal workflow and the comparison. */
+  /** The guide's § 8, to the next section (§ 9, the sheet) or the end: the passage on the signal workflow and the comparison. */
   const TITLE = '## 8. Le workflow de signal, et ce que le build compare\n';
   const passage = (text) => {
     assert.equal(text.split(TITLE).length, 2, 'one § 8');
-    return text.slice(text.indexOf(TITLE));
+    const from = text.indexOf(TITLE);
+    const next = text.indexOf('\n## ', from + TITLE.length);
+    return text.slice(from, next === -1 ? undefined : next + 1);
   };
   const s8 = passage(guide);
   const has = (text, part, what) => assert.ok(text.includes(part), `${what}: ${part}\n---\n${text}`);

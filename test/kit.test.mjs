@@ -2,7 +2,9 @@
 // every URL of the site a file of the kit cites is a file of the built site, read in the kit's
 // output, never in a list; a URL added to one of the site's templates is checked, a file gone from
 // dist/ is caught —, the guard of zurp-o-matic/readme-kit.mjs on the site's templates (a name a
-// template shows that its view does not hold fails the kit).
+// template shows that its view does not hold fails the kit), and the guide's § 9 (the sheet of a
+// member: its norm, what the site does out of it, what alone leaves a product out, the natures),
+// rendered from the configuration through the view of the engine, never from a copy.
 // The engine's own properties of the kit — its templates, its guide, the signal workflow, the members
 // against the kit, the URLs in a text, the guard on any organisation's templates — are proved by
 // the engine's own suite (zurp-o-matic/test/, `node --test zurp-o-matic/test/*.test.mjs`); its
@@ -20,9 +22,12 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import yaml from 'js-yaml';
+
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../zurp-o-matic/kit-urls.mjs';
+import { CHECK_CONFIG, checkSource } from '../zurp-o-matic/catalog/member-kit.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'zurp-o-matic');
@@ -196,5 +201,126 @@ test('3. a template naming a value its view does not have fails the kit, nothing
     readFileSync(join(out, 'readme-kit', 'repos', 'kraken.md'), 'utf8').includes('[][z]![label: message](https://img.shields.io/badge/label-message-blue) https%3A%2F%2Fzurp-astronomics.github.io%2F\n</div>'),
   );
   backValues();
+  rmSync(root, { recursive: true, force: true });
+});
+
+/** A temporary site root: a copy of the configuration (edited by `config` when given), content/ and the simulator; the site's interpretation linked. */
+function siteRoot(config = null) {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
+  const text = readFileSync(join(ROOT, 'zurp-o-matic.yml'), 'utf8');
+  writeFileSync(join(root, 'zurp-o-matic.yml'), config === null ? text : yaml.dump(config(yaml.load(text))));
+  symlinkSync(join(ROOT, 'src'), join(root, 'src'));
+  cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+  cpSync(join(ROOT, 'catalog-simulator'), join(root, 'catalog-simulator'), { recursive: true });
+  return root;
+}
+
+/** The kit of a site root, built from its simulator: every file it writes, by its name. */
+async function kitOf(root) {
+  await readAndSnapshot({ root, env: { ZURP_CATALOG: 'simulator' } });
+  const run = spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+  return readKit(join(root, KIT_DIR));
+}
+
+/** The guide's § 9, to its end. */
+const S9 = '## 9. La fiche d\'un produit : la norme, et ce qui arrive hors norme\n';
+const section9 = (guide) => {
+  assert.equal(guide.split(S9).length, 2, 'one § 9');
+  return guide.slice(guide.indexOf(S9));
+};
+
+// 4 -------------------------------------------------------------------------------------------------
+test('4. the guide\'s § 9 says the sections, the statuses, the fields of a sheet (expected or optional) and what each nature requires from the configuration: a section, a status, a field added and a requirement changed in zurp-o-matic.yml are in the guide, the template unchanged', async () => {
+  const has = (text, part, what) => assert.ok(text.includes(part), `${what}: ${part}\n---\n${text}`);
+  const template = readFileSync(join(ROOT, 'content', 'readme-kit', 'guide.md'), 'utf8');
+
+  // The site's configuration: each of its values is said, where the guide says it.
+  const config = readConfig(ROOT);
+  const root = siteRoot();
+  const s9 = section9((await kitOf(root)).get('readme-kit/README.md'));
+  const ids = (list) => list.map((id) => `\`${id}\``).join(', ');
+  for (const id of config.vocabulary.sections) has(s9, `\n- \`${id}\``, `the section ${id}, in the list of the sections`);
+  has(s9, `- **\`section\`** — **obligatoire** ; \`text\`, l'un de ${ids(config.vocabulary.sections)}.\n`, 'the field section');
+  has(s9, `\`status:\` est l'un de ${ids(config.vocabulary.statuses)}. Le statut s'écrit à la\nmain`, 'the statuses');
+  has(s9, `- **\`status\`** — **obligatoire** ; \`text\`, l'un de ${ids(config.vocabulary.statuses)}.\n`, 'the field status');
+  has(s9, `\`${config.readmeKit.releasedStatus}\` est le statut\npublié`, 'the status published');
+  for (const [name, spec] of Object.entries(config.sheetFields)) {
+    has(s9, `- **\`${name}\`** — ${spec.optional ? 'facultatif' : '**attendu**'} ; \`${spec.type}\``, `the field ${name}, expected or optional`);
+  }
+  has(s9, '- **`accent`** — **attendu** ; `text`, qui suit l\'expression régulière `^#[0-9a-fA-F]{6}$` (« a #rrggbb colour »).\n', 'a pattern and what it means');
+  has(s9, '- **`description`** — **attendu** ; `list` de `text`.\n', 'a list');
+  has(s9, '- **`basedOn`** — facultatif ; `text`.\n', 'an optional field');
+  has(s9, '- **`name`** — **obligatoire** ; `text`.\n', 'a field of the base');
+  // An optional field absent is said in three cases only: the poster, the label of `custom`, a field a declared nature requires.
+  has(s9, "- **Facultatif** : absent, le produit est publié sans lui, et rien n'est signalé, sauf dans trois\n  cas : l'affiche, `poster` (« Pas d'affiche », ci-dessous : un avis, qui fait échouer le mode\n  strict) ; le libellé `custom`, quand `kinds:` porte la nature `custom` ; un champ qu'exige une\n  nature que la fiche déclare (« Les natures d'un projet », ci-dessous).", 'what an optional field absent gets');
+  has(s9, '- `hardware` : un fichier du manuel, `9_Assets/manual/assembly.<lang>.md`, lisible et non vide (une langue suffit, § 7).\n', 'a nature requiring a file of the manual');
+  has(s9, '- `web` : le champ `url` dans la fiche, bien formé.\n', 'a nature requiring a field');
+  has(s9, '- `software` : l\'un de : un fichier du manuel, `9_Assets/manual/usage.<lang>.md`, lisible et non vide (une langue suffit, § 7) ; ou le champ `docs` dans la fiche, bien formé.\n', 'a nature requiring one of two');
+  has(s9, '- `custom` : seulement son libellé, `custom:` dans la fiche', 'the nature custom');
+  for (const id of Object.keys(config.natures)) has(s9, `\n- \`${id}\` : `, `the nature ${id}`);
+  // The strict mode: the key of the configuration, published as it is in the kit.
+  has(s9, `<${checkSource(config.orgReadmeRepo)}${CHECK_CONFIG}>`, 'where the configuration is published');
+
+  // A section, a status, two fields added and requirements changed in the configuration: the guide
+  // says them, its template unchanged. None of them is said before (no product of the simulator
+  // writes them: Chimera's section and Golem's status are others).
+  for (const value of ['telescopes', 'archived', 'massKg', 'ratios']) assert.ok(!s9.includes(value), `${value}: not in the guide before`);
+  const edited = siteRoot((c) => {
+    c.vocabulary.sections.push('telescopes');
+    c.vocabulary.statuses.push('archived');
+    c.sheetFields.massKg = { type: 'number' };
+    c.sheetFields.ratios = { type: 'list', items: { type: 'number' }, optional: true };
+    c.natures.hardware = { requires: [{ repoFile: 'LICENSE-HARDWARE' }] };
+    c.natures.firmware = { requires: [{ manual: 'setup' }, { anyOf: [{ field: 'docs' }, { repoFile: 'LICENSE-HARDWARE' }] }] };
+    return c;
+  });
+  const changed = section9((await kitOf(edited)).get('readme-kit/README.md'));
+  assert.equal(readFileSync(join(edited, 'content', 'readme-kit', 'guide.md'), 'utf8'), template, 'the template is the site\'s, unchanged');
+  const sections = [...config.vocabulary.sections, 'telescopes'];
+  const statuses = [...config.vocabulary.statuses, 'archived'];
+  has(changed, '\n- `telescopes`\n', 'the section added, in the list of the sections (no title in content/catalog.yml)');
+  has(changed, `- **\`section\`** — **obligatoire** ; \`text\`, l'un de ${ids(sections)}.\n`, 'the section added, in the field section');
+  has(changed, `\`status:\` est l'un de ${ids(statuses)}. Le statut`, 'the status added');
+  has(changed, `- **\`status\`** — **obligatoire** ; \`text\`, l'un de ${ids(statuses)}.\n`, 'the status added, in the field status');
+  has(changed, '- **`massKg`** — **attendu** ; `number`.\n', 'the field added, expected');
+  has(changed, '- **`ratios`** — facultatif ; `list` de `number`.\n', 'the field added, optional');
+  has(changed, '- `hardware` : le fichier `LICENSE-HARDWARE` à la racine du dépôt.\n', 'the requirement changed');
+  assert.ok(!changed.includes('`9_Assets/manual/assembly.<lang>.md`'), 'the requirement replaced is no longer said');
+  has(changed, '- `firmware` : un fichier du manuel, `9_Assets/manual/setup.<lang>.md`, lisible et non vide (une langue suffit, § 7) ; et l\'un de : le champ `docs` dans la fiche, bien formé ; ou le fichier `LICENSE-HARDWARE` à la racine du dépôt.\n', 'two requirements, one of them one of two');
+  for (const s of [s9, changed]) assert.doesNotMatch(s, /\{\{|\}\}/, 'no marker left');
+  rmSync(root, { recursive: true, force: true });
+  rmSync(edited, { recursive: true, force: true });
+});
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. § 9 changes the guide alone: §§ 1 to 8 keep their number and title, and every other file of the kit — the header of each product, the footer, the signal workflow, the step of the check — is byte for byte the same without it', async () => {
+  const TITLES = [
+    "## 1. README de l'organisation",
+    '## 2. En-tête et pied de page de README de chaque produit',
+    "## 3. Carte d'aperçu (Social preview) de chaque dépôt",
+    "## 4. Avatar de l'organisation",
+    '## 5. Arborescence et nommage des dépôts produit',
+    '## 6. Publier un logiciel',
+    "## 7. Le manuel d'un produit",
+    '## 8. Le workflow de signal, et ce que le build compare',
+    S9.trim(),
+  ];
+  const root = siteRoot();
+  const kit = await kitOf(root);
+  const guide = kit.get('readme-kit/README.md');
+  assert.deepEqual(guide.split('\n').filter((l) => /^## \d+\. /.test(l)), TITLES, 'the numbered sections, in order');
+
+  // The template without its § 9: every other file of the kit is the same, byte for byte.
+  const file = join(root, 'content', 'readme-kit', 'guide.md');
+  const template = readFileSync(file, 'utf8');
+  writeFileSync(file, template.slice(0, template.indexOf(`\n${S9}`) + 1));
+  rmSync(join(root, KIT_DIR), { recursive: true, force: true });
+  const without = await kitOf(root);
+  assert.ok(!without.get('readme-kit/README.md').includes(S9), 'the guide without its § 9');
+  assert.deepEqual([...without.keys()], [...kit.keys()], 'the same files');
+  for (const slug of ['basilisk', 'berserker', 'cyclops', 'kaiju', 'kraken', 'maelstrom', 'unicorn', 'wraith']) assert.ok(kit.has(`readme-kit/repos/${slug}.md`), slug);
+  for (const name of ['readme-kit/footer.md', 'readme-kit/zurp-site.yml', 'readme-kit/member-check.yml']) assert.ok(kit.has(name), name);
+  for (const [name, text] of kit) if (name !== 'readme-kit/README.md') assert.equal(without.get(name), text, name);
   rmSync(root, { recursive: true, force: true });
 });

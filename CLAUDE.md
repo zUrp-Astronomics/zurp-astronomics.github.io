@@ -147,8 +147,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   se lance dans le dépôt d'un membre : `node <fichier> --config <zurp-o-matic.yml de l'org>
   [--root <dépôt>] [--repo <nom>] [--kit <kit>]` — rouge (sortie 1) seulement sur ce que le build écarterait
   (`product-skipped` : la fiche, le slug) ; tout le reste en avertissement, la sortie à 0 : ce que le
-  build publie sans ou sous une autre valeur (champ inconnu ou optionnel mal formé, pas d'affiche,
-  section ou statut sous le repli), une affiche ou une image du manuel dont l'extension n'est pas le
+  build publie sans, ou tel qu'écrit hors du vocabulaire (champ inconnu ou déduit, champ mal formé,
+  champ que l'org attend et que la fiche n'écrit pas, pas d'affiche, section ou statut hors du
+  vocabulaire publié tel qu'écrit), une affiche ou une image du manuel dont l'extension n'est pas le
   format, une faute de déclaration des natures, une exigence non remplie à tout statut, aucune nature
   déclarée, une part du manuel laissée de côté, un écart avec le kit README ; sortie 2 sur une
   commande mal formée, une configuration absente ou refusée, ou un `--root` qui n'est pas un dossier.
@@ -182,23 +183,35 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (`.zurp-catalog/`, ignoré par git) : lance un build avant ; `zurp-o-matic/kit-urls.mjs` lit le kit
   écrit et `dist/` : lance le kit avant.
 - Une fiche invalide dans un dépôt produit ne fait pas échouer le build. Le produit n'est sauté
-  (`product-skipped`) que s'il ne peut être publié vrai (`zurp-o-matic/catalog/read.mjs`) : un champ
-  requis absent ou mal typé, une section ou un statut qui n'est pas un texte ou sort du vocabulaire
-  (`zurp-o-matic.yml` ne déclare ni `vocabulary.fallbackSection` ni `vocabulary.fallbackStatus`), un
-  YAML illisible, une fiche qui n'est pas un mapping, un slug réservé ou impossible. Le reste est
-  publié : un champ inconnu ou déduit est ignoré (`sheet-field-ignored`), un champ optionnel mal formé
-  retiré (`sheet-field-left-out`), un produit sans affiche valide (aucune déclarée, fichier absent,
-  illisible ou d'un format non admis) publié sans affiche (`poster-left-out`). Seul le rapport du
-  catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
-  `zurp-o-matic.yml`, désactivé chez Astronomics), où tout problème de la lecture qui retire
-  quelque chose de la publication (produit sauté, champ optionnel retiré, affiche laissée de côté,
-  release ignorée, part du manuel ou de l'interprétation de l'org laissée de côté) fait échouer le
-  build ; un champ ignoré, ce que la comparaison avec le
-  déploiement précédent trouve (produit disparu, release reculée, snapshot publié illisible), une
-  simple remarque de l'interprétation (`org-notice`) et une faute de déclaration des natures d'un
-  produit (`nature-notice` : nature inconnue ou listée deux fois, `custom` et son libellé en
-  désaccord ; le produit est publié avec ses natures telles qu'écrites) sont seulement rapportés,
-  jamais un échec : un build en échec ne remplacerait jamais le snapshot comparé. Les écarts sont une
+  (`product-skipped`) que s'il n'a rien à publier (`zurp-o-matic/catalog/read.mjs`) : un champ de la
+  base (`name`, `section`, `status`) absent ou qui n'est pas un texte, un YAML illisible, une fiche
+  qui n'est pas un mapping, un slug réservé ou impossible. Le reste est publié et signalé (le
+  principe de l'humain du 2026-12-03 : le moteur bloque le danger, signale l'inattention, respecte
+  l'intention) : un champ inconnu ou déduit est ignoré (`sheet-field-ignored`) ; tout autre champ mal
+  formé est retiré (`sheet-field-left-out`, une affiche hors de `9_Assets/` ou d'une extension
+  refusée comprise) ; un champ de `sheetFields` que l'org attend (sans `optional: true`) et que la
+  fiche n'écrit pas, ou écrit vide, est dit manquant (`sheet-field-missing`), le produit publié sans
+  lui ; une section ou un statut hors du vocabulaire est publié tel qu'écrit, jamais réécrit
+  (`sheet-off-vocabulary`) ; un produit sans affiche valide (aucune déclarée, fichier absent,
+  illisible ou d'un format non admis) est publié sans affiche (`poster-left-out`). Dans `vocabulary`,
+  la configuration n'accepte que `sections`, `statuses` et `manualTabs`. Le site rend ce qui sort de
+  sa base : une section hors vocabulaire sur sa propre étagère après les siennes, titrée par son
+  identifiant (`src/pages/index.astro`) ; un statut hors vocabulaire par son identifiant ; un champ
+  absent par rien à sa place, sans `accent` le rouge du site, sans `posterAlt` le nom du produit pour
+  `alt` (`src/pages/[slug]/index.astro`) — Chimera, Golem et Hydra l'exercent au simulateur. Seul le
+  rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
+  `zurp-o-matic.yml`, désactivé chez Astronomics), où font échouer le build tout problème de la
+  lecture qui retire quelque chose de la publication (produit sauté, champ mal formé retiré, champ
+  attendu manquant, affiche laissée de côté, release ignorée, part du manuel ou de l'interprétation
+  de l'org laissée de côté) et une section ou un statut hors du vocabulaire, bien qu'il soit publié
+  et ne retire rien ; un champ ignoré, ce que la comparaison avec le déploiement précédent trouve
+  (produit disparu, release reculée, snapshot publié illisible), une simple remarque de
+  l'interprétation (`org-notice`), un écart d'un membre avec le kit README (`member-kit`), une faute
+  de déclaration des natures d'un produit (`nature-notice` : nature inconnue ou listée deux fois,
+  `custom` et son libellé en désaccord) et une exigence d'une nature déclarée non remplie
+  (`nature-unmet`, `nature-unmet-blocking`, à tout statut ; le produit est publié avec ses natures
+  telles qu'écrites) sont seulement rapportés, jamais un échec : un build en échec ne remplacerait
+  jamais le snapshot comparé. Les écarts sont une
   seule liste de problèmes, chacun avec sa gravité et son effet sur le strict
   (`zurp-o-matic/catalog/problems.mjs`, la table des sortes d'écart, `STRICT_KINDS`) ; le build se
   compare au snapshot publié par le déploiement précédent dans le dépôt du README d'org

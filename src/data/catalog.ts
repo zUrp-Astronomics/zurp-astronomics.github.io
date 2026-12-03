@@ -20,7 +20,7 @@
 // (zurp-o-matic/catalog/assemble.mjs) and the same order inside a section: the one the organisation's
 // interpretation declares (`compareInSection`, zurp-o-matic/catalog/interpretation.mjs, loaded as the
 // scripts load it), else the engine's default (the latest release first, then by name); the sections
-// in their fixed order. The products are ordered before the site's interpretation reads them: the
+// in their fixed order, then those out of the vocabulary, by name (catalogSections). The products are ordered before the site's interpretation reads them: the
 // order compares what the scripts compare. The catalog report (what was found, skipped, ignored) is
 // written once, at the end of the build (astro.config.mjs, zurp-o-matic/catalog/report.mjs).
 import { getCollection, type CollectionEntry } from 'astro:content';

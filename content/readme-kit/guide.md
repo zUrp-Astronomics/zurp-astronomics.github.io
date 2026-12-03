@@ -318,6 +318,38 @@ GitHub le sert : le site ne le copie pas.
   publie : une release qui ne porterait que la fabrication ferait disparaître l'install de la page,
   et une qui ne porterait que le logiciel, les fichiers de fabrication.
 
+### Fichiers mécaniques (`2_Hardware/`, `3_3D-Models/`)
+
+`<Produit>-v<version>_<pièce>.<ext>`, le même préfixe que les fichiers de carte :
+
+- **`<Produit>`** est le nom du produit, comme pour les cartes (`Basilisk`, `Berserker`) : un fichier
+  qui ne le porte pas ne dit pas de quel produit il est.
+- **`-v<version>`** est obligatoire, avec le même séparateur `-v` que pour les cartes :
+  `Basilisk-v1.0_…`, jamais `Basilisk_v1.0_…` ni `Basilisk_…`.
+- **`<pièce>`** nomme la pièce, en minuscules, avec des tirets entre les mots : `enclosure`,
+  `carter-electronique`, `coldplate-top`.
+
+Les sources de `2_Hardware/` (STEP, F3D) et les fichiers de `3_3D-Models/` en 3MF ou STL s'arrêtent
+à `<pièce>` : rien ne suit avant l'extension.
+
+**Les fichiers d'impression, `.bgcode` et `.gcode`**, sont deux formats d'un même fichier, traités de
+la même façon ; ils ont leur place dans `3_3D-Models/`, avec les 3MF et STL. Les nouveaux fichiers
+sont en `.bgcode` ; les `.gcode` sont d'anciens fichiers. Seul leur préfixe est réglé,
+`<Produit>-v<version>_<pièce>` : ce qui suit `<pièce>`, après un `_`, est libre (réglages, matière,
+durée…). Cette suite libre ne vaut que pour eux, pas pour un 3MF, un STL, un STEP ou un F3D.
+
+Exemples, des fichiers des dépôts réécrits selon la règle (la version est celle du nom d'origine ; là
+où il n'en portait pas, `v1.0` n'est qu'un exemple, à remplacer par celle du produit) :
+
+| dossier | nom d'origine | nom selon la règle |
+|---|---|---|
+| `2_Hardware/` | `Maelstrom_ColdPlate-Top.step` | `Maelstrom-v1.0_coldplate-top.step` |
+| `3_3D-Models/` | `Basilisk_v1.0_enclosure.3mf` | `Basilisk-v1.0_enclosure.3mf` |
+| `3_3D-Models/` | `Berserker_v2.1_carter-electronique.3mf` | `Berserker-v2.1_carter-electronique.3mf` |
+| `3_3D-Models/` | `SHC_case_top.3mf` (Unicorn) | `Unicorn-v1.0_shc-case-top.3mf` |
+| `3_3D-Models/` | — | `Berserker-v2.1_base_0.2mm_PC_MK3S_6h40m.bgcode` |
+| `3_3D-Models/` | — | `Berserker-v2.1_base_0.2mm_PC_MK3S_6h40m.gcode` (ancien fichier) |
+
 ## 6. Publier un logiciel
 
 Un produit publie le logiciel de sa carte dans une release GitHub, construite par GitHub Actions. Le

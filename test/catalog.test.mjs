@@ -314,6 +314,20 @@ test('7. the README kit is generated from the built catalog: one header per prod
   assert.ok(guide.includes('- **On l\'attache à la release**') && guide.includes('- **On peut aussi attacher les fichiers du tableau un par un**'));
   assert.ok(guide.includes('- **Une seule release est lue par produit**') && guide.includes('une release qui ne porterait que la fabrication ferait disparaître l\'install de la page'));
   assert.doesNotMatch(guide, /sans fichier installable laisse publiée/, 'no rule of the release read by its installable files alone');
+  // Ticket #158: § 5 names the mechanical files of 2_Hardware/ and 3_3D-Models/ like the boards, `-v`
+  // and the version required, the part in lower case with dashes; `.bgcode` and `.gcode` alike, free after the part.
+  const s5 = guide.slice(guide.indexOf('## 5. '), guide.indexOf('## 6. '));
+  assert.ok(s5.includes('### Fichiers mécaniques (`2_Hardware/`, `3_3D-Models/`)') && s5.includes('`<Produit>-v<version>_<pièce>.<ext>`'), 'the rule of the mechanical files, in § 5');
+  assert.ok(s5.includes('**`-v<version>`** est obligatoire') && s5.includes('en minuscules, avec des tirets entre les mots'));
+  assert.ok(s5.includes('**Les fichiers d\'impression, `.bgcode` et `.gcode`**') && s5.includes('Les nouveaux fichiers\nsont en `.bgcode` ; les `.gcode` sont d\'anciens fichiers.'));
+  const mechanical = [...s5.slice(s5.indexOf('### Fichiers mécaniques')).matchAll(/\| `([23]_[^`]+\/)` \| [^|]+ \| `([^`]+)`/g)];
+  assert.ok(mechanical.length >= 3 && mechanical.some(([, dir]) => dir === '2_Hardware/') && mechanical.some(([, , name]) => name.endsWith('.bgcode')), 'examples, one of 2_Hardware/, one in .bgcode');
+  for (const [, dir, name] of mechanical) {
+    const m = /^([A-Z][A-Za-z]*)-v(\d+(?:\.\d+)*)_([a-z0-9]+(?:-[a-z0-9]+)*)(_.+)?\.(step|f3d|3mf|stl|bgcode|gcode)$/.exec(name);
+    assert.ok(m, `${name}: <Produit>-v<version>_<pièce>.<ext>`);
+    assert.ok(m[4] === undefined || ['bgcode', 'gcode'].includes(m[5]), `${name}: free after the part only for a print file`);
+    assert.equal(dir === '2_Hardware/', ['step', 'f3d'].includes(m[5]), `${name}: in ${dir}`);
+  }
   assert.ok(guide.includes(`  ${ESP_WEB_TOOLS_VERSION}, la version que charge le site : ${ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', ')}.\n`), 'the ESP Web Tools version and its chip families');
   assert.doesNotMatch(guide, /launchpad|zurp-firmware|flashConfigURL/i);
   // Ticket #119: § 7's table of the tabs and their anchors come from the vocabulary of

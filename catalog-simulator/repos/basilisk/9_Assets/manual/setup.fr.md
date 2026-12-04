@@ -1,6 +1,6 @@
 ---
 Date: 2026-10-20
-Status: manuel de démonstration du simulateur (ticket #111) — onglet en .fr seul, affiché en repli
+Status: manuel de démonstration du simulateur (ticket #111) — onglet en .fr seul, affiché dans les deux modes de la page
 ---
 
 ## Avant d'installer

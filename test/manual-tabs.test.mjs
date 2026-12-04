@@ -31,7 +31,7 @@ import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, englishContent, fill, siteContent } from '../src/lib/content.mjs';
-import { MANUAL_LANGS_SHOWN, manualTabs } from '../src/lib/manual.mjs';
+import { MANUAL_LANGS_SHOWN, manualTabs, manualWords } from '../src/lib/manual.mjs';
 import { hasEnglish } from '../src/lib/page-language.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -289,7 +289,7 @@ test('L1. the FR/EN button is on the page of a product whose sheet writes an Eng
   assert.ok(pages(DIST).every((f) => !f.split(/[\\/]/).includes('en')), 'no /en/ route');
 });
 
-test('L2. in dist/, each element of Basilisk\'s page carries its English: the interface\'s from content/en.yml (header, badges, titles, the manual\'s tabs, the Install block, footer), `taglineEn` and `posterAltEn` from the sheet; `category`, without `categoryEn`, stays French, marked so; no « About » section (its Overview tab replaces it); the manual\'s texts keep their language', { skip: noDist }, () => {
+test('L2. in dist/, each element of Basilisk\'s page carries its English: the interface\'s from content/en.yml (header, badges, titles, the manual\'s tabs, the Install block, footer), `taglineEn` and `posterAltEn` from the sheet; `category`, without `categoryEn`, stays French, marked so; no « About » section (its Overview tab replaces it); the manual\'s texts in their file\'s language, the blocks of one language its Overview\'s two texts', { skip: noDist }, () => {
   const p = PRODUCTS[BILINGUAL];
   const { doc } = openAny(BILINGUAL, { scripts: false });
   const one = (selector) => {
@@ -311,7 +311,11 @@ test('L2. in dist/, each element of Basilisk\'s page carries its English: the in
   assert.equal(category.getAttribute('data-en-lang'), 'fr', 'category: French in English');
   assert.equal(textOf(category), p.category.toUpperCase(), 'category: its value');
   assert.equal(doc.querySelector('section.description'), null, 'no « About » section: the Overview tab replaces it');
-  assert.equal(doc.querySelectorAll('[data-lang-only]').length, 0, 'no block of one language on this page');
+  // The blocks of one language: Overview's two texts (ticket #163), its only tab written in both.
+  assert.deepEqual([...doc.querySelectorAll('[data-lang-only]')].map((el) => [el.closest('[role="tabpanel"]')?.id, el.getAttribute('data-lang-only'), el.hasAttribute('data-manual-text')]), [
+    ['overview', 'fr', true],
+    ['overview', 'en', true],
+  ], 'the blocks of one language: the texts of Overview, written in both');
   // The badges.
   has(`.badge-${p.status}`, 'data-en', EN.statuses[p.status]);
   has('.badge-based', 'data-en', fill(EN.product.basedOn, { basedOn: p.basedOn }));
@@ -324,10 +328,10 @@ test('L2. in dist/, each element of Basilisk\'s page carries its English: the in
   has('[role="tablist"]', 'data-en-aria-label', fill(EN.product.manual.label, { product: p.name }));
   for (const tab of doc.querySelectorAll('[role="tab"]')) assert.equal(tab.getAttribute('data-en'), EN.product.manual.tabs[tab.getAttribute('aria-controls')], `the ${tab.id} tab`);
   has('[data-repo-link] [data-en]', 'data-en', EN.product.repoLink);
-  const shown = Object.fromEntries(manualTabs(p).map((t) => [t.id, t.lang]));
+  const texts = manualTabs(p).flatMap((t) => t.texts.map((x) => [t.id, x.lang]));
+  assert.deepEqual([...doc.querySelectorAll('[data-manual-text]')].map((text) => [text.closest('[role="tabpanel"]').id, text.getAttribute('lang')]), texts, 'the texts of the manual: their file\'s language');
   for (const text of doc.querySelectorAll('[data-manual-text]')) {
-    assert.equal(text.getAttribute('lang'), shown[text.closest('[role="tabpanel"]').id], 'a text of the manual: its file\'s language');
-    assert.equal(carriers({ querySelectorAll: () => [text] }).length, 0, 'and no English of its own');
+    assert.ok(!text.getAttributeNames().some((n) => n === 'data-en' || n.startsWith('data-en-')), 'a text of the manual: no English of its own');
   }
   // The Install block.
   const install = EN.product.install;
@@ -366,9 +370,9 @@ test('L2. in dist/, each element of Basilisk\'s page carries its English: the in
   assert.deepEqual(forgotten, [], 'every text of the page has its English');
 });
 
-test('L3. the page in French by default — without JavaScript, and with it until the button is pressed: <html lang="fr">, the button hidden without its script, every text in French, the sheet as written; the manual in the order of MANUAL_LANGS_SHOWN, en then fr, its texts in their file\'s language', { skip: noDist }, () => {
+test('L3. the page in French by default — without JavaScript, and with it until the button is pressed: <html lang="fr">, the button hidden without its script, every text in French, the sheet as written; the manual in French, fr then en (MANUAL_LANGS_SHOWN) — the .fr.md of a tab written in both shown, its .en.md hidden —, its texts in their file\'s language', { skip: noDist }, () => {
   const p = PRODUCTS[BILINGUAL];
-  assert.deepEqual([...MANUAL_LANGS_SHOWN], ['en', 'fr'], 'the manual\'s languages, unchanged');
+  assert.deepEqual([...MANUAL_LANGS_SHOWN], ['fr', 'en'], 'the manual\'s languages: French, then English (ticket #163)');
   for (const scripts of [false, true]) {
     const page = openAny(BILINGUAL, { scripts });
     const { doc } = page;
@@ -382,8 +386,8 @@ test('L3. the page in French by default — without JavaScript, and with it unti
     assert.equal(textOf(doc.querySelector('#install h2')), SITE.product.install.title, `${how}: the Install block`);
     const titles = Object.fromEntries(SITE.product.manual.tabs.map((t) => [t.id, t.title]));
     for (const tab of doc.querySelectorAll('[role="tab"]')) assert.equal(textOf(tab), titles[tab.getAttribute('aria-controls')], `${how}: the ${tab.id} tab`);
-    assert.deepEqual([...doc.querySelectorAll('[data-manual-text]')].map((t) => [t.closest('[role="tabpanel"]').id, t.getAttribute('lang')]), manualTabs(p).filter((t) => t.file).map((t) => [t.id, t.lang]), `${how}: the manual, en else fr`);
-    assert.deepEqual(manualTabs(p).filter((t) => t.file).map((t) => t.lang), ['en', 'fr', 'en'], 'Basilisk: overview in en (en and fr written), setup in fr (fr alone), usage in en');
+    assert.deepEqual([...doc.querySelectorAll('[data-manual-text]')].filter((t) => !t.hidden).map((t) => [t.closest('[role="tabpanel"]').id, t.getAttribute('lang')]), manualTabs(p).filter((t) => t.file).map((t) => [t.id, t.lang]), `${how}: the manual, fr else en`);
+    assert.deepEqual(manualTabs(p).filter((t) => t.file).map((t) => t.lang), ['fr', 'fr', 'en'], 'Basilisk: overview in fr (en and fr written), setup in fr (fr alone), usage in en (en alone)');
     assert.deepEqual(page.errors.map((e) => e.message), [], 'no script error');
   }
 });
@@ -436,7 +440,7 @@ test('L4. the button in the browser: two native buttons (Tab reaches them, Enter
     const lang = el.closest('[lang]').getAttribute('lang');
     assert.equal(lang, 'en', `${el.outerHTML.slice(0, 80)}: in English`);
   }
-  assert.deepEqual([...doc.querySelectorAll('[data-manual-text]')].map((t) => t.getAttribute('lang')), manualTabs(p).filter((t) => t.file).map((t) => t.lang), 'the manual\'s texts: their language');
+  assert.deepEqual([...doc.querySelectorAll('[data-manual-text]')].filter((t) => !t.hidden).map((t) => t.getAttribute('lang')), ['en', 'fr', 'en'], 'the manual\'s texts shown: Overview\'s English, Setup\'s French (its only one), Usage\'s English');
 
   fr.click();
   assert.equal(doc.documentElement.outerHTML, atLoad, 'French: the page exactly as it was');
@@ -446,4 +450,73 @@ test('L4. the button in the browser: two native buttons (Tab reaches them, Enter
   fr.click();
   assert.equal(doc.documentElement.outerHTML, atLoad, 'and back');
   assert.deepEqual(page.errors.map((e) => e.message), [], 'no script error');
+});
+
+// --- The manual in both languages (ticket #163) -----------------------------------------------------
+
+/** The words of a file of the manual, as its text on the page shows them. */
+const wordsOf = (markdown) => textOf(new JSDOM(manualWords(markdown)).window.document.body);
+/** The texts of the manual a visitor sees in each panel (the panels themselves aside): [tab, lang, words]. */
+const seen = (doc) => [...doc.querySelectorAll('[data-manual-text]')].filter((t) => !t.hidden).map((t) => [t.closest('[role="tabpanel"]').id, t.getAttribute('lang'), textOf(t)]);
+/** What manualTabs says a page in `lang` shows of each tab: its text in `lang`, else its one text. */
+const expected = (p, lang) => manualTabs(p).flatMap((t) => {
+  const x = t.texts.find((y) => y.only === lang) ?? t.texts.find((y) => y.only === null);
+  return x ? [[t.id, x.lang, wordsOf(x.markdown)]] : [];
+});
+
+test('L5. a tab written in .fr.md and .en.md on a page with the FR/EN button (Basilisk\'s Overview): both texts in the page, each with its `lang`; in French — without JavaScript, and at load — the French one shown, the English one hidden; English shows the English one and hides the French one, in every tab that has both; French shows them back as they were; nothing requested', { skip: noDist }, () => {
+  const p = PRODUCTS[BILINGUAL];
+  const overview = manualTabs(p).find((t) => t.id === 'overview');
+  assert.deepEqual(overview.texts.map((x) => [x.lang, x.file]), [['fr', '9_Assets/manual/overview.fr.md'], ['en', '9_Assets/manual/overview.en.md']], 'Basilisk\'s Overview is written in both');
+  const [fr, en] = overview.texts.map((x) => wordsOf(x.markdown));
+  assert.match(fr, /La monture Sony E laisse 18 mm/);
+  assert.match(en, /The glass bends to your will; the cold stays outside\./);
+  for (const scripts of [false, true]) {
+    const page = openAny(BILINGUAL, { scripts });
+    const how = scripts ? 'with JavaScript, at load' : 'without JavaScript';
+    const blocks = [...page.doc.querySelectorAll('#overview [data-manual-text]')];
+    assert.deepEqual(blocks.map((b) => [b.getAttribute('lang'), b.getAttribute('data-lang-only'), b.hidden, textOf(b)]), [
+      ['fr', 'fr', false, fr],
+      ['en', 'en', true, en],
+    ], `${how}: both texts in the page, the French one shown`);
+    assert.deepEqual(seen(page.doc), expected(p, 'fr'), `${how}: every tab in French`);
+    assert.deepEqual(page.errors.map((e) => e.message), [], 'no script error');
+  }
+  const page = openAny(BILINGUAL);
+  const { doc, window } = page;
+  const requests = [];
+  window.fetch = (...args) => requests.push(args);
+  window.XMLHttpRequest = function () {
+    requests.push('xhr');
+  };
+  const [frButton, enButton] = doc.querySelectorAll('[data-lang-switch] button');
+  const atLoad = doc.documentElement.outerHTML;
+  enButton.click();
+  assert.deepEqual(seen(doc), expected(p, 'en'), 'English: every tab in English, a tab written in one language in it');
+  assert.deepEqual(seen(doc).find(([id]) => id === 'overview'), ['overview', 'en', en], 'Overview in English');
+  assert.ok(doc.querySelector('#overview [data-manual-text][lang="fr"]').hidden, 'its French hidden');
+  frButton.click();
+  assert.deepEqual(seen(doc), expected(p, 'fr'), 'French again');
+  assert.equal(doc.documentElement.outerHTML, atLoad, 'the page exactly as it was');
+  assert.deepEqual(requests, [], 'no request');
+  assert.deepEqual(page.errors.map((e) => e.message), [], 'no script error');
+});
+
+test('L6. a page without the FR/EN button shows a tab written in .fr.md and .en.md in French only (Kraken\'s Overview), and a tab written in one language in that one (Cyclops), each with its `lang`, no block of one language', { skip: noDist }, () => {
+  for (const slug of ['kraken', 'cyclops']) {
+    const p = PRODUCTS[slug];
+    assert.ok(!hasEnglish(p), `${slug}: no button`);
+    const { doc } = openAny(slug, { scripts: false });
+    assert.equal(doc.querySelectorAll('[data-lang-only]').length, 0, `${slug}: no block of one language`);
+    assert.deepEqual(seen(doc), expected(p, 'fr'), `${slug}: what manualTabs says`);
+    assert.equal(doc.querySelectorAll('[data-manual-text]').length, seen(doc).length, `${slug}: no hidden text`);
+  }
+  const kraken = PRODUCTS.kraken.manual.tabs.find((t) => t.id === 'overview').files;
+  assert.deepEqual(kraken.map((f) => f.lang), ['en', 'fr'], 'Kraken\'s Overview is written in both');
+  const { doc } = openAny('kraken', { scripts: false });
+  const text = textOf(doc.querySelector('#overview [data-manual-text]'));
+  assert.equal(doc.querySelector('#overview [data-manual-text]').getAttribute('lang'), 'fr');
+  assert.equal(text, wordsOf(kraken.find((f) => f.lang === 'fr').markdown), 'its French');
+  assert.ok(!text.includes(wordsOf(kraken.find((f) => f.lang === 'en').markdown).slice(0, 40)), 'not its English');
+  assert.deepEqual(seen(openAny('cyclops', { scripts: false }).doc).map(([id, lang]) => [id, lang]), [['overview', 'en'], ['usage', 'en']], 'Cyclops: English only, shown');
 });

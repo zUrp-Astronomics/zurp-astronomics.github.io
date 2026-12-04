@@ -533,7 +533,7 @@ de `9_Assets/manual/`, au nom fixe :
 | onglet | fichier | ce qu'il porte |
 |---|---|---|
 {{#manualTabs}}
-| {{{title}}} | `{{{id}}}.en.md` | {{{holds}}} |
+| {{{title}}} | `{{{id}}}.fr.md`, `{{{id}}}.en.md` | {{{holds}}} |
 {{/manualTabs}}
 
 - **Tout fichier est livré, seuls ces onglets sont affichés.** Chaque fichier `<nom>.<langue>.md`
@@ -549,9 +549,16 @@ de `9_Assets/manual/`, au nom fixe :
 
 ### La langue
 
-Chaque fichier existe en anglais, `<onglet>.en.md`, et en français, `<onglet>.fr.md`. La page montre
-l'anglais ; quand il manque (ou qu'il est illisible), elle montre le français à sa place, marqué
-comme tel. Le site est en anglais : un `.fr.md` seul est un repli, pas une traduction.
+Chaque fichier existe en français, `<onglet>.fr.md`, et en anglais, `<onglet>.en.md`. La page est
+en français ; celle d'un produit dont la fiche écrit un champ anglais a un bouton FR/EN :
+
+- **en mode FR**, le mode par défaut et celui qu'on voit sans JavaScript, l'onglet montre le
+  `.fr.md` ;
+- **en mode EN**, une fois le bouton actionné, il montre le `.en.md` ;
+- **un onglet écrit dans une seule langue** (l'autre fichier absent ou illisible) montre ce fichier
+  dans les deux modes, marqué de sa langue.
+
+Une page sans bouton montre le `.fr.md` de chaque onglet, son `.en.md` quand il n'a que lui.
 
 ### Le Markdown
 

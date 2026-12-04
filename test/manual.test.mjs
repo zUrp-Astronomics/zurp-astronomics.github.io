@@ -37,6 +37,7 @@ import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
 import { MANUAL_IMAGE_WIDTH, MANUAL_LANGS_SHOWN, manualFileShown, manualImageOptions, manualImagesShown, manualProblems, manualTabs, manualTexts, renderManualText } from '../src/lib/manual.mjs';
 import { englishContent, fill, manualContent, manualContentOf, manualTabIds, siteContent } from '../src/lib/content.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { hasEnglish } from '../src/lib/page-language.mjs';
 import { languageSwitchProblems, manualOriginalProblems, manualPageProblems, repoLinkProblems, UNPUBLISHED_MARKER, unpublishedProblems } from '../scripts/lib/check-manual.mjs';
 import { manualSchema } from '../zurp-o-matic/catalog/manual-schema.mjs';
 import { DEFAULT_NATURES, manualNamesRequired } from '../zurp-o-matic/catalog/natures.mjs';
@@ -127,9 +128,13 @@ function spied(dir) {
 }
 const read = (backend) => readRepoProducts(backend, { config });
 const bySlug = (products) => Object.fromEntries(products.map((p) => [p.slug, p]));
-/** The file tab `id` of product `p` shows (the site's choice, src/lib/manual.mjs), with its id: what the page renders. */
-const tab = (p, id) => {
-  const file = manualFileShown(p.manual, id);
+/**
+ * The file tab `id` of product `p` shows in `lang` (the site's choice, src/lib/manual.mjs), with its
+ * id: what the page renders. English by default: the fixtures written before ticket #163 are read in
+ * the language the page showed them in.
+ */
+const tab = (p, id, lang = 'en') => {
+  const file = manualFileShown(p.manual, id, lang);
   return file && { id, ...file };
 };
 /** Each tab the engine delivered and the languages of its files: [[id, [lang…]]…]. */
@@ -286,7 +291,7 @@ test('1. the manual: 9_Assets/manual/ is listed, in both backends; every <name>.
 });
 
 // 2 -------------------------------------------------------------------------------------------------
-test('2. the engine delivers every file of a tab, each in its language, and chooses none; the site shows the .en.md, without it — absent, or unreadable — the .fr.md, marked fr; an unreadable file is reported, never a skip', async () => {
+test('2. the engine delivers every file of a tab, each in its language, and chooses none; the site shows the .fr.md in French and the .en.md in English (ticket #163), a tab in one language — the other absent, or unreadable — in both, marked with its language; a page without the FR/EN button is French; an unreadable file is reported, never a skip', async () => {
   const sim = makeSim({
     alpha: repo({
       '9_Assets/manual/overview.en.md': md('English overview.'),
@@ -320,16 +325,31 @@ test('2. the engine delivers every file of a tab, each in its language, and choo
   assert.match(p.manual.tabs[0].files[1].markdown, /Aperçu en français/);
   assert.deepEqual(p.manual.tabs[0].files[1].images, [{ src: 'vue.png', target: '9_Assets/manual/vue.png' }]);
   assert.deepEqual(p.manual.images.map((i) => i.source), ['9_Assets/manual/vue.png'], 'the image of the French file delivered too');
-  // The site: English first, French in its place without it.
-  assert.deepEqual(MANUAL_LANGS_SHOWN, ['en', 'fr'], 'zUrp Astronomics shows English, then French');
-  assert.deepEqual(manualTabs(p).map((t) => [t.id, t.lang, t.file]), [
-    ['overview', 'en', '9_Assets/manual/overview.en.md'],
-    ['setup', 'fr', '9_Assets/manual/setup.fr.md'],
-    ['usage', 'fr', '9_Assets/manual/usage.fr.md'],
-  ], 'en and fr: en; fr alone (or en unreadable): fr');
-  assert.match(tab(p, 'overview').markdown, /English overview/);
-  assert.doesNotMatch(tab(p, 'overview').markdown, /français/);
-  assert.deepEqual(manualImagesShown(p, tab(p, 'overview')), [], 'the image of the French file is not shown');
+  // The site: French, the page's language, then English, its button's.
+  assert.deepEqual(MANUAL_LANGS_SHOWN, ['fr', 'en'], 'zUrp Astronomics shows French, then English');
+  /** Each tab's texts: [id, [[lang, file, only, hidden]…]]. */
+  const texts = (q) => manualTabs(q).map((t) => [t.id, t.texts.map((x) => [x.lang, x.file.replace('9_Assets/manual/', ''), x.only, x.hidden])]);
+  // Without the FR/EN button (the sheet writes no English field): the page is French — fr, else en.
+  assert.deepEqual(texts(p), [
+    ['overview', [['fr', 'overview.fr.md', null, false]]],
+    ['setup', [['fr', 'setup.fr.md', null, false]]],
+    ['usage', [['fr', 'usage.fr.md', null, false]]],
+  ], 'no button: en and fr written, the fr; fr alone (or en unreadable): fr');
+  assert.deepEqual(manualTabs(p).map((t) => [t.id, t.lang, t.file]), manualTabs(p).map((t) => [t.id, t.texts[0].lang, t.texts[0].file]), 'the text shown at load is the first');
+  // With it: both texts of a tab written in both, the French one shown, the English one hidden until
+  // the button shows English; a tab in one language, that one in both.
+  const bilingual = { ...p, taglineEn: 'An English tagline.' };
+  assert.deepEqual(texts(bilingual), [
+    ['overview', [['fr', 'overview.fr.md', 'fr', false], ['en', 'overview.en.md', 'en', true]]],
+    ['setup', [['fr', 'setup.fr.md', null, false]]],
+    ['usage', [['fr', 'usage.fr.md', null, false]]],
+  ], 'the button: en and fr written, both, each in its language; one alone, in both');
+  assert.deepEqual(manualTabs(bilingual)[0].texts.map((x) => x.markdown.trim()), ['Aperçu en français. ![vue](vue.png)', 'English overview.'], 'each text its file');
+  assert.equal(manualFileShown(p.manual, 'overview', 'en').file, '9_Assets/manual/overview.en.md');
+  assert.equal(manualFileShown(p.manual, 'setup', 'en').file, '9_Assets/manual/setup.fr.md', 'in English, a tab without its .en.md shows its .fr.md');
+  assert.throws(() => manualFileShown(p.manual, 'overview', 'es'), /"es" is no language a manual is shown in \(fr, en\)/);
+  assert.deepEqual(manualImagesShown(p, tab(p, 'overview', 'fr')), ['9_Assets/manual/vue.png'], 'the image of the French file is shown');
+  assert.deepEqual(manualImagesShown(p, tab(p, 'overview', 'en')), [], 'the English file has none');
   // The site reports nothing of a French file beside an English one.
   assert.deepEqual(problems.filter((x) => x.kind.startsWith('org-')), []);
 });
@@ -474,7 +494,7 @@ test('4. the images: relative to the .md, under 9_Assets/, PNG / JPEG / WebP / A
 });
 
 // 5 -------------------------------------------------------------------------------------------------
-test('5. the tabs of a page: the files shown — en, else fr — in the order Overview, Assembly, Setup, Usage; a Setup tab whenever there is something to install, holding the Install block; none without a file shown', async () => {
+test('5. the tabs of a page: the files shown — fr, else en; on a page with the FR/EN button, fr and en — in the order Overview, Assembly, Setup, Usage; a Setup tab whenever there is something to install, holding the Install block; none without a file shown', async () => {
   const install = { tag: 'v1', publishedAt: '2026-10-01T00:00:00Z', esp: null, downloads: [], bench: null };
   /** A manual as the engine delivers it: `files`, each `<id>.<lang>`, grouped by tab in their order. */
   const m = (...files) => {
@@ -494,11 +514,23 @@ test('5. the tabs of a page: the files shown — en, else fr — in the order Ov
     ['overview', 'fr', false],
     ['usage', 'en', false],
   ]);
-  // en and fr of the same tab: en, whatever their order; fr alone: fr; any other language: not shown.
-  assert.deepEqual(manualTabs({ manual: m('overview.fr', 'overview.en', 'usage.fr', 'usage.es'), install: null }).map((x) => [x.id, x.lang, x.markdown]), [
-    ['overview', 'en', '## overview en'],
-    ['usage', 'fr', '## usage fr'],
-  ]);
+  // en and fr of the same tab: fr, whatever their order; with the FR/EN button, both, fr first; fr
+  // alone: fr; any other language: not shown.
+  for (const files of [['overview.fr', 'overview.en'], ['overview.en', 'overview.fr']]) {
+    const manual = m(...files, 'usage.fr', 'usage.es');
+    assert.deepEqual(manualTabs({ manual, install: null }).map((x) => [x.id, x.lang, x.markdown, x.texts.map((t) => t.markdown)]), [
+      ['overview', 'fr', '## overview fr', ['## overview fr']],
+      ['usage', 'fr', '## usage fr', ['## usage fr']],
+    ], `${files}: no button, the fr`);
+    assert.deepEqual(manualTabs({ manual, install: null, descriptionEn: ['An English description.'] }).map((x) => [x.id, x.lang, x.texts.map((t) => [t.markdown, t.only, t.hidden])]), [
+      ['overview', 'fr', [['## overview fr', 'fr', false], ['## overview en', 'en', true]]],
+      ['usage', 'fr', [['## usage fr', null, false]]],
+    ], `${files}: the button, both`);
+  }
+  assert.deepEqual(manualTabs({ manual: m('overview.en', 'usage.fr'), install: null, posterAltEn: 'x' }).map((x) => [x.id, x.texts.map((t) => [t.lang, t.only, t.hidden])]), [
+    ['overview', [['en', null, false]]],
+    ['usage', [['fr', null, false]]],
+  ], 'the button and one language a tab: that one, in both');
   assert.equal(manualTabs({ manual: m('overview.es', 'usage.de', 'setup.pt-BR'), install }), null, 'no file in a language the site shows: no tabs, the page of a product without a manual');
   assert.equal(manualFileShown(m('overview.es'), 'overview'), null);
   assert.equal(manualFileShown(m('overview.es', 'overview.fr'), 'overview').lang, 'fr');
@@ -549,7 +581,7 @@ test('6. the report, through the real chain (readAndSnapshot, loadBuiltCatalog, 
   assert.match(line('hotel'), /  manual overview es; a part LEFT OUT \(problems below\)  no release artifact$/);
   assert.match(report.lines[0], / 3 with a manual, 1 manual problem\(s\), 1 with release artifacts, 1 publishing some, 1 part\(s\) left out and 1 notice\(s\) of the organisation$/);
   assert.deepEqual(report.warnings, [
-    'left out by the organisation (product published) — repository hotel, 9_Assets/manual/overview.es.md: written in "es" — a manual is shown in en, fr only; not published',
+    'left out by the organisation (product published) — repository hotel, 9_Assets/manual/overview.es.md: written in "es" — a manual is shown in fr, en only; not published',
     'notice of the organisation — repository echo, 9_Assets/manual/overview.en.md: a level-1 heading (# Title) — the sections of a manual start at ##; rendered as written',
     'manual problem (product published) — repository echo, 9_Assets/manual/overview.en.md: image "gone.png" (9_Assets/manual/gone.png) does not exist in the repository — not shown',
   ]);
@@ -595,7 +627,7 @@ const BEFORE = {
   },
 };
 
-test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr only, an image over 600 KB, a missing image, an H1), Cyclops’s without setup but with an install; Kaiju and Maelstrom without a manual', async () => {
+test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr and .en on a page with the FR/EN button, a tab in .fr only, an image over 600 KB shown by both files of its tab, a missing image, an H1), Cyclops’s without setup but with an install, Kraken’s overview in .fr and .en on a page without the button; Kaiju and Maelstrom without a manual', async () => {
   const root = mkdtempSync(join(tmpdir(), 'zurp-root-'));
   cpSync(join(ROOT, 'zurp-o-matic.yml'), join(root, 'zurp-o-matic.yml'));
   // The site's interpretation (`files.interpretation`), where the configuration names it: the real one.
@@ -606,13 +638,22 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr on
   const catalog = await loadBuiltCatalog({ snapshotFile: join(root, '.zurp-catalog', 'remote.json'), root });
   // The products as the pages read them: with the site's interpretation (src/data/catalog.ts) — what it installs.
   const by = bySlug(catalog.products.map((p) => withInterpretation(p, (sha256) => readFileSync(artifactFile(root, sha256)))));
-  assert.deepEqual(manualTabs(by.basilisk).map((t) => [t.id, t.lang, t.install]), [
-    ['overview', 'en', false],
-    ['setup', 'fr', true],
-    ['usage', 'en', false],
-  ], 'no Assembly; Setup in .fr only, with the Install block');
-  assert.deepEqual(langsOf(by.basilisk), [['api', ['en']], ['notes', ['en']], ['overview', ['en', 'fr']], ['setup', ['fr']], ['usage', ['en']]], 'the engine delivers every name, both files of Overview; the page shows the English one, and no API nor notes tab');
-  // Its image, over 600 KB: delivered in its original bytes, identical to the repository's.
+  assert.ok(hasEnglish(by.basilisk) && !hasEnglish(by.kraken), 'Basilisk\'s page has the FR/EN button, Kraken\'s not');
+  assert.deepEqual(manualTabs(by.basilisk).map((t) => [t.id, t.texts.map((x) => [x.lang, x.only]), t.install]), [
+    ['overview', [['fr', 'fr'], ['en', 'en']], false],
+    ['setup', [['fr', null]], true],
+    ['usage', [['en', null]], false],
+  ], 'no Assembly; Overview in .fr and .en, each in its language; Setup in .fr only, with the Install block; Usage in .en only');
+  assert.deepEqual(langsOf(by.basilisk), [['api', ['en']], ['notes', ['en']], ['overview', ['en', 'fr']], ['setup', ['fr']], ['usage', ['en']]], 'the engine delivers every name, both files of Overview; the page shows both, and no API nor notes tab');
+  assert.deepEqual(langsOf(by.kraken), [['overview', ['en', 'fr']]]);
+  assert.deepEqual(manualTabs(by.kraken).map((t) => [t.id, t.texts.map((x) => [x.lang, x.only])]), [
+    ['overview', [['fr', null]]],
+    ['assembly', []],
+  ], 'Kraken, without the button: its .fr.md only; its Assembly tab the block of the fabrication files only');
+  // Its image, over 600 KB: delivered in its original bytes, identical to the repository's — once,
+  // though both files of Overview show it: the page makes one variant of it.
+  assert.deepEqual(by.basilisk.manual.images.map((i) => i.source), ['9_Assets/manual/images/basilisk-on-the-bench.png']);
+  assert.deepEqual(manualTabs(by.basilisk)[0].texts.map((x) => manualImagesShown(by.basilisk, { id: 'overview', ...x })), [['9_Assets/manual/images/basilisk-on-the-bench.png'], ['9_Assets/manual/images/basilisk-on-the-bench.png']]);
   const [image] = by.basilisk.manual.images;
   const original = readFileSync(join(SIM, 'repos', 'basilisk', image.source));
   assert.ok(original.length > 600 * 1024, `Basilisk’s image source weighs ${original.length} bytes, over 600 KB`);
@@ -677,8 +718,11 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr on
   // What the site publishes of a manual is its tabs' HTML and their images: none of them is in it,
   // though the engine delivers api.en.md and notes.en.md.
   assert.ok(filesOf(by.basilisk).some((t) => t.markdown.includes(UNPUBLISHED_MARKER)), 'api.en.md and notes.en.md delivered by the engine');
-  for (const t of manualTabs(by.basilisk).filter((x) => x.file !== null)) {
-    assert.ok(!t.markdown.includes(UNPUBLISHED_MARKER) && !rendered(by.basilisk, t.id).includes(UNPUBLISHED_MARKER), `${t.id}: none of them shown`);
+  for (const t of manualTabs(by.basilisk)) {
+    for (const x of t.texts) {
+      const html = renderManualText(by.basilisk, { id: t.id, ...x }, { variants: variantsOf(by.basilisk) });
+      assert.ok(!x.markdown.includes(UNPUBLISHED_MARKER) && !html.includes(UNPUBLISHED_MARKER), `${x.file}: none of them shown`);
+    }
   }
   assert.ok(!by.basilisk.manual.images.some((i) => /wiring-diagram/.test(i.source)), 'the image no file shows is not delivered');
   assert.ok(by.basilisk.install, 'Basilisk installs something');
@@ -706,7 +750,7 @@ test('8. the guard of the pages (scripts/check-manual.mjs): tabs as the catalog 
   const product = {
     slug: 'gizmo',
     install,
-    manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: 'o', markdown: '', images: [] }] }, { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: '', images: [] }] }], images: [image] },
+    manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: 'o', markdown: '', images: [] }] }, { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: 'x', images: [] }] }], images: [image] },
   };
   const tabBtn = (id, i) => `<button type="button" class="manual-tab" role="tab" id="tab-${id}" aria-controls="${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${id}">${texts.tabs[id]}</button>`;
   const panel = (id, i, inner) => `<div class="manual-panel" role="tabpanel" id="${id}" aria-labelledby="tab-${id}" tabindex="0"${i ? ' hidden' : ''} data-tab-panel="${id}">${inner}</div>`;
@@ -720,10 +764,15 @@ test('8. the guard of the pages (scripts/check-manual.mjs): tabs as the catalog 
     `</div>${after}<section class="repo"></section></main>`;
   assert.deepEqual(manualPageProblems(page(), product, { texts, distDir }), []);
   assert.match(manualPageProblems(page('', installBlock), product, { texts, distDir }).join('\n'), /the #install block is not in the Setup tab/);
-  assert.match(manualPageProblems(page().replace('lang="fr"', 'lang="en"'), product, { texts, distDir }).join('\n'), /the usage text's lang is "en", expected "fr"/);
-  // The file the page shows is the site's choice: an English Usage beside the French one, and the French text is wrong.
-  const both = { ...product, manual: { ...product.manual, tabs: [product.manual.tabs[0], { id: 'usage', files: [{ lang: 'en', file: 'ue', markdown: '', images: [] }, ...product.manual.tabs[1].files] }] } };
-  assert.match(manualPageProblems(page(), both, { texts, distDir }).join('\n'), /the usage text's lang is "fr", expected "en"/);
+  assert.match(manualPageProblems(page().replace('lang="fr"', 'lang="en"'), product, { texts, distDir }).join('\n'), /the usage text \(u\)'s lang is "en", expected "fr"/);
+  // The words of each text are its file's: a text missing, or saying another file's words, fails.
+  assert.match(manualPageProblems(page().replace('<p>x</p>', '<p>y</p>'), product, { texts, distDir }).join('\n'), /the usage text \(u\) does not say what its file says: "y"/);
+  assert.match(manualPageProblems(page().replace('<div class="manual-text" lang="fr" data-manual-text><p>x</p></div>', ''), product, { texts, distDir }).join('\n'), /the usage panel has 0 text\(s\), expected 1 \(u\)/);
+  // The file the page shows is the site's choice: an English Usage beside the French one, on a page
+  // without the FR/EN button — the French text is right, the English one wrong (ticket #163).
+  const both = { ...product, manual: { ...product.manual, tabs: [product.manual.tabs[0], { id: 'usage', files: [{ lang: 'en', file: 'ue', markdown: 'y', images: [] }, ...product.manual.tabs[1].files] }] } };
+  assert.deepEqual(manualPageProblems(page(), both, { texts, distDir }), []);
+  assert.match(manualPageProblems(page().replace('lang="fr" data-manual-text><p>x</p>', 'lang="en" data-manual-text><p>y</p>'), both, { texts, distDir }).join('\n'), /the usage text \(u\)'s lang is "en", expected "fr"/);
   assert.match(manualPageProblems(page().replace('<section class="lead"></section>', '<section class="description"></section>'), product, { texts, distDir }).join('\n'), /« About » section beside the La bête tab/);
   assert.match(manualPageProblems(page().replace('/_astro/v.webp', '/gizmo/manual/nope.webp'), product, { texts, distDir }).join('\n'), /is not a file of dist\//);
   assert.match(manualPageProblems(page().replace('/_astro/v.webp', '/_astro/v.png'), product, { texts, distDir }).join('\n'), /"\/_astro\/v\.png", is not a WebP variant of the site/);
@@ -763,7 +812,7 @@ test('8b. the guard of the pages with the FR/EN button (scripts/check-manual.mjs
     slug: 'gizmo',
     name: 'Gizmo',
     install: null,
-    manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: 'o', markdown: '', images: [] }] }, { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: '', images: [] }] }], images: [] },
+    manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: 'o', markdown: 'x', images: [] }] }, { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: 'x', images: [] }] }], images: [] },
   };
   const bilingual = { ...plain, taglineEn: 'A gizmo.' };
   const tab = (id, i, en) => `<button type="button" role="tab" id="tab-${id}" aria-controls="${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}"${en ? ` data-en="${english.tabs[id]}"` : ''}>${texts.tabs[id]}</button>`;
@@ -781,6 +830,24 @@ test('8b. the guard of the pages with the FR/EN button (scripts/check-manual.mjs
   assert.match(problems(page(true), bilingual, { texts, distDir }), /the page has the FR\/EN button, and no English of the manual/);
   assert.match(problems(page(true), plain), /tab-overview carries data-en, the page has no FR\/EN button/, 'English on a page without the button');
   assert.match(problems(page(true).replace('lang="fr" data-manual-text', 'lang="fr" data-en-lang="en" data-manual-text'), bilingual), /a text of the manual carries data-en-lang: it keeps the language of its file/);
+  // A tab written in both languages (ticket #163): on the page with the button, its French text shown
+  // in French only, then its English one, hidden until the button shows English; on a page without
+  // it, the French one only.
+  const usage2 = { id: 'usage', files: [{ lang: 'en', file: 'ue', markdown: 'y', images: [] }, { lang: 'fr', file: 'u', markdown: 'x', images: [] }] };
+  const both = { ...bilingual, manual: { ...bilingual.manual, tabs: [bilingual.manual.tabs[0], usage2] } };
+  const frText = '<div class="manual-text" lang="fr" data-lang-only="fr" data-manual-text><p>x</p></div>';
+  const enText = '<div class="manual-text" lang="en" data-lang-only="en" hidden data-manual-text><p>y</p></div>';
+  const twoTexts = (fr = frText, en = enText) => page(true).replace(/<div class="manual-text" lang="fr" data-manual-text><p>x<\/p><\/div>/, `${fr}${en}`);
+  assert.equal(problems(twoTexts(), both), '', 'both texts, each in its language');
+  assert.match(problems(twoTexts(frText, ''), both), /the usage panel has 1 text\(s\), expected 2 \(u, ue\)/, 'the English text missing');
+  assert.match(problems(twoTexts('', enText), both), /the usage panel has 1 text\(s\), expected 2/, 'the French text missing');
+  assert.match(problems(twoTexts(frText, enText.replace(' hidden', '')), both), /the usage text 2 \(ue\) is shown at load, expected hidden/);
+  assert.match(problems(twoTexts(frText.replace(' data-lang-only="fr"', ''), enText), both), /the usage text 1 \(u\) is shown in "both languages", expected "fr"/);
+  assert.match(problems(twoTexts(frText, enText.replace('<p>y</p>', '<p>x</p>')), both), /the usage text 2 \(ue\) does not say what its file says: "x"/, 'the French words in the English text');
+  assert.match(problems(twoTexts(enText, frText), both), /the usage text 1 \(u\)'s lang is "en", expected "fr"/, 'the English text first');
+  const bothPlain = { ...plain, manual: both.manual };
+  assert.equal(problems(page(false), bothPlain), '', 'without the button, the French text only');
+  assert.match(problems(page(false).replace(/<div class="manual-text" lang="fr" data-manual-text><p>x<\/p><\/div>/, `${frText}${enText}`), bothPlain), /the usage panel has 2 text\(s\), expected 1 \(u\)/);
   // The button.
   const group = (attrs = 'role="group" aria-label="Langue de la page" hidden', fr = 'aria-pressed="true"', en = 'aria-pressed="false"') =>
     `<div class="lang-switch" ${attrs} data-lang-switch><button type="button" lang="fr" ${fr} data-lang="fr">FR</button><button type="button" lang="en" ${en} data-lang="en">EN</button></div>`;
@@ -800,7 +867,7 @@ test('8b. the guard of the pages with the FR/EN button (scripts/check-manual.mjs
   rmSync(distDir, { recursive: true, force: true });
 });
 
-test('8c. scripts/check-dist.mjs on the dist/ the build wrote: Basilisk\'s page passes with its button; a tab without its English, the button gone, or English on a page without the button fails it, the page named', { skip: !existsSync(join(ROOT, 'dist', 'basilisk', 'index.html')) && 'no dist/: run the build first' }, () => {
+test('8c. scripts/check-dist.mjs on the dist/ the build wrote: Basilisk\'s page passes with its button; a tab without its English, the button gone, a text of Overview missing or its English shown at load, or English on a page without the button fails it, the page named', { skip: !existsSync(join(ROOT, 'dist', 'basilisk', 'index.html')) && 'no dist/: run the build first' }, () => {
   const dist = join(ROOT, 'dist');
   const copy = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
   try {
@@ -821,6 +888,14 @@ test('8c. scripts/check-dist.mjs on the dist/ the build wrote: Basilisk\'s page 
     };
     fails(basilisk, b.replace(/ data-en="Setup"/, ''), /dist\/basilisk\/index\.html: the setup tab says null in English, expected "Setup"/);
     fails(basilisk, b.replace(/ data-lang-switch/, ''), /dist\/basilisk\/index\.html: 0 FR\/EN button\(s\)/);
+    // Ticket #163: Overview's two texts, the French one shown, the English one hidden until the button.
+    // Each block as Astro writes it, its scope attribute after its own (a text of the manual holds no <div>).
+    const frBlock = /<div class="manual-text" lang="fr" data-lang-only="fr"[^>]*>[\s\S]*?<\/div>/;
+    const enHidden = /(<div class="manual-text" lang="en" data-lang-only="en") hidden/;
+    assert.match(b, frBlock, 'Basilisk\'s page holds the French text of Overview');
+    assert.match(b, enHidden, 'Basilisk\'s page holds the English text of Overview, hidden');
+    fails(basilisk, b.replace(frBlock, ''), /dist\/basilisk\/index\.html: the overview panel has 1 text\(s\), expected 2/);
+    fails(basilisk, b.replace(enHidden, '$1'), /dist\/basilisk\/index\.html: the overview text 2 \(9_Assets\/manual\/overview\.en\.md\) is shown at load, expected hidden/);
     writeFileSync(basilisk, b);
     fails(kaiju, k.replace('<p class="pitch"', '<p class="pitch" data-en="Hello"'), /dist\/kaiju\/index\.html: 1 element\(s\) carry the FR\/EN button or its English/);
   } finally {
@@ -1090,7 +1165,7 @@ test('16. the rules of zUrp Astronomics are its site\'s: a manual in Spanish onl
   const sim = makeSim({
     // A manual in Spanish only, one file opening on an H1.
     india: repo({ '9_Assets/manual/overview.es.md': md('# Visión general\n\n![foto](foto.png)'), '9_Assets/manual/usage.es.md': md('## Uso'), '9_Assets/manual/foto.png': PNG }),
-    // An H1 in the file shown, another in the French file beside it (not shown).
+    // An H1 in the file shown (French: a page without the FR/EN button), another in the English file beside it (not shown).
     juliet: repo({ '9_Assets/manual/usage.en.md': md('# Usage\n\n## Step'), '9_Assets/manual/usage.fr.md': md('# Utilisation') }),
   });
   const backend = simulatorBackend(sim, { org });
@@ -1102,18 +1177,18 @@ test('16. the rules of zUrp Astronomics are its site\'s: a manual in Spanish onl
   assert.equal(by.india.manual.tabs[0].files[0].markdown, '\n# Visión general\n\n![foto](foto.png)');
   assert.deepEqual(by.india.manual.images.map((i) => i.source), ['9_Assets/manual/foto.png']);
   assert.deepEqual(langsOf(by.juliet), [['usage', ['en', 'fr']]]);
-  // The site: no tab of India shown, the page of a product without a manual; Juliet's English usage.
+  // The site: no tab of India shown, the page of a product without a manual; Juliet's French usage (ticket #163).
   assert.equal(manualTabs(by.india), null);
-  assert.deepEqual(manualTabs(by.juliet).map((t) => [t.id, t.lang]), [['usage', 'en']]);
+  assert.deepEqual(manualTabs(by.juliet).map((t) => [t.id, t.lang]), [['usage', 'fr']]);
   // What the site reports, of the kinds the engine gives an organisation, the severity the table's.
   assert.deepEqual(
     withSite.problems.map((p) => [p.kind, p.severity, p.repo, p.file, p.message]),
     [
-      ['org-left-out', 'partial', 'india', '9_Assets/manual/overview.es.md', 'repository india, 9_Assets/manual/overview.es.md: written in "es" — a manual is shown in en, fr only; not published'],
-      ['org-left-out', 'partial', 'india', '9_Assets/manual/usage.es.md', 'repository india, 9_Assets/manual/usage.es.md: written in "es" — a manual is shown in en, fr only; not published'],
-      ['org-notice', 'notice', 'juliet', '9_Assets/manual/usage.en.md', 'repository juliet, 9_Assets/manual/usage.en.md: a level-1 heading (# Usage) — the sections of a manual start at ##; rendered as written'],
+      ['org-left-out', 'partial', 'india', '9_Assets/manual/overview.es.md', 'repository india, 9_Assets/manual/overview.es.md: written in "es" — a manual is shown in fr, en only; not published'],
+      ['org-left-out', 'partial', 'india', '9_Assets/manual/usage.es.md', 'repository india, 9_Assets/manual/usage.es.md: written in "es" — a manual is shown in fr, en only; not published'],
+      ['org-notice', 'notice', 'juliet', '9_Assets/manual/usage.fr.md', 'repository juliet, 9_Assets/manual/usage.fr.md: a level-1 heading (# Utilisation) — the sections of a manual start at ##; rendered as written'],
     ],
-    'a file in a language the site does not show, an H1 of a file it shows — none for the H1 of the French file it does not show, none from the engine',
+    'a file in a language the site does not show, an H1 of a file it shows — none for the H1 of the English file it does not show, none from the engine',
   );
   assert.deepEqual(manualProblems(by.juliet).map((p) => p.kind), ['org-notice'], 'the same function, on the product');
   // Without the site's interpretation: the engine delivers the same manuals and reports nothing of them.
@@ -1123,6 +1198,17 @@ test('16. the rules of zUrp Astronomics are its site\'s: a manual in Spanish onl
 });
 
 // 17 ------------------------------------------------------------------------------------------------
+test('16b. an H1 is reported in every file the page shows (ticket #163): both files of a tab written in .fr.md and .en.md on a page with the FR/EN button, the .fr.md alone on a page without it', () => {
+  const file = (lang) => ({ lang, file: `9_Assets/manual/overview.${lang}.md`, markdown: `# Titre ${lang}\n\nTexte.\n`, images: [] });
+  const plain = { origin: 'repository x', manual: { tabs: [{ id: 'overview', files: [file('en'), file('fr')] }], images: [] } };
+  const h1s = (p) => manualProblems(p).map((x) => [x.kind, x.file, x.message.replace(/^.*\(# /, '').replace(/\).*$/, '')]);
+  assert.deepEqual(h1s(plain), [['org-notice', '9_Assets/manual/overview.fr.md', 'Titre fr']], 'without the button: the file shown');
+  assert.deepEqual(h1s({ ...plain, taglineEn: 'A gizmo.' }), [
+    ['org-notice', '9_Assets/manual/overview.en.md', 'Titre en'],
+    ['org-notice', '9_Assets/manual/overview.fr.md', 'Titre fr'],
+  ], 'with it: both files shown, both reported');
+});
+
 test('17. a file the engine delivers under a name that is no tab of the site (`flash.en.md`, `api.de.md`) is shown nowhere and noticed by the site (`org-notice`), naming the repository and the file, the product published; its H1, its language and its images are none of the site\'s business; a link to it goes to GitHub', async () => {
   const sim = makeSim({
     kilo: repo({

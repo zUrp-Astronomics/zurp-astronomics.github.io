@@ -140,15 +140,24 @@ const fab = fabView && {
 // bytes: the page renders each text (src/lib/manual.mjs, renderManualText) and produces the variant
 // of each image a text shows with Astro's getImage — its `image` is given to getImage only, never
 // read (a property read copies the original into dist/).
+// A tab holds one text per language its page shows it in (manualTabs, `texts`: on a page with the
+// FR/EN button, the French and the English file of a tab written in both, ticket #163); an image two
+// texts show has one variant.
 const manualTabsRead = manualTabs(product);
-const shownImages = new Set(manualTabsRead?.flatMap((t) => (t.file === null ? [] : manualImagesShown(product, t))) ?? []);
+const shownImages = new Set(manualTabsRead?.flatMap((t) => t.texts.flatMap((x) => manualImagesShown(product, { id: t.id, ...x }))) ?? []);
 const variants = new Map();
 for (const image of product.manual?.images ?? []) {
   if (!shownImages.has(image.source)) continue;
   const variant = await getImage({ src: image.image, ...manualImageOptions(image) });
   variants.set(image.source, { src: variant.src, width: Number(variant.attributes.width), height: Number(variant.attributes.height) });
 }
-const tabs = manualTabsRead?.map((t) => ({ ...t, html: t.file === null ? null : renderManualText(product, t, { variants }) })) ?? null;
+const tabs =
+  manualTabsRead?.map((t) => ({
+    id: t.id,
+    install: t.install,
+    fab: t.fab,
+    texts: t.texts.map((x) => ({ lang: x.lang, only: x.only, hidden: x.hidden, html: renderManualText(product, { id: t.id, ...x }, { variants }) })),
+  })) ?? null;
 const manualSite = manualTexts(site);
 const manual = tabs && manualSite;
 const about = !tabs?.some((t) => t.id === manualSite.aboutTab);

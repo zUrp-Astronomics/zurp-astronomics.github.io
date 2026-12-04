@@ -23,8 +23,11 @@
 //     order, each `id="tab-<tab>"`, `aria-controls="<tab>"`, titled with content/site.yml
 //     `product.manual.tabs`; the first one selected (aria-selected="true", tabindex 0), the others
 //     not (-1); one panel (role="tabpanel", `id="<tab>"`, aria-labelledby its tab) per tab, in the
-//     same order, only the first one without `hidden`; a panel with a file has its text
-//     ([data-manual-text]) in the file's language (`lang`); the Install block ([data-install]),
+//     same order, only the first one without `hidden`; a panel holds the texts ([data-manual-text])
+//     of the files its page shows for the tab (src/lib/manual.mjs, manualTextsShown), in order, each
+//     the words of its file, in its language (`lang`): one, shown in both languages of the page — or,
+//     on a page with the FR/EN button and a tab written in both, the French one (`data-lang-only="fr"`)
+//     then the English one (`data-lang-only="en"`, `hidden` at load); the Install block ([data-install]),
 //     when the product has one, inside the Setup panel; the block of the fabrication files
 //     ([data-fab], ticket #156), when the product has one, inside the Assembly panel; no « About » section when there is an
 //     Overview tab, one when there is none; every image of a panel a file of dist/, those of its
@@ -37,7 +40,7 @@
 //   - THE FR/EN BUTTON (ticket #154, src/lib/page-language.mjs): on the page of a product whose sheet
 //     writes an English field, the manual in its bilingual page — each tab carries the English title
 //     of content/en.yml (`data-en`), the tab list its English name (`data-en-aria-label`), the texts of
-//     the panels no English of their own (they keep the language of their file in both modes) — and
+//     the panels no English of their own (each is its file's, in its language) — and
 //     the button (languageSwitchProblems): one group, hidden until its script runs, a button pressed
 //     for French and one not for English, <html lang="fr">. On every other page: no button, and no
 //     attribute of it anywhere (`data-en`, `data-en-<attribute>`, `data-lang-only`): the page as it was;
@@ -50,7 +53,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { MANUAL_IMAGE_WIDTH, manualTabs } from '../../src/lib/manual.mjs';
+import { MANUAL_IMAGE_WIDTH, manualTabs, manualWords } from '../../src/lib/manual.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, fill } from '../../src/lib/content.mjs';
 import { OTHER_LANGUAGE, PAGE_LANGUAGE, hasEnglish } from '../../src/lib/page-language.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
@@ -134,12 +137,22 @@ export function manualPageProblems(html, product, { texts, english, distDir }) {
     if (('hidden' in panel.attrs) === first) problems.push(`${where}: the ${want.id} panel is ${first ? 'hidden' : 'shown'} at load, expected ${first ? 'shown (the first tab)' : 'hidden'}`);
     const segment = html.slice(panel.at, panels[i + 1]?.at ?? html.length);
     const text = markedAt(segment, 'data-manual-text');
-    if (want.file === null) {
+    if (!want.texts.length) {
       if (text.length) problems.push(`${where}: the ${want.id} panel has a text, the catalog holds no file for it (${want.fab ? 'fabrication files' : 'Install'} only)`);
-    } else if (text.length !== 1) {
-      problems.push(`${where}: the ${want.id} panel has ${text.length} text(s), expected 1`);
-    } else if (text[0].attrs.lang !== want.lang) {
-      problems.push(`${where}: the ${want.id} text's lang is ${JSON.stringify(text[0].attrs.lang ?? null)}, expected ${JSON.stringify(want.lang)} (the file shown)`);
+    } else if (text.length !== want.texts.length) {
+      problems.push(`${where}: the ${want.id} panel has ${text.length} text(s), expected ${want.texts.length} (${want.texts.map((x) => x.file).join(', ')})`);
+    } else {
+      want.texts.forEach((x, j) => {
+        const { attrs, at } = text[j];
+        const which = want.texts.length > 1 ? `${want.id} text ${j + 1} (${x.file})` : `${want.id} text (${x.file})`;
+        if (attrs.lang !== x.lang) problems.push(`${where}: the ${which}'s lang is ${JSON.stringify(attrs.lang ?? null)}, expected ${JSON.stringify(x.lang)} (the file shown)`);
+        if ((attrs['data-lang-only'] ?? null) !== x.only) problems.push(`${where}: the ${which} is shown in ${JSON.stringify(attrs['data-lang-only'] ?? 'both languages')}, expected ${JSON.stringify(x.only ?? 'both languages')}`);
+        if (('hidden' in attrs) !== x.hidden) problems.push(`${where}: the ${which} is ${x.hidden ? 'shown' : 'hidden'} at load, expected ${x.hidden ? 'hidden (English, until the button shows it)' : 'shown'}`);
+        // Its words: the text of the block, up to its end (a text of the manual holds no <div>: raw HTML is text).
+        const start = segment.indexOf('>', at) + 1;
+        const words = textOf(segment.slice(start, segment.indexOf('</div>', start)));
+        if (words !== textOf(manualWords(x.markdown))) problems.push(`${where}: the ${which} does not say what its file says: ${JSON.stringify(words.slice(0, 80))}`);
+      });
     }
   });
 

@@ -73,9 +73,11 @@ démonstration, pas ceux des produits :
 - **Basilisk** (`repos/basilisk/9_Assets/manual/`) exerce toute la norme : `overview.en.md` (un
   en-tête `---`, une image de plus de 600 Ko, `images/basilisk-on-the-bench.png`, que le site sert
   réencodée sous le plafond ; un lien vers un autre onglet, un vers un fichier du dépôt, un lien
-  absolu, du HTML brut affiché en texte) et `overview.fr.md` (pas affiché : l'anglais existe) ; pas
-  d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché en repli, marqué `lang="fr"`, avec le
-  bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
+  absolu, du HTML brut affiché en texte) et `overview.fr.md` (la même image, une seule variante) :
+  sa fiche écrit de l'anglais, sa page a le bouton FR/EN, et l'onglet Overview porte les deux textes,
+  le français en mode FR (le mode par défaut, sans JavaScript), l'anglais en mode EN ; pas
+  d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché dans les deux modes, marqué
+  `lang="fr"`, avec le bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
   hors de `9_Assets/` : trois avertissements du rapport du catalogue.
   Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
   `api.en.md` (un onglet qui n'existe pas) et `notes.en.md`, livrés par le moteur, affichés nulle
@@ -89,7 +91,9 @@ démonstration, pas ceux des produits :
 - **Cyclops** (`repos/cyclops/9_Assets/manual/`) a un manuel sans `setup.*.md` et une installation
   (son `.img.xz`) : sa page a un onglet Setup qui ne porte que le bloc Install.
 - **Kraken** (`repos/kraken/9_Assets/manual/`) a un manuel sans `assembly.*.md` et des fichiers de
-  fabrication : sa page a un onglet Assembly qui ne porte que le bloc `#fab`.
+  fabrication : sa page a un onglet Assembly qui ne porte que le bloc `#fab`. Son `overview` est
+  écrit en `.en.md` et en `.fr.md`, et sa fiche n'écrit pas d'anglais : sa page, sans bouton FR/EN,
+  ne montre que le `.fr.md`.
 - Les autres produits n'ont pas de manuel : leur page est sans onglets (Maelstrom, par exemple, garde
   son bloc Install sous « About », Unicorn son bloc `#fab`).
 

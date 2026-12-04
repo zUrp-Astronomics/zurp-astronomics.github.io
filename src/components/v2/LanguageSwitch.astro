@@ -40,7 +40,14 @@ const { texts, english } = Astro.props;
       if (!names.length) return [];
       return [{ el, parts: names.map((name) => ({ name, key: name === TEXT ? null : name.slice(ATTRIBUTE.length), own: name === TEXT ? el.textContent : el.getAttribute(name.slice(ATTRIBUTE.length)) })) }];
     });
-    const only = [...document.querySelectorAll<HTMLElement>('[data-lang-only]')];
+    // Each element shown in one language only (the paragraphs of a description, the texts of a tab of
+    // the manual written in both), with the attributes that follow `hidden` on one hidden at load: set
+    // again, `hidden` would come last; they are set again after it, so that the page comes back
+    // exactly as it was (Astro writes its scope attribute after the element's own).
+    const only = [...document.querySelectorAll<HTMLElement>('[data-lang-only]')].map((el) => {
+      const names = el.getAttributeNames();
+      return { el, after: el.hidden ? names.slice(names.indexOf('hidden') + 1) : [] };
+    });
     const buttons = switches.flatMap((s) => [...s.querySelectorAll<HTMLButtonElement>('button[data-lang]')]);
     const show = (lang: string) => {
       const english = lang !== own;
@@ -53,7 +60,16 @@ const { texts, english } = Astro.props;
           else el.setAttribute(key, next);
         }
       }
-      for (const el of only) el.hidden = el.dataset.langOnly !== lang;
+      for (const { el, after } of only) {
+        el.hidden = el.dataset.langOnly !== lang;
+        if (!el.hidden) continue;
+        for (const name of after) {
+          const value = el.getAttribute(name);
+          if (value === null) continue;
+          el.removeAttribute(name);
+          el.setAttribute(name, value);
+        }
+      }
       for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
     };
     for (const b of buttons) b.addEventListener('click', () => show(b.dataset.lang ?? own));

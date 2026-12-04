@@ -88,7 +88,7 @@ product:
     # agency, here and nowhere else — the site reads it for the files of 9_Assets/manual/, the order
     # and the titles of the tabs, the schema of the catalog, and the table of § 7 of the README kit
     # guide. Adding, removing or reordering a tab, for every product, is an edit of this list.
-    #   id      the file's name (`<id>.en.md`, `<id>.fr.md`) and the tab's anchor (`#<id>`): lower
+    #   id      the file's name (`<id>.fr.md`, `<id>.en.md`) and the tab's anchor (`#<id>`): lower
     #           case letters, digits and `-`, starting with a letter; never `install` (the anchor of
     #           the Install block). `setup` must stay: the Install block is in its tab
     #   title   the tab's title on the page

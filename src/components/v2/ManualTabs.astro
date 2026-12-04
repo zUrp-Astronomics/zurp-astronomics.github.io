@@ -26,18 +26,22 @@
 //
 // The panels' text is the manual's Markdown, rendered by the page with src/lib/manual.mjs (raw HTML
 // escaped, images and links rewritten), set as HTML: its elements carry no scope attribute, hence
-// the :global() of the styles below. `lang` is the language of the file shown (`fr` when the `.en.md`
-// is missing). The titles are the site's (content/site.yml, `product.manual`).
+// the :global() of the styles below. A panel holds one text per file its page shows for the tab
+// (src/lib/manual.mjs, manualTextsShown), each with the language of its file (`lang`): one, shown in
+// both languages of the page; or, on a page with the FR/EN button and a tab written in both, the
+// French one then the English one, each shown in its language only (`data-lang-only`, the English
+// one `hidden` at load), which the button switches (src/lib/page-language.mjs). The titles are the
+// site's (content/site.yml, `product.manual`).
 import { fill } from '../../lib/content.mjs';
 
 interface Props {
-  tabs: Array<{ id: string; lang: string | null; html: string | null; install: boolean; fab: boolean }> | null;
+  tabs: Array<{ id: string; texts: Array<{ lang: string; only: string | null; hidden: boolean; html: string }>; install: boolean; fab: boolean }> | null;
   texts: { label: string; tabs: Record<string, string> } | null;
   product: string;
   /**
    * On a product page with the FR/EN button (src/lib/page-language.mjs): the English of the tab
    * row's name (filled) and of each tab's title, carried beside the French. Absent on every other
-   * page. The texts of the panels keep the language of their file in both modes.
+   * page. The texts of the panels carry no English of their own: each is its file's, in its language.
    */
   english?: { label: string; tabs: Record<string, string> } | null;
 }
@@ -70,7 +74,7 @@ const { tabs, texts, product, english = null } = Astro.props;
       </div>
       {tabs.map((t, i) => (
         <div class="manual-panel" role="tabpanel" id={t.id} aria-labelledby={`tab-${t.id}`} tabindex="0" hidden={i !== 0} data-tab-panel={t.id}>
-          {t.html !== null && <div class="manual-text" lang={t.lang ?? undefined} data-manual-text set:html={t.html} />}
+          {t.texts.map((x) => <div class="manual-text" lang={x.lang} data-lang-only={x.only ?? undefined} hidden={x.hidden} data-manual-text set:html={x.html} />)}
           {t.fab && <slot name="fab" />}
           {t.install && <slot />}
         </div>

@@ -333,7 +333,7 @@ test('7. the README kit is generated from the built catalog: one header per prod
   // Ticket #119: § 7's table of the tabs and their anchors come from the vocabulary of
   // content/site.yml, in its order; the template lists no tab by hand; asking for a tab is said.
   const { tabs } = manualContent(ROOT);
-  const rows = tabs.map((t) => `| ${t.title} | \`${t.id}.en.md\` | ${t.holds} |`).join('\n');
+  const rows = tabs.map((t) => `| ${t.title} | \`${t.id}.fr.md\`, \`${t.id}.en.md\` | ${t.holds} |`).join('\n');
   assert.ok(guide.includes(`| onglet | fichier | ce qu'il porte |\n|---|---|---|\n${rows}\n\n`), 'the table of § 7, row by row from the vocabulary');
   assert.ok(guide.includes(`: ${tabs.map((t) => `\`https://zurp-astronomics.github.io/<slug>/#${t.id}\``).join(', ')}.\n`), 'the anchors of § 7');
   assert.ok(guide.includes('### Demander un onglet') && guide.includes("à l'architecte du site"), 'how to ask for a tab');

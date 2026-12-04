@@ -95,7 +95,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (`src/lib/license-stamp.mjs`). Une page par produit ; le lien « Source » d'un produit est son
   dépôt. Le manuel d'un produit, `9_Assets/manual/<nom>.<langue>.md` et les images qu'il montre
   (`zurp-o-matic/catalog/manual.mjs`, tous les noms et toutes les langues livrés ; le site montre
-  `en`, sinon `fr`), fait de sa page des onglets, le bloc Install dans Setup (norme au
+  le `.fr.md`, et sur une page à bouton FR/EN le `.en.md` en mode EN, les deux dans la page ; une
+  langue seule dans les deux modes, `src/lib/manual.mjs`), fait de sa page des onglets, le bloc Install dans Setup (norme au
   § 7 du guide) ; les onglets possibles sont le vocabulaire, leurs identifiants dans
   `zurp-o-matic.yml` (`vocabulary.manualTabs`, que seul le kit README lit) et leurs titres dans
   `content/site.yml` (`product.manual.tabs`), et un fichier livré hors vocabulaire est signalé par

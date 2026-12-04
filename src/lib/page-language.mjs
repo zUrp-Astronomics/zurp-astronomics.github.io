@@ -9,8 +9,9 @@
 // WHAT IT SHOWS IN ENGLISH: the texts of the page's interface, those of content/en.yml (header, titles,
 // the manual's tabs, the Install block, the block of the fabrication files, the badges, the footer), and each field of the sheet that
 // has its English version; a field without one shows its French (the fall-back), marked `lang="fr"`.
-// The manual keeps its own language in both modes (src/lib/manual.mjs, MANUAL_LANGS_SHOWN), and the
-// page's <head> stays French.
+// The manual shows each tab's `.en.md` in English and its `.fr.md` in French, both in the page, each
+// in its language only (`data-lang-only`); a tab written in one language shows it in both
+// (src/lib/manual.mjs, manualTextsShown). The page's <head> stays French.
 //
 // HOW (the contract between the page and the script of the button): the page is written in French,
 // as without the button; each element of the interface carries its English beside it —
@@ -18,7 +19,8 @@
 //   data-en-<attribute>  the English value of one of its attributes (`alt`, `title`, `aria-label`),
 //                        and `data-en-lang="fr"` on a French text that stays French in English;
 //   data-lang-only       an element shown in that language only (`hidden` in the other): the
-//                        paragraphs of a description, which need not be as many in both languages.
+//                        paragraphs of a description, which need not be as many in both languages,
+//                        and the texts of a tab of the manual written in both.
 // The script switches each of them, and <html lang>, without reloading the page.
 //
 // Plain JavaScript, so that the page, the guard of dist/ (scripts/lib/check-manual.mjs) and the

@@ -11,7 +11,8 @@
 //   - a product WITH them: exactly one block, `id="fab"` (its stable anchor) and `data-fab`; in it,
 //     one group `data-fab-board` per board, in the catalog's order, named by its board (empty for the
 //     one board of a product); in each group, the link to its zip (`data-fab-all`) when the catalog
-//     has one, and one link per file (`data-fab-file`, its id), in the catalog's order — each to the
+//     has one, and one link per file (`data-fab-file`, its id; `data-fab-suffix`, the suffix of a
+//     variant of its nature, ticket #160, absent otherwise), in the catalog's order — each to the
 //     file's URL in the release, where GitHub serves it, in the same tab; no link of a board in
 //     another's group. Where the block is (the Assembly tab, or the page) is checked with the manual
 //     (scripts/lib/check-manual.mjs).
@@ -19,7 +20,7 @@
 import { attributesOf } from './check-install.mjs';
 import { fabPage } from '../../src/lib/fab.mjs';
 
-const MARKERS = ['data-fab', 'data-fab-board', 'data-fab-all', 'data-fab-file'];
+const MARKERS = ['data-fab', 'data-fab-board', 'data-fab-all', 'data-fab-file', 'data-fab-suffix'];
 
 /**
  * The problems of the #fab block on the page of `product`.
@@ -52,8 +53,8 @@ export function fabBlockProblems(html, product) {
     const from = groups[i].at;
     const to = groups[i + 1]?.at ?? end;
     const links = tags.filter((t) => t.tag === 'a' && t.at > from && t.at < to && ('data-fab-all' in t.attrs || 'data-fab-file' in t.attrs));
-    const got = links.map((l) => ({ what: 'data-fab-all' in l.attrs ? 'all' : l.attrs['data-fab-file'], href: l.attrs.href ?? null, blank: 'target' in l.attrs }));
-    const expected = [...(b.zip ? [{ what: 'all', href: b.zip.attributes.href, blank: false }] : []), ...b.files.map((f) => ({ what: f.id, href: f.attributes.href, blank: false }))];
+    const got = links.map((l) => ({ what: 'data-fab-all' in l.attrs ? 'all' : l.attrs['data-fab-file'], suffix: l.attrs['data-fab-suffix'] ?? null, href: l.attrs.href ?? null, blank: 'target' in l.attrs }));
+    const expected = [...(b.zip ? [{ what: 'all', suffix: null, href: b.zip.attributes.href, blank: false }] : []), ...b.files.map((f) => ({ what: f.id, suffix: f.suffix, href: f.attributes.href, blank: false }))];
     if (JSON.stringify(got) !== JSON.stringify(expected)) {
       problems.push(`${where}: the links of the board ${JSON.stringify(names[i])} of the #fab block are ${JSON.stringify(got)}, the catalog gives ${JSON.stringify(expected)}`);
     }

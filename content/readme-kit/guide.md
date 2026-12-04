@@ -258,6 +258,18 @@ fichier de plus de 100 Mo.
 | 4 | nomenclature (références LCSC) | `…_4-BoM.xlsx` |
 | 5 | placement, coordonnées en mm | `…_5-PnP.xlsx` |
 
+**Variantes d'une nature** : un fichier peut porter un suffixe après sa nature, derrière un
+séparateur `_`, `-` ou `.`, pour en distinguer des variantes :
+`<Produit>-v<version>_<n>-<Nature><séparateur><suffixe>.<ext>`. Le suffixe est fait de lettres, de
+chiffres, de `_` et de `-`, et commence par une lettre ou un chiffre. Par exemple une langue
+(`…_0-README.fr.txt`, la fiche en français à côté de `…_0-README.txt`), une face
+(`…_2-view_3D_top.png`, `…_2-view_3D-bot.png`), une partie du schéma (`…_1-Schematics_logic.png`,
+`…_1-Schematics_power.png`). Le suffixe décline une nature du tableau, il n'en crée pas une : le
+numéro, la nature et l'extension restent ceux du tableau (`…_1-Schematix_logic.png`,
+`…_4-BoM_v2.pdf` ou `…_6-Notes.txt` ne sont pas des fichiers de carte). Seule exception à
+l'extension : le STEP de la vue 3D peut être zippé, `…_2-view_3D.step.zip`, quand il dépasse ce que
+git accepte.
+
 **Plusieurs cartes** : un sous-dossier par carte, `1_Board/<Carte>/` (ex. `1_Board/Main-board/`,
 `1_Board/SHC/`). Le nom de la carte entre dans le préfixe :
 `<Produit>-<Carte>-v<version>_<n>-<Nature>.<ext>`. Une carte unique reste à plat dans `1_Board/`.
@@ -311,8 +323,9 @@ GitHub le sert : le site ne le copie pas.
   montre ce qui est attaché, le zip et chaque fichier, carte par carte, sans mélanger les cartes.
   Quels fichiers, un par un ou seulement le zip, c'est le choix du produit.
 - **Le nom fait foi.** Le nombre de `_` avant le numéro peut varier (`__3-Gerber.zip` est reconnu
-  comme `_3-Gerber.zip`) ; un fichier qui ne suit aucun nom du tableau n'est pas montré, et le build
-  le signale.
+  comme `_3-Gerber.zip`) ; une variante (un suffixe, ci-dessus) est montrée dans sa nature, après le
+  fichier sans suffixe, son suffixe affiché ; un fichier qui ne suit aucun nom du tableau, avec ou
+  sans suffixe, n'est pas montré, et le build le signale quand il ressemble à un fichier de carte.
 - **Une seule release est lue par produit** : la plus récente qui porte un fichier lu, logiciel ou
   fabrication (§ 6, « La release retenue »). Une release porte donc **tout** ce que le produit
   publie : une release qui ne porterait que la fabrication ferait disparaître l'install de la page,

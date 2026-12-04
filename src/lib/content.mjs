@@ -268,7 +268,7 @@ const ENGLISH_KEYS = [
   'product.install.title', 'product.install.version', 'product.install.esp.intro', 'product.install.esp.button',
   'product.install.download', 'product.install.hex', 'product.install.img',
   'product.install.bench.intro', 'product.install.bench.button', 'product.install.bench.tab', 'product.install.bench.close', 'product.install.bench.frame',
-  'product.fab.title', 'product.fab.version', 'product.fab.intro', 'product.fab.board', 'product.fab.all', 'product.fab.file',
+  'product.fab.title', 'product.fab.version', 'product.fab.intro', 'product.fab.board', 'product.fab.all', 'product.fab.file', 'product.fab.variant',
   ...FAB_FILES.map((f) => `product.fab.files.${f.id}`),
   'footer.orgLabel', 'footer.productLine', 'footer.backToTop', 'footer.panelAlt', 'footer.panelTitle',
   'licences.software.stamp', 'licences.software.unrecognised', 'licences.hardware.stamp', 'licences.hardware.unrecognised',

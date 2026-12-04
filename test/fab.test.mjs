@@ -42,6 +42,8 @@ const delivered = (name, tag = 'v1.0.0', repo = 'gizmo') => ({
   sha256: null,
   published: true,
 });
+/** Whether the engine delivers `name` under a fabrication kind of zurp-o-matic.yml. */
+const isFabKindOf = (name) => Object.hasOwn(FAB_ARTIFACTS.kinds, artifactKind(name, config.artifacts.kinds) ?? '');
 /** A product whose release `tag` carries `names` (by name, as the engine delivers them). */
 const product = (names, { name = 'Gizmo', tag = 'v1.0.0' } = {}) => ({
   origin: 'repository gizmo',
@@ -233,7 +235,16 @@ test('6. the offline build: Unicorn (hardware only) and Kraken (two boards) offe
   const [board] = unicorn.boards;
   assert.equal(board.board, null);
   assert.deepEqual(board.zip, { name: 'Unicorn-v1.2_fab.zip', size: board.zip.size, url: url('unicorn', 'v1.2.0', 'Unicorn-v1.2_fab.zip') });
-  assert.deepEqual(board.files.map((f) => f.id), FAB_FILES.map((f) => f.id), 'every file of § 5, in its order');
+  assert.deepEqual([...new Set(board.files.map((f) => f.id))], FAB_FILES.map((f) => f.id), 'every file of § 5, in its order');
+  // Ticket #160: and the variants of its natures (a suffix, a zipped STEP), each after its exact name.
+  assert.deepEqual(board.files.filter((f) => f.suffix !== null || f.name.endsWith('.step.zip')).map((f) => [f.id, f.suffix, f.name]), [
+    ['readme', 'fr', 'Unicorn-v1.2_0-README.fr.txt'],
+    ['schematics-png', 'logic', 'Unicorn-v1.2_1-Schematics_logic.png'],
+    ['schematics-png', 'power', 'Unicorn-v1.2_1-Schematics_power.png'],
+    ['view-3d-png', 'bot', 'Unicorn-v1.2_2-view_3D-bot.png'],
+    ['view-3d-png', 'top', 'Unicorn-v1.2_2-view_3D_top.png'],
+    ['view-3d-step', null, 'Unicorn-v1.2_2-view_3D.step.zip'],
+  ]);
   assert.ok(board.files.some((f) => f.name === 'Unicorn-v1.2__3-Gerber.zip'));
   for (const f of board.files) assert.equal(f.url, url('unicorn', 'v1.2.0', f.name), f.name);
   assert.equal(by.unicorn.install, null, 'hardware only: nothing to install');
@@ -355,7 +366,8 @@ test('10. in English (the FR/EN button of Unicorn\'s page, whose sheet writes En
   assert.equal(en('.fab-version + p'), EN.product.fab.intro);
   assert.equal(en('[data-fab-all] [data-en]'), fill(EN.product.fab.all, { file: p.fab.boards[0].zip.name }));
   for (const f of p.fab.boards[0].files) {
-    assert.equal(block.querySelector(`[data-fab-file="${f.id}"] [data-en]`).getAttribute('data-en'), fill(EN.product.fab.file, { label: EN.product.fab.files[f.id], file: f.name }), f.id);
+    const english = f.suffix === null ? EN.product.fab.file : EN.product.fab.variant;
+    assert.equal(block.querySelector(`a[href="${f.url}"] [data-en]`).getAttribute('data-en'), fill(english, { label: EN.product.fab.files[f.id], suffix: f.suffix, file: f.name }), f.name);
   }
   // Nothing of the block forgotten: every text in it carries its English (the arrows aside).
   const forgotten = [...block.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() && !/^[↗⟶]$/.test(n.textContent.trim())) && !el.hasAttribute('data-en'));
@@ -375,4 +387,134 @@ test('10. in English (the FR/EN button of Unicorn\'s page, whose sheet writes En
   assert.equal(block.querySelector('[data-fab-file="gerber"] [data-en]').textContent.trim(), fill(EN.product.fab.file, { label: EN.product.fab.files.gerber, file: 'Unicorn-v1.2__3-Gerber.zip' }));
   fr.click();
   assert.equal(block.innerHTML, before, 'French: the block as it was');
+});
+
+// 11 ------------------------------------------------------------------------------------------------
+test('11. a suffix declines a nature (ticket #160): after `_`, `-` or `.`, before the extension, each variant shown in its nature, after its exact name, by its suffix; a zipped STEP is the 3D model; no nature made by a suffix, no other extension', () => {
+  // The three separators, and the names of the members (Unicorn, Maelstrom, Basilisk).
+  for (const [name, file, suffix] of [
+    ['Unicorn-Main-board-v2.6.4_1-Schematics_logic.png', 'schematics-png', 'logic'],
+    ['Unicorn-Main-board-v2.6.4_1-Schematics_power.png', 'schematics-png', 'power'],
+    ['Unicorn-Main-board-v2.6.4_2-view_3D_top.png', 'view-3d-png', 'top'],
+    ['Unicorn-Main-board-v2.6.4_2-view_3D_bot.png', 'view-3d-png', 'bot'],
+    ['Maelstrom-Logic-board-v1.1_2-view_3D-bot.png', 'view-3d-png', 'bot'],
+    ['Basilisk-v1.0_0-README.fr.txt', 'readme', 'fr'],
+    ['Gizmo-v1.0_3-Gerber-panel.zip', 'gerber', 'panel'],
+    ['Gizmo-v1.0__4-BoM.v2.xlsx', 'bom', 'v2'],
+    ['Gizmo-v1.0_1-Schematics_logic.pdf', 'schematics-pdf', 'logic'],
+    ['Gizmo-v1.0_2-view_top_rev-B.png', 'view-top', 'rev-B'],
+  ]) {
+    const read = fabFileOf(name);
+    assert.deepEqual([read?.file, read?.suffix], [file, suffix], name);
+    assert.ok(isFabKindOf(name), `${name}: of a fabrication kind, delivered by the engine`);
+  }
+  // A zipped STEP: the 3D model, no suffix; with a suffix, a variant of it.
+  assert.deepEqual(fabFileOf('Basilisk-v1.0_2-view_3D.step.zip'), { prefix: 'Basilisk', version: '1.0', file: 'view-3d-step' });
+  assert.deepEqual(fabFileOf('Gizmo-v1.0_2-view_3D_top.step.zip'), { prefix: 'Gizmo', version: '1.0', file: 'view-3d-step', suffix: 'top' });
+  assert.equal(artifactKind('Basilisk-v1.0_2-view_3D.step.zip', config.artifacts.kinds), 'board-views');
+  // The exact names keep their reading: no suffix.
+  for (const f of FAB_FILES) assert.deepEqual(fabFileOf(`Gizmo-v1.0_${f.n}-${f.file}`), { prefix: 'Gizmo', version: '1.0', file: f.id }, f.file);
+  // None of § 5, with a suffix or not: no nature (a typo, another number), another extension (only
+  // the STEP may be zipped), a suffix with nothing or nothing but a separator, no separator.
+  for (const name of [
+    'Gizmo-v1.0_6-Foo.pdf',
+    'Gizmo-v1.0_6-Foo_bar.pdf',
+    'Gizmo-v1.0_1-Schematix_logic.png',
+    'Gizmo-v1.0_1-schematics_logic.png',
+    'Gizmo-v1.0_2-Schematics_logic.png',
+    'Gizmo-v1.0_4-BoM_v2.pdf',
+    'Gizmo-v1.0_1-Schematics_logic.docx',
+    'Gizmo-v1.0_2-view_3D_top.png.zip',
+    'Gizmo-v1.0_3-Gerber_v2.zip.bak',
+    'Gizmo-v1.0_0-README_.txt',
+    'Gizmo-v1.0_0-README__fr.txt',
+    'Gizmo-v1.0_0-READMEfr.txt',
+    'Gizmo-v1.0_0-README fr.txt',
+    'Gizmo-v1.0_2-view_side.png',
+    'Gizmo-v1.0_2-view.png',
+  ]) {
+    assert.equal(fabFileOf(name), null, name);
+  }
+  // Delivered under a fabrication kind (the kind set here: no pattern of zurp-o-matic.yml takes a
+  // typo of a nature, the engine reads it not), a name of none of § 5 is reported, not shown, not
+  // published; the variants beside it are shown, each after its exact name, by suffix.
+  const link = (name, kind) => ({ kind, name, size: 1, url: `https://example.test/${name}`, sha256: null, published: true });
+  const names = [
+    ['Gizmo-v1.0_2-view_3D_top.png', 'board-views'],
+    ['Gizmo-v1.0_1-Schematics_power.png', 'board-schematics'],
+    ['Gizmo-v1.0_0-README.fr.txt', 'board-readme'],
+    ['Gizmo-v1.0_2-view_3D.png', 'board-views'],
+    ['Gizmo-v1.0_1-Schematics_logic.png', 'board-schematics'],
+    ['Gizmo-v1.0_2-view_3D-bot.png', 'board-views'],
+    ['Gizmo-v1.0_1-Schematics.png', 'board-schematics'],
+    ['Gizmo-v1.0_0-README.txt', 'board-readme'],
+    ['Gizmo-v1.0_2-view_3D.step.zip', 'board-views'],
+    ['Gizmo-v1.0_6-Foo.pdf', 'board-readme'],
+    ['Gizmo-v1.0_1-Schematix_logic.png', 'board-schematics'],
+    ['Gizmo-v1.0_4-BoM_v2.pdf', 'board-bom'],
+  ];
+  const { fab, problems, published } = readFab({ origin: 'repository gizmo', name: 'Gizmo', artifacts: { tag: 'v1.0.0', files: names.map(([n, kind]) => link(n, kind)) } });
+  assert.deepEqual(fab.boards[0].files.map((f) => [f.id, f.suffix, f.name]), [
+    ['readme', null, 'Gizmo-v1.0_0-README.txt'],
+    ['readme', 'fr', 'Gizmo-v1.0_0-README.fr.txt'],
+    ['schematics-png', null, 'Gizmo-v1.0_1-Schematics.png'],
+    ['schematics-png', 'logic', 'Gizmo-v1.0_1-Schematics_logic.png'],
+    ['schematics-png', 'power', 'Gizmo-v1.0_1-Schematics_power.png'],
+    ['view-3d-png', null, 'Gizmo-v1.0_2-view_3D.png'],
+    ['view-3d-png', 'bot', 'Gizmo-v1.0_2-view_3D-bot.png'],
+    ['view-3d-png', 'top', 'Gizmo-v1.0_2-view_3D_top.png'],
+    ['view-3d-step', null, 'Gizmo-v1.0_2-view_3D.step.zip'],
+  ]);
+  assert.deepEqual(problems.map((q) => [q.kind, q.file]), [
+    ['org-notice', 'Gizmo-v1.0_6-Foo.pdf'],
+    ['org-notice', 'Gizmo-v1.0_1-Schematix_logic.png'],
+    ['org-notice', 'Gizmo-v1.0_4-BoM_v2.pdf'],
+  ]);
+  assert.deepEqual([...published].sort(), fab.boards[0].files.map((f) => f.name).sort());
+  // A name no pattern of zurp-o-matic.yml takes is not read at all, as before.
+  assert.equal(artifactKind('Gizmo-v1.0_1-Schematix_logic.png', config.artifacts.kinds), null);
+  assert.equal(artifactKind('Gizmo-v1.0_6-Foo.pdf', config.artifacts.kinds), null);
+  // The page's view: a variant carries its suffix, its marker too; an exact name, neither.
+  const view = fabPage({ fab });
+  assert.deepEqual(view.boards[0].files[3].attributes, { href: 'https://example.test/Gizmo-v1.0_1-Schematics_logic.png', 'data-fab-file': 'schematics-png', 'data-fab-suffix': 'logic' });
+  assert.deepEqual(view.boards[0].files[2].attributes, { href: 'https://example.test/Gizmo-v1.0_1-Schematics.png', 'data-fab-file': 'schematics-png' });
+  assert.deepEqual(view.boards[0].files.map((f) => f.suffix), [null, 'fr', null, 'logic', 'power', null, 'bot', 'top', null]);
+});
+
+test('12. in dist/: Unicorn\'s variants on its page, each in its nature after its exact name, its suffix shown in both languages, the rest of its text in English; the guard of dist/ tells a variant from its exact name', { skip: noDist }, () => {
+  const SITE_FAB = SITE.product.fab;
+  const EN = englishContent(ROOT).product.fab;
+  const p = PRODUCTS.unicorn;
+  const doc = new JSDOM(page('unicorn')).window.document;
+  const links = [...doc.querySelectorAll('#fab a[data-fab-file]')];
+  const variants = links.filter((a) => a.hasAttribute('data-fab-suffix'));
+  assert.deepEqual(variants.map((a) => [a.getAttribute('data-fab-file'), a.getAttribute('data-fab-suffix')]), [
+    ['readme', 'fr'],
+    ['schematics-png', 'logic'],
+    ['schematics-png', 'power'],
+    ['view-3d-png', 'bot'],
+    ['view-3d-png', 'top'],
+  ]);
+  for (const a of variants) {
+    const id = a.getAttribute('data-fab-file');
+    const suffix = a.getAttribute('data-fab-suffix');
+    const file = decodeURIComponent(a.getAttribute('href').split('/').pop());
+    const span = a.querySelector('[data-en]');
+    assert.equal(span.textContent.trim(), fill(SITE_FAB.variant, { label: SITE_FAB.files[id], suffix, file }), file);
+    assert.equal(span.getAttribute('data-en'), fill(EN.variant, { label: EN.files[id], suffix, file }), file);
+    assert.ok(span.textContent.includes(suffix) && span.getAttribute('data-en').includes(suffix), `${file}: its suffix, as written, in both languages`);
+    assert.notEqual(fill(EN.variant, { label: EN.files[id], suffix, file }), fill(SITE_FAB.variant, { label: SITE_FAB.files[id], suffix, file }), 'the rest of the text in English');
+    // In its nature: after its exact name, before the next nature.
+    const exact = links.findIndex((l) => l.getAttribute('data-fab-file') === id && !l.hasAttribute('data-fab-suffix'));
+    assert.ok(exact >= 0 && exact < links.indexOf(a), `${file}: after its exact name`);
+  }
+  const step = links.filter((a) => a.getAttribute('data-fab-file') === 'view-3d-step').map((a) => decodeURIComponent(a.getAttribute('href').split('/').pop()));
+  assert.deepEqual(step, ['Unicorn-v1.2_2-view_3D.step', 'Unicorn-v1.2_2-view_3D.step.zip'], 'the zipped STEP: the 3D model');
+  // The guard: a variant's marker removed, or given to its exact name, is found.
+  const html = page('unicorn');
+  assert.deepEqual(fabBlockProblems(html, p), []);
+  assert.match(fabBlockProblems(html.replace(' data-fab-suffix="logic"', ''), p).join('\n'), /the links of the board "" of the #fab block/);
+  const logic = p.fab.boards[0].files.find((f) => f.suffix === 'logic');
+  const exact = p.fab.boards[0].files.find((f) => f.id === 'schematics-png' && f.suffix === null);
+  assert.match(fabBlockProblems(html.replace(` href="${logic.url}"`, ` href="${exact.url}"`), p).join('\n'), /the links of the board ""/);
 });

@@ -147,7 +147,9 @@ product:
   # boards, named as § 5 of the README kit's guide says. In the Assembly tab of a product with a
   # manual, on the page otherwise. `{{tag}}` is the tag of that release, `{{board}}` the board's name
   # (a product of several boards: one group per board), `{{file}}` the file's name, `{{label}}` what
-  # the file is (`files`, one per file of § 5, by the site's id: src/lib/fab.mjs).
+  # the file is (`files`, one per file of § 5, by the site's id: src/lib/fab.mjs). `variant` replaces
+  # `file` for a file that declines its nature with a suffix (`_1-Schematics_logic.png`, ticket #160):
+  # `{{suffix}}` is that suffix, as the file's name writes it (`logic`), in both languages.
   fab:
     title: Fabriquer
     version: 'Version {{tag}}'
@@ -158,6 +160,7 @@ product:
     # The board's zip: every file of the board in one, the « download all ».
     all: 'Tout télécharger ({{file}})'
     file: '{{label}} — {{file}}'
+    variant: '{{label}}, variante « {{suffix}} » — {{file}}'
     files:
       readme: Fiche de la carte
       schematics-pdf: Schéma (PDF)

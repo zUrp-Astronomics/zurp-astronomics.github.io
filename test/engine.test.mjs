@@ -105,13 +105,14 @@ test('3. the site’s configuration holds the organisation’s current values, a
       bench: { match: '*_bench.html', fetch: 'download' },
       hex: { match: '*.hex', fetch: 'link' },
       img: { match: '*.img.xz', fetch: 'link' },
-      // Ticket #156: the fabrication files of the boards (src/lib/fab.mjs), linked, selecting the release.
-      'board-readme': { match: '*_0-README.txt', fetch: 'link' },
-      'board-schematics': { match: '*_1-Schematics.*', fetch: 'link' },
+      // Ticket #156: the fabrication files of the boards (src/lib/fab.mjs), linked, selecting the
+      // release; ticket #160: each pattern takes the exact name and its variants (a suffix).
+      'board-readme': { match: '*_0-README*', fetch: 'link' },
+      'board-schematics': { match: '*_1-Schematics*', fetch: 'link' },
       'board-views': { match: '*_2-view_*', fetch: 'link' },
-      'board-gerber': { match: '*_3-Gerber.zip', fetch: 'link' },
-      'board-bom': { match: '*_4-BoM.xlsx', fetch: 'link' },
-      'board-pnp': { match: '*_5-PnP.xlsx', fetch: 'link' },
+      'board-gerber': { match: '*_3-Gerber*', fetch: 'link' },
+      'board-bom': { match: '*_4-BoM*', fetch: 'link' },
+      'board-pnp': { match: '*_5-PnP*', fetch: 'link' },
       'board-fab': { match: '*_fab.zip', fetch: 'link' },
     },
     select: ['esp-manifest', 'hex', 'img', 'board-readme', 'board-schematics', 'board-views', 'board-gerber', 'board-bom', 'board-pnp', 'board-fab'],

@@ -55,7 +55,10 @@ qu'un produit attache ce qu'il publie (norme : § 6 de `content/readme-kit/guide
 - **Unicorn** (matériel seul : son firmware est celui de TeenAstro, il n'en publie aucun) : sa
   release `v1.2.0` porte les fichiers de fabrication de sa carte unique, nommés comme le dit le § 5
   du guide (`Unicorn-v1.2_0-README.txt` … `Unicorn-v1.2_5-PnP.xlsx`, dont un Gerber à deux `_`,
-  `Unicorn-v1.2__3-Gerber.zip`), son zip `Unicorn-v1.2_fab.zip` et un fichier qui ne suit aucun nom
+  `Unicorn-v1.2__3-Gerber.zip`), des variantes à suffixe de plusieurs natures
+  (`Unicorn-v1.2_0-README.fr.txt`, `…_1-Schematics_logic.png`, `…_1-Schematics_power.png`,
+  `…_2-view_3D_top.png`, `…_2-view_3D-bot.png`) et le STEP zippé `Unicorn-v1.2_2-view_3D.step.zip`,
+  à côté de leurs noms exacts, son zip `Unicorn-v1.2_fab.zip` et un fichier qui ne suit aucun nom
   du § 5, `Unicorn_4-BoM.xlsx` (sans version) : le build lie les premiers dans le bloc `#fab` de sa
   page, sans bloc `#install`, et signale le dernier (`org-notice`), sans le montrer. Sa fiche écrit
   de l'anglais (`taglineEn`, `categoryEn`, `descriptionEn`) : sa page a le bouton FR/EN, le bloc de

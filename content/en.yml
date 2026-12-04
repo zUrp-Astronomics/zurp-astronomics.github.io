@@ -68,6 +68,7 @@ product:
     board: '{{board}} board'
     all: 'Download all ({{file}})'
     file: '{{label}} — {{file}}'
+    variant: '{{label}}, “{{suffix}}” variant — {{file}}'
     files:
       readme: Board sheet
       schematics-pdf: Schematics (PDF)

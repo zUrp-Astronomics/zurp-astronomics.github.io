@@ -13,13 +13,20 @@
 //
 // THE KINDS (FAB_ARTIFACTS): one kind per row of the table of § 5, and one for the zip, each linked
 // and each selecting the release read — zurp-o-matic.yml (`artifacts`) declares them exactly so, and
-// test/fab.test.mjs keeps the two equal. Their patterns are loose on purpose (`*_1-Schematics.*`):
-// the engine delivers what looks like a board file, the site recognises the names below and reports
+// test/fab.test.mjs keeps the two equal. Their patterns are loose on purpose (`*_1-Schematics*`):
+// they take the exact name and its variants (the engine's `*` is one character or more), the
+// engine delivers what looks like a board file, the site recognises the names below and reports
 // the others (`org-notice`: the page loses nothing it showed), never shows them.
 //
 // THE NAMES RECOGNISED (§ 5): `<Product>-v<version>_<n>-<Nature>.<ext>`, or, for a product of several
 // boards, `<Product>-<Board>-v<version>_<n>-<Nature>.<ext>`; the zip, `<Product>[-<Board>]-v<version>_fab.zip`.
 //   - the files are a closed list (FAB_FILES): `<n>-<Nature>.<ext>` is one of them, case included;
+//   - a file may DECLINE its nature with a suffix (ticket #160): `<n>-<Nature><sep><suffix>.<ext>`,
+//     `<sep>` one of `_`, `-`, `.` and `<suffix>` letters, digits, `_` and `-`, starting with a
+//     letter or a digit (`_0-README.fr.txt`, `_1-Schematics_logic.png`, `_2-view_3D-bot.png`): a
+//     variant of that nature, never another one — `<n>`, `<Nature>` and `<ext>` stay those of
+//     FAB_FILES (`_1-Schematix_logic.png`, `_4-BoM_v2.pdf`, `_6-Foo.pdf` are none);
+//   - the STEP of the 3D view may be zipped (`zip` in FAB_FILES): `_2-view_3D.step.zip` is it;
 //   - the number of `_` before `<n>` (or before `fab.zip`) may be more than one: the repositories
 //     differ by that alone, and a name with `__3-Gerber.zip` is the same file as one with `_3-Gerber.zip`;
 //   - `<version>` starts with a digit and holds no `_`; the prefix before `-v<version>` is the board's.
@@ -41,7 +48,8 @@ export const FAB_ZIP_SUFFIX = '_fab.zip';
 
 /**
  * The files of a board (§ 5 of the guide), in the order of the table: `id` the site's (the texts of
- * content/site.yml `product.fab.files`), `n` and `file` what follows `_` in the name.
+ * content/site.yml `product.fab.files`), `n` and `file` what follows `_` in the name (`<Nature>.<ext>`),
+ * `zip` true when the file may be attached zipped (`<file>.zip`: a STEP outgrows what git takes).
  */
 export const FAB_FILES = Object.freeze(
   [
@@ -49,7 +57,7 @@ export const FAB_FILES = Object.freeze(
     { id: 'schematics-pdf', n: 1, file: 'Schematics.pdf' },
     { id: 'schematics-png', n: 1, file: 'Schematics.png' },
     { id: 'view-3d-png', n: 2, file: 'view_3D.png' },
-    { id: 'view-3d-step', n: 2, file: 'view_3D.step' },
+    { id: 'view-3d-step', n: 2, file: 'view_3D.step', zip: true },
     { id: 'view-top', n: 2, file: 'view_top.png' },
     { id: 'view-bot', n: 2, file: 'view_bot.png' },
     { id: 'gerber', n: 3, file: 'Gerber.zip' },
@@ -64,12 +72,12 @@ export const FAB_FILES = Object.freeze(
  */
 export const FAB_ARTIFACTS = Object.freeze({
   kinds: Object.freeze({
-    'board-readme': Object.freeze({ match: '*_0-README.txt', fetch: 'link' }),
-    'board-schematics': Object.freeze({ match: '*_1-Schematics.*', fetch: 'link' }),
+    'board-readme': Object.freeze({ match: '*_0-README*', fetch: 'link' }),
+    'board-schematics': Object.freeze({ match: '*_1-Schematics*', fetch: 'link' }),
     'board-views': Object.freeze({ match: '*_2-view_*', fetch: 'link' }),
-    'board-gerber': Object.freeze({ match: '*_3-Gerber.zip', fetch: 'link' }),
-    'board-bom': Object.freeze({ match: '*_4-BoM.xlsx', fetch: 'link' }),
-    'board-pnp': Object.freeze({ match: '*_5-PnP.xlsx', fetch: 'link' }),
+    'board-gerber': Object.freeze({ match: '*_3-Gerber*', fetch: 'link' }),
+    'board-bom': Object.freeze({ match: '*_4-BoM*', fetch: 'link' }),
+    'board-pnp': Object.freeze({ match: '*_5-PnP*', fetch: 'link' }),
     'board-fab': Object.freeze({ match: `*${FAB_ZIP_SUFFIX}`, fetch: 'link' }),
   }),
 });
@@ -101,11 +109,23 @@ export function fabArtifactProblems(artifacts) {
 
 const NAME = /^(?<prefix>.+?)-v(?<version>[0-9][^_]*)_+(?:(?<n>[0-9])-(?<file>.+)|fab\.zip)$/;
 
+/** The suffix that declines a nature: after one of `_`, `-`, `.`, before the extension. */
+const SUFFIX = '[A-Za-z0-9][A-Za-z0-9_-]*';
+const literal = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Each file of FAB_FILES and what follows `_<n>-` in its names: its nature, a suffix or none, its extension. */
+const NATURES = FAB_FILES.map((f) => {
+  const dot = f.file.indexOf('.');
+  const ext = f.file.slice(dot + 1);
+  const exts = [ext, ...(f.zip ? [`${ext}.zip`] : [])].map(literal).join('|');
+  return { f, name: new RegExp(`^${literal(f.file.slice(0, dot))}(?:[_.-](?<suffix>${SUFFIX}))?\\.(?:${exts})$`) };
+});
+
 /**
  * What the name of a file attached to a release is to the site: a file of a board (`file` its id in
- * FAB_FILES), the zip of a board (`file` null), or null when it is neither (THE NAMES RECOGNISED above).
+ * FAB_FILES, and `suffix` when the name declines its nature), the zip of a board (`file` null), or
+ * null when it is neither (THE NAMES RECOGNISED above).
  * @param {unknown} name
- * @returns {null | { prefix: string, version: string, file: string | null }}
+ * @returns {null | { prefix: string, version: string, file: string | null, suffix?: string }}
  */
 export function fabFileOf(name) {
   if (typeof name !== 'string') return null;
@@ -113,8 +133,14 @@ export function fabFileOf(name) {
   if (!m) return null;
   const { prefix, version, n, file } = m.groups;
   if (n === undefined) return { prefix, version, file: null };
-  const known = FAB_FILES.find((f) => String(f.n) === n && f.file === file);
-  return known ? { prefix, version, file: known.id } : null;
+  for (const nature of NATURES) {
+    if (String(nature.f.n) !== n) continue;
+    const read = nature.name.exec(file);
+    if (!read) continue;
+    const { suffix } = read.groups;
+    return suffix === undefined ? { prefix, version, file: nature.f.id } : { prefix, version, file: nature.f.id, suffix };
+  }
+  return null;
 }
 
 /** The board a prefix names, for a product named `name` (THE BOARDS above). */
@@ -133,8 +159,10 @@ const byText = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
  * Returns:
  *   fab        null (no fabrication file recognised), or
  *              { tag, boards: [{ board, version, zip: null | { name, size, url },
- *                                files: [{ id, name, size, url }] }] }
- *              (the boards by name, the one of the product first; the files in the order of FAB_FILES);
+ *                                files: [{ id, suffix, name, size, url }] }] }
+ *              (the boards by name, the one of the product first; the files in the order of FAB_FILES,
+ *              each nature's file without a suffix first, then its variants by suffix — `suffix` null
+ *              for the first);
  *   problems   one `org-notice` per file of a fabrication kind the page does not show (the release
  *              and the file): a name § 5 does not give, a second zip of one board;
  *   published  the names of the files shown.
@@ -154,20 +182,20 @@ export function readFab(product) {
   for (const f of artifacts.files.filter((a) => isFabKind(a.kind))) {
     const read = fabFileOf(f.name);
     if (!read) {
-      notShown(f.name, `not the name of a board file (<Product>[-<Board>]-v<version>_<n>-<Nature>.<ext>, or <Product>[-<Board>]-v<version>${FAB_ZIP_SUFFIX})`);
+      notShown(f.name, `not the name of a board file (<Product>[-<Board>]-v<version>_<n>-<Nature>[<_-.><suffix>].<ext>, or <Product>[-<Board>]-v<version>${FAB_ZIP_SUFFIX})`);
       continue;
     }
     const key = `${read.prefix}-v${read.version}`.toLowerCase();
     if (!boards.has(key)) boards.set(key, { key, board: boardOf(read.prefix, product.name), version: read.version, zip: null, files: [] });
     const board = boards.get(key);
     const file = { name: f.name, size: f.size, url: f.url };
-    if (read.file !== null) board.files.push({ id: read.file, ...file });
+    if (read.file !== null) board.files.push({ id: read.file, suffix: read.suffix ?? null, ...file });
     else if (!board.zip) board.zip = file;
     else notShown(f.name, `a second zip of the board ${read.prefix}-v${read.version} (${board.zip.name} is its « download all »)`);
   }
   const order = (id) => FAB_FILES.findIndex((f) => f.id === id);
   const list = [...boards.values()].sort((a, b) => (b.board === null) - (a.board === null) || byText(a.key, b.key));
-  for (const b of list) b.files.sort((x, y) => order(x.id) - order(y.id) || byText(x.name, y.name));
+  for (const b of list) b.files.sort((x, y) => order(x.id) - order(y.id) || byText(x.suffix ?? '', y.suffix ?? '') || byText(x.name, y.name));
   if (!list.length) return { fab: null, problems, published: [] };
   const shown = list.map(({ board, version, zip, files }) => ({ board, version, zip, files }));
   const published = shown.flatMap((b) => [...(b.zip ? [b.zip.name] : []), ...b.files.map((f) => f.name)]);
@@ -181,7 +209,8 @@ export function readFab(product) {
  *   block   the <section> that holds it: its stable anchor `#fab`, and the marker the guard finds it by;
  *   boards  each board, its `attributes` (its marker), its name (null: the product's one board), its
  *           zip (`attributes` of its link: `href` where GitHub serves it, its marker) and its files
- *           (each with its `id`, its `name` and the attributes of its link).
+ *           (each with its `id`, its `suffix` — null, or what declines its nature —, its `name` and
+ *           the attributes of its link: its `data-fab-suffix` too when it has a suffix).
  * @param {{ fab?: null | NonNullable<ReturnType<typeof readFab>['fab']> }} product
  */
 export function fabPage(product) {
@@ -194,7 +223,11 @@ export function fabPage(product) {
       board: b.board,
       attributes: { 'data-fab-board': b.board ?? '' },
       zip: b.zip && { name: b.zip.name, attributes: { href: b.zip.url, 'data-fab-all': '' } },
-      files: b.files.map((f) => ({ id: f.id, name: f.name, attributes: { href: f.url, 'data-fab-file': f.id } })),
+      files: b.files.map((f) => {
+        const suffix = f.suffix ?? null;
+        const attributes = { href: f.url, 'data-fab-file': f.id, ...(suffix === null ? {} : { 'data-fab-suffix': suffix }) };
+        return { id: f.id, suffix, name: f.name, attributes };
+      }),
     })),
   };
 }

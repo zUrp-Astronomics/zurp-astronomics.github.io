@@ -98,14 +98,15 @@ artifacts:
     hex: { match: '*.hex', fetch: link }
     img: { match: '*.img.xz', fetch: link }
     # The fabrication files, one kind per row of the table of § 5 (`<n>-<Nature>`), and the zip of a
-    # board (its « download all »). Loose patterns: the site recognises the exact names and reports
-    # the others.
-    board-readme: { match: '*_0-README.txt', fetch: link }
-    board-schematics: { match: '*_1-Schematics.*', fetch: link }
+    # board (its « download all »). Loose patterns, taking the exact name and its variants (a suffix
+    # after the nature, `_1-Schematics_logic.png`; a zipped STEP): the site recognises the names of
+    # § 5 and reports the others.
+    board-readme: { match: '*_0-README*', fetch: link }
+    board-schematics: { match: '*_1-Schematics*', fetch: link }
     board-views: { match: '*_2-view_*', fetch: link }
-    board-gerber: { match: '*_3-Gerber.zip', fetch: link }
-    board-bom: { match: '*_4-BoM.xlsx', fetch: link }
-    board-pnp: { match: '*_5-PnP.xlsx', fetch: link }
+    board-gerber: { match: '*_3-Gerber*', fetch: link }
+    board-bom: { match: '*_4-BoM*', fetch: link }
+    board-pnp: { match: '*_5-PnP*', fetch: link }
     board-fab: { match: '*_fab.zip', fetch: link }
   # A bench alone does not make a release the one read: it follows an install.
   select: [esp-manifest, hex, img, board-readme, board-schematics, board-views, board-gerber, board-bom, board-pnp, board-fab]

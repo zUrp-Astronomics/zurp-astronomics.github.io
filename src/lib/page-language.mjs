@@ -142,7 +142,7 @@ export function pageEnglish(product, { en, site, licences }) {
       intro: fab.intro,
       board: (board) => fill(fab.board, { board }),
       all: (file) => fill(fab.all, { file }),
-      file: (id, file) => fill(fab.file, { label: fab.files[id], file }),
+      file: (id, file, suffix = null) => fill(suffix === null ? fab.file : fab.variant, { label: fab.files[id], suffix, file }),
     },
     footer: {
       orgLabel: en.footer.orgLabel,

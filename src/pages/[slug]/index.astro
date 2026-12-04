@@ -129,7 +129,7 @@ const fab = fabView && {
     ...b,
     title: b.board === null ? null : fill(fabTexts.board, { board: b.board }),
     zip: b.zip && { ...b.zip, text: fill(fabTexts.all, { file: b.zip.name }) },
-    files: b.files.map((f) => ({ ...f, text: fill(fabTexts.file, { label: fabTexts.files[f.id], file: f.name }) })),
+    files: b.files.map((f) => ({ ...f, text: fill(f.suffix === null ? fabTexts.file : fabTexts.variant, { label: fabTexts.files[f.id], suffix: f.suffix, file: f.name }) })),
   })),
 };
 
@@ -278,7 +278,7 @@ const tint = [
                         <li>
                           <a class="fab-file" {...f.attributes}>
                             <span aria-hidden="true">{site.product.downloadArrow}</span>
-                            <span data-en={english?.fab.file(f.id, f.name)}>{f.text}</span>
+                            <span data-en={english?.fab.file(f.id, f.name, f.suffix)}>{f.text}</span>
                           </a>
                         </li>
                       ))}

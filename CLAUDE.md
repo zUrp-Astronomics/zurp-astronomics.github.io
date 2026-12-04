@@ -62,7 +62,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   firmware, et une release qui ne porterait qu'eux ferait disparaître l'install de la page. Les
   fichiers de fabrication sont au site (`src/lib/fab.mjs`, ticket #156) : leurs sortes dans
   `zurp-o-matic.yml` (`board-*`, une par ligne du tableau du § 5 du guide, et `board-fab`, le zip
-  d'une carte, `*_fab.zip`), les noms qu'il reconnaît (ceux du § 5, le nombre de `_` libre ; un autre
+  d'une carte, `*_fab.zip`), les noms qu'il reconnaît (ceux du § 5, le nombre de `_` libre, une
+  nature déclinée par un suffixe après `_`, `-` ou `.`, ticket #160, et le STEP zippé ; un autre
   est signalé, `org-notice`, jamais montré), le bloc `#fab` de la page produit (chaque carte, son zip
   et ses fichiers, liés là où GitHub les sert ; dans l'onglet Assembly quand le produit a un manuel,
   créé s'il le faut, dans la page sinon ; textes `product.fab` de `content/site.yml`) et sa garde

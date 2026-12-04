@@ -1,85 +1,38 @@
 ---
-// The FR/EN button of a product page (ticket #154): two buttons in a group, the one of the language
-// shown pressed (`aria-pressed`). Drawn only on the page of a product whose sheet writes an English
-// field (src/lib/page-language.mjs, hasEnglish), at the right end of the site's header bar
-// (src/components/v2/SiteHeader.astro draws it from its `english` prop): its script and its tag are
-// on no other page; its rules are in the shared stylesheet.
+// The button of the languages: one native button per language of the page, in a group, the one of
+// the language shown pressed (`aria-pressed`). Drawn on every page by the site's header
+// (src/components/v2/SiteHeader.astro): in its compact bar, and on the home page in its big header
+// too. Its place, its look and its texts are the site's; its behaviour is the engine's mechanism
+// (zurp-o-matic/lang/page.mjs, inlined in the <head> by src/layouts/V2Layout.astro), which wires every
+// `[data-lang-choice]` of the page — a click shows the page in that language, without reloading it
+// nor changing its address, and keeps the choice — and sets `aria-pressed`. No script here.
 //
-// The page is French, and complete in French without JavaScript: the group is `hidden` until its
-// script runs. Pressing a button shows the page in its language, without reloading it nor changing
-// its address: <html lang>, then every element carrying its English (`data-en`, `data-en-<attribute>`,
-// `data-lang-only`: the contract of src/lib/page-language.mjs) — the French values are the page's
-// own, read once, before the first switch. The choice is not kept from one visit to the next.
+// Without JavaScript the page is in the site's default language and the button can do nothing: it
+// is not shown (the root carries `data-lang-shown` only once the mechanism has run).
 // Native buttons: Tab reaches them, Enter and Space press them.
+import { SITE_LANG, attributesOf } from '../../lib/languages.mjs';
 
 interface Props {
-  /** content/site.yml `product.language`: the group's name, the two buttons. */
-  texts: { label: string; fr: string; en: string };
-  /** The group's name in English (content/en.yml `product.language.label`). */
-  english: { label: string };
+  /** The languages of the page, each with its name on the button (src/lib/languages.mjs, langChoices). */
+  choices: Array<{ lang: string; name: string }>;
+  /** The group's name for screen readers, written once or by language (content/site.yml and en.yml `language.label`). */
+  label: unknown;
+  /** Where it sits: the compact bar (default), or the home page's big header. */
+  place?: 'bar' | 'full';
 }
 
-const { texts, english } = Astro.props;
+const { choices, label, place = 'bar' } = Astro.props;
 ---
 
-<div class="lang-switch" role="group" aria-label={texts.label} data-en-aria-label={english.label} data-lang-switch hidden>
-  <button type="button" class="lang-option" lang="fr" aria-pressed="true" data-lang="fr">{texts.fr}</button>
-  <button type="button" class="lang-option" lang="en" aria-pressed="false" data-lang="en">{texts.en}</button>
+<div class:list={['lang-switch', `lang-switch-${place}`]} role="group" {...attributesOf({ 'aria-label': label })} data-lang-switch>
+  {choices.map((c) => (
+    <button type="button" class="lang-option" lang={c.lang} data-lang-choice={c.lang} aria-pressed={String(c.lang === SITE_LANG)}>{c.name}</button>
+  ))}
 </div>
 
-<script>
-  const switches = [...document.querySelectorAll<HTMLElement>('[data-lang-switch]')];
-  if (switches.length) {
-    const root = document.documentElement;
-    const own = root.getAttribute('lang') ?? 'fr';
-    const TEXT = 'data-en';
-    const ATTRIBUTE = 'data-en-';
-    // Each element carrying English, with the page's own value of what it changes (null: absent).
-    const carriers = [...document.querySelectorAll<HTMLElement>('*')].flatMap((el) => {
-      const names = el.getAttributeNames().filter((n) => n === TEXT || n.startsWith(ATTRIBUTE));
-      if (!names.length) return [];
-      return [{ el, parts: names.map((name) => ({ name, key: name === TEXT ? null : name.slice(ATTRIBUTE.length), own: name === TEXT ? el.textContent : el.getAttribute(name.slice(ATTRIBUTE.length)) })) }];
-    });
-    // Each element shown in one language only (the paragraphs of a description, the texts of a tab of
-    // the manual written in both), with the attributes that follow `hidden` on one hidden at load: set
-    // again, `hidden` would come last; they are set again after it, so that the page comes back
-    // exactly as it was (Astro writes its scope attribute after the element's own).
-    const only = [...document.querySelectorAll<HTMLElement>('[data-lang-only]')].map((el) => {
-      const names = el.getAttributeNames();
-      return { el, after: el.hidden ? names.slice(names.indexOf('hidden') + 1) : [] };
-    });
-    const buttons = switches.flatMap((s) => [...s.querySelectorAll<HTMLButtonElement>('button[data-lang]')]);
-    const show = (lang: string) => {
-      const english = lang !== own;
-      root.setAttribute('lang', lang);
-      for (const { el, parts } of carriers) {
-        for (const { name, key, own: value } of parts) {
-          const next = english ? el.getAttribute(name) : value;
-          if (key === null) el.textContent = next ?? '';
-          else if (next === null) el.removeAttribute(key);
-          else el.setAttribute(key, next);
-        }
-      }
-      for (const { el, after } of only) {
-        el.hidden = el.dataset.langOnly !== lang;
-        if (!el.hidden) continue;
-        for (const name of after) {
-          const value = el.getAttribute(name);
-          if (value === null) continue;
-          el.removeAttribute(name);
-          el.setAttribute(name, value);
-        }
-      }
-      for (const b of buttons) b.setAttribute('aria-pressed', String(b.dataset.lang === lang));
-    };
-    for (const b of buttons) b.addEventListener('click', () => show(b.dataset.lang ?? own));
-    for (const s of switches) s.hidden = false;
-  }
-</script>
-
 <style>
-  /* Two small stamps at the right end of the header bar, level with the plate; the pressed one in
-     cream. The bar is sticky, hence positioned: the group sits on it. */
+  /* Small stamps at the right end of the header, level with the plate; the pressed one in cream.
+     The bar is sticky (or fixed), the big header positioned: the group sits on it. */
   .lang-switch {
     position: absolute;
     top: 1.45rem;
@@ -89,7 +42,12 @@ const { texts, english } = Astro.props;
     gap: 0.35rem;
   }
 
-  .lang-switch[hidden] {
+  .lang-switch-full {
+    top: 1rem;
+  }
+
+  /* Without JavaScript: nothing to press. */
+  :global(html:not([data-lang-shown])) .lang-switch {
     display: none;
   }
 

@@ -35,9 +35,9 @@ posterAlt: >-
   “Small but effective”.
 accent: '#6109aa'         # couleur des rayons de l'affiche (médiane relevée sur la 2.7)
 
-# The English of the sheet (zurp-o-matic.yml, `sheetFields`): the FR/EN button of its page shows it,
-# the block of the fabrication files of its release included (ticket #156). No `posterAltEn`: in
-# English, the page keeps the poster's `posterAlt`, marked French.
+# The English fields of ticket #154 (zurp-o-matic.yml, `sheetFields`), still read during the
+# transition: each the English of its field written once, which is its French (src/lib/languages.mjs,
+# sheetValue). No `posterAltEn`: the poster's `posterAlt`, written once, is its alt in both languages.
 taglineEn: Small but effective controller for astronomical mounts, the size of a Tic-Tac box.
 categoryEn: Controller
 descriptionEn:

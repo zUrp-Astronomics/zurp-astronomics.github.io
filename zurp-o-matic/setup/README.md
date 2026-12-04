@@ -1,7 +1,7 @@
 # Setting up zurp-o-matic in a GitHub organisation
 
 **Date**: 2026-12-01
-**Last revision**: 2026-12-03
+**Last revision**: 2026-12-04
 **Status**: active — the setup of the engine, from an empty GitHub organisation to a site online
 **Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, the `README.md` of the engine's repository
 
@@ -152,7 +152,12 @@ Two parts of the configuration are optional, and each is a file of the site the 
   `natures`, each with its requirements (`natures`), and the status the organisation publishes
   (`releasedStatus`), at which a requirement not met is the gravest finding of the natures — a
   warning of the check of a member all the same — a guide of the organisation shows what each
-  nature requires from them, never by hand.
+  nature requires from them, never by hand. A field a member writes by language (§ 4.2) is written
+  by the kit in every language: `{{tagline}}` gives each language of the field, in the order the
+  sheet writes them, joined by ` / ` (`The sentence / La phrase`), a list walks the items of every
+  language; `{{#inLang}}fr|…{{/inLang}}` writes the fields inside in that one language — or in the
+  first language a field has, when it has not that one. A README has no reader whose language is
+  known: the kit chooses none. A field written once is written as before.
 
 ## 4. Wiring the engine into the Astro site
 
@@ -304,6 +309,77 @@ What the site needs:
    The messages of a browser that cannot install are ESP Web Tools' own: the page fills its slot
    `activate` only (`zurp-o-matic/install/esp-web-tools.mjs`).
 
+### 4.2 Languages
+
+A member may write a field of your organisation (`sheetFields`) once, or once per language — a
+mapping of language tags to its value; its manual is already one file per name and per language
+(`<name>.<lang>.md`). The engine knows no language and prefers none: it delivers every language as
+written, and a value written once without a language. A page shows each reader the language they
+read, with the engine's mechanism, `zurp-o-matic/lang/page.mjs` (its header says each rule); the
+README kit writes every language (§ 3). The rule, the human's: the sources carry their language,
+the browser publishes its own, the page shows what it has and what matches —
+
+1. the language the reader chose with the button, when the page has it (kept from page to page,
+   and from one visit to the next);
+2. else the first language of the browser (`navigator.languages`) the page has — `fr-FR` is `fr`;
+3. else the site's default language: **your choice, given to the mechanism** where you call it —
+   the engine has none, and the configuration has no key for it.
+
+A content the page has not in that language shows a language it has: no content disappears for a
+missing translation, and nothing says one is missing. Without JavaScript, the page shows the default
+language, or a content's first language. The mechanism gives no component: the place, the look and
+the texts of the button are the site's. What the site does:
+
+1. **Each content written by language**, through `langVersions(value, defaultLang)`: null for a
+   value written once (render it as it is); else `group`, the attributes of the element that holds
+   the versions, and `versions`, one per language, each with its `value` and its `attrs`, which the
+   element of that version takes, as a direct child of the group. A field of a product, the files of
+   one name of a manual (`Object.fromEntries(files.map((f) => [f.lang, f]))`) and a text of the
+   site written so go the same way:
+
+   ```astro
+   ---
+   import { langVersions } from '../../zurp-o-matic/lang/page.mjs';
+   const tagline = langVersions(product.tagline, DEFAULT_LANG);
+   ---
+   {tagline ? (
+     <p class="tagline" {...tagline.group}>{tagline.versions.map((v) => <span {...v.attrs}>{v.value}</span>)}</p>
+   ) : (
+     <p class="tagline">{product.tagline}</p>
+   )}
+   ```
+
+2. **An attribute written by language** (the `alt` of an image), through `langAttributes({ alt },
+   defaultLang)`: its value without JavaScript, the others applied by the script.
+3. **An output that cannot change with the reader** — a `<meta>`, an image drawn at the build —
+   takes `fixedValue(value, defaultLang)`: the default language, or the first the value has. Never
+   the mapping itself.
+4. **The head of every page**, after its `<title>`: `langHead({ langs, defaultLang, titles })` gives
+   the text of a `<style>` (the versions hidden without JavaScript) and of an inline `<script>`,
+   which chooses the language and applies it before the first paint — nothing is shown in one
+   language to be replaced by another — and wires the button. `langs` is every language the page
+   holds (`pageLangs(values)`, from the values it shows); `titles`, the page's title by language,
+   when it has one:
+
+   ```astro
+   ---
+   import { langHead, pageLangs } from '../../zurp-o-matic/lang/page.mjs';
+   const head = langHead({ langs: pageLangs([product.tagline, product.description]), defaultLang: DEFAULT_LANG });
+   ---
+   <html lang={DEFAULT_LANG}>
+     <head>
+       <title>{title}</title>
+       <style is:inline set:html={head.style}></style>
+       <script is:inline set:html={head.script}></script>
+     </head>
+   ```
+
+5. **The button**: elements of your own, one per language of the page, each
+   `data-lang-choice="<lang>"` (a click chooses it; the script sets `aria-pressed`), or a
+   `<select data-lang-select>` whose options are the languages. Changing the language makes no
+   request — every language is already in the page —, sets `<html lang>` and the title, and keeps the
+   choice; a storage blocked (a private window) breaks nothing: the page falls back on the rule.
+
 ## 5. The offline build, the publication gate, the strict mode
 
 **Where the catalog is read** is always named, by the environment variable `ZURP_CATALOG`, and it has
@@ -332,12 +408,13 @@ node --test zurp-o-matic/test/*.test.mjs  # the engine's own suite, on its ficti
 passes only a catalog read on GitHub. A catalog of the simulator can be built anywhere — in your own
 CI too —, never published: the deployment runs the gate before Pages and before the kit.
 
-**The strict mode** (`strict: true`): a problem of what the build read — a member left out, a
-field of a sheet left out (ill-formed) or expected and missing, a section or a status out of the
-vocabulary, a release ignored, a part of a manual left out, what the interpretation leaves out —
-fails the build, and nothing is published. With `strict: false`, the default, the site publishes
-what it finds, and the report says what was left out and why. Either way, the comparison with the
-snapshot published, the notices of the interpretation, a field of a sheet ignored (unknown or
+**The strict mode** (`strict: true`): a problem of what the build read that leaves something out —
+a member left out, a field of a sheet left out (ill-formed) or expected and missing, a poster left
+out (none declared, its file absent, or bytes that do not decode), a release ignored, a part of a
+manual left out, what the interpretation leaves out —, or a section or a status out of the
+vocabulary, fails the build, and nothing is published. With `strict: false`, the default, the site
+publishes what it finds, and the report says what was left out and why. Either way, the comparison
+with the snapshot published, the notices of the interpretation, a field of a sheet ignored (unknown or
 deduced), the natures of a member (declared wrong, or a requirement not met — a warning of the
 check of a member too, never its failure) and the gaps of the members against the kit are only
 reported.
@@ -608,7 +685,7 @@ the folder of `zurp-o-matic.yml`.
 | `siteRepo` | no | `<org>/<org>.github.io` when `site` is `https://<org>.github.io`; none otherwise | The site's repository, `owner/name`: where each member's signal sends its event. Without it, and not deduced, the kit writes no signal workflow, and says so. |
 | `reservedSlugs` | yes | — | The slugs no member may have — the folders of the site's own pages (`[]` for none). A member whose slug (its repository's name in lower case) is one of them is left out, and reported. |
 | `orgReadmeRepo` | yes | — | The name of the repository of the organisation README, in the organisation: `.github` (§ 7.2). The kit, the snapshot and the report are published there; the next build compares itself with that snapshot. |
-| `strict` | no | `false` | `true`: a problem of what the build read fails the build (§ 5). `false`: the site publishes what it finds, and reports. |
+| `strict` | no | `false` | `true`: a problem of what the build read that leaves something out, or a section or a status out of the vocabulary, fails the build (§ 5). `false`: the site publishes what it finds, and reports. |
 | `members` | yes | — | Where a member repository keeps what the engine reads: the three keys below, each one name (no `/`). |
 | `members.assets` | yes | — | The folder of a member repository the engine reads. |
 | `members.sheet` | yes | — | The file of the sheet, in `members.assets`: a repository without it is no member. |
@@ -642,7 +719,11 @@ required or not, is left out of the product, which is published, and reported. A
 missing is said by nothing. A `text` may have a
 `pattern` (a regular expression it matches) and `means` (what the pattern means, for the messages);
 a `list` has `items`, the declaration of each item (not `opaque`, and without `optional`); an `opaque`
-value is passed on as written, for the interpretation to judge.
+value is passed on as written, for the interpretation to judge. Every field of `sheetFields` may
+be written by a member once or once per language (§ 4.2): a mapping of language tags, each value
+of the field's type (`zurp-o-matic/catalog/languages.mjs`); for an `opaque` field, a mapping is one
+only when every key is a language tag — any other is the value, as written. The engine's fields are
+written once.
 
 ```yaml
 sheetFields:

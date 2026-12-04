@@ -93,7 +93,7 @@ export const SNAPSHOT_FILE = `${SNAPSHOT_DIR}/remote.json`;
  * it reads. Changes whenever the shape of the snapshot does, so that a snapshot written by another
  * engine is refused (rebuild), never read askew.
  */
-export const SNAPSHOT_CONTRACT = 12;
+export const SNAPSHOT_CONTRACT = 13;
 /** Where the build keeps the bytes of an artifact it downloaded (artifacts.mjs), named after their SHA-256. */
 export const artifactFile = (root, sha256) => join(root, SNAPSHOT_DIR, 'artifacts', sha256);
 /** Where the build keeps the original bytes of an image of a manual: its `file`, named after their SHA-256. */

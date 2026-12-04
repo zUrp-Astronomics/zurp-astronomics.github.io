@@ -24,63 +24,40 @@
 // height, so Astro 7 asks for its 280 px variant at 280 × 186 (= 280 / (140 / 93)) and its image
 // service CROPS to that by default. "outside" (sharp's fit: keep the ratio, cover the box) scales
 // instead, as Astro 4 did: 280 × 187, the whole panel. `fit` never reaches the HTML.
+// Languages (src/lib/languages.mjs): every text in French and in English (content/site.yml and
+// en.yml, footer/legalese.md and its .en.md), the reader sees one; the names are the same in both.
 import { Image } from 'astro:assets';
 import lowTechPoster from '../../assets/header/low-tech-diy-poster.webp';
-import { fill, inlineMarkdown, readEnglishMarkdown, readMarkdown, siteContent, siteView } from '../../lib/content.mjs';
+import { fill, siteView } from '../../lib/content.mjs';
+import { attributesOf, inSiteLangs, siteTexts } from '../../lib/languages.mjs';
+import Lang from './Lang.astro';
 
 interface Props {
   productName?: string;
-  /**
-   * On a product page with the FR/EN button (src/lib/page-language.mjs): the English of the footer's
-   * texts, carried beside the French. Absent everywhere else: the footer in French only. The small
-   * line, French (footer/legalese.md), has its English (footer/legalese.en.md) beside it on such a
-   * page, each shown in its language only (`data-lang-only`: it holds a link, which `data-en` would
-   * flatten).
-   */
-  english?: { orgLabel: string; productLine: string; backToTop: string; panelAlt: string; panelTitle: string } | null;
 }
 
-const { productName, english = null } = Astro.props;
+const { productName } = Astro.props;
 
-const site = siteContent();
-const legalese = inlineMarkdown(readMarkdown('footer/legalese.md'));
-const legaleseEnglish = english ? inlineMarkdown(readEnglishMarkdown('footer/legalese.md')) : null;
+const texts = siteTexts();
+const site = texts.fr.site;
+const t = (fn: (x: ReturnType<typeof siteTexts>['fr']) => unknown) => inSiteLangs(texts, fn);
+const line = productName ? t((x) => fill(x.site.footer.productLine, { ...siteView(x.site), product: productName })) : t((x) => x.site.signature);
 ---
 
 <footer class="foot">
   <div class="z2-container foot-inner">
     <p class="z2-signature foot-sig" aria-hidden="true"><span>{site.name}</span></p>
     <p class="org-link">
-      {english ? <span data-en={english.orgLabel}>{site.footer.orgLabel}</span> : site.footer.orgLabel} <a href={site.org.url}>{site.org.handle}</a>
+      <Lang value={t((x) => x.site.footer.orgLabel)} /> <a href={site.org.url}>{site.org.handle}</a>
     </p>
-    {
-      productName ? (
-        <p>
-          <em data-en={english?.productLine}>{fill(site.footer.productLine, { ...siteView(site), product: productName })}</em>
-        </p>
-      ) : (
-        <p>
-          <em>{site.signature}</em>
-        </p>
-      )
-    }
-    {
-      legaleseEnglish ? (
-        <Fragment>
-          <p class="legalese" data-lang-only="fr" set:html={legalese} />
-          <p class="legalese" lang="en" data-lang-only="en" hidden set:html={legaleseEnglish} />
-        </Fragment>
-      ) : (
-        <p class="legalese" set:html={legalese} />
-      )
-    }
-    <a class="lowtech-link" href="#top" aria-label={site.footer.backToTop} data-en-aria-label={english?.backToTop}>
+    <p>
+      <em><Lang value={line} /></em>
+    </p>
+    <p class="legalese"><Lang value={t((x) => x.prose.legalese)} html /></p>
+    <a class="lowtech-link" href="#top" {...attributesOf({ 'aria-label': t((x) => x.site.footer.backToTop) })}>
       <Image
         src={lowTechPoster}
-        alt={site.footer.panelAlt}
-        title={site.footer.panelTitle}
-        data-en-alt={english?.panelAlt}
-        data-en-title={english?.panelTitle}
+        {...attributesOf({ alt: t((x) => x.site.footer.panelAlt), title: t((x) => x.site.footer.panelTitle) })}
         width={140}
         widths={[140, 280]}
         fit="outside"

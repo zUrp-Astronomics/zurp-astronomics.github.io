@@ -130,12 +130,12 @@ test('3. the site’s configuration holds the organisation’s current values, a
     basedOn: { type: 'text', optional: true },
     posterAlt: { type: 'text', optional: false },
     accent: { type: 'text', optional: false, pattern: '^#[0-9a-fA-F]{6}$', means: 'a #rrggbb colour' },
-    // The English of the texts (ticket #154), each optional: the FR/EN button of the product page.
+    // The English fields of ticket #154, each optional, read during the transition (src/lib/languages.mjs, sheetValue).
     // A list takes no `means`.
-    taglineEn: { type: 'text', optional: true, means: 'the English of `tagline`, shown by the FR/EN button of the product page' },
-    categoryEn: { type: 'text', optional: true, means: 'the English of `category`, shown by the FR/EN button of the product page' },
+    taglineEn: { type: 'text', optional: true, means: 'the English of `tagline`, read during the transition: write `tagline` by language' },
+    categoryEn: { type: 'text', optional: true, means: 'the English of `category`, read during the transition: write `category` by language' },
     descriptionEn: { type: 'list', optional: true, items: { type: 'text', optional: false } },
-    posterAltEn: { type: 'text', optional: true, means: 'the English of `posterAlt`, shown by the FR/EN button of the product page' },
+    posterAltEn: { type: 'text', optional: true, means: 'the English of `posterAlt`, read during the transition: write `posterAlt` by language' },
   });
   // The same identifiers on both sides (they live in both during this lot): the sections and their
   // order, the statuses, the tabs and their order, the Install tab.

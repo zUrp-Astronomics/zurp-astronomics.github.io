@@ -24,7 +24,9 @@ import { REPORT_FILE, catalogReport } from '../zurp-o-matic/catalog/report.mjs';
 import { INSTALL_ARTIFACTS, installArtifactProblems } from '../zurp-o-matic/install/install.mjs';
 import { FAB_ANCHOR, FAB_ARTIFACTS, FAB_FILES, FAB_ZIP_SUFFIX, fabArtifactProblems, fabFileOf, fabPage, readFab } from '../src/lib/fab.mjs';
 import { interpret, readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
-import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, englishContent, fill, siteContent } from '../src/lib/content.mjs';
+import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, fill, siteContent } from '../src/lib/content.mjs';
+import { siteTexts } from '../src/lib/languages.mjs';
+import { textIn } from '../scripts/lib/check-languages.mjs';
 import { manualTabs } from '../src/lib/manual.mjs';
 import { fabBlockProblems } from '../scripts/lib/check-fab.mjs';
 
@@ -180,12 +182,12 @@ test('4. no fabrication file, no block: no release, a release without one, a rel
   const m = (...ids) => ({ tabs: ids.map((id) => ({ id, files: [{ lang: 'en', file: `9_Assets/manual/${id}.en.md`, markdown: `## ${id}`, images: [] }] })), images: [] });
   const fab = readFab(product(['Gizmo-v1.0_fab.zip'])).fab;
   assert.equal(MANUAL_FAB_TAB, 'assembly');
-  assert.deepEqual(manualTabs({ manual: m('overview', 'usage'), fab, install: null }).map((t) => [t.id, t.file !== null, t.fab, t.install]), [
+  assert.deepEqual(manualTabs({ manual: m('overview', 'usage'), fab, install: null }).map((t) => [t.id, t.files.length > 0, t.fab, t.install]), [
     ['overview', true, false, false],
     ['assembly', false, true, false],
     ['usage', true, false, false],
   ], 'a manual without assembly: an Assembly tab with the block only');
-  assert.deepEqual(manualTabs({ manual: m('assembly', 'usage'), fab, install: {} }).map((t) => [t.id, t.file !== null, t.fab, t.install]), [
+  assert.deepEqual(manualTabs({ manual: m('assembly', 'usage'), fab, install: {} }).map((t) => [t.id, t.files.length > 0, t.fab, t.install]), [
     ['assembly', true, true, false],
     ['setup', false, false, true],
     ['usage', true, false, false],
@@ -298,14 +300,14 @@ test('7. in dist/: Unicorn\'s page offers its board\'s files and its zip on the 
   assert.equal(unicorn.querySelector('[data-manual]'), null, 'no manual: on the page');
   assert.equal(unicorn.querySelector('[data-install]'), null, 'no #install');
   assert.equal(unicorn.getElementById('install'), null);
-  assert.equal(block.querySelector('h2').textContent.trim(), SITE.product.fab.title);
+  assert.equal(textIn(block.querySelector('h2').innerHTML, 'fr'), SITE.product.fab.title);
   const { fab } = PRODUCTS.unicorn;
   assert.deepEqual([...block.querySelectorAll('a[href]')].map((a) => a.getAttribute('href')), [fab.boards[0].zip.url, ...fab.boards[0].files.map((f) => f.url)]);
   for (const a of block.querySelectorAll('a[href]')) {
     assert.match(a.getAttribute('href'), /^https:\/\/github\.com\/zUrp-Astronomics\/unicorn\/releases\/download\/v1\.2\.0\//);
     assert.equal(a.getAttribute('target'), null, 'a download, in the same tab');
   }
-  assert.equal(block.querySelector('[data-fab-all] .repo-url').textContent.trim(), fill(SITE.product.fab.all, { file: 'Unicorn-v1.2_fab.zip' }));
+  assert.equal(textIn(block.querySelector('[data-fab-all] .repo-url').innerHTML, 'fr'), fill(SITE.product.fab.all, { file: 'Unicorn-v1.2_fab.zip' }));
   assert.ok(!block.textContent.includes('Unicorn_4-BoM.xlsx'), 'the file of none of § 5 not shown');
   // About, then the block: where the #install block of a page without a manual is.
   const about = unicorn.querySelector('section.description');
@@ -320,7 +322,7 @@ test('7. in dist/: Unicorn\'s page offers its board\'s files and its zip on the 
   const groups = [...kraken.querySelectorAll('[data-fab-board]')];
   assert.deepEqual(groups.map((g) => g.getAttribute('data-fab-board')), ['Main-board', 'SHC']);
   groups.forEach((g, i) => {
-    assert.equal(g.querySelector('h3').textContent.trim(), fill(SITE.product.fab.board, { board: PRODUCTS.kraken.fab.boards[i].board }));
+    assert.equal(textIn(g.querySelector('h3').innerHTML, 'fr'), fill(SITE.product.fab.board, { board: PRODUCTS.kraken.fab.boards[i].board }));
     assert.equal(g.querySelectorAll('[data-fab-all]').length, 1, 'one « download all » per board');
     for (const a of g.querySelectorAll('a[href]')) assert.ok(decodeURIComponent(a.getAttribute('href')).includes(`/Kraken-${PRODUCTS.kraken.fab.boards[i].board}-v1.0_`), `${a.getAttribute('href')}: of its board`);
   });
@@ -332,7 +334,7 @@ test('8. no fabrication file, no block (criterion 6): no element of it, no title
   for (const p of others) {
     const doc = new JSDOM(page(p.slug)).window.document;
     assert.equal(doc.querySelectorAll('[data-fab], [data-fab-board], [data-fab-all], [data-fab-file], #fab').length, 0, p.slug);
-    assert.ok(![...doc.querySelectorAll('h2, h3')].some((h) => h.textContent.trim() === SITE.product.fab.title), `${p.slug}: no title of the block`);
+    assert.ok(![...doc.querySelectorAll('h2, h3')].some((h) => textIn(h.innerHTML, 'fr') === SITE.product.fab.title), `${p.slug}: no title of the block`);
     assert.equal(doc.getElementById('assembly'), null, `${p.slug}: no Assembly tab (no simulator manual writes one)`);
   }
   for (const slug of ['basilisk', 'cyclops', 'maelstrom']) assert.equal(new JSDOM(page(slug)).window.document.querySelectorAll('#install[data-install]').length, 1, slug);
@@ -352,41 +354,31 @@ test('9. the guard of dist/ bites: a link removed or sent elsewhere, a link of o
   assert.match(fabBlockProblems(kraken, { ...p, fab: null, slug: 'kraken' }).join('\n'), /element\(s\) of a #fab block/);
 });
 
-test('10. in English (the FR/EN button of Unicorn\'s page, whose sheet writes English): every text of the block carries its English, from content/en.yml; the button shows them, French gives them back', { skip: noDist }, () => {
-  const EN = englishContent(ROOT);
+test('10. in both languages (the engine\'s mechanism of languages, every page): every text of the block holds its French and its English, from content/site.yml and en.yml, the English shown without JavaScript; read in English, no French text of the block is left, read in French, no English one', { skip: noDist }, () => {
+  const T = siteTexts(ROOT);
+  const [FR, EN] = [T.fr.site.product.fab, T.en.site.product.fab];
   const p = PRODUCTS.unicorn;
-  const dom = new JSDOM(page('unicorn'), { runScripts: 'outside-only', pretendToBeVisual: true, url: 'https://site.test/unicorn/' });
-  dom.window.Element.prototype.scrollIntoView = function () {};
-  dom.window.matchMedia = (media) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} });
-  const doc = dom.window.document;
+  const doc = new JSDOM(page('unicorn')).window.document;
   const block = doc.getElementById('fab');
-  const en = (selector) => block.querySelector(selector).getAttribute('data-en');
-  assert.equal(en('h2'), EN.product.fab.title);
-  assert.equal(en('.fab-version'), fill(EN.product.fab.version, { tag: p.fab.tag }));
-  assert.equal(en('.fab-version + p'), EN.product.fab.intro);
-  assert.equal(en('[data-fab-all] [data-en]'), fill(EN.product.fab.all, { file: p.fab.boards[0].zip.name }));
+  const both = (el) => ['fr', 'en'].map((lang) => textIn(el.innerHTML, lang));
+  assert.deepEqual(both(block.querySelector('h2')), [FR.title, EN.title]);
+  assert.deepEqual(both(block.querySelector('.fab-version')), [fill(FR.version, { tag: p.fab.tag }), fill(EN.version, { tag: p.fab.tag })]);
+  assert.deepEqual(both(block.querySelector('.fab-version + p')), [FR.intro, EN.intro].map((t) => t.replace(/\s+/g, ' ').trim()));
+  assert.deepEqual(both(block.querySelector('[data-fab-all] .repo-url')), [fill(FR.all, { file: p.fab.boards[0].zip.name }), fill(EN.all, { file: p.fab.boards[0].zip.name })]);
   for (const f of p.fab.boards[0].files) {
-    const english = f.suffix === null ? EN.product.fab.file : EN.product.fab.variant;
-    assert.equal(block.querySelector(`a[href="${f.url}"] [data-en]`).getAttribute('data-en'), fill(english, { label: EN.product.fab.files[f.id], suffix: f.suffix, file: f.name }), f.name);
+    const text = (x) => fill(f.suffix === null ? x.file : x.variant, { label: x.files[f.id], suffix: f.suffix, file: f.name });
+    assert.deepEqual(both(block.querySelector(`a[href="${f.url}"] > span:not([aria-hidden])`)), [text(FR), text(EN)], f.name);
   }
-  // Nothing of the block forgotten: every text in it carries its English (the arrows aside).
-  const forgotten = [...block.querySelectorAll('*')].filter((el) => [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim() && !/^[↗⟶]$/.test(n.textContent.trim())) && !el.hasAttribute('data-en'));
-  assert.deepEqual(forgotten.map((el) => el.outerHTML.slice(0, 80)), []);
-  // The button: English shows them, French gives them back.
-  const before = block.innerHTML;
-  for (const script of doc.querySelectorAll('script[type="module"]:not([src])')) {
-    try {
-      dom.window.eval(`(() => {\n'use strict';\n${script.textContent}\n})();`);
-    } catch {
-      // The other scripts of the page (the tabs, the bench) are played by test/manual-tabs.test.mjs.
-    }
+  // The English shown without JavaScript: the French version of each text `data-lang-off`.
+  assert.ok(block.querySelectorAll('[data-lang-group] > [lang="fr"]').length > 0);
+  for (const v of block.querySelectorAll('[data-lang-group] > [lang]')) assert.equal(v.hasAttribute('data-lang-off'), v.getAttribute('lang') !== 'en', v.outerHTML.slice(0, 80));
+  // Nothing of the block forgotten: read in English, none of its French labels; in French, none of its English ones.
+  const labels = (x) => [x.title, x.intro.replace(/\s+/g, ' ').trim(), ...Object.values(x.files)];
+  const [inFr, inEn] = both(block);
+  for (const [fr, en] of labels(FR).map((t, i) => [t, labels(EN)[i]]).filter(([fr, en]) => fr !== en)) {
+    assert.ok(!inEn.includes(fr) && inFr.includes(fr), `in French only: ${fr}`);
+    assert.ok(!inFr.includes(en) && inEn.includes(en), `in English only: ${en}`);
   }
-  const [fr, english] = doc.querySelectorAll('[data-lang-switch] button');
-  english.click();
-  assert.equal(block.querySelector('h2').textContent.trim(), EN.product.fab.title);
-  assert.equal(block.querySelector('[data-fab-file="gerber"] [data-en]').textContent.trim(), fill(EN.product.fab.file, { label: EN.product.fab.files.gerber, file: 'Unicorn-v1.2__3-Gerber.zip' }));
-  fr.click();
-  assert.equal(block.innerHTML, before, 'French: the block as it was');
 });
 
 // 11 ------------------------------------------------------------------------------------------------
@@ -483,7 +475,7 @@ test('11. a suffix declines a nature (ticket #160): after `_`, `-` or `.`, befor
 
 test('12. in dist/: Unicorn\'s variants on its page, each in its nature after its exact name, its suffix shown in both languages, the rest of its text in English; the guard of dist/ tells a variant from its exact name', { skip: noDist }, () => {
   const SITE_FAB = SITE.product.fab;
-  const EN = englishContent(ROOT).product.fab;
+  const EN = siteTexts(ROOT).en.site.product.fab;
   const p = PRODUCTS.unicorn;
   const doc = new JSDOM(page('unicorn')).window.document;
   const links = [...doc.querySelectorAll('#fab a[data-fab-file]')];
@@ -499,10 +491,11 @@ test('12. in dist/: Unicorn\'s variants on its page, each in its nature after it
     const id = a.getAttribute('data-fab-file');
     const suffix = a.getAttribute('data-fab-suffix');
     const file = decodeURIComponent(a.getAttribute('href').split('/').pop());
-    const span = a.querySelector('[data-en]');
-    assert.equal(span.textContent.trim(), fill(SITE_FAB.variant, { label: SITE_FAB.files[id], suffix, file }), file);
-    assert.equal(span.getAttribute('data-en'), fill(EN.variant, { label: EN.files[id], suffix, file }), file);
-    assert.ok(span.textContent.includes(suffix) && span.getAttribute('data-en').includes(suffix), `${file}: its suffix, as written, in both languages`);
+    const span = a.querySelector(':scope > span:not([aria-hidden])');
+    const [fr, en] = ['fr', 'en'].map((lang) => textIn(span.innerHTML, lang));
+    assert.equal(fr, fill(SITE_FAB.variant, { label: SITE_FAB.files[id], suffix, file }), file);
+    assert.equal(en, fill(EN.variant, { label: EN.files[id], suffix, file }), file);
+    assert.ok(fr.includes(suffix) && en.includes(suffix), `${file}: its suffix, as written, in both languages`);
     assert.notEqual(fill(EN.variant, { label: EN.files[id], suffix, file }), fill(SITE_FAB.variant, { label: SITE_FAB.files[id], suffix, file }), 'the rest of the text in English');
     // In its nature: after its exact name, before the next nature.
     const exact = links.findIndex((l) => l.getAttribute('data-fab-file') === id && !l.hasAttribute('data-fab-suffix'));

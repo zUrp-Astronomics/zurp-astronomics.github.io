@@ -39,8 +39,9 @@ posterAlt: >-
   to your will”.
 accent: '#05b40e'         # couleur des rayons de l'affiche
 
-# The English of the sheet (zurp-o-matic.yml, `sheetFields`): the FR/EN button of the product page
-# shows it. No `categoryEn`, like Basilisk's real sheet: in English, the page shows `category`.
+# The English fields of ticket #154 (zurp-o-matic.yml, `sheetFields`), still read during the
+# transition: each the English of its field written once, which is its French (src/lib/languages.mjs,
+# sheetValue). No `categoryEn`, like Basilisk's real sheet: `category`, written once, in both languages.
 taglineEn: >-
   A Sony E adapter for astro cameras: drive your lenses remotely, from the warm room.
 descriptionEn:

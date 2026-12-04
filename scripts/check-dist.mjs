@@ -63,9 +63,9 @@
 //     file of dist/ ending in `_bench.html` that is not a bench of the catalog;
 //   - for EVERY product (ticket #111, scripts/lib/check-manual.mjs): its page's manual is not what
 //     the built catalog says — without a manual: any tab, and no « About »; with one: its tabs and
-//     panels in the catalog's order, titled by content/site.yml, the first one shown, a text for
-//     each file a panel shows (on a page with the FR/EN button, the .fr.md and the .en.md of a tab
-//     written in both, the English one hidden at load), each saying its file's words in its
+//     panels in the catalog's order, titled by content/site.yml and en.yml, the first one shown, a
+//     text for each file of a tab, in one group of the mechanism of languages (every language, the
+//     one not shown without JavaScript marked so), each saying its file's words in its
 //     language, the #install block in the Setup tab, the #fab block in the Assembly tab, « About » only without the tab
 //     marked `replacesAbout` in content/site.yml (Overview),
 //     every image of the panels a file of dist/, those of the texts the site's WebP variants at
@@ -81,6 +81,13 @@
 //     label, and the footer's signature, or moves anything under the pointer (:hover) but that
 //     signature; a link of a page opens a new tab without ↗, or shows ↗ without opening one. The
 //     benches (*_bench.html) are the product repositories' pages, served as they are: not read;
+//   - (scripts/lib/check-languages.mjs) the home page or a product page has not the engine's
+//     mechanism of languages as the site gives it — <html lang> its default language, the <style> and
+//     the inline <script> of langHead after the <title>, given the page's languages and its title in
+//     each —, holds a language the mechanism is not given, has not its button of the languages (in
+//     the compact bar; on the home page in the big header too) proposing each language of the page,
+//     or carries an attribute of the FR/EN button of ticket #154; any other script of a page, or of
+//     dist/_astro/, reads the browser's language or its storage;
 //   - an image the home page or a product page shows (the `src` or a `srcset` candidate of an <img>
 //     or a <source> of the site, its og:image) is not a file of dist/: a product the engine publishes
 //     without a poster (`posterPath` null, zurp-o-matic/catalog/read.mjs) shows none, never a broken
@@ -98,11 +105,12 @@ import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { installArtifactProblems, installBlockProblems, installDistProblems } from './lib/check-install.mjs';
 import { fabBlockProblems } from './lib/check-fab.mjs';
 import { fabArtifactProblems } from '../src/lib/fab.mjs';
-import { languageSwitchProblems, manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
+import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
+import { pageLanguageProblems, scriptLanguageProblems } from './lib/check-languages.mjs';
 import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
-import { manualTabs, manualTexts } from '../src/lib/manual.mjs';
-import { englishContent, siteContent } from '../src/lib/content.mjs';
-import { hasEnglish } from '../src/lib/page-language.mjs';
+import { manualTabs } from '../src/lib/manual.mjs';
+import { fill } from '../src/lib/content.mjs';
+import { inSiteLangs, pageLangsOf, productLangs, sheetValue, siteTexts, valueIn } from '../src/lib/languages.mjs';
 
 const MAX_IMAGE_BYTES = 600 * 1024; // 614 400
 
@@ -195,13 +203,13 @@ console.log(
 );
 
 // --- 4. The manual of each product: its tabs, the #install block in Setup, the #fab block in Assembly, its images
-// The manual of a page with the FR/EN button is checked in English too (content/en.yml).
-const manualText = manualTexts(siteContent(repoRoot));
-const manualEnglish = englishContent(repoRoot).product.manual;
+// Its titles in every language of the site (content/site.yml, content/en.yml), its texts in every
+// language they are written in.
+const texts = siteTexts(repoRoot);
 for (const p of catalog.products) {
   errors.push(...manualOriginalProblems(files, p, distDir));
   const page = join(distDir, p.slug, 'index.html');
-  if (existsSync(page)) errors.push(...manualPageProblems(readFileSync(page, 'utf8'), p, { texts: manualText, english: manualEnglish, distDir }));
+  if (existsSync(page)) errors.push(...manualPageProblems(readFileSync(page, 'utf8'), p, { texts, distDir }));
 }
 console.log(
   `Manual: ${catalog.products.filter((p) => manualTabs(p)).map((p) => `${p.slug} (${manualTabs(p).map((t) => t.id).join(', ')})`).join(', ') || 'none'}; ` +
@@ -214,19 +222,29 @@ errors.push(...unpublished);
 console.log(`Manual files not published: ${unpublished.length ? `${unpublished.length} file(s) of dist/` : 'no file of dist/'} hold ${UNPUBLISHED_MARKER}`);
 
 // --- 5. The GitHub link of each product page, on the row of its tabs ------------------------------
-const productTexts = siteContent(repoRoot).product;
+const productTexts = texts.fr.site.product;
 for (const p of catalog.products) {
   const page = join(distDir, p.slug, 'index.html');
-  if (existsSync(page)) errors.push(...repoLinkProblems(readFileSync(page, 'utf8'), p, { texts: productTexts }));
+  if (existsSync(page)) errors.push(...repoLinkProblems(readFileSync(page, 'utf8'), p, { texts }));
 }
 console.log(`GitHub link: checked on ${catalog.products.length} product page(s)`);
 
-// --- 5b. The FR/EN button: on the page of a product whose sheet writes an English field, and on no other
+// --- 5b. The languages of every page: the engine's mechanism, given the page's languages; the button --
+// of the languages in its header; nothing of the FR/EN button of ticket #154; no other script reading
+// the browser's language or its storage (src/lib/languages.mjs, scripts/lib/check-languages.mjs).
+const titlesOf = (title, langs) => Object.fromEntries(langs.map((lang) => [lang, String(valueIn(title, lang))]));
+const homeLangs = pageLangsOf(catalog.products.flatMap((p) => [sheetValue(p, 'tagline'), sheetValue(p, 'posterAlt') ?? p.name]));
+if (existsSync(join(distDir, HOME_PAGE))) {
+  errors.push(...pageLanguageProblems(readFileSync(join(distDir, HOME_PAGE), 'utf8'), { where: `dist/${HOME_PAGE}`, langs: homeLangs, titles: titlesOf(texts.fr.site.name, homeLangs), switches: 2 }));
+} else errors.push(`missing file: dist/${HOME_PAGE}`);
 for (const p of catalog.products) {
   const page = join(distDir, p.slug, 'index.html');
-  if (existsSync(page)) errors.push(...languageSwitchProblems(readFileSync(page, 'utf8'), p));
+  const langs = productLangs(p, manualTabs(p));
+  const title = inSiteLangs(texts, (x) => fill(x.site.product.title, { product: p.name }));
+  if (existsSync(page)) errors.push(...pageLanguageProblems(readFileSync(page, 'utf8'), { where: `dist/${p.slug}/index.html`, langs, titles: titlesOf(title, langs), switches: 1 }));
 }
-console.log(`FR/EN button: ${catalog.products.filter((p) => hasEnglish(p)).map((p) => p.slug).join(', ') || 'none'}; none on the ${catalog.products.filter((p) => !hasEnglish(p)).length} other product page(s)`);
+errors.push(...scriptLanguageProblems(files.filter((f) => f.rel.startsWith('_astro/') && /\.m?js$/.test(f.rel)).map((f) => ({ rel: f.rel, text: readFileSync(f.abs, 'utf8') }))));
+console.log(`Languages: the mechanism on the home page (${homeLangs.join(', ')}) and on ${catalog.products.length} product page(s), each with its button of the languages`);
 
 // --- 6. The styles: straight but for the chosen exceptions, still under the pointer, ↗ for a new tab --
 const sheets = files.filter((f) => f.rel.startsWith('_astro/') && f.rel.endsWith('.css'));
@@ -265,4 +283,4 @@ if (errors.length) {
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every #fab block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the FR/EN button on the pages whose sheet writes English and on no other, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every #fab block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the mechanism of languages and its button on every page, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');

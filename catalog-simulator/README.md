@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-03
+**Dernière révision** : 2026-12-04
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
@@ -36,6 +36,21 @@ le rend.
 
 Chimera et Golem n'ont pas d'affiche, comme Berserker.
 
+**Les langues d'une fiche** (le mécanisme de langue du moteur, `zurp-o-matic/lang/page.mjs`, par
+`src/lib/languages.mjs`) : chaque page porte chaque texte dans toutes ses langues, et le lecteur en
+voit une — celle du bouton, sinon celle de son navigateur, sinon l'anglais, la langue par défaut du
+site (celle d'une page sans JavaScript). Le simulateur en exerce les trois formes :
+
+- **Wraith écrit par langue** (`tagline`, `description` et `posterAlt`, sous le champ une ligne par
+  langue, `fr:` et `en:`) : la page porte les deux, sa présentation (« La bête ») un paragraphe en
+  français et deux en anglais, le texte alternatif de son affiche écrit `en` puis `fr` ; le README
+  de l'organisation écrit les deux langues de son accroche.
+- **Basilisk et Unicorn écrivent les champs anglais de la transition** (`taglineEn`, `descriptionEn`,
+  `posterAltEn`, et `categoryEn` pour Unicorn seul) : chacun vaut la version anglaise de son champ,
+  écrit une fois, qui vaut la version française.
+- **Les autres écrivent chaque champ une fois, sans langue** : la page le montre tel quel, dans les
+  deux langues.
+
 **Les fichiers attachés à une release** sont ceux de son dossier `releases/<nom>/<tag>/` : le
 simulateur les liste comme GitHub (`assets` de chaque release : `{ id, name, size,
 browser_download_url }`, la taille lue sur le disque, l'adresse construite comme GitHub la donne :
@@ -60,9 +75,7 @@ qu'un produit attache ce qu'il publie (norme : § 6 de `content/readme-kit/guide
   `…_2-view_3D_top.png`, `…_2-view_3D-bot.png`) et le STEP zippé `Unicorn-v1.2_2-view_3D.step.zip`,
   à côté de leurs noms exacts, son zip `Unicorn-v1.2_fab.zip` et un fichier qui ne suit aucun nom
   du § 5, `Unicorn_4-BoM.xlsx` (sans version) : le build lie les premiers dans le bloc `#fab` de sa
-  page, sans bloc `#install`, et signale le dernier (`org-notice`), sans le montrer. Sa fiche écrit
-  de l'anglais (`taglineEn`, `categoryEn`, `descriptionEn`) : sa page a le bouton FR/EN, le bloc de
-  fabrication compris.
+  page, sans bloc `#install`, et signale le dernier (`org-notice`), sans le montrer.
 - **Kraken** (plusieurs cartes) : sa release `v1.0.0` porte les fichiers de deux cartes,
   `Kraken-Main-board-v1.0_…` et `Kraken-SHC-v1.0_…` (dont `Kraken-SHC-v1.0__3-Gerber.zip`, à deux
   `_`), et un zip par carte : sa page en fait deux groupes, chacun son « tout télécharger ».
@@ -74,10 +87,9 @@ démonstration, pas ceux des produits :
   en-tête `---`, une image de plus de 600 Ko, `images/basilisk-on-the-bench.png`, que le site sert
   réencodée sous le plafond ; un lien vers un autre onglet, un vers un fichier du dépôt, un lien
   absolu, du HTML brut affiché en texte) et `overview.fr.md` (la même image, une seule variante) :
-  sa fiche écrit de l'anglais, sa page a le bouton FR/EN, et l'onglet Overview porte les deux textes,
-  le français en mode FR (le mode par défaut, sans JavaScript), l'anglais en mode EN ; pas
-  d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché dans les deux modes, marqué
-  `lang="fr"`, avec le bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
+  l'onglet Overview porte les deux textes, le français pour un lecteur du français, l'anglais pour
+  les autres (et sans JavaScript) ; pas d'`assembly` (onglet absent) ; `setup.fr.md` seul (affiché à
+  tout lecteur, marqué `lang="fr"`, avec le bloc Install) ; `usage.en.md`, qui porte un titre de niveau 1, une image manquante et une image
   hors de `9_Assets/` : trois avertissements du rapport du catalogue.
   Les fichiers hors du vocabulaire des onglets (`content/site.yml`, `product.manual.tabs`) :
   `api.en.md` (un onglet qui n'existe pas) et `notes.en.md`, livrés par le moteur, affichés nulle
@@ -92,8 +104,7 @@ démonstration, pas ceux des produits :
   (son `.img.xz`) : sa page a un onglet Setup qui ne porte que le bloc Install.
 - **Kraken** (`repos/kraken/9_Assets/manual/`) a un manuel sans `assembly.*.md` et des fichiers de
   fabrication : sa page a un onglet Assembly qui ne porte que le bloc `#fab`. Son `overview` est
-  écrit en `.en.md` et en `.fr.md`, et sa fiche n'écrit pas d'anglais : sa page, sans bouton FR/EN,
-  ne montre que le `.fr.md`.
+  écrit en `.en.md` et en `.fr.md` : sa page porte les deux, comme celle de Basilisk.
 - Les autres produits n'ont pas de manuel : leur page est sans onglets (Maelstrom, par exemple, garde
   son bloc Install sous « About », Unicorn son bloc `#fab`).
 

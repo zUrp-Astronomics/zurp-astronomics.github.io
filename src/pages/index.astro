@@ -39,19 +39,26 @@
 // under it hangs a separate rubber stamp "=> GitHub" linking to the organisation, drawn like the
 // licence stamps of the product pages (.badge-license in src/pages/[slug]/index.astro; copied here,
 // not shared, so the product pages render exactly as before).
+//
+// Languages (src/lib/languages.mjs): every text of the page in French and in English — content/site.yml,
+// catalog.yml and en.yml, home/*.md and their .en.md —, the reader sees one (English without
+// JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them (once,
+// or by language). The button of the languages is in the big header and in the compact bar.
 import { Image, getImage } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
+import Lang from '../components/v2/Lang.astro';
 import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
-import { catalogContent, inlineMarkdown, markdownParagraphs, readMarkdown, siteContent } from '../lib/content.mjs';
+import { catalogContent } from '../lib/content.mjs';
+import { attributesOf, fixedOf, inSiteLangs, pageLangsOf, sheetValue, siteTexts } from '../lib/languages.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
-const site = siteContent();
+const texts = siteTexts();
+const site = texts.fr.site;
+const t = (fn: (x: ReturnType<typeof siteTexts>['fr']) => unknown) => inSiteLangs(texts, fn);
 const { sections } = catalogContent();
-const pitch = inlineMarkdown(readMarkdown('home/pitch.md'));
-const manifesto = markdownParagraphs(readMarkdown('home/manifesto.md'));
 
 // Social card: the poster itself, as a JPEG (widest support among link unfurlers), 1200 × 800.
 const ogPoster = await getImage({ src: lowTechPoster, width: 1200, format: 'jpg', quality: 78 });
@@ -62,30 +69,32 @@ const catalog = await getCatalog();
 // human's principle of 2026-12-03), its shelf after the others, titled by its identifier. A tile
 // without the accent of its sheet takes the site's (the red of --z2-accent, V2Layout); a poster
 // without the `posterAlt` of its sheet, the product's name for alternative text (the sheet's words,
-// none of the site's).
+// none of the site's). The accent, a style, cannot change with the reader: in the site's language,
+// or the first the sheet writes (fixedOf).
 const shelves = catalogSections(sections, catalog)
   .map((section) => ({
-    title: section.id,
     ...section,
+    title: texts.fr.sections[section.id] === undefined ? section.id : t((x) => x.sections[section.id]),
     tiles: catalog
       .filter((p) => p.section === section.id)
       .map((p) => ({
         name: p.name,
-        tagline: p.tagline,
+        tagline: sheetValue(p, 'tagline'),
         href: `/${p.slug}/`,
         poster: p.poster,
-        posterAlt: p.posterAlt ?? p.name,
-        accent: p.accent ?? '#dc2a1c',
+        posterAlt: sheetValue(p, 'posterAlt') ?? p.name,
+        accent: fixedOf(p.accent) ?? '#dc2a1c',
       })),
   }))
   .filter((shelf) => shelf.tiles.length > 0);
+const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) => [tile.tagline, tile.posterAlt])));
 ---
 
-<V2Layout title={site.name} ogImage={ogPoster.src} home>
+<V2Layout title={site.name} ogImage={ogPoster.src} home langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
     <!-- The title (plate h1, subtitle, hairline): the site's big header, on this hero's wall. -->
-    <SiteHeader part="full" />
+    <SiteHeader part="full" langs={langs} />
 
     <div class="z2-container hero-body">
       <div class="display">
@@ -95,7 +104,7 @@ const shelves = catalogSections(sections, catalog)
         <figure class="affiche">
           <Image
             src={lowTechPoster}
-            alt={site.home.posterAlt}
+            {...attributesOf({ alt: t((x) => x.site.home.posterAlt) })}
             width={1200}
             widths={[480, 800, 1200]}
             sizes="(max-width: 760px) calc(100vw - 2rem), (max-width: 1140px) calc(76vw - 4rem), 770px"
@@ -116,11 +125,11 @@ const shelves = catalogSections(sections, catalog)
         <div class="aside">
           <div class="cartel">
             <span class="pin" aria-hidden="true"></span>
-            <p class="tagline">{site.tagline}</p>
-            <p class="pitch" set:html={pitch} />
+            <p class="tagline"><Lang value={t((x) => x.site.tagline)} /></p>
+            <p class="pitch"><Lang value={t((x) => x.prose.pitch)} html /></p>
           </div>
           <p class="stamp-hook">
-            <a class="stamp" href={site.org.url}><span aria-hidden="true">{site.home.stampArrow}</span> {site.home.stampLabel}</a>
+            <a class="stamp" href={site.org.url}><span aria-hidden="true">{site.home.stampArrow}</span> <Lang value={t((x) => x.site.home.stampLabel)} /></a>
           </p>
         </div>
       </div>
@@ -129,23 +138,25 @@ const shelves = catalogSections(sections, catalog)
 
   <main class="z2-container">
     <section class="manifesto z2-plate" aria-labelledby="manifesto-title">
-      <h2 id="manifesto-title" class="z2-band section-title">{site.home.manifestoTitle}</h2>
+      <h2 id="manifesto-title" class="z2-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)} /></h2>
       {/* Paragraphs separated by a space, as they were when written in this template. */}
-      {manifesto.map((paragraph, i) => <Fragment>{i > 0 && ' '}<p set:html={paragraph} /></Fragment>)}
+      <Lang value={t((x) => x.prose.manifesto)} as="div" version="div">
+        {(paragraphs: string[]) => paragraphs.map((paragraph, i) => <Fragment>{i > 0 && ' '}<p set:html={paragraph} /></Fragment>)}
+      </Lang>
     </section>
 
     <section class="catalog" aria-labelledby="catalog-title">
-      <h2 id="catalog-title" class="z2-band section-title">{site.home.catalogTitle}</h2>
+      <h2 id="catalog-title" class="z2-band section-title"><Lang value={t((x) => x.site.home.catalogTitle)} /></h2>
       <div class="shelves">
         {
           shelves.map((shelf) => (
             <section class="shelf" aria-labelledby={`shelf-${shelf.id}`}>
               <h3 id={`shelf-${shelf.id}`} class="z2-signature shelf-title">
-                <span>{shelf.title}</span>
+                <span><Lang value={shelf.title} /></span>
               </h3>
               <div class="grid">
-                {shelf.tiles.map((t) => (
-                  <PosterTile {...t} />
+                {shelf.tiles.map((tile) => (
+                  <PosterTile {...tile} />
                 ))}
               </div>
             </section>

@@ -16,6 +16,7 @@
 
 import { z } from 'astro/zod';
 import { DEDUCED } from './fields.mjs';
+import { LANG_TAG } from './languages.mjs';
 import { manualSchema } from './manual-schema.mjs';
 
 /** The file names a poster may have. */
@@ -59,6 +60,55 @@ export function fieldSchema(spec) {
   } else {
     throw new Error(`zurp-o-matic: no field type ${JSON.stringify(spec.type)}`);
   }
+  return spec.optional ? schema.optional() : schema;
+}
+
+/**
+ * The zod schema of a field of the organisation as a sheet writes it: its value (fieldSchema), or a
+ * TABLE OF LANGUAGES of its value (languages.mjs) — `{ <lang>: <value>, … }`, each key a language
+ * tag (LANG_TAG), each value of the declared type with the same checks, the table delivered as
+ * written, in its order (each value as its type parses it: a text trimmed). A value written once is
+ * parsed as before, without a language. For `text`, `number` and `list`, every mapping is read as a
+ * table: one that is empty, holds a key that is no language tag or a value off its type fails, each
+ * issue at its place (`tagline.fr`), and the field is left out (readSheet). An `opaque` field is
+ * any value: a table of languages is one by its keys only (langEntries of languages.mjs), its values
+ * unchecked like any opaque value — so fieldSchema is its schema as it is.
+ * @param {Parameters<typeof fieldSchema>[0]} spec
+ * @returns {import('astro/zod').ZodType}
+ */
+export function sheetFieldSchema(spec) {
+  if (spec.type === 'opaque') return fieldSchema(spec);
+  const value = fieldSchema({ ...spec, optional: false });
+  const schema = z.unknown().transform((input, ctx) => {
+    const issue = (message, path = []) => ctx.issues.push({ code: 'custom', message, input, path });
+    if (!isMapping(input)) {
+      const parsed = value.safeParse(input);
+      if (parsed.success) return parsed.data;
+      for (const i of parsed.error.issues) issue(i.message, i.path);
+      return z.NEVER;
+    }
+    const entries = Object.entries(input);
+    if (!entries.length) {
+      issue('is an empty table of languages (write the value, or one value per language tag)');
+      return z.NEVER;
+    }
+    const table = {};
+    let ok = true;
+    for (const [lang, v] of entries) {
+      if (!LANG_TAG.test(lang)) {
+        issue(`${JSON.stringify(lang)} is not a language tag (${LANG_TAG.source}): a mapping is written by language, one value per language tag`, [lang]);
+        ok = false;
+        continue;
+      }
+      const parsed = value.safeParse(v);
+      if (parsed.success) table[lang] = parsed.data;
+      else {
+        for (const i of parsed.error.issues) issue(i.message, [lang, ...i.path]);
+        ok = false;
+      }
+    }
+    return ok ? table : z.NEVER;
+  });
   return spec.optional ? schema.optional() : schema;
 }
 
@@ -112,7 +162,9 @@ const kindsSchema = () =>
 
 /**
  * The fields of a sheet: the base's a member writes (name, section, status; poster, kinds, custom,
- * url, docs, optional — fields.mjs), then the organisation's, in their order.
+ * url, docs, optional — fields.mjs), then the organisation's, in their order. Only the
+ * organisation's may be written by language (sheetFieldSchema, languages.mjs): the base's are the
+ * engine's — identifiers, a name, files, URLs —, each written once.
  *
  * WHAT A PRODUCT CARRIES, NOT WHAT THE ORGANISATION EXPECTS. `section` and `status` are any text: a
  * value out of the vocabulary (`vocabulary.sections`, `vocabulary.statuses`) is published as
@@ -137,7 +189,7 @@ export function sheetShape({ members: { assets }, sheetFields }) {
     custom: z.string({ error: 'must be a non-empty text (the label of the nature custom)' }).trim().min(1, { error: 'must be a non-empty text (the label of the nature custom)' }).optional(),
     url: httpsUrlSchema(),
     docs: httpsUrlSchema(),
-    ...Object.fromEntries(Object.entries(sheetFields).map(([name, spec]) => [name, fieldSchema({ ...spec, optional: true })])),
+    ...Object.fromEntries(Object.entries(sheetFields).map(([name, spec]) => [name, sheetFieldSchema({ ...spec, optional: true })])),
   };
 }
 

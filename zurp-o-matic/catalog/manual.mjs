@@ -53,14 +53,16 @@
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
 import sharp from 'sharp';
+import { LANG_TAG } from './languages.mjs';
 import { problem } from './problems.mjs';
 
 /**
- * The form of the language of a manual file, `<lang>` of `<name>.<lang>.md`: a language tag — its
- * language subtag in lower case (two or three letters), then optionally its script (`-Hant`) and its
- * region (`-BR`, `-419`), as they are conventionally written. Any language of that form is read.
+ * The form of the language of a manual file, `<lang>` of `<name>.<lang>.md`: a language tag
+ * (LANG_TAG of languages.mjs, the same form as a key of a field written by language) — its language
+ * subtag in lower case (two or three letters), then optionally its script (`-Hant`) and its region
+ * (`-BR`, `-419`), as they are conventionally written. Any language of that form is read.
  */
-export const MANUAL_LANG_TAG = /^[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?$/;
+export const MANUAL_LANG_TAG = LANG_TAG;
 /**
  * The form of the name of a file of the manual: `<name>.<lang>.md`, <name> and <lang> without a `.`
  * or a `/` (<lang> then a language tag, MANUAL_LANG_TAG); `.md` in lower case.

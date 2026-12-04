@@ -6,19 +6,19 @@
 // pins, bundled by the build — no third-party CDN at run time. Astro bundles the <script> below and
 // adds it only to the pages that render this component. The `unsupported` and `not-allowed` slots
 // are left to ESP Web Tools' own default messages: no text of the site on browsers.
+import Lang from './Lang.astro';
+
 interface Props {
   /** installPage(product).esp: the attributes of the element and of the button inside it. */
   esp: { element: Record<string, string>; activate: Record<string, string> };
-  /** The button's text. */
-  label: string;
-  /** Its English, on a product page with the FR/EN button (src/lib/page-language.mjs); absent elsewhere. */
-  english?: string | null;
+  /** The button's text, written once or by language (src/lib/languages.mjs). */
+  label: unknown;
 }
-const { esp, label, english = null } = Astro.props;
+const { esp, label } = Astro.props;
 ---
 
 <esp-web-install-button {...esp.element}>
-  <button {...esp.activate} class="esp-install" data-en={english ?? undefined}>{label}</button>
+  <button {...esp.activate} class="esp-install"><Lang value={label} /></button>
 </esp-web-install-button>
 
 <script>

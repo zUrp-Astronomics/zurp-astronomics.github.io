@@ -3,13 +3,10 @@
 # prose has its English beside its French, in a `<name>.en.md` next to each `<name>.md` (home/,
 # footer/): content/README.md.
 #
-# What a page shows of it today: a product page whose product's sheet writes an English field
-# (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`: zurp-o-matic.yml, `sheetFields`) has the
-# FR/EN button, which shows the English of its interface (src/lib/page-language.mjs) and of the
-# footer's small line (footer/legalese.en.md). French stays the language of every page: the one it
-# opens in, the one without JavaScript, and the one of its <head> (title, description, social card)
-# in both modes. The English of the home page (`tagline`, `home`, `sections`, home/*.en.md) is here
-# for the language mechanism of the engine, zurp-o-matic, which no page has yet.
+# Every page holds both, and the reader sees one, with the engine's mechanism of languages
+# (src/lib/languages.mjs): the one they chose with the button of the languages, else their
+# browser's, else English, the site's default language — the one without JavaScript, and the one of
+# what cannot change with the reader (the meta description, the social cards).
 #
 # Each key below is the English of the key of the same path in site.yml (the name, the header, the
 # home page, product, footer), catalog.yml (`sections`: their titles, by id; `statuses`: their
@@ -19,8 +16,8 @@
 # `{{tag}}`, `{{file}}`, `{{board}}`, `{{label}}`, `{{licence}}`, `{{name}}`, `{{affiliation}}`).
 # No English for what is the same in both languages: the names (`name`, the organisation, the page's
 # <title>), the arrows (`newTabArrow`, `downloadArrow`, `home.stampArrow`), the signature (only its
-# markers: `affiliation` below is its English), the two buttons of the FR/EN button
-# (`product.language.fr`, `product.language.en`). Nor for what only the README kit reads: what each
+# markers: `affiliation` below is its English), the name of each language on the button
+# (`language.names`). Nor for what only the README kit reads: what each
 # tab holds (`holds`), the status badge (`statusBadge`), the licence badges, the titles of the
 # hardware licences.
 
@@ -35,6 +32,10 @@ header:
   homeLabel: zUrp Astronomics — home
   subtitle: Because buying is cheating.
 
+# The button of the languages (site.yml `language`): the name of its group for screen readers.
+language:
+  label: Page language
+
 # The home page (site.yml `home`).
 home:
   posterAlt: >-
@@ -48,9 +49,6 @@ product:
   basedOn: 'based on {{basedOn}}'
   aboutTitle: The beast
   repoLink: GitHub
-  # The FR/EN button: the name of its group for screen readers.
-  language:
-    label: Page language
   manual:
     label: '{{product}} manual'
     # The title of each tab of the vocabulary (site.yml `product.manual.tabs`), by its id.

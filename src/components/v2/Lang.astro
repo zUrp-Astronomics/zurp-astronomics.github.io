@@ -1,0 +1,40 @@
+---
+// A content the page may hold in several languages (src/lib/languages.mjs): a text of the site's
+// (inSiteLangs), a field of a product, a text of a manual. Written once, it is rendered as it is,
+// with no element of its own; written by language, `as` (a <span> by default) is the GROUP of the
+// engine's mechanism (zurp-o-matic/lang/page.mjs) and holds one `version` element per language, each
+// with its `lang` — the reader sees one, and without JavaScript the site's default language (or the
+// first the content writes). The default slot, when given, is a function of the value (of one
+// language) that renders it: `{(paragraphs) => paragraphs.map((p) => <p>{p}</p>)}`; without it, the
+// value is the text, or its HTML with `html`. Other attributes go to `as`. The element a page styles
+// stays the page's, around this one: a scoped style of the page does not reach an element of this
+// component (Astro's scope by attribute), but reaches what its slot renders.
+import { versionsOf } from '../../lib/languages.mjs';
+
+interface Props {
+  value: unknown;
+  as?: string;
+  version?: string;
+  /** The value is HTML (a prose text of content/, rendered): set as is, never escaped. */
+  html?: boolean;
+  [attribute: string]: unknown;
+}
+
+const { value, as: Tag = 'span', version: Version = 'span', html = false, ...attributes } = Astro.props;
+const render = async (v: unknown) => (Astro.slots.has('default') ? await Astro.slots.render('default', [v]) : html ? String(v) : null);
+const grouped = versionsOf(value);
+const versions = grouped ? await Promise.all(grouped.versions.map(async (v) => ({ ...v, html: await render(v.value) }))) : null;
+const once = grouped ? null : await render(value);
+---
+
+{
+  grouped && versions ? (
+    <Tag {...attributes} {...grouped.group}>
+      {versions.map((v) => (v.html === null ? <Version {...v.attrs}>{String(v.value)}</Version> : <Version {...v.attrs} set:html={v.html} />))}
+    </Tag>
+  ) : once === null ? (
+    <Fragment>{String(value)}</Fragment>
+  ) : (
+    <Fragment set:html={once} />
+  )
+}

@@ -1,7 +1,7 @@
 # Kit README — où le trouver
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-12-01
+**Dernière révision** : 2026-12-04
 **Statut** : actif — page fixe, sans donnée du catalogue ; dit aussi les gabarits du kit et comment une org les remplace
 **Référencé par** : `zurp-o-matic/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
 
@@ -55,8 +55,9 @@ la configuration ne nomme pas.
 | `guide.md` | le guide du membre (`readme-kit/README.md`) : le contrat d'un dépôt membre, tiré de la configuration | `org`, `orgUrl`, `siteUrl`, `siteHost`, `orgReadmeRepo`, `orgSettingsUrl`, `siteRepo` (le dépôt du site : celui que déclare la configuration, sinon le dépôt GitHub Pages de l'org quand le site est `<org>.github.io`, `null` s'il est inconnu) ; `signal` (le workflow de signal : `workflow`, `file`, `siteRepo`, `event`, `secret` ; `null` quand le kit n'en écrit pas) ; `check` (le contrôle dans la CI d'un membre : la vue de `member-check.md` sans le site, plus `step`, l'étape telle que le kit l'écrit) ; `members` (`assets`, `sheet`, `manual`) ; `sheetFields` : chaque champ de la fiche, ceux du moteur puis ceux de l'org (`name`, `type`, `items`, `required`, `means`, `pattern`, `values.ids`, `poster`, `base`) ; `sections`, `statuses`, `posterFormats` ; `manualTabs` (`id`, `title`, `holds`, `titled`, `file`), `manualFile`, `manualLangTag` ; `artifacts.kinds` et `repoFiles.paths` (`null` quand l'org n'en déclare pas) ; `footerBlock` (le pied tel qu'écrit) ; `products` (`name`, `slug`, `repo`, `repoPath`) ; les valeurs de l'interprétation de l'org (`readmeKitValues`) ; avec un `kit.yml` à `header` et `footer`, `begin`, `end`, `footerBegin`, `footerEnd` |
 
 Les listes portent `last` sur leur dernier élément (`{{^last}}, {{/last}}`). Chaque vue reçoit
-aussi les deux aides `{{#badge}}libellé|message|couleur{{/badge}}` et `{{#urlencode}}…{{/urlencode}}`,
-et **chaque clé du `kit.yml`** que l'org pose à côté de ses gabarits (ses textes courts : une clé
+aussi les trois aides `{{#badge}}libellé|message|couleur{{/badge}}`, `{{#urlencode}}…{{/urlencode}}` et
+`{{#inLang}}fr|…{{/inLang}}` (les champs qu'une fiche écrit par langue, dans cette seule langue : sans
+elle, un tel champ s'écrit dans toutes ses langues, séparées par ` / `), et **chaque clé du `kit.yml`** que l'org pose à côté de ses gabarits (ses textes courts : une clé
 que le moteur donne déjà à la vue est refusée). Le détail de chaque vue est dans l'en-tête
 (`View:`) du gabarit du moteur de même nom.
 

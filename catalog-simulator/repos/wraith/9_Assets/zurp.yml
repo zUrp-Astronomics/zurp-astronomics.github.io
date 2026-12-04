@@ -13,26 +13,48 @@
 # (son URL, le lien « Source »), la version (tag de la dernière release GitHub), le rang dans sa
 # section.
 
+# Wraith écrit son accroche, sa présentation et le texte alternatif de son affiche PAR LANGUE
+# (zurp-o-matic 7ec8e70, ticket #169) : sous le champ, une ligne par langue. Le moteur les livre
+# telles qu'écrites ; la page porte les deux langues et le lecteur en voit une (l'anglais sans
+# JavaScript), le README de l'organisation écrit les deux. Ses autres champs sont écrits une fois,
+# sans langue : la page les montre tels quels, dans les deux langues.
+
 name: Wraith
-tagline: >-
-  An all-in-one mount controller on a Compute Module 5: mount control, imaging, plate solving and a
-  web UI in one box.
+tagline:
+  fr: >-
+    Un contrôleur de monture tout-en-un sur Compute Module 5 : pilotage, imagerie, résolution
+    astrométrique et interface web dans un seul boîtier.
+  en: >-
+    An all-in-one mount controller on a Compute Module 5: mount control, imaging, plate solving and a
+    web UI in one box.
 slogan: Ghost in the sky
 category: Controller
 section: future           # mounts | cameras | gadgets | future
 status: future            # wip | future | released — décidé par l'humain, jamais déduit d'une release
 
 description:
-  - >-
-    Wraith is the future all-in-one controller: Raspberry Pi Compute Module 5 inside, full mount
-    control stack + imaging pipeline + astrometry solver + web UI on one board.
-  - >-
-    Replaces the usual mount controller + mini PC combo with a single compact unit. Status: design
-    phase — no public repo yet.
+  fr:
+    - >-
+      Wraith est le futur contrôleur tout-en-un : un Compute Module 5 de Raspberry Pi, et sur une
+      seule carte toute la chaîne de pilotage de la monture, l'imagerie, la résolution astrométrique
+      et l'interface web. Il remplace le duo contrôleur de monture et mini-PC. Statut : en conception.
+  en:
+    - >-
+      Wraith is the future all-in-one controller: Raspberry Pi Compute Module 5 inside, full mount
+      control stack + imaging pipeline + astrometry solver + web UI on one board.
+    - >-
+      Replaces the usual mount controller + mini PC combo with a single compact unit. Status: design
+      phase — no public repo yet.
 
 poster: wraith.webp       # à côté de cette fiche — l'affiche série 2 (1254 × 1254)
-posterAlt: >-
-  Wraith poster on a worn, chipped cream plate: a hooded mechanical spectre with glowing white eyes,
-  a skeletal clawed arm and floating curved armour plates dissolves into swirling mist in front of
-  the full moon, grey rays and blueprint sketches of its mask, above the slogan “Ghost in the sky”.
+posterAlt:
+  en: >-
+    Wraith poster on a worn, chipped cream plate: a hooded mechanical spectre with glowing white
+    eyes, a skeletal clawed arm and floating curved armour plates dissolves into swirling mist in
+    front of the full moon, grey rays and blueprint sketches of its mask, above the slogan “Ghost in
+    the sky”.
+  fr: >-
+    Affiche de Wraith sur une plaque crème usée et écaillée : un spectre mécanique encapuchonné aux
+    yeux blancs luisants se dissout dans la brume devant la pleine lune, sous le slogan « Ghost in
+    the sky ».
 accent: '#85878a'         # couleur des rayons de l'affiche

@@ -72,13 +72,14 @@ sheetFields:
   basedOn: { type: text, optional: true }
   posterAlt: { type: text }
   accent: { type: text, pattern: '^#[0-9a-fA-F]{6}$', means: 'a #rrggbb colour' }
-  # The English of a sheet's texts, each optional: the product page of a sheet that writes one of
-  # them has a FR/EN button, and shows it in English (src/lib/page-language.mjs); a field without
-  # its English shows its French. A list takes no `means` (zurp-o-matic/catalog/fields.mjs).
-  taglineEn: { type: text, optional: true, means: 'the English of `tagline`, shown by the FR/EN button of the product page' }
-  categoryEn: { type: text, optional: true, means: 'the English of `category`, shown by the FR/EN button of the product page' }
+  # The English fields of ticket #154, each optional, still read during the transition: each is the
+  # English of its field written once (src/lib/languages.mjs, sheetValue). A field of this list is
+  # written once or by language (`tagline: { fr: …, en: … }`, zurp-o-matic/catalog/languages.mjs):
+  # the form to use, which will replace them. A list takes no `means` (zurp-o-matic/catalog/fields.mjs).
+  taglineEn: { type: text, optional: true, means: 'the English of `tagline`, read during the transition: write `tagline` by language' }
+  categoryEn: { type: text, optional: true, means: 'the English of `category`, read during the transition: write `category` by language' }
   descriptionEn: { type: list, items: { type: text }, optional: true }
-  posterAltEn: { type: text, optional: true, means: 'the English of `posterAlt`, shown by the FR/EN button of the product page' }
+  posterAltEn: { type: text, optional: true, means: 'the English of `posterAlt`, read during the transition: write `posterAlt` by language' }
 
 # The files attached to a member's releases the engine reads (zurp-o-matic/catalog/artifacts.mjs),
 # by kind: `match`, a file name where `*` stands for one character or more (case included), and

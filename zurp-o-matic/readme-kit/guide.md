@@ -89,6 +89,27 @@ Each is named, with its field, by the report of the site's build and by the chec
 A `text` is a non-empty text; a `number`, a number; a `list`, a non-empty list of items of its
 type; an `opaque` value is any YAML value, which the site reads as it is written.
 
+### A field in several languages
+
+A field of the organisation —{{#sheetFields}}{{^base}} `{{{name}}}`{{/base}}{{/sheetFields}} — is written once, or once per
+language: a mapping of language tags (the tags of the manual, `{{{manualLangTag}}}`) to its value,
+each of the field's type, in the order you choose:
+
+```yaml
+tagline:
+  en: The sentence in one language.
+  fr: La phrase dans une autre.
+```
+
+A page of the site shows each reader the language they read when the field has it, else a
+language it has; the organisation README writes every language. A field written once is shown to
+every reader, whatever their language — the site never guesses its language. A field in one
+language only is no fault: nothing says a translation is missing. A mapping with a key that is not
+a language tag, or a value not of the field's type, leaves the field out, said like any field not
+of its type. For an `opaque` field, a mapping is read by language only when every key is a
+language tag: any other mapping is the value, as written. The fields of the engine
+({{#sheetFields}}{{#base}}`{{{name}}}` {{/base}}{{/sheetFields}}) are written once.
+
 Its skeleton:
 
 ```yaml

@@ -15,14 +15,25 @@
 // subtitle, hairline) is drawn HERE, before the page's slot, on every v2 page — sticky on product
 // pages; on the home page (`home`) fixed and faded in by the scroll. The home page's big header
 // (the plate is its h1) is drawn by the page itself, inside its hero, on the hero's concrete wall.
+//
+// Languages (src/lib/languages.mjs): every page holds its texts in every language it has, and the
+// reader sees one — theirs, else the site's default, English. `<html lang>` is the site's default
+// language; the head holds, after its <title>, the engine's mechanism (zurp-o-matic/lang/page.mjs: a
+// <style> and an inline <script> that shows the reader's language before the first paint, sets
+// <html lang> and the title, and wires the button of the languages), given the languages the page
+// holds (`langs`, from the page: the site's own, and those of what the page shows of a product) and
+// its title in each. What cannot change with the reader — the meta description, the social card —
+// is in the site's default language (fixedOf). The button is in the header (SiteHeader.astro).
 import Footer from '../components/v2/Footer.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import { siteContent } from '../lib/content.mjs';
+import { SITE_LANG, fixedOf, headOf, inSiteLangs, pageLangsOf, siteTexts, valueIn } from '../lib/languages.mjs';
 
 interface Props {
-  title: string;
-  /** Meta description; default: the site's tagline (content/site.yml). */
-  description?: string;
+  /** The page's title, written once or by language (a table of languages). */
+  title: unknown;
+  /** Meta description, written once or by language; default: the site's tagline (content/site.yml, en.yml). */
+  description?: unknown;
   /**
    * Social card image. Every page passes its own JPEG (home: the Low-Tech & DIY poster, product
    * page: its poster). The default is only a fallback for a future page that forgets: the worn
@@ -33,27 +44,25 @@ interface Props {
   productName?: string;
   /** Home page: the compact bar is fixed and faded in by the scroll (the page draws its big header). */
   home?: boolean;
-  /**
-   * A product page with the FR/EN button (src/lib/page-language.mjs): the English of the header's
-   * and the footer's texts, and the button's texts, drawn at the right end of the header bar. Absent
-   * on every other page: they are as they were. <html lang> is the page's language, French; the
-   * button's script changes it.
-   */
-  english?: {
-    header: { plateAlt: string; homeLabel: string; subtitle: string; language: { texts: { label: string; fr: string; en: string }; label: string } };
-    footer: { orgLabel: string; productLine: string; backToTop: string; panelAlt: string; panelTitle: string };
-  } | null;
+  /** The languages the page holds (src/lib/languages.mjs, pageLangsOf / productLangs): the button proposes them. */
+  langs?: string[];
 }
 
 const site = siteContent();
+const texts = siteTexts();
 const {
   title,
-  description = site.tagline,
+  description = inSiteLangs(texts, (t) => t.site.tagline),
   ogImage = '/brand/low-tech-diy.webp',
   productName,
   home = false,
-  english = null,
+  langs = pageLangsOf(),
 } = Astro.props;
+// The title in each language of the page that has one (a title written once is the same in all).
+const titles = Object.fromEntries(langs.map((lang) => [lang, String(valueIn(title, lang))]));
+const head = headOf(langs, titles);
+const titleShown = String(fixedOf(title));
+const descriptionShown = String(fixedOf(description));
 
 // The fall-back of Astro's `site`: the `site` of astro.config.mjs, the site's URL of zurp-o-matic.yml.
 const siteUrl = import.meta.env.SITE;
@@ -64,10 +73,10 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
 ---
 
 <!doctype html>
-<html lang="fr" class="z2">
+<html lang={SITE_LANG} class="z2">
   <head>
     <meta charset="UTF-8" />
-    <meta name="description" content={description} />
+    <meta name="description" content={descriptionShown} />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
     <meta name="theme-color" content="#1a1917" />
@@ -81,15 +90,15 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
     <meta name="generator" content={Astro.generator} />
 
     <meta property="og:type" content="website" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <meta property="og:title" content={titleShown} />
+    <meta property="og:description" content={descriptionShown} />
     <meta property="og:url" content={canonicalURL} />
     <meta property="og:image" content={ogImageURL} />
     <meta property="og:site_name" content={site.name} />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
+    <meta name="twitter:title" content={titleShown} />
+    <meta name="twitter:description" content={descriptionShown} />
     <meta name="twitter:image" content={ogImageURL} />
 
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -98,13 +107,15 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
       href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Black+Ops+One&family=Special+Elite&display=swap"
       rel="stylesheet"
     />
-    <title>{title}</title>
+    <title>{titleShown}</title>
+    <style is:inline set:html={head.style}></style>
+    <script is:inline set:html={head.script}></script>
   </head>
   <body id="top">
     <!-- id="top" on <body>: the target of the footer panel's "back to top" link (Footer.astro). -->
-    <SiteHeader home={home} english={english?.header} />
+    <SiteHeader home={home} langs={langs} />
     <slot />
-    <Footer productName={productName} english={english?.footer} />
+    <Footer productName={productName} />
     <div class="z2-stamp" aria-hidden="true">
       <code>{commitHash}</code>
       <span class="sep">·</span>

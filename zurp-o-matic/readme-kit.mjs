@@ -74,9 +74,11 @@
 // only that one: the others stay the engine's. A kit in another language is the templates whose
 // text is to be translated, replaced; there is no other mechanism of language. This script computes
 // the values the templates show (URLs, the products by section, the contract of a member from the
-// configuration) and provides two helpers, `{{#badge}}label|message|colour{{/badge}}`: a shields.io
-// static badge, and `{{#urlencode}}…{{/urlencode}}`: its content URL-encoded (a URL given to
-// another one). `{{x}}` is HTML-escaped (for HTML tags), `{{{x}}}` is inserted as is (for Markdown).
+// configuration) and provides three helpers, `{{#badge}}label|message|colour{{/badge}}`: a shields.io
+// static badge, `{{#urlencode}}…{{/urlencode}}`: its content URL-encoded (a URL given to another
+// one), and `{{#inLang}}<lang>|…{{/inLang}}`: its content in one language (« Fields written by
+// language » below). `{{x}}` is HTML-escaped (for HTML tags), `{{{x}}}` is inserted as is (for
+// Markdown).
 // What each view holds is said in the front matter of the engine's template of that name, and in
 // readme-kit/README.md of the site.
 //
@@ -90,6 +92,20 @@
 // A product's view holds every field of a product, an absent one as null: `{{#basedOn}}` of a
 // product without it is empty, never a key of the same name higher in the context (the site's
 // `name` or `tagline` of the organisation README).
+//
+// FIELDS WRITTEN BY LANGUAGE (catalog/languages.mjs: a field of the organisation a sheet writes as a
+// table of languages, `{ <lang>: <value>, … }`). A README has no reader whose language is known: the
+// kit chooses no language, and a template names such a field as it names a value written once.
+//   - `{{tagline}}` writes EVERY language of the field, in the order the sheet writes them, joined by
+//     LANG_SEPARATOR (` / `): `The text / Le texte`. A list (`{{#description}}…{{/description}}`)
+//     walks the items of every language, one language after the other; a number is written as a
+//     text; an opaque field whose values are not all texts or numbers walks its values, one per
+//     language. Never `[object Object]`, never a form of the snapshot;
+//   - `{{#inLang}}fr|…{{/inLang}}` renders its content with every field written by language in that
+//     one language — `fr` here, any language tag (LANG_TAG) before the first `|` —, or, for a field
+//     not written in it, in the first language the sheet writes: a field never shows empty for a
+//     missing translation. A value written once is the same in every language;
+//   - a value written once is rendered as before, whatever the language.
 //
 // DETERMINISTIC. The output depends only on the catalog, the files of the site the configuration
 // names, the configuration (zurp-o-matic.yml: the site's URL, the organisation's folders and
@@ -142,6 +158,7 @@ import { loadInterpretation } from './catalog/interpretation.mjs';
 import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD, REQUIREMENT_FORMS, describeRequirement } from './catalog/natures.mjs';
 import { POSTER_EXT } from './catalog/schema.mjs';
 import { MANUAL_LANG_TAG, manualPath } from './catalog/manual.mjs';
+import { LANG_TAG, isLangTag, langEntries } from './catalog/languages.mjs';
 import { installKitView } from './install/install.mjs';
 import { SNAPSHOT_FILE } from './catalog/loader.mjs';
 import {
@@ -314,6 +331,48 @@ const badge = () => (text, render) => {
 /** `{{#urlencode}}…{{/urlencode}}`: the content, rendered, then URL-encoded (encodeURIComponent). */
 const urlencode = () => (text, render) => encodeURIComponent(render(text));
 
+/** The one language `{{#inLang}}` asks the fields written by language for while it renders its content; null: every language. */
+let kitLang = null;
+
+/**
+ * `{{#inLang}}<lang>|…{{/inLang}}`: the content after the first `|`, rendered with every field
+ * written by language in the language before it (langField). A tag that is no language tag
+ * (LANG_TAG) fails the kit, naming it.
+ */
+const inLang = () => (text, render) => {
+  const bar = text.indexOf('|');
+  const tag = bar < 0 ? null : text.slice(0, bar).trim();
+  if (!isLangTag(tag)) {
+    throw new Error(`readme-kit: {{#inLang}}${text.slice(0, 40)}…{{/inLang}} does not start with a language tag (${LANG_TAG.source}) and a | — {{#inLang}}<lang>|…{{/inLang}}`);
+  }
+  const outer = kitLang;
+  kitLang = tag;
+  try {
+    return render(text.slice(bar + 1));
+  } finally {
+    kitLang = outer;
+  }
+};
+
+/** What joins the languages of a field written by language when a template shows them all. */
+const LANG_SEPARATOR = ' / ';
+
+/**
+ * A field written by language, as a template looks it up: a function, which Mustache calls at each
+ * lookup (Context.lookup), so that the language `{{#inLang}}` asks for (kitLang) is the one of the
+ * moment. Every language, or the one asked for — the first language written when the field has not
+ * that one (« Fields written by language » at the top).
+ * @param {Array<[string, unknown]>} entries the field's languages, in its order (langEntries)
+ * @param {string} type its declared type
+ */
+const langField = (entries, type) => () => {
+  const asked = kitLang === null ? null : (entries.find(([lang]) => lang === kitLang) ?? entries[0]);
+  const values = asked === null ? entries.map(([, v]) => v) : [asked[1]];
+  if (type === 'list') return values.flat();
+  if (values.every((v) => typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean')) return values.map(String).join(LANG_SEPARATOR);
+  return asked === null ? values : asked[1];
+};
+
 // --- Rendering: every name a template looks up is in its view ----------------------------------------
 //
 // Mustache shows a name its view does not have as nothing: a template naming a value the engine no
@@ -408,7 +467,7 @@ function render(name, values, partials = {}) {
       files.pop();
     }
   };
-  return writer.render(template(name), new NotingContext({ ...viewOf(name, values), badge, urlencode }, undefined, note), texts, { escape: escapeHtml });
+  return writer.render(template(name), new NotingContext({ ...viewOf(name, values), badge, urlencode, inLang }, undefined, note), texts, { escape: escapeHtml });
 }
 
 // --- The natures of a project, as every template is given them ---------------------------------------
@@ -466,10 +525,15 @@ const PRODUCT_FIELDS = [...BASE_SHEET_FIELDS.filter((k) => k !== 'poster'), ...B
 // organisation's, which the templates name and this script does not —, one it does not have as null.
 // Present, the key ends Mustache's lookup there: an optional field left out of a sheet shows
 // nothing, never the value of the same key higher in the context (`name`, `tagline`: the site's).
-const projectView = (p) => ({
-  ...Object.fromEntries(PRODUCT_FIELDS.map((k) => [k, null])),
-  ...p,
-});
+// A field of the organisation written by language is a function of the language asked (langField).
+const projectView = (p) => {
+  const view = { ...Object.fromEntries(PRODUCT_FIELDS.map((k) => [k, null])), ...p };
+  for (const [name, spec] of Object.entries(config.sheetFields)) {
+    const entries = langEntries(p[name]);
+    if (entries !== null) view[name] = langField(entries, spec.type);
+  }
+  return view;
+};
 
 /**
  * Products of `list`, one entry per catalog section (sections order — the vocabulary's, then those

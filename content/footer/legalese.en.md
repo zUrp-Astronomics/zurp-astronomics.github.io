@@ -1,6 +1,6 @@
 ---
 Date: 2026-10-06
-Statut: actif — l'anglais de la ligne en petit du pied de page (footer/legalese.md), montré par le bouton FR/EN d'une page produit
+Statut: actif — l'anglais de la ligne en petit du pied de page (footer/legalese.md), montré au lecteur de l'anglais (et sans JavaScript) sur chaque page
 Référencé par: src/components/v2/Footer.astro
 ---
 

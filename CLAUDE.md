@@ -94,9 +94,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   matérielle est la première ligne de `LICENSE-HARDWARE`, lu par le moteur et interprété par le site
   (`src/lib/license-stamp.mjs`). Une page par produit ; le lien « Source » d'un produit est son
   dépôt. Le manuel d'un produit, `9_Assets/manual/<nom>.<langue>.md` et les images qu'il montre
-  (`zurp-o-matic/catalog/manual.mjs`, tous les noms et toutes les langues livrés ; le site montre
-  le `.fr.md`, et sur une page à bouton FR/EN le `.en.md` en mode EN, les deux dans la page ; une
-  langue seule dans les deux modes, `src/lib/manual.mjs`), fait de sa page des onglets, le bloc Install dans Setup (norme au
+  (`zurp-o-matic/catalog/manual.mjs`, tous les noms et toutes les langues livrés ; la page porte
+  chaque langue d'un onglet par le mécanisme de langue, une langue seule montrée à tout lecteur,
+  `src/lib/manual.mjs`), fait de sa page des onglets, le bloc Install dans Setup (norme au
   § 7 du guide) ; les onglets possibles sont le vocabulaire, leurs identifiants dans
   `zurp-o-matic.yml` (`vocabulary.manualTabs`, que seul le kit README lit) et leurs titres dans
   `content/site.yml` (`product.manual.tabs`), et un fichier livré hors vocabulaire est signalé par
@@ -107,6 +107,21 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (`src/lib/manual.mjs`, markdown-it, sur la page produit) et sert de chaque image une variante
   WebP d'Astro (`getImage`, `_astro/`, 1600 px de large au plus), sous le plafond de 600 Ko de
   `scripts/check-dist.mjs`.
+- **Les langues** : le mécanisme est au moteur (`zurp-o-matic/lang/page.mjs`), le site le branche
+  par `src/lib/languages.mjs` (`SITE_LANG = 'en'`, la langue par défaut, décision de l'humain du
+  2026-12-04). Chaque page porte chaque contenu dans toutes ses langues — les textes du site en
+  français (`content/site.yml`, `catalog.yml`, `licences.yml`, les `.md`) et en anglais
+  (`content/en.yml`, les `.en.md`), un champ de fiche écrit une fois ou par langue
+  (`tagline: { fr: …, en: … }`, et les `taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`
+  de #154 encore lus pendant la transition : `sheetValue`), chaque langue d'un onglet du manuel — et
+  le lecteur en voit une : celle du bouton des langues (`src/components/v2/LanguageSwitch.astro`,
+  dans l'en-tête de chaque page, son choix mémorisé), sinon celle de son navigateur, sinon l'anglais,
+  la langue d'une page sans JavaScript. Le `<head>` de chaque page porte, après son `<title>`, le
+  `<style>` et le `<script>` inline de `langHead` (`src/layouts/V2Layout.astro`) ; un texte s'écrit
+  par `src/components/v2/Lang.astro` (un groupe, une version par langue), un attribut par
+  `attributesOf` (`data-lang-attrs`), ce qui ne change pas avec le lecteur (meta, carte d'aperçu) par
+  `fixedOf`. La garde de `dist/` (`scripts/lib/check-languages.mjs`) vérifie le mécanisme et le
+  bouton sur chaque page.
 - La source du catalogue est toujours nommée par `ZURP_CATALOG` : `github` (déploiement) ou
   `simulator` (`catalog-simulator/`, hors ligne — voir son `README.md`).
 - Le kit README de l'organisation est généré au déploiement depuis ce même catalogue
@@ -243,12 +258,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
   une copie du site chez un autre propriétaire ne déploie rien. `test/publish.test.mjs` la vérifie ;
   elle reste.
-- Le bouton FR/EN (`src/lib/page-language.mjs`) n'est que sur la page d'un produit dont la fiche
-  écrit un champ anglais ; les autres gardent leur DOM (aux noms hachés de `_astro/` près) : un texte
-  ajouté à la page produit porte son anglais (`content/en.yml`, attribut `data-en`, sinon
-  `test/manual-tabs.test.mjs` L2 échoue), jamais par un spread `{...}` sur un élément (Astro y ajoute
-  sa classe de portée, sur toutes les pages) ni par une expression placée là où elle change les
-  blancs du DOM.
+- Un seul mécanisme de langue, celui du moteur : aucun code du site ne lit la langue du navigateur
+  (`navigator.language(s)`) ni n'écrit son stockage (`localStorage`, `sessionStorage`) —
+  `test/languages.test.mjs` et `scripts/lib/check-languages.mjs` échouent sinon. Un texte ajouté à
+  une page porte son anglais : sa clé dans `content/en.yml`, placé par `inSiteLangs` et `Lang.astro`
+  (ou `attributesOf` pour un attribut), sinon `test/languages.test.mjs` échoue (une page en anglais
+  ne montre aucun texte français du site).
 
 ## Test
 
@@ -266,5 +281,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/fab.test.mjs test/install.test.mjs test/kit.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/fab.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

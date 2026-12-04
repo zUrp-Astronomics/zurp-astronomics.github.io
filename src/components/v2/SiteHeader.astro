@@ -44,7 +44,8 @@
 // <div>; the bar (<header>) on product pages.
 import { Image } from 'astro:assets';
 import plate from '../../assets/header/zurp-astronomics-plate.webp';
-import { siteContent } from '../../lib/content.mjs';
+import { SITE_TEXT_LANGS, attributesOf, inSiteLangs, langChoices, siteTexts } from '../../lib/languages.mjs';
+import Lang from './Lang.astro';
 import LanguageSwitch from './LanguageSwitch.astro';
 
 interface Props {
@@ -53,16 +54,21 @@ interface Props {
   /** With part 'bar': the home page — the bar is fixed, hidden at the top and faded in by scroll. */
   home?: boolean;
   /**
-   * With part 'bar', on a product page with the FR/EN button (src/lib/page-language.mjs): the English
-   * of the bar's texts, carried beside the French, and the button, at the bar's right end
-   * (src/components/v2/LanguageSwitch.astro: `language`, its texts in French and its name in
-   * English). Absent everywhere else: the bar as it was.
+   * The languages of the page (src/lib/languages.mjs): the button of the languages proposes them, at
+   * the right end of the bar — and of the big header, on the home page (src/components/v2/LanguageSwitch.astro).
    */
-  english?: { plateAlt: string; homeLabel: string; subtitle: string; language: { texts: { label: string; fr: string; en: string }; label: string } } | null;
+  langs?: string[];
 }
 
-const { part = 'bar', home = false, english = null } = Astro.props;
-const { header } = siteContent();
+const { part = 'bar', home = false, langs = [...SITE_TEXT_LANGS] } = Astro.props;
+// The header's texts, in each language of the site (content/site.yml `header`, content/en.yml).
+const texts = siteTexts();
+const header = {
+  plateAlt: inSiteLangs(texts, (t) => t.site.header.plateAlt),
+  homeLabel: inSiteLangs(texts, (t) => t.site.header.homeLabel),
+  subtitle: inSiteLangs(texts, (t) => t.site.header.subtitle),
+};
+const language = { choices: langChoices(langs, texts.fr.site.language), label: inSiteLangs(texts, (t) => t.site.language.label) };
 const full = part === 'full';
 // The bar's element. Home: a <div> (the big header is the page's banner), inert and hidden until
 // the script shows it. Product pages: the page's <header>, always visible.
@@ -76,10 +82,10 @@ const Bar = home ? 'div' : 'header';
         <!-- The plate is a real enamel plate, photographed (screws, rust and chips are in the
              image, so no CSS frame around it), hung straight. 1x/2x variants up to 880 px. -->
         <h1 class="site-head-title">
-          <a class="site-head-home" href="/" aria-label={header.homeLabel} aria-current="page">
+          <a class="site-head-home" href="/" {...attributesOf({ 'aria-label': header.homeLabel })} aria-current="page">
             <Image
               src={plate}
-              alt={header.plateAlt}
+              {...attributesOf({ alt: header.plateAlt })}
               width={880}
               widths={[300, 440, 600, 880]}
               sizes="(max-width: 640px) min(82vw, 300px), 440px"
@@ -91,10 +97,11 @@ const Bar = home ? 'div' : 'header';
           </a>
         </h1>
         <!-- The subtitle: part of the title block, not of the h1 (the plate stays alone in it). -->
-        <p class="site-head-subtitle">{header.subtitle}</p>
+        <p class="site-head-subtitle"><Lang value={header.subtitle} /></p>
         <!-- The hairline closes the header. Decorative only. -->
         <hr class="site-head-rule" aria-hidden="true" />
       </div>
+      <LanguageSwitch choices={language.choices} label={language.label} place="full" />
     </header>
   ) : (
     <Bar class="site-head site-bar" data-fade={home ? '' : undefined} inert={home}>
@@ -103,14 +110,12 @@ const Bar = home ? 'div' : 'header';
           <a
             class="site-head-home"
             href="/"
-            aria-label={header.homeLabel}
+            {...attributesOf({ 'aria-label': header.homeLabel })}
             aria-current={home ? 'page' : undefined}
-            data-en-aria-label={english?.homeLabel}
           >
             <Image
               src={plate}
-              alt={header.plateAlt}
-              data-en-alt={english?.plateAlt}
+              {...attributesOf({ alt: header.plateAlt })}
               width={880}
               widths={[300, 440, 600, 880]}
               sizes="(max-width: 640px) 120px, 168px"
@@ -121,10 +126,10 @@ const Bar = home ? 'div' : 'header';
             />
           </a>
         </div>
-        <p class="site-head-subtitle" data-en={english?.subtitle}>{header.subtitle}</p>
+        <p class="site-head-subtitle"><Lang value={header.subtitle} /></p>
         <hr class="site-head-rule" aria-hidden="true" />
       </div>
-      {english && <LanguageSwitch texts={english.language.texts} english={{ label: english.language.label }} />}</Bar>
+      <LanguageSwitch choices={language.choices} label={language.label} /></Bar>
   )
 }
 
@@ -248,6 +253,7 @@ const Bar = home ? 'div' : 'header';
   /* No background of its own: it hangs on the hero's concrete wall (index.astro, `.hero::before`).
      Fades out while the compact bar fades in (`--head-p`, set by the script; 0 without it). */
   html.z2 .site-head-full {
+    position: relative;
     padding-top: 2.75rem;
     opacity: calc(1 - var(--head-p, 0));
   }

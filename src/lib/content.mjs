@@ -29,6 +29,8 @@
 //           (logic-less: values, `{{#list}}…{{/list}}` loops and `{{^x}}…{{/x}}` when-absent blocks,
 //           no code); prose is then rendered by markdown-it (CommonMark, inline HTML allowed, no
 //           typographic substitution: the text comes out as written).
+//   *.en.md the English of the prose file of the same name (`home/pitch.en.md` beside
+//           `home/pitch.md`); the English of the short texts is content/en.yml (englishContent).
 
 import { existsSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -70,6 +72,22 @@ export function readMarkdown(rel, root) {
   if (!FRONT_MATTER.test(text)) throw new Error(`content: ${CONTENT_DIR}/${rel} has no front matter (--- … ---)`);
   return text.replace(FRONT_MATTER, '').replace(/^(?:[ \t]*\r?\n)+/, '');
 }
+
+/**
+ * The English of a prose file of content/: `<name>.en.md`, beside the French `<name>.md` — the
+ * file name, `.md` replaced by `.en.md`.
+ */
+export const englishMarkdownFile = (rel) => rel.replace(/\.md$/, '.en.md');
+
+/** The English of the prose file `rel` (its `.en.md`, englishMarkdownFile), read as readMarkdown. */
+export const readEnglishMarkdown = (rel, root) => readMarkdown(englishMarkdownFile(rel), root);
+
+/**
+ * The prose of the site that has its English beside it (`<name>.en.md`): the pitch, the manifesto, the
+ * footer's small line. englishContent requires each one; test/catalog.test.mjs checks that no other
+ * French prose of content/ lacks one.
+ */
+export const ENGLISH_MARKDOWN = ['home/pitch.md', 'home/manifesto.md', 'footer/legalese.md'];
 
 /** The escape of `{{x}}` in the README templates: HTML special characters (`{{{x}}}` is as is). */
 export const escapeHtml = (s) =>
@@ -256,14 +274,15 @@ export function licenseContent(root) {
 }
 
 /**
- * The texts of content/en.yml every product page with a FR/EN button needs, each a key path of it:
- * the English of the keys of the same path in site.yml (`product.fab.files.<id>`: one per file of
- * src/lib/fab.mjs, FAB_FILES), plus `statuses.<id>` (catalog.yml) and `product.manual.tabs.<id>`
- * (the vocabulary of site.yml), checked against the French ones.
+ * The texts of content/en.yml, each a key path of it: the English of the keys of the same path in
+ * site.yml (`product.fab.files.<id>`: one per file of src/lib/fab.mjs, FAB_FILES), plus
+ * `sections.<id>` and `statuses.<id>` (catalog.yml) and `product.manual.tabs.<id>` (the vocabulary of
+ * site.yml), checked against the French ones.
  */
 const ENGLISH_KEYS = [
-  'affiliation',
+  'affiliation', 'tagline',
   'header.plateAlt', 'header.homeLabel', 'header.subtitle',
+  'home.posterAlt', 'home.stampLabel', 'home.catalogTitle', 'home.manifestoTitle',
   'product.basedOn', 'product.aboutTitle', 'product.repoLink', 'product.language.label', 'product.manual.label',
   'product.install.title', 'product.install.version', 'product.install.esp.intro', 'product.install.esp.button',
   'product.install.download', 'product.install.hex', 'product.install.img',
@@ -275,22 +294,28 @@ const ENGLISH_KEYS = [
 ];
 
 /**
- * content/en.yml: the English of a product page, the texts its FR/EN button shows (ticket #154,
- * src/lib/page-language.mjs). Every key is required — those of ENGLISH_KEYS, the label of every
- * status of catalog.yml and the title of every tab of the vocabulary —, each a non-empty text: one
- * missing fails, the key named. The French stays the page's own: site.yml, catalog.yml, licences.yml.
- * @returns {{ affiliation: string, header: Record<string, string>, product: any, footer: Record<string, string>, statuses: Record<string, string>, licences: Record<'software' | 'hardware', { stamp: string, unrecognised: string }> }}
+ * content/en.yml: the English of the site's own texts (ticket #166), of which a product page's FR/EN
+ * button shows those of its interface (ticket #154, src/lib/page-language.mjs). Every key is
+ * required — those of ENGLISH_KEYS, the title of every section and the label of every status of
+ * catalog.yml, the title of every tab of the vocabulary —, each a non-empty text, and so is the
+ * `.en.md` of each prose file of ENGLISH_MARKDOWN: one missing fails, the key or the file named. The
+ * French stays the page's own: site.yml, catalog.yml, licences.yml, the `.md` files.
+ * @returns {{ affiliation: string, tagline: string, header: Record<string, string>, home: Record<string, string>, product: any, footer: Record<string, string>, sections: Record<string, string>, statuses: Record<string, string>, licences: Record<'software' | 'hardware', { stamp: string, unrecognised: string }> }}
  */
 export function englishContent(root) {
   const en = readYaml('en.yml', root);
   const at = (path) => path.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), en);
+  const catalog = catalogContent(root);
   const keys = [
     ...ENGLISH_KEYS,
-    ...Object.keys(catalogContent(root).statuses).map((id) => `statuses.${id}`),
+    ...catalog.sections.map((s) => `sections.${s.id}`),
+    ...Object.keys(catalog.statuses).map((id) => `statuses.${id}`),
     ...manualTabIds(root).map((id) => `product.manual.tabs.${id}`),
   ];
   const missing = keys.filter((k) => typeof at(k) !== 'string' || at(k).trim() === '');
   if (missing.length) throw new Error(`content: ${CONTENT_DIR}/en.yml: ${missing.map((k) => `\`${k}\` missing`).join('; ')}`);
+  const prose = ENGLISH_MARKDOWN.map(englishMarkdownFile).filter((rel) => !existsSync(join(contentDir(root), rel)) || readMarkdown(rel, root).trim() === '');
+  if (prose.length) throw new Error(`content: ${prose.map((rel) => `${CONTENT_DIR}/${rel}`).join(', ')}: missing or empty (the English of ${prose.map((rel) => rel.replace(/\.en\.md$/, '.md')).join(', ')})`);
   if (!en.licences.software.stamp.includes('{{licence}}') || !en.licences.hardware.stamp.includes('{{licence}}')) {
     throw new Error(`content: ${CONTENT_DIR}/en.yml: \`licences.<kind>.stamp\` without its {{licence}} marker`);
   }

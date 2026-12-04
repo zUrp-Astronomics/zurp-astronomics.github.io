@@ -30,7 +30,7 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
-import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, englishContent, fill, siteContent } from '../src/lib/content.mjs';
+import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, englishContent, fill, inlineMarkdown, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
 import { MANUAL_LANGS_SHOWN, manualTabs, manualWords } from '../src/lib/manual.mjs';
 import { hasEnglish } from '../src/lib/page-language.mjs';
 
@@ -263,6 +263,8 @@ function openAny(slug, { scripts = true, before = () => {} } = {}) {
 const carriers = (doc) =>
   [...doc.querySelectorAll('*')].filter((el) => el.getAttributeNames().some((n) => n === 'data-en' || n.startsWith('data-en-') || n === 'data-lang-only' || n === 'data-lang-switch'));
 const textOf = (el) => el.textContent.replace(/\s+/g, ' ').trim();
+// The footer's small line (ticket #166): its French, on every page, and its English, beside it on a page with the button.
+const LEGALESE = { fr: textOf(JSDOM.fragment(inlineMarkdown(readMarkdown('footer/legalese.md', ROOT)))), en: textOf(JSDOM.fragment(inlineMarkdown(readEnglishMarkdown('footer/legalese.md', ROOT)))) };
 
 test('L1. the FR/EN button is on the page of a product whose sheet writes an English field — the simulator\'s Basilisk, `taglineEn`, `descriptionEn` and `posterAltEn` without `categoryEn`, like its real sheet, and Unicorn — and on no other page: none of its attributes, no script of it', { skip: noDist }, () => {
   const basilisk = PRODUCTS[BILINGUAL];
@@ -277,8 +279,10 @@ test('L1. the FR/EN button is on the page of a product whose sheet writes an Eng
     if (BILINGUALS.includes(slug)) {
       assert.equal(switches.length, 1, `${where}: the button`);
       assert.equal(scripts.length, 1, `${where}: its script`);
+      assert.deepEqual([...doc.querySelectorAll('.legalese')].map((el) => [el.getAttribute('data-lang-only'), el.hidden, textOf(el)]), [['fr', false, LEGALESE.fr], ['en', true, LEGALESE.en]], `${where}: the footer's small line in French, its English beside it`);
     } else {
       assert.deepEqual(carriers(doc).map((el) => el.outerHTML.slice(0, 80)), [], `${where}: nothing of the button`);
+      assert.deepEqual([...doc.querySelectorAll('.legalese')].map(textOf), [LEGALESE.fr], `${where}: the footer's small line, in French only`);
       assert.equal(scripts.length, 0, `${where}: no script of the button`);
     }
   }
@@ -311,11 +315,14 @@ test('L2. in dist/, each element of Basilisk\'s page carries its English: the in
   assert.equal(category.getAttribute('data-en-lang'), 'fr', 'category: French in English');
   assert.equal(textOf(category), p.category.toUpperCase(), 'category: its value');
   assert.equal(doc.querySelector('section.description'), null, 'no « About » section: the Overview tab replaces it');
-  // The blocks of one language: Overview's two texts (ticket #163), its only tab written in both.
-  assert.deepEqual([...doc.querySelectorAll('[data-lang-only]')].map((el) => [el.closest('[role="tabpanel"]')?.id, el.getAttribute('data-lang-only'), el.hasAttribute('data-manual-text')]), [
+  // The blocks of one language: Overview's two texts (ticket #163), its only tab written in both, and
+  // the footer's small line (ticket #166), French then English.
+  assert.deepEqual([...doc.querySelectorAll('[data-lang-only]')].map((el) => [el.closest('[role="tabpanel"]')?.id ?? el.className.split(' ')[0], el.getAttribute('data-lang-only'), el.hasAttribute('data-manual-text')]), [
     ['overview', 'fr', true],
     ['overview', 'en', true],
-  ], 'the blocks of one language: the texts of Overview, written in both');
+    ['legalese', 'fr', false],
+    ['legalese', 'en', false],
+  ], 'the blocks of one language: the texts of Overview, written in both, and the footer\'s small line');
   // The badges.
   has(`.badge-${p.status}`, 'data-en', EN.statuses[p.status]);
   has('.badge-based', 'data-en', fill(EN.product.basedOn, { basedOn: p.basedOn }));
@@ -351,11 +358,15 @@ test('L2. in dist/, each element of Basilisk\'s page carries its English: the in
   has('.lowtech-link', 'data-en-aria-label', EN.footer.backToTop);
   has('.lowtech-panel', 'data-en-alt', EN.footer.panelAlt);
   has('.lowtech-panel', 'data-en-title', EN.footer.panelTitle);
+  assert.deepEqual([...doc.querySelectorAll('.legalese')].map((el) => [el.getAttribute('lang'), el.getAttribute('data-lang-only'), el.hidden, textOf(el)]), [
+    [null, 'fr', false, LEGALESE.fr],
+    ['en', 'en', true, LEGALESE.en],
+  ], 'the footer\'s small line: its French shown, its English beside it, hidden');
 
   // Nothing forgotten: every text of the body, and every alt, title and aria-label, is carried in
   // English — or is a name (the product's, the organisation's, a version, a licence's full name), a
-  // text of the manual (its file's language), the footer's small line (English in both languages),
-  // the button's own labels, or the build stamp.
+  // text of the manual (its file's language), the footer's small line (one paragraph per language,
+  // checked above), the button's own labels, or the build stamp.
   const exempt = (el) => el.closest('[data-manual-text], .legalese, .lang-switch, .z2-stamp, script, style, h1, .badge-version, .z2-signature, .org-link a');
   const forgotten = [];
   for (const el of doc.body.querySelectorAll('*')) {
@@ -384,6 +395,7 @@ test('L3. the page in French by default — without JavaScript, and with it unti
     assert.equal(doc.querySelector('.mount .poster').getAttribute('alt'), p.posterAlt, `${how}: the poster's alt`);
     assert.equal(textOf(doc.querySelector('.site-bar .site-head-subtitle')), SITE.header.subtitle, `${how}: the header`);
     assert.equal(textOf(doc.querySelector('#install h2')), SITE.product.install.title, `${how}: the Install block`);
+    assert.deepEqual([...doc.querySelectorAll('.legalese')].filter((el) => !el.hidden).map(textOf), [LEGALESE.fr], `${how}: the footer's small line`);
     const titles = Object.fromEntries(SITE.product.manual.tabs.map((t) => [t.id, t.title]));
     for (const tab of doc.querySelectorAll('[role="tab"]')) assert.equal(textOf(tab), titles[tab.getAttribute('aria-controls')], `${how}: the ${tab.id} tab`);
     assert.deepEqual([...doc.querySelectorAll('[data-manual-text]')].filter((t) => !t.hidden).map((t) => [t.closest('[role="tabpanel"]').id, t.getAttribute('lang')]), manualTabs(p).filter((t) => t.file).map((t) => [t.id, t.lang]), `${how}: the manual, fr else en`);
@@ -432,6 +444,7 @@ test('L4. the button in the browser: two native buttons (Tab reaches them, Enter
   assert.equal(doc.querySelector('[data-bench-frame]').getAttribute('title'), fill(EN.product.install.bench.frame, { product: p.name }));
   assert.equal(textOf(doc.querySelector('.foot em')), fill(EN.footer.productLine, { name: SITE.name, affiliation: EN.affiliation, product: p.name }));
   assert.equal(doc.querySelector('.lowtech-panel').getAttribute('alt'), EN.footer.panelAlt);
+  assert.deepEqual([...doc.querySelectorAll('.legalese')].filter((el) => !el.hidden).map((el) => [el.getAttribute('lang'), textOf(el)]), [['en', LEGALESE.en]], 'the footer\'s small line in English');
   assert.equal(group.getAttribute('aria-label'), EN.product.language.label);
   assert.deepEqual([...doc.querySelectorAll('.probe p')].map((q) => [q.textContent, q.hidden]), [['Un.', true], ['One.', false], ['Two.', false]], 'each block of one language shown in its own');
   // Every element of the page in the language it shows: English everywhere but what stays French

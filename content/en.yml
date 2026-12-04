@@ -1,27 +1,48 @@
-# The English of a product page: the texts its FR/EN button shows in English. Read by
-# src/lib/content.mjs (englishContent) for src/pages/[slug]/index.astro and the components it draws
-# (the header, the manual's tabs, the footer).
+# The English of the site's own texts: every text of site.yml, catalog.yml and licences.yml a page of
+# the site shows, under the path of its French key. Read by src/lib/content.mjs (englishContent). The
+# prose has its English beside its French, in a `<name>.en.md` next to each `<name>.md` (home/,
+# footer/): content/README.md.
 #
-# A product page has the button only when the sheet of its product writes an English field
-# (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`: zurp-o-matic.yml, `sheetFields`). French
-# stays the page's language: the one it opens in, the one without JavaScript, and the one of its
-# <head> (title, description, social card) in both modes. The other pages are French only.
+# What a page shows of it today: a product page whose product's sheet writes an English field
+# (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`: zurp-o-matic.yml, `sheetFields`) has the
+# FR/EN button, which shows the English of its interface (src/lib/page-language.mjs) and of the
+# footer's small line (footer/legalese.en.md). French stays the language of every page: the one it
+# opens in, the one without JavaScript, and the one of its <head> (title, description, social card)
+# in both modes. The English of the home page (`tagline`, `home`, `sections`, home/*.en.md) is here
+# for the language mechanism of the engine, zurp-o-matic, which no page has yet.
 #
-# Each key below is the English of the key of the same path in site.yml (header, product, footer),
-# catalog.yml (`statuses`: their labels) and licences.yml (`licences`: the stamps). Every key is
-# required: one missing fails the build, the key named. The markers are those of the French text
-# (`{{product}}`, `{{basedOn}}`, `{{tag}}`, `{{file}}`, `{{board}}`, `{{label}}`, `{{licence}}`, `{{name}}`,
-# `{{affiliation}}`).
-# The arrows (`newTabArrow`, `downloadArrow`) and the page's <title> have no English: they are the
-# same in both modes.
+# Each key below is the English of the key of the same path in site.yml (the name, the header, the
+# home page, product, footer), catalog.yml (`sections`: their titles, by id; `statuses`: their
+# labels) and licences.yml (`licences`: the stamps). Every key is required: one missing fails the
+# build, the key named; test/catalog.test.mjs lists the French texts of those files and fails on one
+# without its English here. The markers are those of the French text (`{{product}}`, `{{basedOn}}`,
+# `{{tag}}`, `{{file}}`, `{{board}}`, `{{label}}`, `{{licence}}`, `{{name}}`, `{{affiliation}}`).
+# No English for what is the same in both languages: the names (`name`, the organisation, the page's
+# <title>), the arrows (`newTabArrow`, `downloadArrow`, `home.stampArrow`), the signature (only its
+# markers: `affiliation` below is its English), the two buttons of the FR/EN button
+# (`product.language.fr`, `product.language.en`). Nor for what only the README kit reads: what each
+# tab holds (`holds`), the status badge (`statusBadge`), the licence badges, the titles of the
+# hardware licences.
 
 # Who owns us, for the footer's product line (site.yml `affiliation`).
 affiliation: a subsidiary of zUrp Industries
+
+# The tagline: the home page's exhibition label, the default meta description.
+tagline: Astronomy hardware out of the workshop.
 
 header:
   plateAlt: zUrp Astronomics
   homeLabel: zUrp Astronomics — home
   subtitle: Because buying is cheating.
+
+# The home page (site.yml `home`).
+home:
+  posterAlt: >-
+    Worn Low-Tech & DIY poster: a riveted Nyan Cat in front of the Moon, on a background of
+    blueprints and red rays.
+  stampLabel: GitHub
+  catalogTitle: The machines
+  manifestoTitle: Out of the workshop
 
 product:
   basedOn: 'based on {{basedOn}}'
@@ -89,6 +110,13 @@ footer:
     Small worn, creased “Low-Tech & DIY” panel: a riveted Nyan Cat trailing a pixel rainbow in front
     of a moon, on a blueprint with red rays.
   panelTitle: Low-Tech & DIY — culture zUrp
+
+# The titles of the sections (catalog.yml `sections`), by id.
+sections:
+  mounts: Mounts
+  cameras: Cameras
+  gadgets: Accessories
+  future: Coming soon
 
 # The labels of the statuses (catalog.yml `statuses`), by id.
 statuses:

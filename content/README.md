@@ -1,7 +1,7 @@
 # content/ — les textes et les ressources du site
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-03
+**Dernière révision** : 2026-12-04
 **Statut** : actif — tout texte destiné au lecteur vit ici ; le code (`src/`, `scripts/`) ne fait que le placer
 **Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `zurp-o-matic/readme-kit.mjs`, `CLAUDE.md`
 
@@ -16,10 +16,11 @@ changement part au déploiement suivant (push sur `main`).
 | `site.yml` | le nom, l'accroche, l'affiliation (« a subsidiary of… », écrite une fois : la signature et la ligne produit du pied de page la reprennent), la signature, l'organisation GitHub, les titres, libellés et textes alternatifs des pages ; le bloc « Install » d'une page produit (`product.install` : titre, version, bouton ESP, liens de téléchargement et leurs notices, et le banc web : son intro, son bouton, son lien « nouvel onglet », le bouton qui le ferme, le nom de son cadre) ; le bloc « Fabriquer » d'une page produit (`product.fab` : titre, version, intro, nom d'une carte, « tout télécharger », et ce qu'est chaque fichier de fabrication du § 5 du guide, par l'identifiant du site) ; les libellés du bouton FR/EN d'une page produit (`product.language`) ; le vocabulaire des onglets du manuel d'un produit (`product.manual.tabs` : pour chaque onglet son identifiant, son titre et ce qu'il porte, dans l'ordre de la page) et le nom de leur rangée pour les lecteurs d'écran (`product.manual.label`) | tout le site ; nom, accroche et signature aussi dans le README de l'org, le nom aussi sur les cartes d'aperçu ; la signature et le sous-titre (`header.subtitle`) aussi sur l'image de signature du pied de page des README produit (`/brand/signature.png`) |
 | `catalog.yml` | les sections (ordre, titres), les libellés de statut (et la couleur de leur badge README), les textes du badge de statut (`statusBadge`) | accueil, pages produit, README de l'org et JSON de statut des badges (`/brand/status/<slug>.json`, rendu par shields.io dans l'en-tête de chaque README produit) |
 | `licences.yml` | le vocabulaire des deux licences d'un produit : le texte des tampons « Software · … » et « Hardware · … », le libellé générique d'une licence non reconnue, le libellé et la couleur des badges de licence, la table des titres de licences matérielles (titre officiel → libellé court, nom complet) | pages produit (tampons), en-tête de README de chaque produit (badges `/brand/badges/<slug>/software.svg` et `hardware.svg`) |
-| `en.yml` | l'anglais d'une page produit, celui que montre son bouton FR/EN : en-tête, pied de page, titres, onglets du manuel, blocs « Install » et « Fabriquer », libellés de statut, tampons de licence, chacun sous le chemin de sa clé française (`site.yml`, `catalog.yml`, `licences.yml`) ; chaque clé est exigée, une clé absente fait échouer le build en la nommant. Seule a le bouton la page d'un produit dont la fiche écrit un champ anglais (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`) ; le français reste la langue de la page, sans JavaScript comme à son ouverture | la page produit d'un tel produit, en anglais |
+| `en.yml` | l'anglais de chaque texte court du site, chacun sous le chemin de sa clé française (`site.yml`, `catalog.yml`, `licences.yml`) : l'accroche, l'accueil (texte alternatif de l'affiche, titres), les titres des sections, les libellés de statut, l'en-tête, le pied de page, la page produit (titres, onglets du manuel, blocs « Install » et « Fabriquer », tampons de licence) ; chaque clé est exigée, une clé absente fait échouer le build en la nommant, et `test/catalog.test.mjs` (test 17) échoue sur un texte français sans son anglais. N'en ont pas : les noms, les flèches, la signature (rien que ses marqueurs), les deux boutons FR/EN, et ce que seul lit le kit README (`holds`, `statusBadge`, badges de licence). Seule le montre aujourd'hui la page d'un produit dont la fiche écrit un champ anglais (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`), par son bouton FR/EN ; le français reste la langue de chaque page, sans JavaScript comme à son ouverture, et l'anglais de l'accueil attend le mécanisme de langue du moteur | la page produit d'un tel produit, en anglais |
 | `home/pitch.md` | le pitch, sur une ligne | accueil (étiquette de l'affiche), README de l'org (« Hi here ») |
 | `home/manifesto.md` | le manifeste | accueil |
 | `footer/legalese.md` | la ligne en petit du pied de page | toutes les pages |
+| `home/pitch.en.md`, `home/manifesto.en.md`, `footer/legalese.en.md` | l'anglais de chacun des trois fichiers ci-dessus, à côté de son français (`<nom>.en.md`) ; chacun est exigé | la ligne du pied de page : la page produit à bouton FR/EN, en anglais ; le pitch et le manifeste : nulle part encore (le mécanisme de langue du moteur) |
 | `readme-kit/org-readme.md` | le gabarit du README de l'organisation | `zUrp-Astronomics/.github` → `profile/README.md` |
 | `readme-kit/projects-table.md` | le tableau d'une liste de projets de ce README | idem |
 | `readme-kit/product-header.md` | le gabarit de l'en-tête de README d'un produit, collé une fois : que des URL (affiche, badge de statut, badges de licence logicielle et matérielle), aucun texte de la fiche | `…/.github` → `readme-kit/repos/<slug>.md` |
@@ -48,7 +49,8 @@ titre officiel à `hardware.titles`.
 
 - **YAML** (`.yml`) pour les données courtes. Un texte long s'écrit en bloc replié (`>-`) : les
   retours à la ligne y deviennent des espaces.
-- **Markdown** (`.md`) pour la prose et les gabarits. Chaque fichier commence par un en-tête entre
+- **Markdown** (`.md`) pour la prose et les gabarits ; l'anglais d'une prose du site est le fichier
+  de même nom en `.en.md`, à côté de son français. Chaque fichier commence par un en-tête entre
   deux lignes `---` (date, statut, où il sert) : il ne fait jamais partie du texte. Dans la prose du
   site, un paragraphe se termine par une ligne vide ; `[texte](url "titre")` fait un lien ;
   `&nbsp;` est une espace insécable, gardée telle quelle.

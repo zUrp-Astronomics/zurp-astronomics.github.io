@@ -26,14 +26,16 @@
 // instead, as Astro 4 did: 280 × 187, the whole panel. `fit` never reaches the HTML.
 import { Image } from 'astro:assets';
 import lowTechPoster from '../../assets/header/low-tech-diy-poster.webp';
-import { fill, inlineMarkdown, readMarkdown, siteContent, siteView } from '../../lib/content.mjs';
+import { fill, inlineMarkdown, readEnglishMarkdown, readMarkdown, siteContent, siteView } from '../../lib/content.mjs';
 
 interface Props {
   productName?: string;
   /**
    * On a product page with the FR/EN button (src/lib/page-language.mjs): the English of the footer's
-   * texts, carried beside the French. Absent everywhere else: the footer as it was. The small line
-   * (footer/legalese.md) is English in both modes.
+   * texts, carried beside the French. Absent everywhere else: the footer in French only. The small
+   * line, French (footer/legalese.md), has its English (footer/legalese.en.md) beside it on such a
+   * page, each shown in its language only (`data-lang-only`: it holds a link, which `data-en` would
+   * flatten).
    */
   english?: { orgLabel: string; productLine: string; backToTop: string; panelAlt: string; panelTitle: string } | null;
 }
@@ -42,6 +44,7 @@ const { productName, english = null } = Astro.props;
 
 const site = siteContent();
 const legalese = inlineMarkdown(readMarkdown('footer/legalese.md'));
+const legaleseEnglish = english ? inlineMarkdown(readEnglishMarkdown('footer/legalese.md')) : null;
 ---
 
 <footer class="foot">
@@ -61,7 +64,16 @@ const legalese = inlineMarkdown(readMarkdown('footer/legalese.md'));
         </p>
       )
     }
-    <p class="legalese" set:html={legalese} />
+    {
+      legaleseEnglish ? (
+        <Fragment>
+          <p class="legalese" data-lang-only="fr" set:html={legalese} />
+          <p class="legalese" lang="en" data-lang-only="en" hidden set:html={legaleseEnglish} />
+        </Fragment>
+      ) : (
+        <p class="legalese" set:html={legalese} />
+      )
+    }
     <a class="lowtech-link" href="#top" aria-label={site.footer.backToTop} data-en-aria-label={english?.backToTop}>
       <Image
         src={lowTechPoster}

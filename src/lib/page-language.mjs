@@ -20,7 +20,8 @@
 //                        and `data-en-lang="fr"` on a French text that stays French in English;
 //   data-lang-only       an element shown in that language only (`hidden` in the other): the
 //                        paragraphs of a description, which need not be as many in both languages,
-//                        and the texts of a tab of the manual written in both.
+//                        the texts of a tab of the manual written in both, and the footer's small
+//                        line (content/footer/legalese.md and its .en.md: it holds a link).
 // The script switches each of them, and <html lang>, without reloading the page.
 //
 // Plain JavaScript, so that the page, the guard of dist/ (scripts/lib/check-manual.mjs) and the

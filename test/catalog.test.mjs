@@ -44,7 +44,7 @@ import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
+import { ENGLISH_MARKDOWN, LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
 import { ENGLISH_FIELDS, descriptionParagraphs, hasEnglish, pageEnglish, sheetFieldEnglish, sheetFieldIn } from '../src/lib/page-language.mjs';
 import { MANUAL_LANGS_SHOWN } from '../src/lib/manual.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
@@ -686,6 +686,144 @@ test('16. the English of a sheet (ticket #154): four optional fields the engine 
     const file = join(root, 'content', 'en.yml');
     writeFileSync(file, readFileSync(file, 'utf8').replace(/^ {6}setup: Setup\n/m, '').replace(/^ {6}close: Close\n/m, '').replace(/^ {2}wip: WIP\n/m, ''));
     assert.throws(() => englishContent(root), (e) => ['`product.manual.tabs.setup` missing', '`product.install.bench.close` missing', '`statuses.wip` missing'].every((k) => e.message.includes(k)) || assert.fail(e.message));
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// 17 ------------------------------------------------------------------------------------------------
+/**
+ * Where the English of each French text of the site lives (ticket #166), file by file of content/:
+ * for each text — every leaf of site.yml, catalog.yml and licences.yml, by its path — the first rule
+ * whose pattern matches its path gives the key of content/en.yml that holds its English, or null when
+ * it has none, on purpose: a name, an identifier, a colour, or a text only the README kit reads. A
+ * text that no rule matches is reported: a new text of these files says where its English is, or why
+ * it has none. A text without a letter outside its markers (an arrow, the signature) is the same in
+ * both languages.
+ */
+const ENGLISH_OF = {
+  'site.yml': [
+    // Names, the same in both languages: the site's, the organisation's, the page's <title> (a
+    // product's name and the site's), the two buttons of the FR/EN button.
+    [/^(name|org\.url|org\.handle|product\.title|product\.language\.fr|product\.language\.en)$/, null],
+    // The vocabulary of the manual: an id, a flag, and what each tab holds (in French, for the README
+    // kit's guide only); the title of a tab has its English by the tab's id.
+    [/^product\.manual\.tabs\.\d+\.(id|holds|replacesAbout)$/, null],
+    [/^product\.manual\.tabs\.(\d+)\.title$/, (m, doc) => `product.manual.tabs.${doc.product.manual.tabs[m[1]].id}`],
+    // Every other text, out of a list: the same path.
+    [/^[a-zA-Z][\w-]*(?:\.[a-zA-Z][\w-]*)*$/, (m) => m[0]],
+  ],
+  'catalog.yml': [
+    [/^sections\.\d+\.id$/, null],
+    [/^sections\.(\d+)\.title$/, (m, doc) => `sections.${doc.sections[m[1]].id}`],
+    [/^statuses\.([a-z-]+)\.label$/, (m) => `statuses.${m[1]}`],
+    // A colour, and the status badge of the product READMEs (the README kit).
+    [/^statuses\.[a-z-]+\.badgeColor$|^statusBadge\./, null],
+  ],
+  'licences.yml': [
+    [/^(software|hardware)\.(stamp|unrecognised)$/, (m) => `licences.${m[1]}.${m[2]}`],
+    // The licence badges of the product READMEs (the README kit), the titles of the hardware licences (names).
+    [/^(software|hardware)\.badge\.|^badge\.|^hardware\.titles\./, null],
+  ],
+};
+
+/** The leaves of a parsed YAML document: [dotted path, value]. */
+const leavesOf = (value, path = []) =>
+  Array.isArray(value) ? value.flatMap((v, i) => leavesOf(v, [...path, i]))
+  : value && typeof value === 'object' ? Object.entries(value).flatMap(([k, v]) => leavesOf(v, [...path, k]))
+  : [[path.join('.'), value]];
+
+const markersOf = (text) => [...new Set(String(text).match(/\{\{\{?[^}]*\}?\}\}/g) ?? [])].sort();
+
+/**
+ * What content/ under `root` lacks of its English: `missing`, each French text without it (the file,
+ * its path, the key or the file of its English); `unruled`, a text no rule of ENGLISH_OF places;
+ * `markers`, an English whose markers are not its French's; `orphans`, a key of en.yml that is the
+ * English of no French text; `prose`, the French prose of content/ (every `.md` but the README kit's
+ * templates and content/README.md) with its English file.
+ */
+function englishGaps(root) {
+  const dir = join(root, 'content');
+  const en = yaml.load(readFileSync(join(dir, 'en.yml'), 'utf8'));
+  const at = (path) => path.split('.').reduce((v, k) => (v && typeof v === 'object' ? v[k] : undefined), en);
+  const missing = [];
+  const unruled = [];
+  const markers = [];
+  const targets = new Set();
+  for (const [file, rules] of Object.entries(ENGLISH_OF)) {
+    const doc = yaml.load(readFileSync(join(dir, file), 'utf8'));
+    for (const [path, french] of leavesOf(doc)) {
+      const rule = rules.find(([pattern]) => pattern.test(path));
+      if (!rule) {
+        unruled.push(`${file} ${path}`);
+        continue;
+      }
+      if (rule[1] === null || typeof french !== 'string') continue;
+      const key = rule[1](path.match(rule[0]), doc);
+      targets.add(key);
+      if (!/\p{L}/u.test(french.replace(/\{\{\{?[^}]*\}?\}\}/g, ''))) continue;
+      const english = at(key);
+      if (typeof english !== 'string' || !english.trim()) missing.push(`${file} ${path} → en.yml ${key}`);
+      else if (markersOf(english).join() !== markersOf(french).join()) markers.push(`en.yml ${key}: ${markersOf(english).join(' ')} for ${markersOf(french).join(' ')}`);
+    }
+  }
+  const orphans = leavesOf(en).map(([path]) => path).filter((path) => !targets.has(path));
+  const proseOf = (sub = '') =>
+    readdirSync(join(dir, sub), { withFileTypes: true }).flatMap((e) => {
+      const rel = sub ? `${sub}/${e.name}` : e.name;
+      if (e.isDirectory()) return rel === 'readme-kit' ? [] : proseOf(rel);
+      return e.name.endsWith('.md') && !e.name.endsWith('.en.md') && rel !== 'README.md' ? [rel] : [];
+    });
+  const prose = proseOf().sort();
+  for (const rel of prose) {
+    const english = join(dir, rel.replace(/\.md$/, '.en.md'));
+    const body = existsSync(english) ? readFileSync(english, 'utf8').replace(/^---\r?\n[\s\S]*?\r?\n---[ \t]*(?:\r?\n|$)/, '').trim() : '';
+    if (!body) missing.push(`${rel} → ${rel.replace(/\.md$/, '.en.md')}`);
+  }
+  return { missing, unruled, markers, orphans, prose };
+}
+
+test('17. every French text of the site has its English (ticket #166): each text of content/site.yml, catalog.yml and licences.yml a page shows — the home page\'s, the sections\' titles, the statuses\' labels, the alternative texts, the product page\'s — its key in content/en.yml, with the same markers, and each French prose of content/ (the pitch, the manifesto, the footer\'s small line) its `.en.md`; removing one is caught, here and by the build', () => {
+  const gaps = englishGaps(ROOT);
+  assert.deepEqual(gaps.unruled, [], 'every text of content/ says where its English is, or why it has none');
+  assert.deepEqual(gaps.missing, [], 'every French text has its English');
+  assert.deepEqual(gaps.markers, [], 'each English has the markers of its French');
+  assert.deepEqual(gaps.orphans, [], 'every key of en.yml is the English of a French text');
+  assert.deepEqual(gaps.prose, [...ENGLISH_MARKDOWN].sort(), 'the French prose of content/: the files englishContent requires the English of');
+  // What criterion 1 names is among what the rules ask for (not left out by a rule that says « none »).
+  const en = englishContent(ROOT);
+  for (const key of ['tagline', 'home.posterAlt', 'home.catalogTitle', 'home.manifestoTitle', 'header.plateAlt', 'footer.panelAlt']) {
+    assert.ok(key.split('.').reduce((v, k) => v[k], en), key);
+  }
+  const site = siteContent(ROOT);
+  assert.equal(readEnglishMarkdown('footer/legalese.md', ROOT).includes('Built with'), true, 'the footer\'s English: as it was');
+  assert.notEqual(readMarkdown('footer/legalese.md', ROOT), readEnglishMarkdown('footer/legalese.md', ROOT), 'the footer\'s French: its own');
+  assert.ok(site.tagline !== en.tagline && catalogContent(ROOT).sections.every((s) => en.sections[s.id] && en.sections[s.id] !== s.title), 'the home page\'s texts: translated');
+
+  // A translation removed, a French text added without one: both caught, each named — by this test
+  // and, for what a page reads, by the build (englishContent).
+  const root = mkdtempSync(join(tmpdir(), 'zurp-en-gaps-'));
+  try {
+    cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+    const enFile = join(root, 'content', 'en.yml');
+    writeFileSync(enFile, readFileSync(enFile, 'utf8').replace(/^ {2}catalogTitle: .*\n/m, '').replace(/^ {2}cameras: .*\n/m, '').replace(/^tagline: .*\n/m, ''));
+    rmSync(join(root, 'content', 'home', 'manifesto.en.md'));
+    const siteFile = join(root, 'content', 'site.yml');
+    writeFileSync(siteFile, readFileSync(siteFile, 'utf8').replace(/^home:\n/m, 'home:\n  welcome: Bienvenue\n'));
+    const caught = englishGaps(root);
+    assert.deepEqual(caught.missing, [
+      'site.yml tagline → en.yml tagline',
+      'site.yml home.welcome → en.yml home.welcome',
+      'site.yml home.catalogTitle → en.yml home.catalogTitle',
+      'catalog.yml sections.1.title → en.yml sections.cameras',
+      'home/manifesto.md → home/manifesto.en.md',
+    ]);
+    assert.throws(() => englishContent(root), (e) => ['`tagline` missing', '`home.catalogTitle` missing', '`sections.cameras` missing'].every((k) => e.message.includes(k)) || assert.fail(e.message));
+    writeFileSync(enFile, readFileSync(join(ROOT, 'content', 'en.yml'), 'utf8'));
+    assert.throws(() => englishContent(root), /content\/home\/manifesto\.en\.md: missing or empty/);
+    // A text of a new kind (a list the rules do not know): said, not passed over.
+    writeFileSync(siteFile, `${readFileSync(siteFile, 'utf8')}\nextras:\n  - Un texte\n`);
+    assert.deepEqual(englishGaps(root).unruled, ['site.yml extras.0']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

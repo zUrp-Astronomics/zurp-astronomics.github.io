@@ -1,9 +1,11 @@
 # Setting up zurp-o-matic in a GitHub organisation
 
 **Date**: 2026-12-01
-**Last revision**: 2026-12-04
+**Last revision**: 2026-12-05
 **Status**: active — the setup of the engine, from an empty GitHub organisation to a site online
-**Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, the `README.md` of the engine's repository
+**Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, the `README.md` of the engine's repository, `zurp-o-matic/setup/README.fr.md` (its French version)
+
+**English** · [Français](README.fr.md)
 
 This guide takes a GitHub organisation from nothing to a site online, built from what each of its
 member repositories declares, with its organisation README, the snapshot of its catalog and the

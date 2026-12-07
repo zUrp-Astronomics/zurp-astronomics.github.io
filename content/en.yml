@@ -1,7 +1,7 @@
 # The English of the site's own texts: every text of site.yml, catalog.yml and licences.yml a page of
 # the site shows, under the path of its French key. Read by src/lib/content.mjs (englishContent). The
-# prose has its English beside its French, in a `<name>.en.md` next to each `<name>.md` (home/,
-# footer/): content/README.md.
+# prose has its English beside its French, in a `<name>.en.md` next to each `<name>.md` (home/):
+# content/README.md.
 #
 # Every page holds both, and the reader sees one, with the engine's mechanism of languages
 # (src/lib/languages.mjs): the one they chose with the button of the languages, else their
@@ -103,11 +103,9 @@ product:
 footer:
   orgLabel: GitHub ·
   productLine: '{{product}} — a product of {{name}}, {{affiliation}}.'
-  backToTop: Back to top
-  panelAlt: >-
-    Small worn, creased “Low-Tech & DIY” panel: a riveted Nyan Cat trailing a pixel rainbow in front
-    of a moon, on a blueprint with red rays.
-  panelTitle: Low-Tech & DIY — culture zUrp
+  stamp:
+    lead: Stamped & filed by
+    dateRev: '{{date}} · rev {{rev}}'
 
 # The titles of the sections (catalog.yml `sections`), by id.
 sections:

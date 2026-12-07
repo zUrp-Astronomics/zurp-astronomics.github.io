@@ -1,17 +1,10 @@
 import { defineConfig } from 'astro/config';
-import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readConfig } from './zurp-o-matic/config.mjs';
 
 // The organisation's configuration of its engine (zurp-o-matic.yml, beside this file).
 const zurpConfig = readConfig(fileURLToPath(new URL('.', import.meta.url)));
-
-const commitHash = (
-  process.env.GITHUB_SHA ||
-  execSync('git rev-parse HEAD').toString().trim()
-).slice(0, 7);
-const buildDate = new Date().toISOString().slice(0, 16).replace('T', ' ') + 'Z';
 
 // The catalog report (ticket #72, zurp-o-matic/catalog/report.mjs): at the end of every build, the catalog
 // that was built — each product with its origin and « Source » link, each problem of the catalog with
@@ -44,9 +37,5 @@ export default defineConfig({
   cacheDir: './.cache/astro/',
   vite: {
     cacheDir: './.cache/vite/',
-    define: {
-      'import.meta.env.PUBLIC_COMMIT_HASH': JSON.stringify(commitHash),
-      'import.meta.env.PUBLIC_BUILD_DATE': JSON.stringify(buildDate),
-    },
   },
 });

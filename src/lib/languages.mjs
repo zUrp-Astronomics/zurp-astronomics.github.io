@@ -145,8 +145,8 @@ function overlay(base, over) {
  * signature filled; in English, each key content/en.yml writes the English of), `sections` (the
  * title of each section, by id: content/catalog.yml, en.yml), `statuses` (the label of each status),
  * `licences` (content/licences.yml, the stamps in that language), `tabs` (the title of each tab of
- * the manual, by id) and `prose` (the pitch, inline HTML; the manifesto, its paragraphs; the
- * footer's small line, inline HTML — each `.md`, or its `.en.md`).
+ * the manual, by id) and `prose` (the pitch, inline HTML; the manifesto, its paragraphs — each
+ * `.md`, or its `.en.md`).
  * @param {string} [root]
  */
 export function siteTexts(root) {
@@ -161,7 +161,6 @@ export function siteTexts(root) {
   const prose = (read) => ({
     pitch: inlineMarkdown(read('home/pitch.md', root)),
     manifesto: markdownParagraphs(read('home/manifesto.md', root)),
-    legalese: inlineMarkdown(read('footer/legalese.md', root)),
   });
   return {
     fr: {

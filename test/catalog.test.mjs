@@ -44,7 +44,7 @@ import { githubBackend, simulatorBackend } from '../zurp-o-matic/catalog/source.
 import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { ENGLISH_MARKDOWN, LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
+import { ENGLISH_MARKDOWN, LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { fixedOf, productLangs, sheetValue, versionsOf } from '../src/lib/languages.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
@@ -780,7 +780,7 @@ function englishGaps(root) {
   return { missing, unruled, markers, orphans, prose };
 }
 
-test('17. every French text of the site has its English (ticket #166): each text of content/site.yml, catalog.yml and licences.yml a page shows — the home page\'s, the sections\' titles, the statuses\' labels, the alternative texts, the product page\'s — its key in content/en.yml, with the same markers, and each French prose of content/ (the pitch, the manifesto, the footer\'s small line) its `.en.md`; removing one is caught, here and by the build', () => {
+test('17. every French text of the site has its English (ticket #166): each text of content/site.yml, catalog.yml and licences.yml a page shows — the home page\'s, the sections\' titles, the statuses\' labels, the alternative texts, the product page\'s — its key in content/en.yml, with the same markers, and each French prose of content/ (the pitch, the manifesto) its `.en.md`; removing one is caught, here and by the build', () => {
   const gaps = englishGaps(ROOT);
   assert.deepEqual(gaps.unruled, [], 'every text of content/ says where its English is, or why it has none');
   assert.deepEqual(gaps.missing, [], 'every French text has its English');
@@ -789,12 +789,10 @@ test('17. every French text of the site has its English (ticket #166): each text
   assert.deepEqual(gaps.prose, [...ENGLISH_MARKDOWN].sort(), 'the French prose of content/: the files englishContent requires the English of');
   // What criterion 1 names is among what the rules ask for (not left out by a rule that says « none »).
   const en = englishContent(ROOT);
-  for (const key of ['tagline', 'home.posterAlt', 'home.catalogTitle', 'home.manifestoTitle', 'header.plateAlt', 'footer.panelAlt']) {
+  for (const key of ['tagline', 'home.posterAlt', 'home.catalogTitle', 'home.manifestoTitle', 'header.plateAlt']) {
     assert.ok(key.split('.').reduce((v, k) => v[k], en), key);
   }
   const site = siteContent(ROOT);
-  assert.equal(readEnglishMarkdown('footer/legalese.md', ROOT).includes('Built with'), true, 'the footer\'s English: as it was');
-  assert.notEqual(readMarkdown('footer/legalese.md', ROOT), readEnglishMarkdown('footer/legalese.md', ROOT), 'the footer\'s French: its own');
   assert.ok(site.tagline !== en.tagline && catalogContent(ROOT).sections.every((s) => en.sections[s.id] && en.sections[s.id] !== s.title), 'the home page\'s texts: translated');
 
   // A translation removed, a French text added without one: both caught, each named — by this test

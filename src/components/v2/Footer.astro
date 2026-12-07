@@ -1,35 +1,16 @@
 ---
-// SOURCE: zurp-astronomics-site — main site (v2) footer: the footer copy (jokes) on a black band
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-06 (ticket #49) — every text comes from content/ (site.yml, footer/legalese.md)
-//
-// The copy began as the v1 footer's, word for word (v1 deleted in ticket #35), and lives in
-// content/site.yml (`name`, `affiliation`, `signature`, `org`, `footer`) and content/footer/legalese.md: home line
-// (the site's signature) without a product, product line with one.
-// The "Low-Tech & DIY" panel (the worn version, src/assets/header/low-tech-diy-poster.webp) signs
-// the footer of EVERY page of the main site, home included, small (~140 px, the size of the v1
-// sticker). Ticket #14 had left it out of the home page (its header shows the same poster full
-// size); the human found the gap odd, and ticket #16 put it back: do not reintroduce a condition on
-// `productName` here, which only picks the footer's copy line. Variants at 140 and 280 px (1x / 2x)
-// only: it is never displayed wider. Ticket #35 removed the "v1" link with the v1 archive it led to.
-// Ticket #23: the panel is a link back to the top of the page (`#top`, the id on <body> in
-// V2Layout.astro), with nothing visible added — no text, no icon: the human wanted it unannounced,
-// the existing hover is the hint. Its accessible name is "Back to top" (aria-label), so it is not
-// silent for screen readers. Smooth scroll comes from `scroll-behavior` on html.z2, already turned
-// off under prefers-reduced-motion. No JavaScript. The footer is cut off from the page by ONE thin
-// rule (the old 4 px red border + 2 px red echo doubled the signature's own red rules).
-// `fit="outside"` (ticket #43, Astro 7): the panel is 3:2 (1536 × 1024) and 140 px gives a 93 px
-// height, so Astro 7 asks for its 280 px variant at 280 × 186 (= 280 / (140 / 93)) and its image
-// service CROPS to that by default. "outside" (sharp's fit: keep the ratio, cover the box) scales
-// instead, as Astro 4 did: 280 × 187, the whole panel. `fit` never reaches the HTML.
-// Languages (src/lib/languages.mjs): every text in French and in English (content/site.yml and
-// en.yml, footer/legalese.md and its .en.md), the reader sees one; the names are the same in both.
-import { Image } from 'astro:assets';
-import lowTechPoster from '../../assets/header/low-tech-diy-poster.webp';
+// The footer of every page of the main site, on a black band: the site's name (its signature band),
+// the link to the GitHub organisation, and one line in italics — the site's signature without a
+// product, the product's line with one (`productName`). Every text comes from content/site.yml
+// (`name`, `affiliation`, `signature`, `org`, `footer`) and its English from content/en.yml; the
+// reader sees one language (src/lib/languages.mjs), the names are the same in both. The footer is
+// cut off from the page by ONE thin rule (a red border would double the signature's own red rules).
+// It closes on the build stamp (src/lib/build-stamp.mjs): what the engine says of the build
+// (`buildStamp()`, read once per build), in the site's words and look — a cream-ruled box in the
+// typewriter face, a link to the engine's page.
+import { buildStamp, stampView } from '../../lib/build-stamp.mjs';
 import { fill, siteView } from '../../lib/content.mjs';
-import { attributesOf, inSiteLangs, siteTexts } from '../../lib/languages.mjs';
+import { inSiteLangs, siteTexts } from '../../lib/languages.mjs';
 import Lang from './Lang.astro';
 
 interface Props {
@@ -42,6 +23,7 @@ const texts = siteTexts();
 const site = texts.fr.site;
 const t = (fn: (x: ReturnType<typeof siteTexts>['fr']) => unknown) => inSiteLangs(texts, fn);
 const line = productName ? t((x) => fill(x.site.footer.productLine, { ...siteView(x.site), product: productName })) : t((x) => x.site.signature);
+const stamp = stampView(buildStamp(), texts);
 ---
 
 <footer class="foot">
@@ -53,20 +35,10 @@ const line = productName ? t((x) => fill(x.site.footer.productLine, { ...siteVie
     <p>
       <em><Lang value={line} /></em>
     </p>
-    <p class="legalese"><Lang value={t((x) => x.prose.legalese)} html /></p>
-    <a class="lowtech-link" href="#top" {...attributesOf({ 'aria-label': t((x) => x.site.footer.backToTop) })}>
-      <Image
-        src={lowTechPoster}
-        {...attributesOf({ alt: t((x) => x.site.footer.panelAlt), title: t((x) => x.site.footer.panelTitle) })}
-        width={140}
-        widths={[140, 280]}
-        fit="outside"
-        sizes="140px"
-        format="webp"
-        quality={72}
-        loading="lazy"
-        class="lowtech-panel"
-      />
+    <a class="foot-stamp" href={stamp.href} title={stamp.title}>
+      <span class="foot-stamp-lead"><Lang value={stamp.lead} /></span>
+      <span class="foot-stamp-engine">{stamp.engine}</span>
+      <span class="foot-stamp-date"><Lang value={stamp.date} /></span>
     </a>
   </div>
 </footer>
@@ -102,6 +74,10 @@ const line = productName ? t((x) => fill(x.site.footer.productLine, { ...siteVie
     margin-bottom: 0.75rem;
   }
 
+  .foot p:last-child {
+    margin-bottom: 0;
+  }
+
   .foot .foot-sig {
     color: var(--z2-cream);
   }
@@ -115,49 +91,40 @@ const line = productName ? t((x) => fill(x.site.footer.productLine, { ...siteVie
     color: var(--z2-cream);
   }
 
-  .legalese {
-    font-size: 0.82rem !important;
-  }
-
-  /* The back-to-top link wraps the panel tightly, so the focus ring (html.z2 a:focus-visible)
-     draws round it. */
-  .lowtech-link {
-    display: block;
-    width: fit-content;
-    max-width: 100%;
-    margin: 1.75rem auto 0;
-    text-decoration: none;
-  }
-
-  /* Footer signature, not a second poster: dimmed and slightly askew on the black band, it lights
-     up and straightens a little on hover or keyboard focus (the v1 sticker's gesture, kept
-     discreet) — the only hint that it is clickable. */
-  .lowtech-panel {
-    display: block;
-    width: 140px;
-    max-width: 100%;
-    height: auto;
+  /* The build stamp: an inked box, straight (scripts/lib/check-style.mjs tilts nothing here), in the
+     typewriter face of the GitHub line — a double cream rule, its lead and date dimmed, the engine's
+     name in full cream. */
+  .foot-stamp {
+    display: inline-block;
+    margin-top: 1.75rem;
+    padding: 0.55rem 1.1rem 0.6rem;
+    border: 3px double var(--z2-cream-dim);
     border-radius: 3px;
-    box-shadow: 0 0 0 1px rgba(236, 223, 191, 0.12), 0 6px 14px rgba(0, 0, 0, 0.55);
-    opacity: 0.7;
-    filter: saturate(0.85);
-    transform: rotate(-2deg);
-    transition: opacity 0.2s ease, filter 0.2s ease, transform 0.2s ease;
+    font-family: var(--z2-font-type);
+    line-height: 1.35;
+    color: var(--z2-cream-dim);
+    text-decoration: none;
+    text-align: center;
   }
 
-  .lowtech-link:hover .lowtech-panel,
-  .lowtech-link:focus-visible .lowtech-panel {
-    opacity: 1;
-    filter: none;
-    transform: scale(1.1) rotate(1deg);
+  .foot-stamp > span {
+    display: block;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .lowtech-panel,
-    .lowtech-link:hover .lowtech-panel,
-    .lowtech-link:focus-visible .lowtech-panel {
-      transition: none;
-      transform: rotate(-2deg);
-    }
+  .foot-stamp-lead,
+  .foot-stamp-date {
+    font-size: 0.74rem;
+    letter-spacing: 0.08em;
+  }
+
+  .foot-stamp-engine {
+    color: var(--z2-cream);
+    font-size: 1.05rem;
+    letter-spacing: 0.06em;
+  }
+
+  .foot-stamp:hover,
+  .foot-stamp:focus-visible {
+    border-color: var(--z2-cream);
   }
 </style>

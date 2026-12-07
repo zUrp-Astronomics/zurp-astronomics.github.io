@@ -1,7 +1,7 @@
 # content/ — les textes et les ressources du site
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-04
+**Dernière révision** : 2026-12-07
 **Statut** : actif — tout texte destiné au lecteur vit ici ; le code (`src/`, `scripts/`) ne fait que le placer
 **Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `zurp-o-matic/readme-kit.mjs`, `CLAUDE.md`
 
@@ -19,8 +19,7 @@ changement part au déploiement suivant (push sur `main`).
 | `en.yml` | l'anglais de chaque texte court du site, chacun sous le chemin de sa clé française (`site.yml`, `catalog.yml`, `licences.yml`) : l'accroche, l'accueil (texte alternatif de l'affiche, titres), les titres des sections, les libellés de statut, l'en-tête, le pied de page, la page produit (titres, onglets du manuel, blocs « Install » et « Fabriquer », tampons de licence) ; chaque clé est exigée, une clé absente fait échouer le build en la nommant, et `test/catalog.test.mjs` (test 17) échoue sur un texte français sans son anglais. N'en ont pas : les noms, les flèches, la signature (rien que ses marqueurs), le nom de chaque langue sur le bouton des langues (`language.names`), et ce que seul lit le kit README (`holds`, `statusBadge`, badges de licence). Chaque page porte le français et l'anglais, et le lecteur en voit un (le mécanisme de langue du moteur, `src/lib/languages.mjs`) : celui du bouton des langues, sinon celui de son navigateur, sinon l'anglais, la langue par défaut du site, celle d'une page sans JavaScript | tout le site, en anglais |
 | `home/pitch.md` | le pitch, sur une ligne | accueil (étiquette de l'affiche), README de l'org (« Hi here ») |
 | `home/manifesto.md` | le manifeste | accueil |
-| `footer/legalese.md` | la ligne en petit du pied de page | toutes les pages |
-| `home/pitch.en.md`, `home/manifesto.en.md`, `footer/legalese.en.md` | l'anglais de chacun des trois fichiers ci-dessus, à côté de son français (`<nom>.en.md`) ; chacun est exigé | accueil et pied de page de toutes les pages, en anglais |
+| `home/pitch.en.md`, `home/manifesto.en.md` | l'anglais de chacun des deux fichiers ci-dessus, à côté de son français (`<nom>.en.md`) ; chacun est exigé | accueil, en anglais |
 | `readme-kit/org-readme.md` | le gabarit du README de l'organisation | `zUrp-Astronomics/.github` → `profile/README.md` |
 | `readme-kit/projects-table.md` | le tableau d'une liste de projets de ce README | idem |
 | `readme-kit/product-header.md` | le gabarit de l'en-tête de README d'un produit, collé une fois : que des URL (affiche, badge de statut, badges de licence logicielle et matérielle), aucun texte de la fiche | `…/.github` → `readme-kit/repos/<slug>.md` |

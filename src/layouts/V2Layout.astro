@@ -8,7 +8,7 @@
 //   offset ghost stay); `.z2-tabrow`, the row of a product page's manual tabs and its GitHub link
 //
 // The site's only layout since the v1 archive (/alternate/, V1Layout.astro) was deleted (ticket #35).
-// Head contract: noindex, OG/Twitter, icons (favicon + apple-touch-icon, src/lib/site-icons.ts), build stamp. Every global rule below is scoped under
+// Head contract: noindex, OG/Twitter, icons (favicon + apple-touch-icon, src/lib/site-icons.ts). Every global rule below is scoped under
 // `html.z2` with `--z2-` variables (a legacy of the v1/v2 coexistence, kept: harmless and stable).
 //
 // Common header (tickets #27, #31, src/components/v2/SiteHeader.astro): the compact bar (plate,
@@ -68,8 +68,6 @@ const descriptionShown = String(fixedOf(description));
 const siteUrl = import.meta.env.SITE;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? siteUrl).toString();
 const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
-const commitHash = import.meta.env.PUBLIC_COMMIT_HASH;
-const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
 ---
 
 <!doctype html>
@@ -111,16 +109,10 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
     <style is:inline set:html={head.style}></style>
     <script is:inline set:html={head.script}></script>
   </head>
-  <body id="top">
-    <!-- id="top" on <body>: the target of the footer panel's "back to top" link (Footer.astro). -->
+  <body>
     <SiteHeader home={home} langs={langs} />
     <slot />
     <Footer productName={productName} />
-    <div class="z2-stamp" aria-hidden="true">
-      <code>{commitHash}</code>
-      <span class="sep">·</span>
-      <span>{buildDate}</span>
-    </div>
   </body>
 </html>
 
@@ -366,35 +358,9 @@ const buildDate = import.meta.env.PUBLIC_BUILD_DATE;
     border: 0;
   }
 
-  html.z2 .z2-stamp {
-    position: fixed;
-    bottom: 0.5rem;
-    right: 0.75rem;
-    font-family: var(--z2-font-type);
-    font-size: 0.72rem;
-    color: var(--z2-cream-dim);
-    opacity: 0.5;
-    letter-spacing: 0.03em;
-    pointer-events: none;
-    user-select: none;
-    z-index: 100;
-  }
-
-  html.z2 .z2-stamp code {
-    color: var(--z2-cream);
-  }
-
-  html.z2 .z2-stamp .sep {
-    margin: 0 0.35rem;
-    opacity: 0.5;
-  }
-
   @media (max-width: 640px) {
     html.z2 .z2-container {
       padding-inline: 1rem;
-    }
-    html.z2 .z2-stamp {
-      display: none;
     }
     html.z2 .z2-slogan {
       letter-spacing: 0.14em;

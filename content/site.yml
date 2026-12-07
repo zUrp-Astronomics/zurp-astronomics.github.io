@@ -177,11 +177,13 @@ product:
       pnp: Placement des composants (XLSX)
 
 # Footer of every page. `productLine` replaces the signature on a product page: `{{product}}` is the
-# product's name, `{{name}}` / `{{affiliation}}` the texts at the top of this file.
+# product's name, `{{name}}` / `{{affiliation}}` the texts at the top of this file. `stamp` is the
+# build stamp closing it (src/lib/build-stamp.mjs): `lead` above the engine's name, then `dateRev`,
+# the day of the build (`{{date}}`) and the short commit built (`{{rev}}`) — without a commit, the
+# day alone.
 footer:
   orgLabel: GitHub ·
   productLine: '{{product}} — un projet {{name}}, {{affiliation}}.'
-  backToTop: Retour en haut
-  panelAlt: >-
-    Plaque Low-Tech & DIY usée : un Nyan Cat riveté devant la Lune, sur fond de plans.
-  panelTitle: Low-Tech & DIY — culture zUrp
+  stamp:
+    lead: Tamponné & classé par
+    dateRev: '{{date}} · rév. {{rev}}'

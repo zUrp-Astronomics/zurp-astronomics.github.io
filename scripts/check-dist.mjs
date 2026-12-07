@@ -24,9 +24,8 @@
 // REVISED: 2026-10-20 (ticket #115) — the two stable URLs of the product READMEs' footer block:
 //   brand/zurp-plate.webp (the enamel plate) and brand/signature.png (the signature)
 // REVISED: 2026-10-21 (ticket #117) — the GitHub link of every product page, on the row of its
-//   manual's tabs (scripts/lib/check-manual.mjs); the site's styles straight but for three chosen
-//   exceptions, still under the pointer but for the footer's signature, ↗ on every link opening a new
-//   tab (scripts/lib/check-style.mjs)
+//   manual's tabs (scripts/lib/check-manual.mjs); the site's styles straight but for the exceptions
+//   scripts/lib/check-style.mjs names, still under the pointer, ↗ on every link opening a new tab
 // STATUS: active
 //
 // Usage: node scripts/check-dist.mjs [distDir]   (default: dist/ at the repo root)
@@ -78,9 +77,9 @@
 //     manual's tabs after the tab list — without a manual, under the pitch, before « About »;
 //   - (ticket #117, scripts/lib/check-style.mjs) a rule of the site's CSS (dist/_astro/*.css, the
 //     <style> and style="" of the pages) tilts anything but the home page's poster, its tape and its
-//     label, and the footer's signature, or moves anything under the pointer (:hover) but that
-//     signature; a link of a page opens a new tab without ↗, or shows ↗ without opening one. The
-//     benches (*_bench.html) are the product repositories' pages, served as they are: not read;
+//     label, or moves anything under the pointer (:hover); a link of a page opens a new tab without
+//     ↗, or shows ↗ without opening one. The benches (*_bench.html) are the product repositories'
+//     pages, served as they are: not read;
 //   - (scripts/lib/check-languages.mjs) the home page or a product page has not the engine's
 //     mechanism of languages as the site gives it — <html lang> its default language, the <style> and
 //     the inline <script> of langHead after the <title>, given the page's languages and its title in

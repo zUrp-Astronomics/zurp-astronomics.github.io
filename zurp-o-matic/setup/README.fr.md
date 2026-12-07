@@ -1,7 +1,7 @@
 # Mettre en place zurp-o-matic dans une organisation GitHub
 
 **Date** : 2026-12-05
-**Dernière révision** : 2026-12-05
+**Dernière révision** : 2026-12-07
 **Statut** : actif — la mise en place du moteur, d'une organisation GitHub vide à un site en ligne, en français
 **Référencé par** : `zurp-o-matic/setup/README.md` (sa version anglaise), le `README.md` du dépôt du moteur, son manuel français (`9_Assets/manual/setup.fr.md`)
 
@@ -220,6 +220,42 @@ Les pages lisent la collection — ou le catalogue entier dans l'ordre d'afficha
 scripts d'après le build : `assembleCatalog` de `zurp-o-matic/catalog/assemble.mjs`. Chaque URL du
 site que cite le kit README doit être un fichier du site construit : le déploiement le vérifie
 (`zurp-o-matic/kit-urls.mjs`).
+
+**Le tampon de build.** Une page qui dit de quoi elle a été construite — un pied de page avec le jour
+du build et le commit publié, un lien vers le moteur — le lit dans `buildStamp()` de
+`zurp-o-matic/build-stamp.mjs` (son en-tête en dit chaque règle). Le moteur donne les données ; leur
+place, leur apparence et les mots qui les entourent sont ceux du site. Il rend un objet figé :
+
+- `engine` : le nom du moteur, `zurp-o-matic` ;
+- `page` : l'adresse publique de la page du moteur (en https, finissant par `/`) — un fait du moteur,
+  le même pour tous les sites, pas une clé de la configuration ; un site dont le catalogue contient
+  le moteur peut lier plutôt sa propre page de celui-ci ;
+- `date` : le jour du build en UTC, `AAAA-MM-JJ` ;
+- `commit` : le commit du site construit, en entier (40 ou 64 caractères hexadécimaux) —
+  `GITHUB_SHA` quand il a cette forme (sur GitHub Actions, le commit que construit le déploiement),
+  sinon ce que `git rev-parse HEAD` lit à la racine du site, sinon `null` : jamais une valeur
+  inventée ;
+- `rev` : ses 7 premiers caractères, ou `null` sans commit.
+
+```astro
+---
+import { buildStamp } from '../../zurp-o-matic/build-stamp.mjs';
+const stamp = buildStamp();
+---
+<footer>
+  <a href={stamp.page}>{stamp.engine}</a> · {stamp.date}
+  {stamp.rev && <code title={stamp.commit}>{stamp.rev}</code>}
+</footer>
+```
+
+Il est lu une fois par processus — le premier appel lit l'horloge, l'environnement et git, et chaque
+appel suivant reçoit le même objet (toutes les pages d'un build montrent une seule date, `astro dev`
+le jour de son lancement) — depuis le répertoire courant, la racine du site, sauf si
+`buildStamp({ root })` la nomme. `builtCommit()` et `shortRev()` du même module donnent le commit
+seul, à un script joué après le build (un contrôle de `dist/`) ; le module n'importe que `node:`, il
+tourne donc sans les paquets du site. Rien d'autre du moteur ne porte le tampon : le snapshot, le
+rapport et le kit README restent sans date ni commit du build, et ne changent que quand le catalogue
+change.
 
 ### 4.1 L'outil d'installation (facultatif)
 

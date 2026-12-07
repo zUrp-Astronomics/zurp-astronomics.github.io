@@ -83,11 +83,11 @@ export const englishMarkdownFile = (rel) => rel.replace(/\.md$/, '.en.md');
 export const readEnglishMarkdown = (rel, root) => readMarkdown(englishMarkdownFile(rel), root);
 
 /**
- * The prose of the site that has its English beside it (`<name>.en.md`): the pitch, the manifesto, the
- * footer's small line. englishContent requires each one; test/catalog.test.mjs checks that no other
- * French prose of content/ lacks one.
+ * The prose of the site that has its English beside it (`<name>.en.md`): the pitch and the manifesto.
+ * englishContent requires each one; test/catalog.test.mjs checks that no other French prose of
+ * content/ lacks one.
  */
-export const ENGLISH_MARKDOWN = ['home/pitch.md', 'home/manifesto.md', 'footer/legalese.md'];
+export const ENGLISH_MARKDOWN = ['home/pitch.md', 'home/manifesto.md'];
 
 /** The escape of `{{x}}` in the README templates: HTML special characters (`{{{x}}}` is as is). */
 export const escapeHtml = (s) =>
@@ -289,7 +289,7 @@ const ENGLISH_KEYS = [
   'product.install.bench.intro', 'product.install.bench.button', 'product.install.bench.tab', 'product.install.bench.close', 'product.install.bench.frame',
   'product.fab.title', 'product.fab.version', 'product.fab.intro', 'product.fab.board', 'product.fab.all', 'product.fab.file', 'product.fab.variant',
   ...FAB_FILES.map((f) => `product.fab.files.${f.id}`),
-  'footer.orgLabel', 'footer.productLine', 'footer.backToTop', 'footer.panelAlt', 'footer.panelTitle',
+  'footer.orgLabel', 'footer.productLine', 'footer.stamp.lead', 'footer.stamp.dateRev',
   'licences.software.stamp', 'licences.software.unrecognised', 'licences.hardware.stamp', 'licences.hardware.unrecognised',
 ];
 
@@ -300,7 +300,7 @@ const ENGLISH_KEYS = [
  * catalog.yml, the title of every tab of the vocabulary —, each a non-empty text, and so is the
  * `.en.md` of each prose file of ENGLISH_MARKDOWN: one missing fails, the key or the file named. The
  * French stays the page's own: site.yml, catalog.yml, licences.yml, the `.md` files.
- * @returns {{ affiliation: string, tagline: string, header: Record<string, string>, home: Record<string, string>, product: any, footer: Record<string, string>, sections: Record<string, string>, statuses: Record<string, string>, licences: Record<'software' | 'hardware', { stamp: string, unrecognised: string }> }}
+ * @returns {{ affiliation: string, tagline: string, header: Record<string, string>, home: Record<string, string>, product: any, footer: Record<string, any>, sections: Record<string, string>, statuses: Record<string, string>, licences: Record<'software' | 'hardware', { stamp: string, unrecognised: string }> }}
  */
 export function englishContent(root) {
   const en = readYaml('en.yml', root);

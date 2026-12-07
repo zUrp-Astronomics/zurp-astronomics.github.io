@@ -1,7 +1,7 @@
 # Setting up zurp-o-matic in a GitHub organisation
 
 **Date**: 2026-12-01
-**Last revision**: 2026-12-05
+**Last revision**: 2026-12-07
 **Status**: active — the setup of the engine, from an empty GitHub organisation to a site online
 **Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, the `README.md` of the engine's repository, `zurp-o-matic/setup/README.fr.md` (its French version)
 
@@ -215,6 +215,40 @@ export default defineConfig({ site: config.site, integrations: [catalogReport] }
 The pages read the collection — or the whole catalog in display order, as the scripts after the build
 read it: `assembleCatalog` of `zurp-o-matic/catalog/assemble.mjs`. Every URL of the site the README
 kit cites must be a file of the built site: the deployment checks it (`zurp-o-matic/kit-urls.mjs`).
+
+**The build stamp.** A page that says what it was built from — a footer with the day of the build
+and the commit published, a link to the engine — reads it from `buildStamp()` of
+`zurp-o-matic/build-stamp.mjs` (its header says each rule). The engine gives the data; where they
+go, how they look and the words around them are the site's. It returns a frozen object:
+
+- `engine`: the engine's name, `zurp-o-matic`;
+- `page`: the public address of the engine's page (https, ending with `/`) — a fact of the engine,
+  the same for every site, not a key of the configuration; a site whose catalog holds the engine may
+  link to its own page of it instead;
+- `date`: the day of the build in UTC, `YYYY-MM-DD`;
+- `commit`: the commit of the site built, in full (40 or 64 hexadecimal characters) — `GITHUB_SHA`
+  when it has that form (on GitHub Actions, the commit the deployment builds), else what
+  `git rev-parse HEAD` reads in the site's root, else `null`: never a value made up;
+- `rev`: its first 7 characters, or `null` without a commit.
+
+```astro
+---
+import { buildStamp } from '../../zurp-o-matic/build-stamp.mjs';
+const stamp = buildStamp();
+---
+<footer>
+  <a href={stamp.page}>{stamp.engine}</a> · {stamp.date}
+  {stamp.rev && <code title={stamp.commit}>{stamp.rev}</code>}
+</footer>
+```
+
+It is read once per process — the first call reads the clock, the environment and git, and every
+later call gets the same object (every page of one build shows one date, `astro dev` the day it
+started) — from the current directory, the site's root, unless `buildStamp({ root })` names it.
+`builtCommit()` and `shortRev()` of the same module give the commit alone, to a script run after the
+build (a check of `dist/`); the module imports only `node:`, so it runs without the site's packages.
+Nothing else of the engine holds the stamp: the snapshot, the report and the README kit stay free of
+any date or commit of the build, and change only when the catalog does.
 
 ### 4.1 The install tool (optional)
 

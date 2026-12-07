@@ -12,20 +12,29 @@
 # release GitHub), le rang dans sa section. Le statut s'écrit ici, c'est l'humain qui le décide.
 
 name: Unicorn
-tagline: Small but effective controller for astronomical mount, in a Tic-Tac box size.
+tagline:
+  fr: Small but effective controller for astronomical mount, in a Tic-Tac box size.
+  en: Small but effective controller for astronomical mounts, the size of a Tic-Tac box.
 slogan: Small but effective
-category: Controller
+category:
+  fr: Controller
+  en: Controller
 section: gadgets          # mounts | cameras | gadgets | future
 status: wip               # wip | future | released — décidé par l'humain, jamais déduit d'une release
 basedOn: TeenAstro
 
 description:
-  - >-
-    Unicorn is a pocket-sized controller for astronomical mounts, fitting in a Tic-Tac box. Based on
-    the TeenAstro project, adapted for minimal footprint and maximal portability.
-  - >-
-    Full-featured despite the size: dual-axis stepper control, ST4 autoguide, WiFi/Bluetooth,
-    INDI/ASCOM compatible. A Tic-Tac box that outperforms most commercial hand controllers.
+  fr:
+    - >-
+      Unicorn is a pocket-sized controller for astronomical mounts, fitting in a Tic-Tac box. Based on
+      the TeenAstro project, adapted for minimal footprint and maximal portability.
+    - >-
+      Full-featured despite the size: dual-axis stepper control, ST4 autoguide, WiFi/Bluetooth,
+      INDI/ASCOM compatible. A Tic-Tac box that outperforms most commercial hand controllers.
+  en:
+    - >-
+      Unicorn is a pocket-sized controller for astronomical mounts, in a Tic-Tac box. Built on the
+      TeenAstro project, made as small and as portable as it gets.
 
 poster: unicorn.png       # à côté de cette fiche — l'affiche série 2.7 (1254 × 1254)
 posterAlt: >-
@@ -34,13 +43,3 @@ posterAlt: >-
   front of the full moon, deep violet rays and blueprint sketches of a horse head, above the slogan
   “Small but effective”.
 accent: '#6109aa'         # couleur des rayons de l'affiche (médiane relevée sur la 2.7)
-
-# The English fields of ticket #154 (zurp-o-matic.yml, `sheetFields`), still read during the
-# transition: each the English of its field written once, which is its French (src/lib/languages.mjs,
-# sheetValue). No `posterAltEn`: the poster's `posterAlt`, written once, is its alt in both languages.
-taglineEn: Small but effective controller for astronomical mounts, the size of a Tic-Tac box.
-categoryEn: Controller
-descriptionEn:
-  - >-
-    Unicorn is a pocket-sized controller for astronomical mounts, in a Tic-Tac box. Built on the
-    TeenAstro project, made as small and as portable as it gets.

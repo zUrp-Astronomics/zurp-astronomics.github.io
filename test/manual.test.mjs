@@ -333,7 +333,7 @@ test('2. the engine delivers every file of a tab, each in its language, and choo
     ['setup', [['fr', 'setup.fr.md']]],
     ['usage', [['fr', 'usage.fr.md']]],
   ], 'en and fr written: both; fr alone (or en unreadable): fr');
-  assert.deepEqual(files({ ...p, taglineEn: 'An English tagline.' }), files(p), 'a sheet writing English changes nothing of the manual');
+  assert.deepEqual(files({ ...p, tagline: { fr: 'Une accroche.', en: 'An English tagline.' } }), files(p), 'a sheet writing English changes nothing of the manual');
   assert.deepEqual(manualTabs(p)[0].files.map((x) => x.markdown.trim()), ['English overview.', 'Aperçu en français. ![vue](vue.png)'], 'each text its file');
   assert.equal(tab(p, 'overview', 'en').file, '9_Assets/manual/overview.en.md');
   assert.equal(tab(p, 'setup', 'en').file, '9_Assets/manual/setup.fr.md', 'a tab without its .en.md: its .fr.md, to every reader');
@@ -513,7 +513,7 @@ test('5. the tabs of a page: every file of a tab, in every language, in the orde
       ['overview', files.map((f) => `## ${f.replace('.', ' ')}`)],
       ['usage', ['## usage fr', '## usage es']],
     ], `${files}: every file, in its order`);
-    assert.deepEqual(shown({ manual, install: null, descriptionEn: ['An English description.'] }), shown({ manual, install: null }), `${files}: the sheet changes nothing`);
+    assert.deepEqual(shown({ manual, install: null, description: { en: ['An English description.'] } }), shown({ manual, install: null }), `${files}: the sheet changes nothing`);
   }
   assert.deepEqual(shown({ manual: m('overview.es', 'usage.de', 'setup.pt-BR'), install }), [
     ['overview', ['es'], false],
@@ -1159,7 +1159,7 @@ test('16b. an H1 is reported in every file the page shows: both files of a tab w
     ['org-notice', '9_Assets/manual/overview.fr.md', 'Titre fr'],
   ];
   assert.deepEqual(h1s(plain), both, 'both files in the page, both reported');
-  assert.deepEqual(h1s({ ...plain, taglineEn: 'A gizmo.' }), both, 'whatever the sheet writes');
+  assert.deepEqual(h1s({ ...plain, tagline: { fr: 'Un bidule.', en: 'A gizmo.' } }), both, 'whatever the sheet writes');
 });
 
 test('17. a file the engine delivers under a name that is no tab of the site (`flash.en.md`, `api.de.md`) is shown nowhere and noticed by the site (`org-notice`), naming the repository and the file, the product published; its H1, its language and its images are none of the site\'s business; a link to it goes to GitHub', async () => {

@@ -23,11 +23,8 @@
 // languages from them — a text the same in both (a name, an arrow) stays written once.
 //
 // A PRODUCT'S FIELDS (sheetValue): a field of the organisation a member writes once, or by language
-// (a table of languages, zurp-o-matic/catalog/languages.mjs). The English fields of ticket #154
-// (`taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`) are still read, for the transition: a
-// sheet that writes `tagline` once and `taglineEn` is read as `tagline` in French and in English; a
-// sheet that writes `tagline` by language and `taglineEn` keeps the English of its table, the
-// `taglineEn` adding English only to a table without it.
+// (a table of languages, zurp-o-matic/catalog/languages.mjs), and nothing else: a field of a sheet
+// the organisation does not declare is ignored by the engine, and said, whatever its name.
 //
 // Plain JavaScript, so that the pages, the guard of dist/ (scripts/check-dist.mjs) and the tests
 // read the same functions.
@@ -89,37 +86,17 @@ export function oneIfSame(table) {
   return same ? values[0] : table;
 }
 
-/** The English fields of ticket #154, still read during the transition, by the field they are the English of. */
-export const LEGACY_ENGLISH_FIELDS = Object.freeze({
-  tagline: 'taglineEn',
-  category: 'categoryEn',
-  description: 'descriptionEn',
-  posterAlt: 'posterAltEn',
-});
-/** The language of a field written once beside its English field of ticket #154: French, the page's language of #154. */
-const LEGACY_LANG = 'fr';
-/** The English of the English fields of ticket #154. */
-const LEGACY_ENGLISH = 'en';
-
 const present = (v) => v !== undefined && v !== null;
 
 /**
  * The value of the field `field` of `product` as a page shows it: as the sheet writes it — once, or
- * by language —, with the English of its `<field>En` of ticket #154 when the sheet writes one
- * (LEGACY_ENGLISH_FIELDS: `tagline` written once and `taglineEn` are `{ fr, en }`; a table without
- * `en` takes it from `taglineEn`; a table with one keeps its own). Undefined when the sheet writes
- * neither.
+ * by language. Undefined when the sheet does not write it.
  * @param {Record<string, any>} product
  * @param {string} field
  */
 export function sheetValue(product, field) {
   const value = product?.[field];
-  const legacy = Object.hasOwn(LEGACY_ENGLISH_FIELDS, field) ? product?.[LEGACY_ENGLISH_FIELDS[field]] : undefined;
-  if (!present(legacy)) return present(value) ? value : undefined;
-  if (!present(value)) return { [LEGACY_ENGLISH]: legacy };
-  const entries = langEntries(value);
-  if (entries === null) return { [LEGACY_LANG]: value, [LEGACY_ENGLISH]: legacy };
-  return Object.hasOwn(value, LEGACY_ENGLISH) ? value : { ...value, [LEGACY_ENGLISH]: legacy };
+  return present(value) ? value : undefined;
 }
 
 /** The fields of a product a page shows, which a member may write by language: its sheet's that the site reads. */

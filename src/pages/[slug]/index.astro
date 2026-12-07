@@ -79,8 +79,8 @@ const { product } = Astro.props;
 
 // Languages (src/lib/languages.mjs): every text of the page in each language it has — the site's own
 // in French and in English (content/site.yml, catalog.yml, licences.yml, en.yml: `t`), the product's
-// fields as its sheet writes them, once or by language (sheetValue: its `<field>En` of ticket #154
-// still read as their English), the manual's tabs in every language they are written in — and the
+// fields as its sheet writes them, once or by language (sheetValue), the manual's tabs in every
+// language they are written in — and the
 // reader sees one (src/components/v2/Lang.astro, attributesOf). What cannot change with the reader —
 // the accent of the page's style, the meta description — takes the site's default language, or the
 // first the field has (fixedOf).

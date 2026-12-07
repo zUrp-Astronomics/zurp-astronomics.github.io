@@ -12,7 +12,7 @@
 // English, the site's default — and a storage that throws breaks nothing (3); without JavaScript,
 // English, and a content without English in the first language it writes (4); the home page in
 // English shows no French text of the site, in French no English one (5); a field of a sheet written
-// by language, by the English fields of ticket #154, or once (6); <html lang> and the title follow
+// by language or once (6); <html lang> and the title follow
 // the language shown (8); one mechanism: no code of the site, in src/ or in dist/, reads the
 // browser's language or its storage (9); and the guard of dist/ (scripts/lib/check-languages.mjs)
 // bites.
@@ -309,11 +309,11 @@ test('6. the home page in English shows no French text of the site, and the Engl
 
 // --- Criterion 6: the fields of a sheet ---------------------------------------------------------------------
 
-test('7. a field of a sheet on its page: written by language (Wraith: `tagline`, `description` — one paragraph in French, two in English — and `posterAlt`), each language its own; by the English fields of ticket #154 (Basilisk: `taglineEn`, `posterAltEn`; Unicorn: `categoryEn` too), their English; written once (Basilisk\'s `category`, Kaiju\'s fields), as written in both', { skip: noDist }, () => {
+test('7. a field of a sheet on its page: written by language (Wraith: `tagline`, `description` — one paragraph in French, two in English — and `posterAlt`; Basilisk: `tagline`, `description`, `posterAlt`; Unicorn: `tagline`, `category`, `description`), each language its own; written once (Basilisk\'s `category`, Unicorn\'s `posterAlt`, Kaiju\'s fields), as written in both', { skip: noDist }, () => {
   const { wraith, basilisk, unicorn, kaiju } = PRODUCTS;
   assert.ok(wraith.tagline.fr && wraith.tagline.en && wraith.description.fr && wraith.description.en && wraith.posterAlt.fr, 'Wraith writes by language');
-  assert.ok(basilisk.taglineEn && basilisk.posterAltEn && basilisk.categoryEn === undefined && typeof basilisk.tagline === 'string', 'Basilisk writes the English fields of #154, no categoryEn');
-  assert.ok(unicorn.categoryEn, 'Unicorn writes categoryEn');
+  assert.ok(basilisk.tagline.fr && basilisk.tagline.en && basilisk.description.fr && basilisk.description.en && basilisk.posterAlt.fr && basilisk.posterAlt.en && typeof basilisk.category === 'string', 'Basilisk writes by language, its category once');
+  assert.ok(unicorn.tagline.fr && unicorn.tagline.en && unicorn.category.fr && unicorn.category.en && unicorn.description.fr && unicorn.description.en && typeof unicorn.posterAlt === 'string', 'Unicorn writes by language, its posterAlt once');
   for (const lang of ['fr', 'en']) {
     const doc = (page) => open(page, { languages: [lang] }).doc;
     const w = doc('wraith');
@@ -322,12 +322,14 @@ test('7. a field of a sheet on its page: written by language (Wraith: `tagline`,
     assert.deepEqual(paragraphs, wraith.description[lang].map(squash), `Wraith ${lang}: its description, as many paragraphs as written`);
     assert.equal(squash(w.querySelector('.mount .poster').getAttribute('alt')), squash(wraith.posterAlt[lang]), `Wraith ${lang}: the poster's alt`);
     const b = doc('basilisk');
-    assert.equal(seenText(b.querySelector('.lead .pitch')), squash(lang === 'en' ? basilisk.taglineEn : basilisk.tagline), `Basilisk ${lang}: tagline`);
-    assert.equal(squash(b.querySelector('.mount .poster').getAttribute('alt')), squash(lang === 'en' ? basilisk.posterAltEn : basilisk.posterAlt), `Basilisk ${lang}: the poster's alt`);
+    assert.equal(seenText(b.querySelector('.lead .pitch')), squash(basilisk.tagline[lang]), `Basilisk ${lang}: tagline`);
+    assert.equal(squash(b.querySelector('.mount .poster').getAttribute('alt')), squash(basilisk.posterAlt[lang]), `Basilisk ${lang}: the poster's alt`);
     assert.equal(seenText(b.querySelector('.category')), basilisk.category.toUpperCase(), `Basilisk ${lang}: its category, written once`);
     const u = doc('unicorn');
-    assert.equal(seenText(u.querySelector('.category')), (lang === 'en' ? unicorn.categoryEn : unicorn.category).toUpperCase(), `Unicorn ${lang}: categoryEn read`);
-    assert.deepEqual([...u.querySelectorAll('section.description p')].filter((p) => seen(p)).map((p) => squash(p.textContent)), (lang === 'en' ? unicorn.descriptionEn : unicorn.description).map(squash), `Unicorn ${lang}: descriptionEn read`);
+    assert.equal(seenText(u.querySelector('.lead .pitch')), squash(unicorn.tagline[lang]), `Unicorn ${lang}: tagline`);
+    assert.equal(seenText(u.querySelector('.category')), unicorn.category[lang].toUpperCase(), `Unicorn ${lang}: category`);
+    assert.deepEqual([...u.querySelectorAll('section.description p')].filter((p) => seen(p)).map((p) => squash(p.textContent)), unicorn.description[lang].map(squash), `Unicorn ${lang}: description`);
+    assert.equal(squash(u.querySelector('.mount .poster').getAttribute('alt')), squash(unicorn.posterAlt), `Unicorn ${lang}: the poster's alt, written once`);
     const k = doc('kaiju');
     assert.equal(seenText(k.querySelector('.lead .pitch')), squash(kaiju.tagline), `Kaiju ${lang}: written once, as written`);
     assert.equal(k.querySelector('.lead .pitch [data-lang-group]'), null, 'and no group of versions');
@@ -335,9 +337,9 @@ test('7. a field of a sheet on its page: written by language (Wraith: `tagline`,
   // The meta description, which cannot change with the reader: the English, or the value written once.
   const meta = (page) => new JSDOM(readFileSync(fileOf(page), 'utf8')).window.document.querySelector('meta[name="description"]').getAttribute('content');
   assert.equal(squash(meta('wraith')), squash(wraith.tagline.en));
-  assert.equal(squash(meta('basilisk')), squash(basilisk.taglineEn));
+  assert.equal(squash(meta('basilisk')), squash(basilisk.tagline.en));
   assert.equal(squash(meta('kaiju')), squash(kaiju.tagline));
-  assert.equal(fixedOf(sheetValue(basilisk, 'tagline')), basilisk.taglineEn);
+  assert.equal(fixedOf(sheetValue(basilisk, 'tagline')), basilisk.tagline.en);
 });
 
 // --- Criterion 8: <html lang> and the title -------------------------------------------------------------------

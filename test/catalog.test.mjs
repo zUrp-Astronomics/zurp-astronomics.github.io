@@ -45,7 +45,7 @@ import { readRepoProducts } from '../zurp-o-matic/catalog/read.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { ENGLISH_MARKDOWN, LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
-import { LEGACY_ENGLISH_FIELDS, fixedOf, sheetValue } from '../src/lib/languages.mjs';
+import { fixedOf, productLangs, sheetValue, versionsOf } from '../src/lib/languages.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
@@ -609,8 +609,8 @@ test('15. a poster without the `posterAlt` of its sheet (the simulator\'s Hydra)
   const alt = (img) => unescape((img.match(/\salt(?:="([^"]*)")?(?=[\s/>])/) ?? assert.fail(`no alt: ${img}`))[1] ?? '');
   const home = readFileSync(join(DIST, 'index.html'), 'utf8');
   for (const p of withPoster) {
-    // Without JavaScript, the alt in the site's default language (English): its `posterAltEn`, or
-    // its table's English, else as written (src/lib/languages.mjs).
+    // Without JavaScript, the alt in the site's default language (English): its table's English,
+    // else as written (src/lib/languages.mjs).
     const expected = fixedOf(sheetValue(p, 'posterAlt') ?? p.name);
     const tile = home.match(new RegExp(`<a class="tile"[^>]*href="/${p.slug}/"[^>]*>([\\s\\S]*?)</a>`))?.[1];
     const tileImg = tile?.match(/<img\b[^>]*data-catalog-tile[^>]*>/)?.[0];
@@ -624,38 +624,57 @@ test('15. a poster without the `posterAlt` of its sheet (the simulator\'s Hydra)
 });
 
 // 16 ------------------------------------------------------------------------------------------------
-test('16. a field of a sheet written by language (zurp-o-matic 7ec8e70): the engine delivers the table as written, a value written once as it is; a table off its rules is left out, said; the English fields of ticket #154 are still read, each the English of its field written once (sheetValue); the English of the interface is content/en.yml, every key of it required', async () => {
-  // The four fields of the transition, declared in zurp-o-matic.yml, optional.
-  assert.deepEqual(Object.values(LEGACY_ENGLISH_FIELDS), ['taglineEn', 'categoryEn', 'descriptionEn', 'posterAltEn']);
-  for (const field of Object.values(LEGACY_ENGLISH_FIELDS)) assert.equal(config.sheetFields[field]?.optional, true, `${field}: declared, optional`);
-  const english = `${VALID_SHEET}taglineEn: A gizmo, in English.\ncategoryEn: Gadget EN\ndescriptionEn:\n  - The first paragraph.\n  - The second one.\nposterAltEn: The Gizmo poster.\n`;
+test('16. a field of a sheet written by language (zurp-o-matic 7ec8e70): the engine delivers the table as written, a value written once as it is; a table off its rules is left out, said; an English field of the transition of ticket #154, retired, is a field like any other the organisation does not declare: ignored, said, the field written once shown as written in every language; the English of the interface is content/en.yml, every key of it required', async () => {
+  // The English fields of the transition (ticket #154) are retired: none is declared, each unknown.
+  // Their names are written from their field (`<field>En`): the four of the transition.
+  const SHOWN = ['tagline', 'category', 'description', 'posterAlt'];
+  const en = (field) => `${field}En`;
+  for (const field of SHOWN.map(en)) assert.equal(Object.hasOwn(config.sheetFields, field), false, `${field}: not declared`);
+  // bravo: `tagline` once and its English field; foxtrot: the same with a field no one ever declared.
+  const bravoSheet = `${VALID_SHEET}${en('tagline')}: A gizmo, in English.\n`;
+  const foxtrotSheet = `${VALID_SHEET}taglineXx: A gizmo, in English.\n`;
   const byLang = VALID_SHEET.replace('tagline: A gizmo.\n', 'tagline:\n  fr: Un bidule.\n  en: A gizmo.\n').replace('description:\n  - First paragraph.\n', 'description:\n  en:\n    - First paragraph.\n    - Second one.\n  fr:\n    - Premier paragraphe.\n');
   const offRules = VALID_SHEET.replace('tagline: A gizmo.\n', 'tagline:\n  French: Un bidule.\n');
-  const sim = makeSim({ alpha: gizmo(), bravo: gizmo(english), charlie: gizmo(`${VALID_SHEET}descriptionEn: One text, not a list.\n`), delta: gizmo(byLang), echo: gizmo(offRules) });
+  const sim = makeSim({ alpha: gizmo(), bravo: gizmo(bravoSheet), delta: gizmo(byLang), echo: gizmo(offRules), foxtrot: gizmo(foxtrotSheet) });
   const { products: read, problems } = await readSim(sim);
-  const bySlug = Object.fromEntries(asPages(read).map((p) => [p.slug, p]));
-  assert.deepEqual(problems.filter((p) => !['charlie', 'echo'].includes(p.repo)), [], 'no problem for a sheet without the English fields, none for one with them, none for one written by language');
-  assert.deepEqual(problems.map((p) => [p.repo, p.kind, p.field]), [['charlie', 'sheet-field-left-out', 'descriptionEn'], ['echo', 'sheet-field-left-out', 'tagline']], 'an English field ill-formed, a table whose key is no language: left out, said');
   rmSync(sim, { recursive: true, force: true });
-  const { alpha, bravo, charlie, delta, echo } = bySlug;
+  const bySlug = Object.fromEntries(asPages(read).map((p) => [p.slug, p]));
+  assert.deepEqual(problems.filter((p) => !['bravo', 'echo', 'foxtrot'].includes(p.repo)), [], 'no problem for a sheet written once, none for one written by language');
+  assert.deepEqual(problems.map((p) => [p.repo, p.kind, p.field]), [['bravo', 'sheet-field-ignored', en('tagline')], ['echo', 'sheet-field-left-out', 'tagline'], ['foxtrot', 'sheet-field-ignored', 'taglineXx']], 'the English field ignored, said; a table whose key is no language: left out, said');
+  // The English field said exactly as a field no one declared: the same problem, its name aside.
+  const said = (repo, field) => {
+    const { message, ...rest } = problems.find((p) => p.repo === repo);
+    return { ...rest, repo: '<repo>', field: rest.field.replace(field, '<field>'), message: message.replaceAll(repo, '<repo>').replaceAll(field, '<field>') };
+  };
+  assert.deepEqual(said('bravo', en('tagline')), said('foxtrot', 'taglineXx'), 'the English field said like any unknown field');
+  assert.equal(problems.find((p) => p.repo === 'bravo').severity, 'notice', 'a notice, never an error');
+  const { alpha, bravo, delta, echo } = bySlug;
+  assert.ok(bravo, 'bravo published');
   assert.deepEqual(delta.tagline, { fr: 'Un bidule.', en: 'A gizmo.' }, 'a table delivered as written');
   assert.deepEqual(Object.keys(delta.description), ['en', 'fr'], 'in the order the sheet writes it');
   assert.equal(echo.tagline, undefined, 'a table off its rules: left out');
 
-  // What the page shows of a field (sheetValue): as written; with the English of ticket #154 beside
-  // a field written once, `{ fr, en }`; a table keeps its own English, takes the field's otherwise.
+  // What the page shows of a field (sheetValue): as the sheet writes it, once or by language.
   assert.equal(sheetValue(alpha, 'tagline'), 'A gizmo.', 'written once: as it is');
-  assert.deepEqual(sheetValue(bravo, 'tagline'), { fr: 'A gizmo.', en: 'A gizmo, in English.' });
-  assert.deepEqual(sheetValue(bravo, 'category'), { fr: 'Gadget', en: 'Gadget EN' }, 'categoryEn read too');
-  assert.deepEqual(sheetValue(bravo, 'description'), { fr: ['First paragraph.'], en: ['The first paragraph.', 'The second one.'] });
-  assert.deepEqual(sheetValue(bravo, 'posterAlt'), { fr: 'Gizmo poster.', en: 'The Gizmo poster.' });
-  assert.equal(sheetValue(charlie, 'description')[0], 'First paragraph.', 'an English field left out is none');
-  assert.deepEqual(sheetValue(delta, 'tagline'), { fr: 'Un bidule.', en: 'A gizmo.' });
-  assert.deepEqual(sheetValue({ tagline: { fr: 'Un bidule.', en: 'A gizmo.' }, taglineEn: 'Another.' }, 'tagline'), { fr: 'Un bidule.', en: 'A gizmo.' }, 'a table with its English keeps it');
-  assert.deepEqual(sheetValue({ tagline: { fr: 'Un bidule.', de: 'Ein Ding.' }, taglineEn: 'A gizmo.' }, 'tagline'), { fr: 'Un bidule.', de: 'Ein Ding.', en: 'A gizmo.' }, 'a table without English takes the field\'s');
-  assert.deepEqual(sheetValue({ taglineEn: 'A gizmo.' }, 'tagline'), { en: 'A gizmo.' }, 'the English field alone');
-  assert.equal(sheetValue({ slug: 'x' }, 'tagline'), undefined, 'neither written: nothing');
+  assert.deepEqual(sheetValue(delta, 'tagline'), { fr: 'Un bidule.', en: 'A gizmo.' }, 'by language: its table');
+  assert.deepEqual(sheetValue(delta, 'description'), { en: ['First paragraph.', 'Second one.'], fr: ['Premier paragraphe.'] });
+  assert.equal(sheetValue({ slug: 'x' }, 'tagline'), undefined, 'not written: nothing');
   assert.equal(sheetValue({ name: 'Gizmo', nameEn: 'Other' }, 'name'), 'Gizmo', 'no English field for a field of the engine');
+  // bravo's `tagline`, written once, is its tagline in every language: no table of languages for the
+  // page (versionsOf null: the same text for every reader, src/components/v2/Lang.astro), the same
+  // text without JavaScript (fixedOf: the meta description), no language added to the page.
+  assert.equal(bravo[en('tagline')], undefined, 'the field ignored is not delivered');
+  assert.equal(sheetValue(bravo, 'tagline'), 'A gizmo.', '`tagline`, written once, as written');
+  assert.equal(versionsOf(sheetValue(bravo, 'tagline')), null, 'shown as written to every reader, French or English');
+  assert.equal(fixedOf(sheetValue(bravo, 'tagline')), 'A gizmo.', 'and without JavaScript');
+  for (const f of SHOWN) assert.deepEqual(sheetValue(bravo, f), sheetValue(alpha, f), `bravo's ${f}: alpha's`);
+  assert.deepEqual(productLangs(bravo), productLangs(alpha), 'the languages of its page: those of a sheet without the English field');
+  // The retired fields read on any product: nothing of them reaches a page.
+  for (const f of SHOWN) {
+    assert.equal(sheetValue({ [en(f)]: 'English.' }, f), undefined, `${en(f)} alone: no ${f}`);
+    assert.equal(sheetValue({ [f]: 'Texte.', [en(f)]: 'Text.' }, f), 'Texte.', `${f} once and ${en(f)}: ${f} as written`);
+    assert.deepEqual(sheetValue({ [f]: { fr: 'Texte.' }, [en(f)]: 'Text.' }, f), { fr: 'Texte.' }, `${f} by language and ${en(f)}: its table alone`);
+  }
 
   // Every key of content/en.yml is required: one missing fails, the key named.
   const root = mkdtempSync(join(tmpdir(), 'zurp-en-'));

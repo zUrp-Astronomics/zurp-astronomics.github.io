@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-04
+**Dernière révision** : 2026-12-07
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
@@ -39,15 +39,15 @@ Chimera et Golem n'ont pas d'affiche, comme Berserker.
 **Les langues d'une fiche** (le mécanisme de langue du moteur, `zurp-o-matic/lang/page.mjs`, par
 `src/lib/languages.mjs`) : chaque page porte chaque texte dans toutes ses langues, et le lecteur en
 voit une — celle du bouton, sinon celle de son navigateur, sinon l'anglais, la langue par défaut du
-site (celle d'une page sans JavaScript). Le simulateur en exerce les trois formes :
+site (celle d'une page sans JavaScript). Le simulateur en exerce les deux formes :
 
 - **Wraith écrit par langue** (`tagline`, `description` et `posterAlt`, sous le champ une ligne par
   langue, `fr:` et `en:`) : la page porte les deux, sa présentation (« La bête ») un paragraphe en
   français et deux en anglais, le texte alternatif de son affiche écrit `en` puis `fr` ; le README
   de l'organisation écrit les deux langues de son accroche.
-- **Basilisk et Unicorn écrivent les champs anglais de la transition** (`taglineEn`, `descriptionEn`,
-  `posterAltEn`, et `categoryEn` pour Unicorn seul) : chacun vaut la version anglaise de son champ,
-  écrit une fois, qui vaut la version française.
+- **Basilisk et Unicorn écrivent aussi par langue** : Basilisk `tagline`, `description` et
+  `posterAlt` (sa `category` écrite une fois), Unicorn `tagline`, `category` et `description` (son
+  `posterAlt` écrit une fois).
 - **Les autres écrivent chaque champ une fois, sans langue** : la page le montre tel quel, dans les
   deux langues.
 

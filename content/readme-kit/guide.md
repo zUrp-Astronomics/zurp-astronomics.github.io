@@ -1,6 +1,6 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-12-04
+Dernière révision: 2026-12-07
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
 Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), fabZip (la fin du nom du zip de fabrication d'une carte, § 5) — ces quatre-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre ; members (assets, sheet : le dossier des ressources et le chemin de la fiche dans un dépôt produit), sheetFields (les champs de la fiche, ceux du moteur puis ceux de l'org, dans l'ordre : name, type, items — type, items —, required, means, pattern, values — ids : id, last —, poster, base, last), sections (id, title, titled, last), statuses (id, last), posterFormats (ext, last), check (source, config : l'adresse où la configuration du site est publiée telle quelle), natures (id ; custom — field — pour la nature `custom`, nul sinon ; requires — manual, manualFile, field, repoFile, anyOf — requires, de même forme —, said, last — ; last), releasedStatus (le statut publié, ou nul) — le § 9 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
@@ -9,7 +9,7 @@ Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar,
 # Kit README — mode d'emploi
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-12-03
+**Dernière révision** : 2026-12-07
 **Statut** : généré par `zurp-o-matic/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
 **Référencé par** : `.github/workflows/deploy.yml` du site (job « README de l'org »), `readme-kit/README.md` du site
 
@@ -731,12 +731,6 @@ fois, sans langue, est montré tel quel à tout lecteur : le site ne devine jama
 dans une seule langue n'est pas une faute : rien ne signale qu'une traduction manque. Une langue mal
 écrite, ou une valeur d'un autre type, retire le champ, signalé comme tout champ mal formé. Les champs
 du moteur ({{#sheetFields}}{{#base}}`{{{name}}}` {{/base}}{{/sheetFields}}) s'écrivent une fois.
-
-**Les champs anglais de la transition** — `taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`
-— sont encore lus : chacun vaut la version anglaise de son champ (`tagline`…), écrit une fois, qui
-vaut alors sa version française. Ils seront retirés : passe ta fiche à la forme par langue, puis
-supprime-les. Un champ écrit par langue qui a déjà son `en` le garde ; sinon le champ anglais le
-complète.
 
 ### Les sections et les statuts
 

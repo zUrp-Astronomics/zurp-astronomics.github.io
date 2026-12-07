@@ -112,8 +112,7 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   2026-12-04). Chaque page porte chaque contenu dans toutes ses langues — les textes du site en
   français (`content/site.yml`, `catalog.yml`, `licences.yml`, les `.md`) et en anglais
   (`content/en.yml`, les `.en.md`), un champ de fiche écrit une fois ou par langue
-  (`tagline: { fr: …, en: … }`, et les `taglineEn`, `categoryEn`, `descriptionEn`, `posterAltEn`
-  de #154 encore lus pendant la transition : `sheetValue`), chaque langue d'un onglet du manuel — et
+  (`tagline: { fr: …, en: … }`, `sheetValue`), chaque langue d'un onglet du manuel — et
   le lecteur en voit une : celle du bouton des langues (`src/components/v2/LanguageSwitch.astro`,
   dans l'en-tête de chaque page, son choix mémorisé), sinon celle de son navigateur, sinon l'anglais,
   la langue d'une page sans JavaScript. Le `<head>` de chaque page porte, après son `<title>`, le

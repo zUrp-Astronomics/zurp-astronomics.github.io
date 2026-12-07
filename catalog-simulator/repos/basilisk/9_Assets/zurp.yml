@@ -14,9 +14,12 @@
 #   par décision de l'humain depuis #62. Le manuel de démonstration est dans 9_Assets/manual/.
 
 name: Basilisk
-tagline: >-
-  Sleek but deadly Sony E adapter for astro cameras, bending glass to your will without leaving the
-  warm room.
+tagline:
+  fr: >-
+    Sleek but deadly Sony E adapter for astro cameras, bending glass to your will without leaving the
+    warm room.
+  en: >-
+    A Sony E adapter for astro cameras: drive your lenses remotely, from the warm room.
 slogan: Bend the glass to your will
 category: Adapter
 section: gadgets          # mounts | cameras | gadgets | future
@@ -24,33 +27,29 @@ status: wip               # wip | future | released — écrit ici par décision
 basedOn: Pinefeat
 
 description:
-  - >-
-    Basilisk is a Sony E adapter for astro cameras: put a Sony E lens on your astro camera and drive
-    it remotely. The glass bends to your will, and you never leave the warm room.
-  - >-
-    Based on the Pinefeat project, with the zUrp treatment. Open hardware like the rest of the
-    catalog.
+  fr:
+    - >-
+      Basilisk is a Sony E adapter for astro cameras: put a Sony E lens on your astro camera and drive
+      it remotely. The glass bends to your will, and you never leave the warm room.
+    - >-
+      Based on the Pinefeat project, with the zUrp treatment. Open hardware like the rest of the
+      catalog.
+  en:
+    - >-
+      Basilisk puts a Sony E lens on an astro camera and drives its focus and aperture remotely, over
+      USB.
+    - >-
+      Built on the Pinefeat project, given the zUrp treatment. Open hardware, like the rest of the
+      catalog.
 
 poster: poster.png        # dans 9_Assets/ — l'affiche série 2 (ready-room/2.4_basilisk.png, 1254 × 1254)
-posterAlt: >-
-  Basilisk poster on a worn, chipped cream plate: a mechanical serpent with segmented steel coils
-  and green crystal spines, a glowing green eye and a forked tongue, rears with fangs bared in front
-  of the full moon, green rays and blueprint sketches of its head, above the slogan “Bend the glass
-  to your will”.
+posterAlt:
+  fr: >-
+    Basilisk poster on a worn, chipped cream plate: a mechanical serpent with segmented steel coils
+    and green crystal spines, a glowing green eye and a forked tongue, rears with fangs bared in front
+    of the full moon, green rays and blueprint sketches of its head, above the slogan “Bend the glass
+    to your will”.
+  en: >-
+    The Basilisk poster on a worn cream plate: a steel serpent with green crystal spines rears before
+    the full moon, fangs bared, under the slogan “Bend the glass to your will”.
 accent: '#05b40e'         # couleur des rayons de l'affiche
-
-# The English fields of ticket #154 (zurp-o-matic.yml, `sheetFields`), still read during the
-# transition: each the English of its field written once, which is its French (src/lib/languages.mjs,
-# sheetValue). No `categoryEn`, like Basilisk's real sheet: `category`, written once, in both languages.
-taglineEn: >-
-  A Sony E adapter for astro cameras: drive your lenses remotely, from the warm room.
-descriptionEn:
-  - >-
-    Basilisk puts a Sony E lens on an astro camera and drives its focus and aperture remotely, over
-    USB.
-  - >-
-    Built on the Pinefeat project, given the zUrp treatment. Open hardware, like the rest of the
-    catalog.
-posterAltEn: >-
-  The Basilisk poster on a worn cream plate: a steel serpent with green crystal spines rears before
-  the full moon, fangs bared, under the slogan “Bend the glass to your will”.

@@ -1,8 +1,9 @@
-// The band of the manual's tabs (ticket #180): on a product page with a manual, the row of its tabs
-// sticks under the site's bar while the manual is read, shows the product's name at the left of the
-// tabs once stuck, never wraps (it scrolls sideways, the selected tab brought into view), clips
-// nothing a tab draws outside its box, and the manual's anchors land under the bar and the band; a
-// page without a manual has nothing stuck but the bar.
+// The band of the manual's tabs (tickets #180, #182): on a product page with a manual, the row of its
+// tabs sticks under the site's bar while the manual is read, shows the product's name — whole, on the
+// tabs' line — at the left of the tabs once stuck, never wraps (it scrolls sideways, the selected tab
+// brought into view, no scroll bar shown), holds on one line from a 1024 px window on, keeps its
+// height stuck or not, clips nothing a tab draws outside its box, and the manual's anchors land 1 rem
+// under the bar and the band; a page without a manual has nothing stuck but the bar.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. There is
 // no layout engine here (jsdom computes none): the geometry is read from the CSS that the build wrote
@@ -13,6 +14,8 @@
 // hairline) and the band's (its scroll box's padding, a tab's borders, padding and line). The
 // behaviour — the band's `data-stuck`, the selected tab brought into the row's view, the panel
 // brought under the band — is the page's script run in jsdom, the positions it reads given to it.
+// The widths are summed the same way: the boxes' from the CSS, the texts' from their faces' advances
+// (below, « The widths of the band's texts »).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -20,6 +23,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 
+import { englishContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { readConfig } from '../zurp-o-matic/config.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -118,6 +122,7 @@ function longhands(property, value) {
     return [['flex-grow', parts[0]], ['flex-shrink', parts[1] && !isLength(parts[1]) ? parts[1] : '1']];
   }
   if (property === 'flex-flow') return parts.filter((p) => /wrap/.test(p)).map((p) => ['flex-wrap', p]);
+  if (property === 'gap') return [['row-gap', parts[0]], ['column-gap', parts[1] ?? parts[0]]];
   return [[property, value]];
 }
 
@@ -288,7 +293,26 @@ function styled(doc) {
     const size = px(el, 'font-size', width) || ROOT_FONT;
     return /^\d*\.?\d+$/.test(lh) ? Number(lh) * size : length(el, lh, width);
   };
-  return { rules, declared, value, length, px, line };
+  /** The value of `property` on `el` at `width`, its var() replaced. */
+  const resolved = (el, property, width) => {
+    const v = value(el, property, width);
+    return v === undefined ? v : substitute(el, v, width);
+  };
+  return { rules, declared, value, resolved, length, px, line };
+}
+
+/** What `fn` reads of the page's styles, the band's `data-stuck` set to `stuck` (null: no script ran). */
+function inState(doc, stuck, fn) {
+  const band = doc.querySelector('[data-manual-band]');
+  const was = band.getAttribute('data-stuck');
+  if (stuck === null) band.removeAttribute('data-stuck');
+  else band.setAttribute('data-stuck', stuck);
+  try {
+    return fn(styled(doc));
+  } finally {
+    if (was === null) band.removeAttribute('data-stuck');
+    else band.setAttribute('data-stuck', was);
+  }
 }
 
 /** The page of `slug`, without JavaScript, and its styles. */
@@ -363,7 +387,7 @@ function barHeight({ doc, css }, width) {
 const boxHeight = (css, el, width) =>
   ['border-top-width', 'padding-top', 'padding-bottom', 'border-bottom-width'].reduce((sum, p) => sum + css.px(el, p, width), css.line(el, width));
 
-/** The band's height at `width`, from the rules of its parts (ManualTabs.astro, V2Layout.astro, the page's link). */
+/** The band's height at `width`, from the rules of its parts (ManualTabs.astro, V2Layout.astro, the page's link); the name counts only where it is shown. */
 function bandHeight({ doc, css }, width) {
   const band = doc.querySelector('[data-manual-band]');
   const row = band.querySelector('[data-manual-scroll]');
@@ -372,8 +396,144 @@ function bandHeight({ doc, css }, width) {
   const link = row.querySelector('[data-repo-link]');
   const items = Math.max(...tabs.map((t) => boxHeight(css, t, width)), boxHeight(css, link, width));
   const rowHeight = css.px(row, 'padding-top', width) + items + css.px(row, 'padding-bottom', width);
-  const nameHeight = css.px(name, 'margin-top', width) + css.line(name, width) + css.px(name, 'margin-bottom', width);
+  const nameHeight = css.value(name, 'display', width) === 'none' ? 0 : css.px(name, 'margin-top', width) + css.line(name, width) + css.px(name, 'margin-bottom', width);
   return ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'].reduce((sum, p) => sum + css.px(band, p, width), Math.max(rowHeight, nameHeight));
+}
+
+// --- The widths of the band's texts ------------------------------------------------------------------
+// No layout engine either: a text is as wide as the sum of its glyphs' advances (each face's hmtx
+// table) times its font-size, plus its letter-spacing after each character, as browsers draw it.
+// Kerning, which only tightens these faces, is left out.
+//   - Black Ops One, the name's face (--z2-font-display): the font file vendored in src/assets/fonts/,
+//     read here.
+//   - Special Elite, the tabs' and the link's face (--z2-font-type), served by Google Fonts and not in
+//     the repository: its advances in units of its em (2048), copied from the hmtx table of
+//     https://fonts.gstatic.com/s/specialelite/v20/XLYgIZbkc4JPUL5CVArUVL0nhnc.ttf (the file
+//     https://fonts.googleapis.com/css2?family=Special+Elite names). Test 12 holds them against what
+//     two browsers measured of #180's row.
+//   - The arrow ↗ is in neither face: a fallback face draws it. The browsers measured it about
+//     0.48 em (test 12); the sums below count it 1 em.
+
+/** The advance in em of a character in the TrueType font `file` (its Unicode cmap, format 4, and its hmtx); undefined if the face has no glyph for it. */
+function advancesOf(file) {
+  const b = readFileSync(file);
+  const table = {};
+  for (let i = 0; i < b.readUInt16BE(4); i++) table[b.toString('latin1', 12 + 16 * i, 16 + 16 * i)] = b.readUInt32BE(20 + 16 * i);
+  const unitsPerEm = b.readUInt16BE(table.head + 18);
+  const metrics = b.readUInt16BE(table.hhea + 34);
+  let map = null;
+  for (let i = 0; i < b.readUInt16BE(table.cmap + 2); i++) {
+    const at = table.cmap + b.readUInt32BE(table.cmap + 8 + 8 * i);
+    if (b.readUInt16BE(table.cmap + 4 + 8 * i) === 3 && b.readUInt16BE(table.cmap + 6 + 8 * i) === 1 && b.readUInt16BE(at) === 4) map = at;
+  }
+  assert.ok(map, `${file}: a Unicode cmap of format 4`);
+  const segments = b.readUInt16BE(map + 6) / 2;
+  const ends = map + 14;
+  const starts = ends + 2 * segments + 2;
+  const deltas = starts + 2 * segments;
+  const ranges = deltas + 2 * segments;
+  const glyph = (code) => {
+    for (let s = 0; s < segments; s++) {
+      if (code > b.readUInt16BE(ends + 2 * s)) continue;
+      const start = b.readUInt16BE(starts + 2 * s);
+      if (code < start) return 0;
+      const delta = b.readUInt16BE(deltas + 2 * s);
+      const range = b.readUInt16BE(ranges + 2 * s);
+      if (!range) return (code + delta) & 0xffff;
+      const g = b.readUInt16BE(ranges + 2 * s + range + 2 * (code - start));
+      return g && (g + delta) & 0xffff;
+    }
+    return 0;
+  };
+  return (char) => {
+    const g = glyph(char.codePointAt(0));
+    return g ? b.readUInt16BE(table.hmtx + 4 * Math.min(g, metrics - 1)) / unitsPerEm : undefined;
+  };
+}
+
+const BLACK_OPS_ONE = advancesOf(join(ROOT, 'src', 'assets', 'fonts', 'BlackOpsOne-Regular.ttf'));
+const SPECIAL_ELITE_UNITS = {
+  A: 1126, B: 1237, C: 1186, D: 1275, E: 1308, F: 1240, G: 1260, H: 1337, I: 1014, J: 1108, K: 1193, L: 1234, M: 1429,
+  N: 1286, O: 1263, P: 1133, Q: 1233, R: 1304, S: 1206, T: 1217, U: 1273, V: 1252, W: 1318, X: 1192, Y: 1149, Z: 1213,
+  À: 1126, Â: 1126, Ä: 1126, Ç: 1186, É: 1308, È: 1308, Ê: 1308, Ë: 1308, Î: 1014, Ï: 1014, Ô: 1263, Ö: 1263, Ù: 1273,
+  Û: 1273, Ü: 1273, Ÿ: 1149, Œ: 2085, Æ: 1874, ' ': 600, '-': 1303, '’': 541, "'": 402,
+  a: 1158, b: 1158, c: 1121, d: 1235, e: 1114, f: 969, g: 1194, h: 1263, i: 1164, j: 851, k: 1271, l: 1107, m: 1359,
+  n: 1295, o: 1195, p: 1203, q: 1163, r: 1186, s: 1064, t: 1045, u: 1308, v: 1239, w: 1390, x: 1353, y: 1214, z: 1083,
+};
+const SPECIAL_ELITE = (char) => (char in SPECIAL_ELITE_UNITS ? SPECIAL_ELITE_UNITS[char] / 2048 : undefined);
+const ARROW = '\u2197';
+const ARROW_MEASURED = 0.48;
+const ARROW_COUNTED = 1;
+const FACES = { 'Black Ops One': BLACK_OPS_ONE, 'Special Elite': SPECIAL_ELITE };
+
+/** The products' names: the catalogue's on GitHub (brief of #182, the site at a8c937a), each 9 letters at most, and those of the pages of dist/. */
+const CATALOGUE = ['Basilisk', 'Berserker', 'Cyclops', 'Kaiju', 'Kraken', 'Maelstrom', 'Unicorn', 'Wraith'];
+
+/** The width in px of `text` as `el` draws it at `width`: its face's advances, its font-size, its letter-spacing, its text-transform. */
+function textWidth(css, el, width, text) {
+  const family = css.resolved(el, 'font-family', width) ?? '';
+  const face = splitTop(family, ',')[0].replace(/^['"]|['"]$/g, '');
+  const advance = FACES[face];
+  assert.ok(advance, `${el.className}: its first face, ${face}, is one whose advances are known`);
+  const size = css.px(el, 'font-size', width);
+  const ls = css.value(el, 'letter-spacing', width);
+  const spacing = ls === undefined || ls === 'normal' ? 0 : /^-?[\d.]+em$/.test(ls) ? parseFloat(ls) * size : css.length(el, ls, width);
+  const shown = css.value(el, 'text-transform', width) === 'uppercase' ? text.toLocaleUpperCase('fr') : text;
+  return [...shown].reduce((sum, c) => {
+    const a = c === ARROW ? ARROW_COUNTED : advance(c);
+    assert.ok(a !== undefined, `« ${c} » of « ${text} »: not in ${face}`);
+    return sum + a * size + spacing;
+  }, 0);
+}
+
+/** The width of the content box of `el` in a window `room` px wide whose media queries see `media` px: block boxes from <html> down, each as wide as its parent's content box allows (its margins, its width, its max-width, its box-sizing). */
+function contentWidth(css, el, media, room = media) {
+  if (!el) return room;
+  const parent = contentWidth(css, el.parentElement, media, room);
+  const len = (p) => {
+    const v = css.value(el, p, media);
+    if (v === undefined || v === 'auto' || v === 'none') return null;
+    return /%$/.test(v) ? (parent * parseFloat(v)) / 100 : css.length(el, v, media);
+  };
+  const display = css.value(el, 'display', media);
+  assert.ok([undefined, 'block', 'flex'].includes(display), `${el.tagName}.${el.className}: a block box (display ${display})`);
+  const sides = ['padding-left', 'padding-right', 'border-left-width', 'border-right-width'].reduce((sum, p) => sum + (len(p) ?? 0), 0);
+  const borderBox = css.value(el, 'box-sizing', media) === 'border-box';
+  let w = len('width') ?? parent - (len('margin-left') ?? 0) - (len('margin-right') ?? 0) - (borderBox ? 0 : sides);
+  const max = len('max-width');
+  if (max !== null) w = Math.min(w, max);
+  return borderBox ? w - sides : w;
+}
+
+/** The width the band's row needs at `width`, with these tabs' titles, this link and this name: the name and its margins, the band's gap between the name and the scroll box, then the scroll box (its margins and padding, the tabs with their borders and padding, the gaps, the link and its padding). */
+function rowWidth(css, doc, width, { name: text, titles, link: linkText }) {
+  const band = doc.querySelector('[data-manual-band]');
+  const name = band.querySelector('.manual-name');
+  const row = band.querySelector('[data-manual-scroll]');
+  const list = row.querySelector('[role="tablist"]');
+  const tab = row.querySelector('[role="tab"]');
+  const link = row.querySelector('[data-repo-link]');
+  const sum = (el, props) => props.reduce((s, p) => s + css.px(el, p, width), 0);
+  const gap = (el) => css.length(el, css.value(el, 'column-gap', width) ?? '0', width);
+  const nameWidth = sum(name, ['margin-left', 'margin-right']) + textWidth(css, name, width, text);
+  const tabsWidth = titles.reduce((s, title) => s + sum(tab, ['border-left-width', 'padding-left', 'padding-right', 'border-right-width']) + textWidth(css, tab, width, title), 0);
+  // The link's margin-left is auto: it takes the room left, none when there is none.
+  const rowWidth_ = sum(row, ['margin-left', 'margin-right', 'padding-left', 'padding-right']) + tabsWidth + gap(list) * (titles.length - 1) + gap(row) + sum(link, ['padding-left', 'padding-right']) + textWidth(css, link, width, linkText);
+  const shown = [name, row].filter((el) => css.value(el, 'display', width) !== 'none').length;
+  const bandGap = gap(band) * (shown - 1);
+  return { name: nameWidth, gap: bandGap, row: rowWidth_, total: nameWidth + bandGap + rowWidth_ };
+}
+
+/** The tabs' titles of the vocabulary — every tab a manual can have —, and the GitHub link, in French and in English (content/site.yml, content/en.yml). */
+function bandTexts() {
+  const site = siteContent(ROOT);
+  const en = englishContent(ROOT);
+  const tabs = manualContent(ROOT).tabs;
+  const link = (repoLink) => `${repoLink} ${site.product.newTabArrow}`;
+  return {
+    fr: { titles: tabs.map((t) => t.title), link: link(site.product.repoLink) },
+    en: { titles: tabs.map((t) => en.product.manual.tabs[t.id]), link: link(en.product.repoLink ?? site.product.repoLink) },
+  };
 }
 
 // --- The CSS -----------------------------------------------------------------------------------------
@@ -483,7 +643,7 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('5. the anchors land under the bar and the band, at both widths: the panels, #install, #fab and everything in a panel', () => {
+    await t.test('5. the anchors land 1 rem under the bar and the band, at both widths: the panels, #install, #fab and everything in a panel', () => {
       const targets = [...manual.querySelectorAll('[role="tabpanel"], [role="tabpanel"] [id], [role="tabpanel"] h2, [role="tabpanel"] h3')];
       for (const id of ['install', 'fab']) if (doc.getElementById(id)) assert.ok(targets.includes(doc.getElementById(id)), `#${id} is a target of the manual`);
       for (const [w, width] of Object.entries(WIDTHS)) {
@@ -494,7 +654,7 @@ for (const slug of WITH) {
         near(padding, barH, `${w}: on a product page the scroll padding is the bar's height (the band's tabs out of it: focusing one never scrolls)`);
         for (const target of targets) {
           const margin = css.px(target, 'scroll-margin-top', width);
-          assert.ok(padding + margin >= barH + bandH, `${w}: ${target.id ? `#${target.id}` : target.tagName} lands ${padding + margin} px down, under the bar and the band (${barH + bandH} px)`);
+          assert.ok(padding + margin >= barH + bandH + ROOT_FONT - 0.01, `${w}: ${target.id ? `#${target.id}` : target.tagName} lands ${padding + margin} px down, 1 rem under the bar and the band (${barH + bandH} px)`);
         }
       }
     });
@@ -506,8 +666,106 @@ for (const slug of WITH) {
       assert.notEqual(link.getAttribute('tabindex'), '-1', 'in the Tab order');
       for (const [w, width] of Object.entries(WIDTHS)) assert.equal(css.value(link, 'margin-left', width), 'auto', `${w}: pushed to the right end while the row fits`);
     });
+
+    await t.test('11. the product\'s name, shown, is whole from a 375 to a 1440 px window, stuck or without JavaScript: it never shrinks, nothing clips or cuts it, and the longest name leaves the tabs half the band at least', () => {
+      const name = band.querySelector('.manual-name');
+      const names = [...CATALOGUE, name.textContent.trim()];
+      for (const stuck of ['true', null]) {
+        inState(doc, stuck, (css) => {
+          for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+            const w = `${width} px${stuck ? '' : ', without JavaScript'}`;
+            assert.notEqual(css.value(name, 'display', width), 'none', `${w}: shown`);
+            assert.equal(css.value(name, 'flex-shrink', width), '0', `${w}: the name never shrinks under its text`);
+            assert.equal(css.value(name, 'white-space', width), 'nowrap', `${w}: on one line`);
+            for (const p of ['overflow-x', 'overflow-y']) assert.ok([undefined, 'visible'].includes(css.value(name, p, width)), `${w}: ${p}: ${css.value(name, p, width)} — it would clip the name`);
+            assert.ok([undefined, 'clip'].includes(css.value(name, 'text-overflow', width)), `${w}: text-overflow: ${css.value(name, 'text-overflow', width)} — it would cut the name`);
+            assert.ok([undefined, 'none'].includes(css.value(name, 'max-width', width)), `${w}: max-width: ${css.value(name, 'max-width', width)} — it would cut the name`);
+            const room = contentWidth(css, band, width);
+            for (const n of names) {
+              const taken = css.px(name, 'margin-left', width) + css.px(name, 'margin-right', width) + textWidth(css, name, width, n);
+              assert.ok(taken <= room / 2, `${w}: ${n} takes ${taken.toFixed(1)} px of a band of ${room} px`);
+            }
+          }
+        });
+      }
+    });
+
+    await t.test('12. stuck, from a 1024 px window on (WebKit\'s classic scroll bar too), the band holds the name, every tab of the vocabulary and the GitHub link on one line, without scrolling: in French and in English, for every name', () => {
+      const texts = bandTexts();
+      const names = [...CATALOGUE, doc.querySelector('h1').textContent.trim()];
+      assert.ok(texts.fr.titles.length >= 4, 'the four tabs of the vocabulary, though this page may have fewer');
+      for (const stuck of ['true', null]) {
+        inState(doc, stuck, (css) => {
+          for (const [media, room] of [[1024, 1024], [1024, 1007], [1440, 1440], [1440, 1423]]) {
+            const width = contentWidth(css, band, media, room);
+            for (const [lang, { titles, link: linkText }] of Object.entries(texts)) {
+              for (const n of names) {
+                const need = rowWidth(css, doc, media, { name: n, titles, link: linkText });
+                assert.ok(need.total <= width, `a ${room} px window${stuck ? '' : ', without JavaScript'}, ${lang}, ${n}: the row needs ${need.total.toFixed(1)} px (the name ${need.name.toFixed(1)}, the band's gap ${need.gap.toFixed(1)}, the rest ${need.row.toFixed(1)}), the band has ${width} px`);
+              }
+            }
+          }
+        });
+      }
+    });
+
+    await t.test('13. no scroll bar in the band, in any engine, the row still scrolling; the band as high stuck as not, at both widths; the name, stuck, centred on the tabs\' line', () => {
+      const hiders = css.rules.filter((r) => r.selectors.some((sel) => {
+        const m = sel.match(/^(.*)::-webkit-scrollbar$/);
+        return m && matches(row, m[1]);
+      }));
+      assert.ok(hiders.some((r) => r.declarations.some((d) => d.property === 'display' && d.value === 'none')), 'WebKit and Blink: the scroll box\'s ::-webkit-scrollbar is display: none');
+      const name = band.querySelector('.manual-name');
+      const tab = tabs.find((x) => x.getAttribute('aria-selected') !== 'true') ?? tabs[0];
+      for (const [w, width] of Object.entries(WIDTHS)) {
+        assert.equal(css.value(row, 'scrollbar-width', width), 'none', `${w}: Firefox and WebKit: no scroll bar (scrollbar-width)`);
+        assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the row still scrolls`);
+        const states = { stuck: 'true', 'not stuck': 'false', 'without JavaScript': null };
+        const heights = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => bandHeight({ doc, css: c }, width))]);
+        for (const [what, h] of heights) near(h, heights[0][1], `${w}: the band's height ${what}`);
+        inState(doc, 'true', (c) => {
+          assert.equal(c.value(band, 'align-items', width), 'flex-end', `${w}: the name and the scroll box stand on the band's rule`);
+          assert.equal(c.value(row, 'align-items', width), 'flex-end', `${w}: the tabs stand on the scroll box's bottom`);
+          const nameAxis = c.px(name, 'margin-bottom', width) + c.line(name, width) / 2;
+          const tabAxis = c.px(row, 'padding-bottom', width) + c.px(tab, 'border-bottom-width', width) + c.px(tab, 'padding-bottom', width) + c.line(tab, width) / 2;
+          near(nameAxis, tabAxis, `${w}: the axis of the name's line, above the band's rule`);
+        });
+      }
+    });
   });
 }
+
+test('14. the widths read here are the browsers\': the band\'s width from the CSS, and the faces\' advances on #180\'s row, as macbenth measured them on the site (2026-12-08)', { skip: noDist }, () => {
+  // ready-room/macbenth-captures-180/macbenth-<engine>-mesures.jsonl: `bande` (its left and right),
+  // and the scroll box's scrollWidth = its clientWidth (the band's width, + 16 px of its negative
+  // margins) + `onglets_scrollMax`, the band not stuck. Chrome headless draws no scroll bar; WebKit
+  // drew classic ones (the window 17 px narrower).
+  const { doc, css } = staticPage(WITH[0]);
+  const band = doc.querySelector('[data-manual-band]');
+  const measured = {
+    chrome: { 1440: [828, 0], 1024: [828, 0], 768: [648, 85], 390: [318, 327] },
+    webkit: { 1440: [828, 0], 1024: [828, 0], 768: [631, 102], 390: [301, 344] },
+  };
+  for (const [engine, byWidth] of Object.entries(measured)) {
+    for (const [width, [bandWidth]] of Object.entries(byWidth)) {
+      near(contentWidth(css, band, Number(width), Number(width) - (engine === 'webkit' ? 17 : 0)), bandWidth, `${engine}, ${width} px: the band's width`);
+    }
+  }
+  // #180's row on the site, Basilisk in French, four tabs; its CSS then: the tabs 1.05rem (0.95rem
+  // under 640 px), letter-spacing 0.08em, a 2px border, padding-inline 1.2rem (0.9rem); the link, the
+  // same size, letter-spacing 0.04em, padding-inline 0.1rem; the gaps 0.6rem; the scroll box's
+  // padding-inline 8px.
+  const run = (text, size, spacing) => [...text].reduce((sum, c) => sum + (c === ARROW ? ARROW_MEASURED : SPECIAL_ELITE(c)) * size + spacing * size, 0);
+  const row180 = (size, pad) =>
+    16 + ['La bête', 'Assemblage', 'Installation', 'Utilisation'].reduce((sum, title) => sum + run(title.toLocaleUpperCase('fr'), size, 0.08) + 2 * pad + 4, 0) + 4 * 9.6 + run(`GitHub ${ARROW}`, size, 0.04) + 3.2;
+  for (const [engine, byWidth] of Object.entries(measured)) {
+    for (const [width, size, pad] of [[768, 16.8, 19.2], [390, 15.2, 14.4]]) {
+      const [bandWidth, scrollMax] = byWidth[width];
+      const scrollWidth = bandWidth + 16 + scrollMax;
+      assert.ok(Math.abs(row180(size, pad) - scrollWidth) <= 1, `${engine}, ${width} px: #180's row, ${row180(size, pad).toFixed(1)} px by the advances, ${scrollWidth} px measured`);
+    }
+  }
+});
 
 test('7. a product page without a manual: nothing stuck but the bar; the row of its GitHub link is no band', { skip: noDist }, () => {
   for (const slug of WITHOUT) {

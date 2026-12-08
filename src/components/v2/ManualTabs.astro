@@ -22,10 +22,13 @@
 // end of the shown panel — its containing block is `.manual`, its parent. It holds, from left to
 // right, the product's name (`name`, hidden from assistive technologies: the page's h1 says it), the
 // tab list and the GitHub link; the tab list and the link in one box that scrolls sideways, so that
-// the tabs never wrap, on a phone too. The name shows only once the band is stuck: the page's
-// script writes `data-stuck` on the band (true / false); without JavaScript it is always shown. The
-// scroll box is padded enough for what overflows a tab — the selected one raised and shadowed, the
-// focus rings — and the band's height is `--manual-band-h`, which the manual's targets (a panel,
+// the tabs never wrap, on a phone too, and that shows no scroll bar in any engine. The name shows
+// only once the band is stuck: the page's script writes `data-stuck` on the band (true / false);
+// without JavaScript it is always shown. It is shown whole, never cut, its line centred on the tabs'
+// line; while it is shown the row is tighter (narrower tabs and gaps, nothing vertical), so that from
+// a 1024 px window on, the name, the tabs and the link hold on one line. The scroll box is padded
+// enough for what overflows a tab — the selected one raised and shadowed, the focus rings — and the
+// band's height, the same stuck or not, is `--manual-band-h`, which the manual's targets (a panel,
 // #install, #fab, anything in a panel) add to their `scroll-margin-top`, so that an anchor lands
 // under the bar and the band. test/manual-band.test.mjs holds all of it.
 // The WAI-ARIA tabs pattern: role tablist / tab / tabpanel, aria-selected, aria-controls,
@@ -121,14 +124,16 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
 
   /* The band: the row (.z2-tabrow, V2Layout.astro, its rule under the tabs), stuck under the bar,
      under the bar's shadow (z-index 40) and the paper's grain (50). On one line: the scroll box
-     takes the room the name leaves, and carries the row's bottom padding. Opaque on the plate, but
-     transparent while the script says it is not stuck, where the plate shows; stuck, its cream
-     reaches a little past its sides, over what scrolls under it, and casts a soft shadow. */
+     takes the room the name leaves, and carries the row's bottom padding; no gap: the name's own
+     margin parts it from the tabs (the row's 0.6rem would take 9.6 px more of the band). Opaque on
+     the plate, but transparent while the script says it is not stuck, where the plate shows; stuck,
+     its cream reaches a little past its sides, over what scrolls under it, and casts a soft shadow. */
   .z2-tabrow.manual-band {
     position: sticky;
     top: var(--site-bar-h);
     z-index: 30;
     flex-wrap: nowrap;
+    gap: 0;
     padding-bottom: 0;
     line-height: 1.2;
     background: var(--z2-cream);
@@ -145,18 +150,17 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
       0 10px 10px -8px rgba(29, 26, 22, 0.45);
   }
 
-  /* The product's name, at the left of the tabs, once the band is stuck; a long one cut short. */
+  /* The product's name, at the left of the tabs, once the band is stuck: whole — it never shrinks,
+     nothing clips it. Its bottom margin centres its line on the line of a tab: the scroll box's
+     padding-bottom, a tab's border and padding-bottom, then half the difference of the two lines
+     (line-height 1.2, the band's). */
   .manual-name {
-    flex: 0 1 auto;
-    min-width: 0;
-    max-width: 14rem;
-    margin: 0 0.5rem calc(0.9rem + 0.55rem + 2px) 0;
-    overflow: hidden;
+    flex: none;
+    margin: 0 0.75rem calc(0.9rem + 2px + 0.55rem + (1.05rem - 1.2rem) * 0.6) 0;
     color: var(--z2-ink);
     font-family: var(--z2-font-display);
-    font-size: 1.35rem;
+    font-size: 1.2rem;
     letter-spacing: 0.02em;
-    text-overflow: ellipsis;
     text-transform: uppercase;
     white-space: nowrap;
   }
@@ -171,7 +175,10 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
      `overflow-x: auto` makes `overflow-y` auto too: the padding holds what a tab draws outside its
      box — the selected one 3 px up and its shadow 5 px right and down, a focus ring 6 px around a
      tab and 7 px around the link (V2Layout.astro, a:focus-visible) —, and the negative margin keeps
-     the tabs where the row starts. */
+     the tabs where the row starts. No scroll bar, in any engine (a classic one, WebKit's or
+     Firefox's with a mouse, would add its height to the band's and lower the name): the row still
+     scrolls to the touch, the trackpad and shift + the wheel, and the page's script brings the
+     selected tab into view. */
   .manual-scroll {
     display: flex;
     flex: 1 1 auto;
@@ -182,12 +189,29 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     padding: 0.6rem 8px 0.9rem;
     overflow-x: auto;
     overflow-y: hidden;
-    scrollbar-width: thin;
+    scrollbar-width: none;
     overscroll-behavior-x: contain;
+  }
+
+  .manual-scroll::-webkit-scrollbar {
+    display: none;
   }
 
   .manual-scroll > :global(.repo-tab) {
     flex: none;
+  }
+
+  /* While the name is shown — stuck, or without JavaScript —, the row is tighter: narrower tabs and
+     gaps, so that from a 1024 px window on (a band of 828 px) the name, the tabs and the link hold
+     on one line (the widths are summed in test/manual-band.test.mjs). Nothing vertical changes: the
+     band keeps its height. */
+  .manual-band:not([data-stuck='false']) .manual-scroll,
+  .manual-band:not([data-stuck='false']) .manual-tabs {
+    gap: 0.45rem;
+  }
+
+  .manual-band:not([data-stuck='false']) .manual-tab {
+    padding-inline: 0.8rem;
   }
 
   /* Index tabs of a worn binder: soot tags, the open one inked in the product's accent. The rule
@@ -352,9 +376,8 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
       padding-top: 2rem;
     }
     .manual-name {
-      max-width: 7rem;
-      margin-bottom: calc(0.9rem + 0.45rem + 2px);
-      font-size: 1.1rem;
+      margin-bottom: calc(0.9rem + 2px + 0.45rem + (0.95rem - 1rem) * 0.6);
+      font-size: 1rem;
     }
     .manual-tab {
       padding: 0.6rem 0.9rem 0.45rem;

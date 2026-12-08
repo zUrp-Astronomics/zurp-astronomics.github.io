@@ -118,6 +118,9 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     /* The plate's padding-inline (.sheet, src/pages/[slug]/index.astro), which the band's ground
        crosses to reach the plate's edges. */
     --manual-plate-inline: 2.25rem;
+    /* The band's rule: the row's border-bottom (.z2-tabrow, V2Layout.astro), which its ground
+       covers and its name's ::after draws again over the ground. */
+    --manual-rule: 4px;
     padding: 2.5rem 0 1rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
   }
@@ -143,8 +146,9 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
   }
 
   /* Its ground, a slice across the middle of the plate (V2Layout.astro, .z2-plate): from one outer
-     edge of the plate to the other, over the plate's padding-inline, as high as the band above its
-     rule; the plate's enamel (::before: stains and cream, the rim's two inset lines on the sides only,
+     edge of the plate to the other, over the plate's padding-inline, as high as the band with its
+     rule (the absolute box's bottom is the band's padding box's: it goes down the rule's width
+     more), so that nothing scrolls into view in the plate's margins beside the rule; the plate's enamel (::before: stains and cream, the rim's two inset lines on the sides only,
      no corner) and its wear over it (::after: scratches and grain, as faint, in multiply). Behind the
      band's name, tabs and link (z-index -1 in the band's stacking context), so that the wear darkens
      the enamel only. Drawn wherever the band may stick — without JavaScript too —, opaque over what
@@ -157,7 +161,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     content: '';
     position: absolute;
     top: 0;
-    bottom: 0;
+    bottom: calc(-1 * var(--manual-rule));
     left: calc(-1 * var(--manual-plate-inline));
     right: calc(-1 * var(--manual-plate-inline));
     z-index: -1;
@@ -193,6 +197,22 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
   .manual-band[data-stuck='false']::after {
     background: none;
     box-shadow: none;
+  }
+
+  /* The band's rule, drawn again over its ground: the ground, behind everything in the band
+     (z-index -1), is painted after the band's own border, which it covers. A box of the rule's colour
+     and width, placed against the band (the name is not positioned), right on the border — across
+     the band's width only, not into the plate's margins, where the ground shows — and painted after
+     the ground (positioned, z-index auto). Not a second rule: it lies on the first, in every state. */
+  .manual-name::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: calc(-1 * var(--manual-rule));
+    height: var(--manual-rule);
+    background: var(--z2-soot-deep);
+    pointer-events: none;
   }
 
   /* The product's name, at the left of the tabs, in every state of the band, so that nothing moves

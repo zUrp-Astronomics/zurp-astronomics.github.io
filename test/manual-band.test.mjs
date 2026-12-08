@@ -3,7 +3,8 @@
 // whole, on the tabs' line — at the left of the tabs in every state, never wraps (it scrolls sideways,
 // the selected tab brought into view, no scroll bar shown), holds on one line from a 1024 px window on,
 // keeps its height, its tabs' geometry and their places stuck or not, wears, stuck, a slice of the
-// plate across the plate's whole width (its enamel, its wear, the sides of its rim), clips nothing a
+// plate across the plate's whole width (its enamel, its wear, the sides of its rim) and its whole
+// height, its rule under the tabs included and drawn again over it, clips nothing a
 // tab draws outside its box, and the manual's anchors land 1 rem under the bar and the band; a page
 // without a manual has nothing stuck but the bar; and the bar, stuck, leaves no row of the page
 // showing above it, even drawn 1 px low (ticket #186).
@@ -91,6 +92,7 @@ function closing(css, open) {
 const isLength = (t) => /^(-?(\d+\.?\d*|\.\d+)(px|rem|em)|0|thin|medium|thick|calc\(.*\)|var\(.*\))$/.test(t);
 const BORDER_WIDTHS = { thin: '1px', medium: '3px', thick: '5px' };
 const SIDES = ['top', 'right', 'bottom', 'left'];
+const BORDER_STYLES = /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/;
 
 /** A declaration as longhands: the shorthands this test reads (margin, padding, border, outline, overflow, flex) expanded. */
 function longhands(property, value) {
@@ -113,9 +115,18 @@ function longhands(property, value) {
     const w = parts.find(isLength) ?? 'medium';
     return BORDER_WIDTHS[w] ?? w;
   };
-  if (property === 'border') return SIDES.map((s) => [`border-${s}-width`, widthOf()]);
+  // A border's side: its width, its style and its colour (`none` and `currentcolor` where unsaid).
+  const sideOf = (s) => {
+    const width = parts.find(isLength);
+    return [
+      [`border-${s}-width`, widthOf()],
+      [`border-${s}-style`, parts.find((p) => BORDER_STYLES.test(p)) ?? 'none'],
+      [`border-${s}-color`, parts.filter((p) => p !== width && !BORDER_STYLES.test(p)).join(' ') || 'currentcolor'],
+    ];
+  };
+  if (property === 'border') return SIDES.flatMap(sideOf);
   const side = property.match(/^border-(top|right|bottom|left)$/);
-  if (side) return [[`border-${side[1]}-width`, widthOf()]];
+  if (side) return sideOf(side[1]);
   if (property === 'border-width') return four('border').map(([p, v]) => [`${p}-width`, BORDER_WIDTHS[v] ?? v]);
   if (property === 'outline') return [['outline-width', widthOf()]];
   if (property === 'overflow') return [['overflow-x', parts[0]], ['overflow-y', parts[1] ?? parts[0]]];
@@ -853,7 +864,7 @@ for (const slug of WITH) {
             const where = `${w}, ${what}`;
             // Criterion 3 — the width: placed against the band, which lies on the plate's content box
             // (no margin, border or padding of its own sideways, nor the manual's), across the plate's
-            // padding-inline exactly, as high as the band above its rule.
+            // padding-inline exactly, as high as the band with its rule (#191).
             assert.equal(c.value(band, 'position', width), 'sticky', `${where}: the band, sticky, is its ground's containing block`);
             for (const el of [manual, band]) {
               for (const side of ['left', 'right']) {
@@ -872,7 +883,8 @@ for (const slug of WITH) {
                 assert.ok([undefined, '0', '0px'].includes(d.get(`margin-${side}`)), `${where}: the ${layer} has no ${side} margin`);
               }
               assert.ok([undefined, 'auto'].includes(d.get('width')), `${where}: the ${layer}'s width is its left and right`);
-              for (const side of ['top', 'bottom']) near(c.length(band, d.get(side) ?? 'auto', width), 0, `${where}: the ${layer}'s ${side} at the band's`);
+              near(c.length(band, d.get('top') ?? 'auto', width), 0, `${where}: the ${layer}'s top at the band's`);
+              near(c.length(band, d.get('bottom') ?? 'auto', width), -c.px(band, 'border-bottom-width', width), `${where}: the ${layer}'s bottom at the band's outer edge, its rule included (#191)`);
               assert.ok(Number(d.get('z-index')) < 0 && Number(c.value(band, 'z-index', width)) > 0, `${where}: the ${layer} under the band's name, tabs and link, in the band's stacking context`);
               assert.ok([undefined, '0', '0px'].includes(d.get('border-radius')), `${where}: the ${layer} has no rounded corner (a slice of the plate's middle)`);
               assert.ok(d.get('display') !== 'none' && d.get('visibility') !== 'hidden', `${where}: the ${layer} is shown`);
@@ -940,6 +952,80 @@ for (const slug of WITH) {
           inState(doc, stuck, (c) => {
             assert.notEqual(c.value(name, 'display', width), 'none', `${w}${STATE_LABEL[stuck]}: the name is shown`);
             for (const p of ['background', 'background-color', 'background-image']) assert.ok(paintsNothing(c.resolved(band, p, width)), `${w}${STATE_LABEL[stuck]}: the band's own ${p} (${c.value(band, p, width)})`);
+          });
+        }
+      }
+    });
+
+    await t.test('18. the band\'s rule stays under the tabs and its ground covers it too (#191): stuck, the ground goes down to the band\'s outer edge across the plate\'s margins, nothing of the page beside the rule; the rule, as it was, drawn again over the ground, across the band only', () => {
+      const sheet = manual.parentElement;
+      const name = band.querySelector('.manual-name');
+      const flat = (v) => (v ?? '').replace(/\s+/g, '').toLowerCase();
+      for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+        for (const stuck of ['true', null, 'false']) {
+          inState(doc, stuck, (c) => {
+            const where = `${width} px${STATE_LABEL[stuck]}`;
+            // The rule, as #189 left it: the row's border-bottom (.z2-tabrow), 4 px of solid soot.
+            const rule = c.px(band, 'border-bottom-width', width);
+            near(rule, 4, `${where}: the band's rule is 4 px high`);
+            assert.equal(c.value(band, 'border-bottom-style', width), 'solid', `${where}: the band's rule is solid`);
+            const soot = c.resolved(band, 'border-bottom-color', width);
+            assert.equal(flat(soot), flat(c.substitute(band, 'var(--z2-soot-deep)', width)), `${where}: the band's rule is the soot (--z2-soot-deep)`);
+            assert.ok(opaque(soot), `${where}: the rule's colour is opaque (${soot})`);
+            // Its width is the band's: the band lies on the plate's content box, no padding or border
+            // sideways, so that its rule stays out of the plate's margins.
+            for (const side of ['left', 'right']) {
+              for (const p of [`padding-${side}`, `border-${side}-width`, `margin-${side}`]) near(c.px(band, p, width), 0, `${where}: the band's ${p}`);
+            }
+            const pad = c.px(sheet, 'padding-left', width);
+            assert.ok(pad > 0, `${where}: the plate has margins beside the band (${pad} px)`);
+
+            // Criterion 1 — the ground, wherever it is drawn: from the band's top down to its outer
+            // edge (the rule's rows included: an absolute box's bottom is its containing block's
+            // padding box's, above the rule), across both margins of the plate, its clip cutting none
+            // of it.
+            const ground = pseudoDeclared(c, band, 'before', width);
+            const wear = pseudoDeclared(c, band, 'after', width);
+            if (stuck !== 'false') {
+              for (const [layer, d] of [['ground', ground], ['wear', wear]]) {
+                assert.ok(!paintsNothing(d.get('background') && c.substitute(band, d.get('background'), width)), `${where}: the ${layer} is painted`);
+                assert.ok(c.length(band, d.get('top') ?? 'auto', width) <= 0.01, `${where}: the ${layer} reaches the band's top`);
+                near(c.length(band, d.get('bottom') ?? 'auto', width), -rule, `${where}: the ${layer} reaches the band's outer edge, down the rule's ${rule} px below its padding box`);
+                for (const side of ['left', 'right']) near(c.length(band, d.get(side) ?? 'auto', width), -pad, `${where}: the ${layer}'s ${side}, the plate's outer edge`);
+                assert.ok(Number(d.get('z-index')) < 0, `${where}: the ${layer} under the band's content, in its stacking context`);
+              }
+              const clip = ground.get('clip-path')?.match(/^inset\((.*)\)$/);
+              assert.ok(clip, `${where}: the ground's clip is an inset()`);
+              const [clipTop, clipRight, clipBottom, clipLeft] = (([t, r = t, b = t, l = r]) => [t, r, b, l])(splitTop(clip[1], ' '));
+              for (const [side, v] of [['top', clipTop], ['right', clipRight], ['bottom', clipBottom], ['left', clipLeft]]) {
+                assert.ok(c.length(band, v, width) <= 0.01, `${where}: the clip's ${side} cuts nothing of the ground (${v})`);
+              }
+            }
+
+            // Criterion 2 — the rule over the ground: the band's border is painted before the ground
+            // (the stacking context's own border first, then its children of a negative z-index), so
+            // the rule is drawn again above it — the name's ::after, a box of the rule's colour, placed
+            // against the band right on its border, across the band only, painted after the ground.
+            // In every state: at its place, it lies on the border, the same.
+            const over = pseudoDeclared(c, name, 'after', width);
+            const content = over.get('content');
+            assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the rule is drawn again (the name's ::after has a content)`);
+            assert.ok(over.get('display') !== 'none' && over.get('visibility') !== 'hidden', `${where}: the rule drawn again is shown`);
+            assert.equal(over.get('position'), 'absolute', `${where}: the rule drawn again is out of the band's flow`);
+            assert.ok([undefined, 'static'].includes(c.value(name, 'position', width)), `${where}: the name is not positioned: the band is the rule's containing block`);
+            assert.equal(c.value(band, 'position', width), 'sticky', `${where}: the band, sticky, is positioned`);
+            for (const side of ['left', 'right']) near(c.length(name, over.get(side) ?? 'auto', width), 0, `${where}: the rule's ${side} at the band's edge, not in the plate's margin`);
+            assert.ok([undefined, 'auto'].includes(over.get('width')), `${where}: the rule's width is its left and right`);
+            near(c.length(name, over.get('bottom') ?? 'auto', width), -rule, `${where}: the rule's bottom at the band's outer edge`);
+            near(c.length(name, over.get('height') ?? 'auto', width), rule, `${where}: the rule drawn again as high as the rule`);
+            for (const p of ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width', 'margin-top', 'margin-bottom']) {
+              assert.ok([undefined, '0', '0px'].includes(over.get(p)), `${where}: the rule drawn again has no ${p}`);
+            }
+            const paint = c.substitute(name, over.get('background') ?? over.get('background-color') ?? '', width);
+            assert.equal(flat(paint), flat(soot), `${where}: the rule drawn again in the rule's colour, flat`);
+            assert.ok([undefined, '1'].includes(over.get('opacity')) && [undefined, 'normal'].includes(over.get('mix-blend-mode')), `${where}: the rule drawn again is neither faded nor blended`);
+            const z = over.get('z-index');
+            assert.ok(z === undefined || z === 'auto' || Number(z) >= 0, `${where}: the rule drawn again is painted after the ground (z-index ${z})`);
           });
         }
       }

@@ -22,12 +22,13 @@
 // end of the shown panel — its containing block is `.manual`, its parent. It holds, from left to
 // right, the product's name (`name`, hidden from assistive technologies: the page's h1 says it), the
 // tab list and the GitHub link; the tab list and the link in one box that scrolls sideways, so that
-// the tabs never wrap, on a phone too, and that shows no scroll bar in any engine. The name shows
-// only once the band is stuck: the page's script writes `data-stuck` on the band (true / false);
-// without JavaScript it is always shown. It is shown whole, never cut, its line centred on the tabs'
-// line. The tabs, the link and their gaps are the same stuck or not — only the name, the cream and the
-// shadow change —, and narrow enough that from a 1024 px window on the name, the tabs and the link
-// hold on one line. The scroll box is padded
+// the tabs never wrap, on a phone too, and that shows no scroll bar in any engine. The name is
+// always shown, whole, never cut, its line centred on the tabs' line. The page's script writes
+// `data-stuck` on the band (true / false): stuck, the band wears a slice of the plate across its
+// whole width — the enamel, the rim's sides, the wear — and casts a shadow; at its place, it has no
+// ground and the plate shows. The name, the tabs, the link and their gaps are the same stuck or not —
+// only the ground and the shadow change —, and narrow enough that from a 1024 px window on the name,
+// the tabs and the link hold on one line. The scroll box is padded
 // enough for what overflows a tab — the selected one raised and shadowed, the focus rings — and the
 // band's height, the same stuck or not, is `--manual-band-h`, which the manual's targets (a panel,
 // #install, #fab, anything in a panel) add to their `scroll-margin-top`, so that an anchor lands
@@ -50,7 +51,7 @@ import { attributesOf, versionsOf } from '../../lib/languages.mjs';
 import Lang from './Lang.astro';
 
 interface Props {
-  /** The product's name, shown in the band once it is stuck. */
+  /** The product's name, shown in the band at the left of the tabs. */
   name?: string;
   tabs: Array<{ id: string; files: Array<{ lang: string; html: string }>; install: boolean; fab: boolean }> | null;
   /** `label`, the tab list's name (filled with the product's name), and each tab's title by its id: written once or by language. */
@@ -114,6 +115,9 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
      (html's scroll-padding-top) and under the band, with some air. */
   .manual {
     --manual-band-h: calc(0.6rem + (2 * 2px + 0.7rem + 0.55rem + 1.05rem * 1.2) + 0.9rem + 4px);
+    /* The plate's padding-inline (.sheet, src/pages/[slug]/index.astro), which the band's ground
+       crosses to reach the plate's edges. */
+    --manual-plate-inline: 2.25rem;
     padding: 2.5rem 0 1rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
   }
@@ -126,9 +130,8 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
   /* The band: the row (.z2-tabrow, V2Layout.astro, its rule under the tabs), stuck under the bar,
      under the bar's shadow (z-index 40) and the paper's grain (50). On one line: the scroll box
      takes the room the name leaves, and carries the row's bottom padding; no gap: the name's own
-     margin parts it from the tabs (the row's 0.6rem would take 9.6 px more of the band). Opaque on
-     the plate, but transparent while the script says it is not stuck, where the plate shows; stuck,
-     its cream reaches a little past its sides, over what scrolls under it, and casts a soft shadow. */
+     margin parts it from the tabs (the row's 0.6rem would take 9.6 px more of the band). The band
+     itself has no ground. */
   .z2-tabrow.manual-band {
     position: sticky;
     top: var(--site-bar-h);
@@ -137,22 +140,64 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     gap: 0;
     padding-bottom: 0;
     line-height: 1.2;
-    background: var(--z2-cream);
   }
 
-  .manual-band[data-stuck='false'] {
-    background: transparent;
+  /* Its ground, a slice across the middle of the plate (V2Layout.astro, .z2-plate): from one outer
+     edge of the plate to the other, over the plate's padding-inline, as high as the band above its
+     rule; the plate's enamel (::before: stains and cream, the rim's two inset lines on the sides only,
+     no corner) and its wear over it (::after: scratches and grain, as faint, in multiply). Behind the
+     band's name, tabs and link (z-index -1 in the band's stacking context), so that the wear darkens
+     the enamel only. Drawn wherever the band may stick — without JavaScript too —, opaque over what
+     scrolls under it; not drawn while the script says the band is at its place, where the plate
+     itself shows. Stuck, it casts a soft shadow down onto the page, clipped at the plate's edges.
+     The band's state paints the ground and nothing else: its place and its size are the same in
+     every state, like everything in the band. */
+  .manual-band::before,
+  .manual-band::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: calc(-1 * var(--manual-plate-inline));
+    right: calc(-1 * var(--manual-plate-inline));
+    z-index: -1;
+    pointer-events: none;
   }
 
-  .manual-band[data-stuck='true'] {
+  .manual-band::before {
+    background: var(--z2-plate-enamel);
     box-shadow:
-      -0.75rem 0 0 var(--z2-cream),
-      0.75rem 0 0 var(--z2-cream),
+      inset 6px 0 0 var(--z2-cream-shade),
+      inset -6px 0 0 var(--z2-cream-shade),
+      inset 8px 0 0 rgba(29, 26, 22, 0.55),
+      inset -8px 0 0 rgba(29, 26, 22, 0.55);
+    clip-path: inset(0 0 -1rem);
+  }
+
+  .manual-band::after {
+    background: var(--z2-plate-wear);
+    opacity: 0.22;
+    mix-blend-mode: multiply;
+  }
+
+  .manual-band[data-stuck='true']::before {
+    box-shadow:
+      inset 6px 0 0 var(--z2-cream-shade),
+      inset -6px 0 0 var(--z2-cream-shade),
+      inset 8px 0 0 rgba(29, 26, 22, 0.55),
+      inset -8px 0 0 rgba(29, 26, 22, 0.55),
       0 10px 10px -8px rgba(29, 26, 22, 0.45);
   }
 
-  /* The product's name, at the left of the tabs, once the band is stuck: whole — it never shrinks,
-     nothing clips it. Its bottom margin centres its line on the line of a tab: the scroll box's
+  .manual-band[data-stuck='false']::before,
+  .manual-band[data-stuck='false']::after {
+    background: none;
+    box-shadow: none;
+  }
+
+  /* The product's name, at the left of the tabs, in every state of the band, so that nothing moves
+     sideways when it sticks; whole — it never shrinks, nothing clips it. Its bottom margin centres
+     its line on the line of a tab: the scroll box's
      padding-bottom, a tab's border and padding-bottom, then half the difference of the two lines
      (line-height 1.2, the band's). */
   .manual-name {
@@ -164,10 +209,6 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     letter-spacing: 0.02em;
     text-transform: uppercase;
     white-space: nowrap;
-  }
-
-  .manual-band[data-stuck='false'] .manual-name {
-    display: none;
   }
 
   /* The tab list and the GitHub link, on one line that scrolls sideways when it does not fit; the
@@ -365,6 +406,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
   @media (max-width: 640px) {
     .manual {
       --manual-band-h: calc(0.6rem + (2 * 2px + 0.6rem + 0.45rem + 0.95rem * 1.2) + 0.9rem + 4px);
+      --manual-plate-inline: 1.25rem;
       padding-top: 2rem;
     }
     .manual-name {

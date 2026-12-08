@@ -1,10 +1,12 @@
-// The band of the manual's tabs (tickets #180, #182, #184): on a product page with a manual, the row of
-// its tabs sticks under the site's bar while the manual is read, shows the product's name — whole, on
-// the tabs' line — at the left of the tabs once stuck, never wraps (it scrolls sideways, the selected
-// tab brought into view, no scroll bar shown), holds on one line from a 1024 px window on, keeps its
-// height and its tabs' geometry stuck or not, clips nothing a tab draws outside its box, and the manual's anchors land 1 rem
-// under the bar and the band; a page without a manual has nothing stuck but the bar; and the bar, stuck,
-// leaves no row of the page showing above it, even drawn 1 px low (ticket #186).
+// The band of the manual's tabs (tickets #180, #182, #184, #189): on a product page with a manual, the
+// row of its tabs sticks under the site's bar while the manual is read, shows the product's name —
+// whole, on the tabs' line — at the left of the tabs in every state, never wraps (it scrolls sideways,
+// the selected tab brought into view, no scroll bar shown), holds on one line from a 1024 px window on,
+// keeps its height, its tabs' geometry and their places stuck or not, wears, stuck, a slice of the
+// plate across the plate's whole width (its enamel, its wear, the sides of its rim), clips nothing a
+// tab draws outside its box, and the manual's anchors land 1 rem under the bar and the band; a page
+// without a manual has nothing stuck but the bar; and the bar, stuck, leaves no row of the page
+// showing above it, even drawn 1 px low (ticket #186).
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. There is
 // no layout engine here (jsdom computes none): the geometry is read from the CSS that the build wrote
@@ -302,6 +304,9 @@ function styled(doc) {
   return { rules, declared, value, resolved, substitute, length, px, line };
 }
 
+/** How an assertion names a state of the band: its `data-stuck`, null without JavaScript. */
+const STATE_LABEL = { true: '', false: ', not stuck', null: ', without JavaScript' };
+
 /** What `fn` reads of the page's styles, the band's `data-stuck` set to `stuck` (null: no script ran). */
 function inState(doc, stuck, fn) {
   const band = doc.querySelector('[data-manual-band]');
@@ -579,7 +584,7 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('2. the product\'s name: in the band, at the left of the tabs, out of the tab list, no heading; shown once the band is stuck, hidden before, shown without JavaScript', () => {
+    await t.test('2. the product\'s name: in the band, at the left of the tabs, out of the tab list, no heading; shown in every state of the band — stuck, not stuck, without JavaScript (#189)', () => {
       const name = band.querySelector('.manual-name');
       assert.ok(name, 'a name in the band');
       assert.equal(name.textContent.trim(), doc.querySelector('h1').textContent.trim(), 'the product\'s name, as the h1 says it');
@@ -595,7 +600,7 @@ for (const slug of WITH) {
           band.removeAttribute('data-stuck');
           return d;
         };
-        assert.equal(display('false'), 'none', `${w}: not stuck, the name is hidden`);
+        assert.notEqual(display('false'), 'none', `${w}: not stuck, the name is shown`);
         assert.notEqual(display('true'), 'none', `${w}: stuck, the name is shown`);
         assert.notEqual(display(null), 'none', `${w}: without JavaScript, the name is shown`);
       }
@@ -734,7 +739,7 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('15. the tabs, the GitHub link and the gaps have one geometry, stuck, not stuck and without JavaScript, from a 375 to a 1440 px window: the band\'s state changes none of it', () => {
+    await t.test('15. the tabs, the GitHub link and the gaps have one geometry and one place, stuck, not stuck and without JavaScript, from a 375 to a 1440 px window: the band\'s state changes none of it, it paints the ground and the shadow only', () => {
       const name = band.querySelector('.manual-name');
       const lengths = {
         tab: [...SIDES.map((s) => `padding-${s}`), ...SIDES.map((s) => `border-${s}-width`), 'font-size'],
@@ -758,6 +763,34 @@ for (const slug of WITH) {
           'tab list gap': of(list, 'gap'),
         };
       };
+      // Where a state draws the scroll box, each tab and the link at `width`, in px from the band's left
+      // edge, the row scrolled to its start: the band's border and padding, the name and its margins
+      // where it is shown, the band's gap, then the scroll box (its margin, border and padding), the
+      // tab list, the tabs one after the other (their margins, borders, padding and title, the list's
+      // gap), and the link, pushed to the scroll box's right end (its margin-left: auto) while the row
+      // fits, after the last tab otherwise.
+      const titleOf = Object.fromEntries(manualContent(ROOT).tabs.map((x) => [x.id, x.title]));
+      const linkText = bandTexts().fr.link;
+      const places = (c, width) => {
+        const sum = (el, props) => props.reduce((n, p) => n + c.px(el, p, width), 0);
+        const gapOf = (el) => c.length(el, c.value(el, 'column-gap', width) ?? '0', width);
+        const left = sum(band, ['border-left-width', 'padding-left']);
+        let x = left;
+        if (c.value(name, 'display', width) !== 'none') x += sum(name, ['margin-left', 'margin-right']) + textWidth(c, name, width, name.textContent.trim()) + gapOf(band);
+        const out = { 'scroll box': x + c.px(row, 'margin-left', width) };
+        x = out['scroll box'] + sum(row, ['border-left-width', 'padding-left']) + sum(list, ['margin-left', 'border-left-width', 'padding-left']);
+        tabs.forEach((tab, i) => {
+          x += (i ? gapOf(list) : 0) + c.px(tab, 'margin-left', width);
+          assert.ok(titleOf[tab.dataset.tab], `tab ${tab.dataset.tab}: a tab of the vocabulary`);
+          out[`tab ${tab.dataset.tab}`] = x;
+          x += sum(tab, ['border-left-width', 'padding-left', 'padding-right', 'border-right-width', 'margin-right']) + textWidth(c, tab, width, titleOf[tab.dataset.tab]);
+        });
+        const afterTabs = x + sum(list, ['padding-right', 'border-right-width', 'margin-right']) + gapOf(row);
+        const linkWidth = sum(link, ['border-left-width', 'padding-left', 'padding-right', 'border-right-width']) + textWidth(c, link, width, linkText);
+        const rowEnd = left + contentWidth(c, band, width) - sum(row, ['margin-right', 'border-right-width', 'padding-right']) - c.px(link, 'margin-right', width);
+        out.link = Math.max(afterTabs, rowEnd - linkWidth);
+        return out;
+      };
       const states = { 'not stuck': 'false', stuck: 'true', 'without JavaScript': null };
       for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
         const seen = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => geometry(c, width))]);
@@ -767,8 +800,12 @@ for (const slug of WITH) {
             assert.deepEqual(g[el], props, `${width} px: the ${el}, ${what} as ${first}`);
           }
         }
-        // What does change with the state stays: the name hidden before the band sticks.
-        assert.equal(inState(doc, 'false', (c) => c.value(name, 'display', width)), 'none', `${width} px: not stuck, the name is hidden`);
+        // And their places (#189): the left edge of the scroll box, of each tab and of the link, from
+        // the band's left edge, the same in every state.
+        const placed = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => places(c, width))]);
+        for (const [what, p] of placed.slice(1)) assert.deepEqual(p, placed[0][1], `${width} px: the places, ${what} as ${placed[0][0]}`);
+        // The name too stays: shown before the band sticks (#189), nothing moves when it shows.
+        assert.notEqual(inState(doc, 'false', (c) => c.value(name, 'display', width)), 'none', `${width} px: not stuck, the name is shown`);
       }
       // Nothing conditioned on the band's state reaches the tabs, the link or the rows' gaps.
       const geometric = new Set([...lengths.tab, ...lengths.link, ...lengths.gap, ...words.tab, ...words.link, 'gap', 'padding', 'margin', 'border']);
@@ -779,6 +816,132 @@ for (const slug of WITH) {
       for (const r of byState) {
         const touched = r.declarations.filter((d) => geometric.has(d.property)).map((d) => d.property);
         assert.deepEqual(touched, [], `${r.selectors.join(', ')}: a rule of the band's state sets the geometry of the tabs, the link or the gaps`);
+      }
+      // And the band's state paints, nothing else (#189): a rule conditioned on it, whatever it
+      // reaches — the band, its name, its ground (its pseudo-elements) —, sets a ground or a shadow.
+      const paint = new Set(['background', 'background-color', 'background-image', 'box-shadow']);
+      const anyState = css.rules.filter((r) => r.selectors.some((sel) => /data-stuck/.test(sel)));
+      assert.ok(anyState.length, 'rules of the band\'s state are found');
+      for (const r of anyState) {
+        const other = r.declarations.map((d) => d.property).filter((p) => !paint.has(p));
+        assert.deepEqual(other, [], `${r.selectors.join(', ')}: a rule of the band's state sets more than its ground and its shadow`);
+      }
+    });
+
+    await t.test('17. the name shown in every state; stuck, the band\'s ground is a slice of the plate: from one outer edge of the plate to the other, the rim\'s sides, the enamel and its wear, opaque, its shadow; at its place, none: the plate shows (#189)', () => {
+      const sheet = manual.parentElement;
+      assert.ok(sheet.classList.contains('sheet') && sheet.classList.contains('z2-plate'), 'the manual lies right in the plate (.sheet.z2-plate)');
+      const flat = (v) => (v ?? '').replace(/\s+/g, '');
+      const ground = (c, width) => pseudoDeclared(c, band, 'before', width);
+      const wear = (c, width) => pseudoDeclared(c, band, 'after', width);
+      for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+        const w = `${width} px`;
+        // The plate, as it is: its padding-inline, its rim (the inset rings of its box-shadow: no
+        // offset, no blur), its enamel and its wear.
+        const pad = width <= 640 ? 1.25 * ROOT_FONT : 2.25 * ROOT_FONT;
+        for (const side of ['left', 'right']) {
+          near(css.px(sheet, `padding-${side}`, width), pad, `${w}: the plate's padding-${side}`);
+          near(css.px(sheet, `border-${side}-width`, width), 0, `${w}: the plate has no ${side} border: its padding box is its outer edge`);
+        }
+        const plateShadow = shadowsOf(css, sheet, css.value(sheet, 'box-shadow', width), width);
+        const rings = plateShadow.filter((s) => s.inset && !s.x && !s.y && !s.blur && s.spread > 0);
+        assert.deepEqual(rings.map((r) => r.spread), [6, 8], `${w}: the plate's rim, 6 px then 8 px inside its edge`);
+        const plateWear = pseudoDeclared(css, sheet, 'before', width);
+
+        for (const [what, stuck] of [['stuck', 'true'], ['without JavaScript', null]]) {
+          inState(doc, stuck, (c) => {
+            const where = `${w}, ${what}`;
+            // Criterion 3 — the width: placed against the band, which lies on the plate's content box
+            // (no margin, border or padding of its own sideways, nor the manual's), across the plate's
+            // padding-inline exactly, as high as the band above its rule.
+            assert.equal(c.value(band, 'position', width), 'sticky', `${where}: the band, sticky, is its ground's containing block`);
+            for (const el of [manual, band]) {
+              for (const side of ['left', 'right']) {
+                for (const p of [`margin-${side}`, `border-${side}-width`, `padding-${side}`]) near(c.px(el, p, width), 0, `${where}: ${el.className}'s ${p}`);
+              }
+              assert.ok([undefined, 'auto'].includes(c.value(el, 'width', width)), `${where}: ${el.className} as wide as the plate's content box`);
+            }
+            for (const [layer, d] of [['ground', ground(c, width)], ['wear', wear(c, width)]]) {
+              const content = d.get('content');
+              assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the band draws its ${layer} (a pseudo-element with a content)`);
+              assert.equal(d.get('position'), 'absolute', `${where}: the ${layer} placed against the band, out of its flow`);
+              for (const side of ['left', 'right']) {
+                const v = d.get(side);
+                assert.ok(v !== undefined, `${where}: the ${layer}'s ${side} is set`);
+                near(c.length(band, v, width), -pad, `${where}: the ${layer}'s ${side} edge at the plate's outer edge, ${pad} px out of the band`);
+                assert.ok([undefined, '0', '0px'].includes(d.get(`margin-${side}`)), `${where}: the ${layer} has no ${side} margin`);
+              }
+              assert.ok([undefined, 'auto'].includes(d.get('width')), `${where}: the ${layer}'s width is its left and right`);
+              for (const side of ['top', 'bottom']) near(c.length(band, d.get(side) ?? 'auto', width), 0, `${where}: the ${layer}'s ${side} at the band's`);
+              assert.ok(Number(d.get('z-index')) < 0 && Number(c.value(band, 'z-index', width)) > 0, `${where}: the ${layer} under the band's name, tabs and link, in the band's stacking context`);
+              assert.ok([undefined, '0', '0px'].includes(d.get('border-radius')), `${where}: the ${layer} has no rounded corner (a slice of the plate's middle)`);
+              assert.ok(d.get('display') !== 'none' && d.get('visibility') !== 'hidden', `${where}: the ${layer} is shown`);
+            }
+            const g = ground(c, width);
+            const shadows = shadowsOf(c, band, g.get('box-shadow') ?? 'none', width);
+            // What the ground's shadow may reach sideways is clipped at the plate's edges.
+            const clip = g.get('clip-path')?.match(/^inset\((.*)\)$/);
+            assert.ok(clip, `${where}: the ground is clipped at its own edges (clip-path: inset())`);
+            const [, clipRight, clipBottom, clipLeft] = (([t, r = t, b = t, l = r]) => [t, r, b, l])(splitTop(clip[1], ' '));
+            near(c.length(band, clipRight, width), 0, `${where}: the clip's right at the ground's edge`);
+            near(c.length(band, clipLeft, width), 0, `${where}: the clip's left at the ground's edge`);
+            // Criterion 4 — the sides: the plate's rings, each drawn on the left and on the right
+            // only (an inset shadow offset sideways, no blur, no spread: nothing at the top or the
+            // bottom), the same colours, the same order; nothing else inset. The band's rule stays.
+            const inset = shadows.filter((s) => s.inset);
+            assert.equal(inset.length, 2 * rings.length, `${where}: the ground's inset shadows are the rim's sides, two per ring`);
+            rings.forEach((ring, i) => {
+              const pair = inset.slice(2 * i, 2 * i + 2);
+              assert.deepEqual(pair.map((s) => s.x).sort((a, b) => a - b), [-ring.spread, ring.spread], `${where}: ring ${i + 1}, ${ring.spread} px on each side`);
+              for (const s of pair) {
+                assert.equal(s.y + s.blur + s.spread, 0, `${where}: ring ${i + 1} drawn on the sides only (y ${s.y}, blur ${s.blur}, spread ${s.spread})`);
+                assert.equal(flat(s.color), flat(ring.color), `${where}: ring ${i + 1} in the plate's colour`);
+              }
+            });
+            for (const side of ['left', 'right', 'top']) near(c.px(band, `border-${side}-width`, width), 0, `${where}: no ${side} border on the band`);
+            assert.ok(c.px(band, 'border-bottom-width', width) > 0, `${where}: the band's rule (.z2-tabrow) stays under it`);
+            assert.ok([undefined, 'none'].includes(c.value(band, 'box-shadow', width)), `${where}: the band casts no shadow of its own, narrower than the plate`);
+            // Criterion 5 — the matter: the plate's enamel and its wear over it, as faint, in the
+            // same blend; no flat colour.
+            const enamel = c.substitute(band, g.get('background') ?? '', width);
+            assert.ok(/url\(/.test(enamel) && /gradient\(/.test(enamel), `${where}: the ground is the stains over a gradient, not a flat colour (${enamel.slice(0, 60)})`);
+            assert.equal(flat(enamel), flat(c.substitute(sheet, c.value(sheet, 'background', width), width)), `${where}: the ground is the plate's enamel`);
+            assert.equal(g.get('background-size'), c.value(sheet, 'background-size', width), `${where}: the enamel's size, the plate's`);
+            const o = wear(c, width);
+            assert.equal(flat(c.substitute(band, o.get('background') ?? '', width)), flat(css.substitute(sheet, plateWear.get('background'), width)), `${where}: the wear is the plate's scratches and grain`);
+            assert.equal(o.get('opacity'), plateWear.get('opacity'), `${where}: the wear as faint as on the plate`);
+            assert.equal(o.get('mix-blend-mode'), plateWear.get('mix-blend-mode'), `${where}: the wear blended as on the plate`);
+            // Criterion 6 — opaque: the enamel's last layer is a gradient of opaque colours, the
+            // ground itself not faded; and, stuck, the band's shadow down onto the page.
+            const colours = enamel.slice(enamel.lastIndexOf('gradient(')).match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|\btransparent\b/gi) ?? [];
+            assert.ok(colours.length >= 2 && colours.every(opaque), `${where}: the enamel's ground is opaque (${colours.join(' ')})`);
+            assert.ok([undefined, '1'].includes(g.get('opacity')) && [undefined, '1'].includes(c.value(band, 'opacity', width)), `${where}: the ground is not faded`);
+            const drop = shadows.filter((s) => !s.inset);
+            if (stuck === 'true') {
+              assert.deepEqual(drop.map((s) => [s.x, s.y, s.blur, s.spread]), [[0, 10, 10, -8]], `${where}: the band's shadow, 0 10px 10px -8px`);
+              assert.ok(c.length(band, clipBottom, width) <= -(10 + 10 - 8), `${where}: the clip leaves the shadow its depth under the band`);
+            } else assert.deepEqual(drop, [], `${where}: no shadow while the band is not known to be stuck`);
+          });
+        }
+
+        // Criterion 7 — at its place: no ground, the plate shows.
+        inState(doc, 'false', (c) => {
+          const where = `${w}, not stuck`;
+          for (const [layer, d] of [['ground', ground(c, width)], ['wear', wear(c, width)]]) {
+            const bg = d.get('background');
+            assert.ok(paintsNothing(bg && c.substitute(band, bg, width)), `${where}: the ${layer} paints nothing (${bg})`);
+            assert.ok([undefined, 'none'].includes(d.get('box-shadow')), `${where}: the ${layer} casts nothing`);
+          }
+        });
+        // In every state, the band itself has no ground: the plate's, or its slice, shows; and its
+        // name is shown (criterion 1).
+        const name = band.querySelector('.manual-name');
+        for (const stuck of ['true', 'false', null]) {
+          inState(doc, stuck, (c) => {
+            assert.notEqual(c.value(name, 'display', width), 'none', `${w}${STATE_LABEL[stuck]}: the name is shown`);
+            for (const p of ['background', 'background-color', 'background-image']) assert.ok(paintsNothing(c.resolved(band, p, width)), `${w}${STATE_LABEL[stuck]}: the band's own ${p} (${c.value(band, p, width)})`);
+          });
+        }
       }
     });
   });
@@ -860,6 +1023,27 @@ function pseudoDeclared(css, el, pseudo, width) {
     }
   }
   return won;
+}
+
+/** The layers of a box-shadow, its var() replaced: inset or not, its offsets, blur and spread in px, its colour. */
+function shadowsOf(css, el, raw, width) {
+  if (!raw || raw === 'none') return [];
+  return splitTop(css.substitute(el, raw, width), ',').map((layer) => {
+    const parts = splitTop(layer, ' ');
+    const lengths = parts.filter((t) => t !== 'inset' && isLength(t)).map((t) => css.length(el, t, width));
+    const [x = 0, y = 0, blur = 0, spread = 0] = lengths;
+    return { inset: parts.includes('inset'), x, y, blur, spread, color: parts.filter((t) => t !== 'inset' && !isLength(t)).join(' ') };
+  });
+}
+
+/** Whether a background (or one of its longhands) paints nothing: no image, no gradient, no colour but a transparent one — `none`, or `0 0` as the build writes `background: none`. */
+function paintsNothing(value) {
+  if (value === undefined) return true;
+  const v = value.trim().toLowerCase();
+  if (/url\(|gradient\(|image\(|element\(|var\(/.test(v)) return false;
+  const KEYWORDS = new Set(['none', 'repeat', 'no-repeat', 'repeat-x', 'repeat-y', 'space', 'round', 'scroll', 'fixed', 'local', 'border-box', 'padding-box', 'content-box', 'top', 'bottom', 'left', 'right', 'center', 'auto', 'cover', 'contain', 'initial', '/']);
+  const colours = splitTop(v, ',').flatMap((layer) => splitTop(layer, ' ')).filter((t) => !KEYWORDS.has(t) && !isLength(t) && !/^-?[\d.]+%$/.test(t));
+  return colours.every((c) => c === 'transparent' || /^#(0{3}0|0{6}00)$/.test(c) || /^(rgba|hsla)\(.*[,\s/]\s*0(\.0*)?%?\s*\)$/.test(c));
 }
 
 /** Whether a CSS color is opaque: a hex without alpha (or alpha ff), rgb()/rgba() with no alpha or alpha 1, or a named color. */

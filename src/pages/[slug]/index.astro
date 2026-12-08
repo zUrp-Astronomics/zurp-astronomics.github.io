@@ -261,7 +261,7 @@ const tint = [
           </section>
         )}
 
-        <ManualTabs tabs={tabs} texts={manual}>
+        <ManualTabs name={product.name} tabs={tabs} texts={manual}>
         <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link><Lang value={t((x) => x.site.product.repoLink)} /> <span aria-hidden="true">{site.product.newTabArrow}</span></a>
         <Fragment slot="fab">
           {fab && (
@@ -360,21 +360,50 @@ const tint = [
   // the tabs (wrapping), Home / End go to the first / last; only the selected tab is in the Tab order.
   // An anchor opens the panel that holds it: a tab's own (`#setup`), or anything inside a panel
   // (`#install`, in Setup), at load and at every change of the anchor (a manual's link to another
-  // tab is one); without one, the first tab. Choosing a tab writes its anchor in the address, without
-  // scrolling, so that it can be shared.
+  // tab is one); without one, the first tab. Choosing a tab writes its anchor in the address, so that
+  // it can be shared, without scrolling — but from the band stuck under the bar, past the top of the
+  // panel: then the chosen panel is brought back to its start, under the band (ticket #180).
+  // The band (ticket #180, ManualTabs.astro): `data-stuck` says whether it is stuck — drawn lower
+  // than its place in the flow, below the top of the panel that follows it —, which shows the
+  // product's name in it; the selected tab is brought into the visible part of the row, which
+  // scrolls sideways when the tabs do not fit — the row only, never the page.
   for (const manual of document.querySelectorAll<HTMLElement>('[data-manual]')) {
     const tabs = [...manual.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const panels = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls') ?? ''));
     if (!tabs.length || panels.some((p) => !p)) continue;
-    const select = (i: number) =>
+    const band = manual.querySelector<HTMLElement>('[data-manual-band]');
+    const row = manual.querySelector<HTMLElement>('[data-manual-scroll]');
+    let current = 0;
+    const reveal = (tab: HTMLElement) => {
+      if (!row) return;
+      const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
+      const box = row.getBoundingClientRect();
+      const at = tab.getBoundingClientRect();
+      if (at.left < box.left + pad) row.scrollLeft -= box.left + pad - at.left;
+      else if (at.right > box.right - pad) row.scrollLeft += at.right - (box.right - pad);
+    };
+    const below = (panel: HTMLElement) => !!band && band.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 0.5;
+    const stick = () => {
+      if (!band) return;
+      const stuck = String(below(panels[current]!));
+      if (band.dataset.stuck === stuck) return;
+      band.dataset.stuck = stuck;
+      reveal(tabs[current]);
+    };
+    const select = (i: number) => {
+      current = i;
       tabs.forEach((tab, j) => {
         tab.setAttribute('aria-selected', String(i === j));
         tab.tabIndex = i === j ? 0 : -1;
         panels[j]!.hidden = i !== j;
       });
+      reveal(tabs[i]);
+      stick();
+    };
     const choose = (i: number) => {
       select(i);
       history.replaceState(null, '', `#${panels[i]!.id}`);
+      if (below(panels[i]!)) panels[i]!.scrollIntoView();
     };
     const open = (hash: string) => {
       let id = '';
@@ -402,6 +431,8 @@ const tint = [
       tabs[i].focus();
     });
     window.addEventListener('hashchange', () => open(location.hash));
+    window.addEventListener('scroll', stick, { passive: true });
+    window.addEventListener('resize', stick, { passive: true });
     if (!open(location.hash)) select(0);
   }
 </script>
@@ -588,12 +619,6 @@ const tint = [
     font-size: 1.05rem;
     letter-spacing: 0.04em;
     white-space: nowrap;
-  }
-
-  /* An anchor (#install, #fab) scrolls it under the sticky header of product pages, not behind it. */
-  .install,
-  .fab {
-    scroll-margin-top: 7rem;
   }
 
   section h2 {

@@ -160,7 +160,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - `npm test` — tests du site (`test/`) : son interprétation, ses pages, sa configuration, son kit,
   son déploiement, sa frontière avec le moteur et `content/` ; après un build, le comportement des
   onglets du manuel sur les pages de `dist/` (`test/manual-tabs.test.mjs`, le script de la page
-  joué dans le DOM simulé de jsdom, dépendance de développement) ; un seul test :
+  joué dans le DOM simulé de jsdom, dépendance de développement) et leur bande collée sous la
+  barre (`test/manual-band.test.mjs` : sa géométrie lue dans le CSS construit, jsdom ne calculant
+  aucune mise en page, et son script) ; un seul test :
   `node --test --test-name-pattern='<motif>' test/catalog.test.mjs`.
 - `node --test zurp-o-matic/test/*.test.mjs` — la suite du moteur embarqué, sur son jeu de données
   générique (`zurp-o-matic/test/data/`, une org fictive) : elle part avec le moteur et ne lit rien
@@ -280,5 +282,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/fab.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/engine.test.mjs test/fab.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

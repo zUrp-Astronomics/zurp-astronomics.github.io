@@ -191,9 +191,23 @@ const Bar = home ? 'div' : 'header';
    * time; everything stays under html.z2.
    */
 
-  /* Anchor jumps and focus scrolling land below the compact bar, never under it. */
+  /* The compact bar's height, `--site-bar-h`, written from its parts (the rules of `.site-bar`
+     below): padding-top + the plate (its width / 3, aspect-ratio 3 / 1) + the subtitle's margin-top
+     and line (font-size × line-height) + the hairline's margin-top and its 1 px. What sticks under
+     the bar on a product page (the manual's band of tabs, ManualTabs.astro) is offset by it;
+     test/manual-band.test.mjs recomputes it from these rules, at both widths.
+     Anchor jumps and focus scrolling land below the compact bar, never under it: 7rem, the bar and
+     some air. On a product page (its bar sticky, no `data-fade`), exactly the bar: what lands under
+     it brings its own air (`scroll-margin-top`, the manual's targets also the band's height), and
+     the tabs of a band stuck right under the bar stay out of the padding, so that focusing one
+     never scrolls the page. */
   html.z2 {
+    --site-bar-h: calc(0.7rem + 168px / 3 + 0.4rem + 0.62rem * 1.4 + 0.6rem + 1px);
     scroll-padding-top: 7rem;
+  }
+
+  html.z2:has(.site-bar:not([data-fade])) {
+    scroll-padding-top: var(--site-bar-h);
   }
 
   /* --- Shared by both parts ----------------------------------------------------------------- */
@@ -361,6 +375,7 @@ const Bar = home ? 'div' : 'header';
 
   @media (max-width: 640px) {
     html.z2 {
+      --site-bar-h: calc(0.45rem + 120px / 3 + 0.25rem + 0.56rem * 1.35 + 0.45rem + 1px);
       scroll-padding-top: 5.5rem;
     }
     html.z2 .site-head-subtitle {

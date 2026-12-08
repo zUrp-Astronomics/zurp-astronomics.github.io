@@ -300,8 +300,10 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
 
   /*
    * The row of a product page (ticket #117): the manual's tabs (src/components/v2/ManualTabs.astro),
-   * then the product's GitHub link at its right end — last when the row wraps. A page without a
-   * manual draws the same row with the link alone, so that it sits at the same place on every page.
+   * then the product's GitHub link at its right end. With a manual, the row is the manual's band
+   * (ticket #180): stuck under the bar, on one line that scrolls sideways (ManualTabs.astro, which
+   * overrides what follows). A page without a manual draws the same row with the link alone, so that
+   * it sits at the same place on every page: nothing of the band applies to it.
    */
   html.z2 .z2-tabrow {
     display: flex;

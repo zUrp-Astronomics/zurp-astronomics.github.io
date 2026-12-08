@@ -17,6 +17,17 @@
 //     `link` slot (the page's GitHub link), then one panel per tab, the first one shown; the `fab`
 //     slot in the Assembly panel and the default slot (the #install block) in the Setup panel, each
 //     after the project's text.
+// The band (ticket #180): with a manual, the row is a band that sticks under the site's bar
+// (`top: var(--site-bar-h)`, SiteHeader.astro) while the manual is read, and comes unstuck at the
+// end of the shown panel — its containing block is `.manual`, its parent. It holds, from left to
+// right, the product's name (`name`, hidden from assistive technologies: the page's h1 says it), the
+// tab list and the GitHub link; the tab list and the link in one box that scrolls sideways, so that
+// the tabs never wrap, on a phone too. The name shows only once the band is stuck: the page's
+// script writes `data-stuck` on the band (true / false); without JavaScript it is always shown. The
+// scroll box is padded enough for what overflows a tab — the selected one raised and shadowed, the
+// focus rings — and the band's height is `--manual-band-h`, which the manual's targets (a panel,
+// #install, #fab, anything in a panel) add to their `scroll-margin-top`, so that an anchor lands
+// under the bar and the band. test/manual-band.test.mjs holds all of it.
 // The WAI-ARIA tabs pattern: role tablist / tab / tabpanel, aria-selected, aria-controls,
 // aria-labelledby, one tab in the Tab order (tabindex 0, the others -1). The behaviour — the click,
 // the arrow, Home and End keys, the anchors (`#overview`…, `#install` opening Setup, `#fab` opening
@@ -35,36 +46,41 @@ import { attributesOf, versionsOf } from '../../lib/languages.mjs';
 import Lang from './Lang.astro';
 
 interface Props {
+  /** The product's name, shown in the band once it is stuck. */
+  name?: string;
   tabs: Array<{ id: string; files: Array<{ lang: string; html: string }>; install: boolean; fab: boolean }> | null;
   /** `label`, the tab list's name (filled with the product's name), and each tab's title by its id: written once or by language. */
   texts: { label: unknown; tabs: Record<string, unknown> } | null;
 }
 
-const { tabs, texts } = Astro.props;
+const { name = '', tabs, texts } = Astro.props;
 const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Object.fromEntries(t.files.map((f) => [f.lang, f.html]))) : null })) ?? null;
 ---
 
 {
   panels && texts ? (
     <div class="manual" data-manual>
-      <div class="z2-tabrow">
-        <div class="manual-tabs" role="tablist" {...attributesOf({ 'aria-label': texts.label })}>
-          {panels.map((t, i) => (
-            <button
-              type="button"
-              class="manual-tab"
-              role="tab"
-              id={`tab-${t.id}`}
-              aria-controls={t.id}
-              aria-selected={i === 0 ? 'true' : 'false'}
-              tabindex={i === 0 ? '0' : '-1'}
-              data-tab={t.id}
-            >
-              <Lang value={texts.tabs[t.id]} />
-            </button>
-          ))}
+      <div class="z2-tabrow manual-band" data-manual-band>
+        <p class="manual-name" aria-hidden="true">{name}</p>
+        <div class="manual-scroll" data-manual-scroll>
+          <div class="manual-tabs" role="tablist" {...attributesOf({ 'aria-label': texts.label })}>
+            {panels.map((t, i) => (
+              <button
+                type="button"
+                class="manual-tab"
+                role="tab"
+                id={`tab-${t.id}`}
+                aria-controls={t.id}
+                aria-selected={i === 0 ? 'true' : 'false'}
+                tabindex={i === 0 ? '0' : '-1'}
+                data-tab={t.id}
+              >
+                <Lang value={texts.tabs[t.id]} />
+              </button>
+            ))}
+          </div>
+          <slot name="link" />
         </div>
-        <slot name="link" />
       </div>
       {panels.map((t, i) => (
         <div class="manual-panel" role="tabpanel" id={t.id} aria-labelledby={`tab-${t.id}`} tabindex="0" hidden={i !== 0} data-tab-panel={t.id}>
@@ -87,22 +103,104 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
 }
 
 <style>
+  /* `--manual-band-h`, the band's height, from its parts: the scroll box's padding-top, a tab
+     (its borders, its padding and its line: font-size × line-height; the GitHub link, without a
+     border, is lower), the scroll box's padding-bottom, the band's rule. An anchor scrolls the
+     manual itself under the bar (its padding is the air); a target in a panel under the bar
+     (html's scroll-padding-top) and under the band, with some air. */
   .manual {
+    --manual-band-h: calc(0.6rem + (2 * 2px + 0.7rem + 0.55rem + 1.05rem * 1.2) + 0.9rem + 4px);
     padding: 2.5rem 0 1rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
-    /* Under the sticky header of product pages when an anchor scrolls to it. */
-    scroll-margin-top: 7rem;
+  }
+
+  .manual-panel,
+  .manual-panel :global(*) {
+    scroll-margin-top: calc(var(--manual-band-h) + 1rem);
+  }
+
+  /* The band: the row (.z2-tabrow, V2Layout.astro, its rule under the tabs), stuck under the bar,
+     under the bar's shadow (z-index 40) and the paper's grain (50). On one line: the scroll box
+     takes the room the name leaves, and carries the row's bottom padding. Opaque on the plate, but
+     transparent while the script says it is not stuck, where the plate shows; stuck, its cream
+     reaches a little past its sides, over what scrolls under it, and casts a soft shadow. */
+  .z2-tabrow.manual-band {
+    position: sticky;
+    top: var(--site-bar-h);
+    z-index: 30;
+    flex-wrap: nowrap;
+    padding-bottom: 0;
+    line-height: 1.2;
+    background: var(--z2-cream);
+  }
+
+  .manual-band[data-stuck='false'] {
+    background: transparent;
+  }
+
+  .manual-band[data-stuck='true'] {
+    box-shadow:
+      -0.75rem 0 0 var(--z2-cream),
+      0.75rem 0 0 var(--z2-cream),
+      0 10px 10px -8px rgba(29, 26, 22, 0.45);
+  }
+
+  /* The product's name, at the left of the tabs, once the band is stuck; a long one cut short. */
+  .manual-name {
+    flex: 0 1 auto;
+    min-width: 0;
+    max-width: 14rem;
+    margin: 0 0.5rem calc(0.9rem + 0.55rem + 2px) 0;
+    overflow: hidden;
+    color: var(--z2-ink);
+    font-family: var(--z2-font-display);
+    font-size: 1.35rem;
+    letter-spacing: 0.02em;
+    text-overflow: ellipsis;
+    text-transform: uppercase;
+    white-space: nowrap;
+  }
+
+  .manual-band[data-stuck='false'] .manual-name {
+    display: none;
+  }
+
+  /* The tab list and the GitHub link, on one line that scrolls sideways when it does not fit; the
+     link at the right end (its margin-left: auto, index.astro) while it fits, the last thing of the
+     line when it scrolls. Never centred: a centred box that overflows cannot scroll to its start.
+     `overflow-x: auto` makes `overflow-y` auto too: the padding holds what a tab draws outside its
+     box — the selected one 3 px up and its shadow 5 px right and down, a focus ring 6 px around a
+     tab and 7 px around the link (V2Layout.astro, a:focus-visible) —, and the negative margin keeps
+     the tabs where the row starts. */
+  .manual-scroll {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    align-items: flex-end;
+    gap: 0.6rem;
+    margin-inline: -8px;
+    padding: 0.6rem 8px 0.9rem;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: thin;
+    overscroll-behavior-x: contain;
+  }
+
+  .manual-scroll > :global(.repo-tab) {
+    flex: none;
   }
 
   /* Index tabs of a worn binder: soot tags, the open one inked in the product's accent. The rule
      under them is the row's (.z2-tabrow). */
   .manual-tabs {
     display: flex;
-    flex-wrap: wrap;
+    flex: none;
+    flex-wrap: nowrap;
     gap: 0.6rem;
   }
 
   .manual-tab {
+    flex: none;
     cursor: pointer;
     border: 2px solid var(--z2-soot-deep);
     border-radius: 4px 4px 0 0;
@@ -111,8 +209,10 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     color: var(--z2-cream);
     font-family: var(--z2-font-type);
     font-size: 1.05rem;
+    line-height: 1.2;
     letter-spacing: 0.08em;
     text-transform: uppercase;
+    white-space: nowrap;
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }
 
@@ -248,7 +348,13 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
 
   @media (max-width: 640px) {
     .manual {
+      --manual-band-h: calc(0.6rem + (2 * 2px + 0.6rem + 0.45rem + 0.95rem * 1.2) + 0.9rem + 4px);
       padding-top: 2rem;
+    }
+    .manual-name {
+      max-width: 7rem;
+      margin-bottom: calc(0.9rem + 0.45rem + 2px);
+      font-size: 1.1rem;
     }
     .manual-tab {
       padding: 0.6rem 0.9rem 0.45rem;

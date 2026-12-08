@@ -25,8 +25,9 @@
 // the tabs never wrap, on a phone too, and that shows no scroll bar in any engine. The name shows
 // only once the band is stuck: the page's script writes `data-stuck` on the band (true / false);
 // without JavaScript it is always shown. It is shown whole, never cut, its line centred on the tabs'
-// line; while it is shown the row is tighter (narrower tabs and gaps, nothing vertical), so that from
-// a 1024 px window on, the name, the tabs and the link hold on one line. The scroll box is padded
+// line. The tabs, the link and their gaps are the same stuck or not — only the name, the cream and the
+// shadow change —, and narrow enough that from a 1024 px window on the name, the tabs and the link
+// hold on one line. The scroll box is padded
 // enough for what overflows a tab — the selected one raised and shadowed, the focus rings — and the
 // band's height, the same stuck or not, is `--manual-band-h`, which the manual's targets (a panel,
 // #install, #fab, anything in a panel) add to their `scroll-margin-top`, so that an anchor lands
@@ -184,7 +185,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     flex: 1 1 auto;
     min-width: 0;
     align-items: flex-end;
-    gap: 0.6rem;
+    gap: 0.45rem;
     margin-inline: -8px;
     padding: 0.6rem 8px 0.9rem;
     overflow-x: auto;
@@ -201,26 +202,17 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     flex: none;
   }
 
-  /* While the name is shown — stuck, or without JavaScript —, the row is tighter: narrower tabs and
-     gaps, so that from a 1024 px window on (a band of 828 px) the name, the tabs and the link hold
-     on one line (the widths are summed in test/manual-band.test.mjs). Nothing vertical changes: the
-     band keeps its height. */
-  .manual-band:not([data-stuck='false']) .manual-scroll,
-  .manual-band:not([data-stuck='false']) .manual-tabs {
-    gap: 0.45rem;
-  }
-
-  .manual-band:not([data-stuck='false']) .manual-tab {
-    padding-inline: 0.8rem;
-  }
-
   /* Index tabs of a worn binder: soot tags, the open one inked in the product's accent. The rule
-     under them is the row's (.z2-tabrow). */
+     under them is the row's (.z2-tabrow). One geometry whether the band is stuck or not — its
+     `data-stuck` changes none of it, so that the tabs do not move when it sticks —, narrow enough
+     (the tabs' padding-inline and the gaps, here and in the scroll box) that from a 1024 px window
+     on (a band of 828 px) the name, the tabs and the link hold on one line: the widths are summed
+     in test/manual-band.test.mjs. */
   .manual-tabs {
     display: flex;
     flex: none;
     flex-wrap: nowrap;
-    gap: 0.6rem;
+    gap: 0.45rem;
   }
 
   .manual-tab {
@@ -228,7 +220,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     cursor: pointer;
     border: 2px solid var(--z2-soot-deep);
     border-radius: 4px 4px 0 0;
-    padding: 0.7rem 1.2rem 0.55rem;
+    padding: 0.7rem 0.8rem 0.55rem;
     background: rgba(16, 15, 14, 0.82);
     color: var(--z2-cream);
     font-family: var(--z2-font-type);
@@ -380,7 +372,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
       font-size: 1rem;
     }
     .manual-tab {
-      padding: 0.6rem 0.9rem 0.45rem;
+      padding: 0.6rem 0.8rem 0.45rem;
       font-size: 0.95rem;
     }
   }

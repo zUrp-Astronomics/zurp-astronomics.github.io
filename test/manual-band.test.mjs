@@ -1,8 +1,8 @@
-// The band of the manual's tabs (tickets #180, #182): on a product page with a manual, the row of its
-// tabs sticks under the site's bar while the manual is read, shows the product's name — whole, on the
-// tabs' line — at the left of the tabs once stuck, never wraps (it scrolls sideways, the selected tab
-// brought into view, no scroll bar shown), holds on one line from a 1024 px window on, keeps its
-// height stuck or not, clips nothing a tab draws outside its box, and the manual's anchors land 1 rem
+// The band of the manual's tabs (tickets #180, #182, #184): on a product page with a manual, the row of
+// its tabs sticks under the site's bar while the manual is read, shows the product's name — whole, on
+// the tabs' line — at the left of the tabs once stuck, never wraps (it scrolls sideways, the selected
+// tab brought into view, no scroll bar shown), holds on one line from a 1024 px window on, keeps its
+// height and its tabs' geometry stuck or not, clips nothing a tab draws outside its box, and the manual's anchors land 1 rem
 // under the bar and the band; a page without a manual has nothing stuck but the bar.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. There is
@@ -730,6 +730,54 @@ for (const slug of WITH) {
           const tabAxis = c.px(row, 'padding-bottom', width) + c.px(tab, 'border-bottom-width', width) + c.px(tab, 'padding-bottom', width) + c.line(tab, width) / 2;
           near(nameAxis, tabAxis, `${w}: the axis of the name's line, above the band's rule`);
         });
+      }
+    });
+
+    await t.test('15. the tabs, the GitHub link and the gaps have one geometry, stuck, not stuck and without JavaScript, from a 375 to a 1440 px window: the band\'s state changes none of it', () => {
+      const name = band.querySelector('.manual-name');
+      const lengths = {
+        tab: [...SIDES.map((s) => `padding-${s}`), ...SIDES.map((s) => `border-${s}-width`), 'font-size'],
+        link: [...SIDES.map((s) => `padding-${s}`), ...SIDES.map((s) => `margin-${s}`).filter((p) => p !== 'margin-left'), ...SIDES.map((s) => `border-${s}-width`), 'font-size'],
+        gap: ['column-gap', 'row-gap'],
+      };
+      const words = {
+        tab: ['letter-spacing', 'line-height', 'font-family', 'border-radius', 'text-transform', 'white-space'],
+        link: ['letter-spacing', 'line-height', 'font-family', 'margin-left', 'white-space'],
+      };
+      // What a state draws of the tabs, the link and the gaps at `width`: lengths in px, the rest as written.
+      const geometry = (css, width) => {
+        const of = (el, what) => [
+          ...lengths[what].map((p) => [p, css.px(el, p, width)]),
+          ...(words[what] ?? []).map((p) => [p, css.resolved(el, p, width)]),
+        ];
+        return {
+          ...Object.fromEntries(tabs.map((tab) => [`tab ${tab.dataset.tab}`, of(tab, 'tab')])),
+          link: of(link, 'link'),
+          'scroll box gap': of(row, 'gap'),
+          'tab list gap': of(list, 'gap'),
+        };
+      };
+      const states = { 'not stuck': 'false', stuck: 'true', 'without JavaScript': null };
+      for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+        const seen = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => geometry(c, width))]);
+        const [first, firstGeometry] = seen[0];
+        for (const [what, g] of seen.slice(1)) {
+          for (const [el, props] of Object.entries(firstGeometry)) {
+            assert.deepEqual(g[el], props, `${width} px: the ${el}, ${what} as ${first}`);
+          }
+        }
+        // What does change with the state stays: the name hidden before the band sticks.
+        assert.equal(inState(doc, 'false', (c) => c.value(name, 'display', width)), 'none', `${width} px: not stuck, the name is hidden`);
+      }
+      // Nothing conditioned on the band's state reaches the tabs, the link or the rows' gaps.
+      const geometric = new Set([...lengths.tab, ...lengths.link, ...lengths.gap, ...words.tab, ...words.link, 'gap', 'padding', 'margin', 'border']);
+      const byState = css.rules.filter((r) => r.selectors.some((s) => /data-stuck/.test(s) && [...tabs, link, row, list].some((el) => {
+        const free = s.replace(/:not\(\[data-stuck[^\]]*\]\)|\[data-stuck[^\]]*\]/g, '');
+        return matches(el, free);
+      })));
+      for (const r of byState) {
+        const touched = r.declarations.filter((d) => geometric.has(d.property)).map((d) => d.property);
+        assert.deepEqual(touched, [], `${r.selectors.join(', ')}: a rule of the band's state sets the geometry of the tabs, the link or the gaps`);
       }
     });
   });

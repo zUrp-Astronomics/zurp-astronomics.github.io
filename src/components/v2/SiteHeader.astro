@@ -330,6 +330,27 @@ const Bar = home ? 'div' : 'header';
     pointer-events: none;
   }
 
+  /* Product pages: the stuck bar's ground carried past its top edge, out of the page (above it,
+     nothing is laid out), so that no row of what scrolls under the bar shows above it. Firefox
+     snaps a sticky box to the pixel grid apart from the content it scrolls over: at a fractional
+     scroll position (`scrollY` of .5 or more past the pixel, an anchor jump), it paints the whole
+     bar 1 px below the window's top, and the row above showed the page (#186). This strip fills
+     that row with the bar's ground, its wash included; it lies wholly above the bar's box, so the
+     bar's height, its look and `--site-bar-h` are what they were. 8 px: a device pixel even at a
+     12.5 % zoom. test/manual-band.test.mjs (test 16) holds it. */
+  html.z2 .site-bar:not([data-fade])::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 100%;
+    height: 8px;
+    background:
+      linear-gradient(rgba(16, 15, 14, 0.5), rgba(16, 15, 14, 0.5)),
+      var(--z2-soot);
+    pointer-events: none;
+  }
+
   /* Home page: fixed over the page, out of the flow, invisible until the scroll reaches FADE_START;
      then opacity = p, with a short slide down from above. Hidden outright at p = 0 (and without
      JavaScript); clicks pass through while it is inert. No transition: it follows the scroll. */

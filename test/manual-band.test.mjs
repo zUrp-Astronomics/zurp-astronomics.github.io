@@ -3,7 +3,8 @@
 // the tabs' line — at the left of the tabs once stuck, never wraps (it scrolls sideways, the selected
 // tab brought into view, no scroll bar shown), holds on one line from a 1024 px window on, keeps its
 // height and its tabs' geometry stuck or not, clips nothing a tab draws outside its box, and the manual's anchors land 1 rem
-// under the bar and the band; a page without a manual has nothing stuck but the bar.
+// under the bar and the band; a page without a manual has nothing stuck but the bar; and the bar, stuck,
+// leaves no row of the page showing above it, even drawn 1 px low (ticket #186).
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. There is
 // no layout engine here (jsdom computes none): the geometry is read from the CSS that the build wrote
@@ -298,7 +299,7 @@ function styled(doc) {
     const v = value(el, property, width);
     return v === undefined ? v : substitute(el, v, width);
   };
-  return { rules, declared, value, resolved, length, px, line };
+  return { rules, declared, value, resolved, substitute, length, px, line };
 }
 
 /** What `fn` reads of the page's styles, the band's `data-stuck` set to `stuck` (null: no script ran). */
@@ -835,6 +836,80 @@ test('7. a product page without a manual: nothing stuck but the bar; the row of 
       const stuck = candidates.filter((e) => ['sticky', 'fixed'].includes(css.value(e, 'position', width)));
       assert.deepEqual(stuck.map((e) => e.className), [doc.querySelector('.site-bar').className], `${slug}, ${w}: only the bar sticks`);
       assert.equal(css.value(row, 'flex-wrap', width), 'wrap', `${slug}, ${w}: the row as it was`);
+    }
+  }
+});
+
+/** The declared values of the pseudo-element `pseudo` (`after`) of `el` at `width`: the rules whose selector ends with it — `::after`, or `:after` as the build writes it — cascaded as `styled` does. */
+function pseudoDeclared(css, el, pseudo, width) {
+  const won = new Map();
+  const rank = new Map();
+  const ending = new RegExp(`::?${pseudo}$`);
+  for (const rule of css.rules) {
+    if (!mediaHolds(rule.media, width)) continue;
+    const specs = rule.selectors.filter((s) => ending.test(s) && matches(el, s.replace(ending, ''))).map(specificity);
+    if (!specs.length) continue;
+    const r0 = Math.max(...specs);
+    for (const d of rule.declarations) {
+      const r = [d.important ? 1 : 0, r0, rule.order];
+      const was = rank.get(d.property);
+      if (!was || r[0] > was[0] || (r[0] === was[0] && (r[1] > was[1] || (r[1] === was[1] && r[2] >= was[2])))) {
+        rank.set(d.property, r);
+        won.set(d.property, d.value);
+      }
+    }
+  }
+  return won;
+}
+
+/** Whether a CSS color is opaque: a hex without alpha (or alpha ff), rgb()/rgba() with no alpha or alpha 1, or a named color. */
+function opaque(color) {
+  const c = color.trim().toLowerCase();
+  let m = c.match(/^#([0-9a-f]+)$/);
+  if (m) return [3, 6].includes(m[1].length) || (m[1].length === 4 && m[1][3] === 'f') || (m[1].length === 8 && m[1].slice(6) === 'ff');
+  m = c.match(/^rgba?\((.*)\)$/);
+  if (m) {
+    const parts = m[1].split(/[\s,/]+/).filter(Boolean);
+    return parts.length === 3 || (parts.length === 4 && (Number(parts[3]) === 1 || parts[3] === '100%'));
+  }
+  return /^[a-z]+$/.test(c) && !['transparent', 'currentcolor', 'inherit', 'initial', 'unset'].includes(c);
+}
+
+test('16. the stuck bar leaves no row of the page above it: an opaque strip of its ground, over the whole width, from above its top edge down to it — Firefox draws it 1 px low at a fractional scroll (#186)', { skip: !productPages.length && 'no product page in dist/: run the build first' }, () => {
+  for (const slug of productPages) {
+    const page = staticPage(slug);
+    const { doc, css } = page;
+    const bar = doc.querySelector('.site-bar');
+    for (const [w, width] of Object.entries(WIDTHS)) {
+      const where = `${slug}, ${w}`;
+      const strip = pseudoDeclared(css, bar, 'after', width);
+      const content = strip.get('content');
+      assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the bar draws a strip (::after with a content)`);
+      assert.equal(css.value(bar, 'position', width), 'sticky', `${where}: the bar, sticky, is the strip's containing block`);
+      assert.equal(strip.get('position'), 'absolute', `${where}: the strip is placed against the bar, out of its flow (the bar's height is not touched)`);
+      assert.ok(strip.get('display') !== 'none' && (strip.get('opacity') ?? '1') === '1' && strip.get('visibility') !== 'hidden', `${where}: the strip is shown, opaque`);
+      // Its horizontal extent: the bar's whole width.
+      for (const side of ['left', 'right']) {
+        const v = strip.get(side);
+        assert.ok(v !== undefined && css.length(bar, v, width) <= 0, `${where}: the strip's ${side} at the bar's edge or past it (${v})`);
+      }
+      // Its vertical extent, from the bar's top edge (percentages of the bar's height, its padding box: it has no border).
+      const H = barHeight(page, width);
+      const y = (v) => (v === undefined || v === 'auto' ? undefined : /%$/.test(v.trim()) ? (parseFloat(v) / 100) * H : css.length(bar, v, width));
+      const [top, bottom, height] = ['top', 'bottom', 'height'].map((p) => y(strip.get(p)));
+      const from = top ?? (bottom !== undefined && height !== undefined ? H - bottom - height : undefined);
+      const to = bottom !== undefined ? H - bottom : top !== undefined && height !== undefined ? top + height : undefined;
+      assert.ok(from !== undefined && to !== undefined, `${where}: the strip's top and bottom are set`);
+      assert.ok(from <= -1, `${where}: the strip reaches at least 1 px above the bar's top edge (its top at ${from} px)`);
+      assert.ok(to > -0.01, `${where}: the strip meets the bar's top edge, no gap between them (its bottom at ${to} px)`);
+      assert.ok(to < 0.01, `${where}: the strip lies wholly above the bar's box: nothing of the bar is painted over (its bottom at ${to} px)`);
+      // Its paint: opaque, the bar's ground.
+      const paint = strip.get('background') ?? strip.get('background-color');
+      assert.ok(paint, `${where}: the strip is painted`);
+      const ground = (raw) => splitTop(css.substitute(bar, raw, width), ',').pop().split(/\s+(?![^(]*\))/).pop();
+      const color = ground(paint);
+      assert.ok(opaque(color), `${where}: the strip's ground is an opaque color (${color})`);
+      assert.equal(color, ground(css.value(bar, 'background', width)), `${where}: the strip's ground is the bar's`);
     }
   }
 });

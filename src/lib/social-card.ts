@@ -16,7 +16,8 @@
 // content/site.yml, passed in by the endpoint). Wall: soot, faint blueprint grid, two water
 // stains, grain — the site's wall (src/layouts/V2Layout.astro), drawn as SVG.
 //
-// TEXT. Rendered with the site's display face, Black Ops One, from the font file vendored in
+// TEXT. Rendered with Black Ops One, the face of the generated images (the pages' display face is
+// another, --z2-font-display of src/layouts/V2Layout.astro), from the font file vendored in
 // src/assets/fonts/ (SIL OFL 1.1, licence next to it), through sharp's text input (Pango). It never
 // depends on the fonts installed on the build machine: the CI image may have none. Each line has
 // one size on every card; only a name or slogan too long for the column shrinks to fit it.

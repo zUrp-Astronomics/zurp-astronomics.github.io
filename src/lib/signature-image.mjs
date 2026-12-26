@@ -15,8 +15,9 @@
 //
 // WHY A PNG, NOT AN SVG. GitHub shows an SVG of a README through <img>, which loads no web font: an
 // SVG text would be set in whatever font the viewer has. Here the text is set by sharp (Pango) with
-// the site's display face, Black Ops One, from the font file vendored in src/assets/fonts/ — as the
-// social cards do (src/lib/social-card.ts) — and baked into pixels: the same on every screen.
+// Black Ops One, the face of the generated images (the pages' display face is another, --z2-font-display
+// of src/layouts/V2Layout.astro), from the font file vendored in src/assets/fonts/ — as the social
+// cards do (src/lib/social-card.ts) — and baked into pixels: the same on every screen.
 //
 // BOTH GITHUB THEMES. The signature is a small OPAQUE plate on the site's soot wall (the --z2-* tokens
 // of src/layouts/V2Layout.astro): cream text, a cream enamel edge, the subtitle in wide-tracked

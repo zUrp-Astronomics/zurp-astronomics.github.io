@@ -421,8 +421,8 @@ function bandHeight({ doc, css }, width) {
 // No layout engine either: a text is as wide as the sum of its glyphs' advances (each face's hmtx
 // table) times its font-size, plus its letter-spacing after each character, as browsers draw it.
 // Kerning, which only tightens these faces, is left out.
-//   - Black Ops One, the name's face (--z2-font-display): the font file vendored in src/assets/fonts/,
-//     read here.
+//   - Russo One, the name's face (--z2-font-display): the font file vendored in src/assets/fonts/, read
+//     here.
 //   - Special Elite, the tabs' and the link's face (--z2-font-type), served by Google Fonts and not in
 //     the repository: its advances in units of its em (2048), copied from the hmtx table of
 //     https://fonts.gstatic.com/s/specialelite/v20/XLYgIZbkc4JPUL5CVArUVL0nhnc.ttf (the file
@@ -468,7 +468,7 @@ function advancesOf(file) {
   };
 }
 
-const BLACK_OPS_ONE = advancesOf(join(ROOT, 'src', 'assets', 'fonts', 'BlackOpsOne-Regular.ttf'));
+const RUSSO_ONE = advancesOf(join(ROOT, 'src', 'assets', 'fonts', 'RussoOne-Regular.ttf'));
 const SPECIAL_ELITE_UNITS = {
   A: 1126, B: 1237, C: 1186, D: 1275, E: 1308, F: 1240, G: 1260, H: 1337, I: 1014, J: 1108, K: 1193, L: 1234, M: 1429,
   N: 1286, O: 1263, P: 1133, Q: 1233, R: 1304, S: 1206, T: 1217, U: 1273, V: 1252, W: 1318, X: 1192, Y: 1149, Z: 1213,
@@ -481,7 +481,7 @@ const SPECIAL_ELITE = (char) => (char in SPECIAL_ELITE_UNITS ? SPECIAL_ELITE_UNI
 const ARROW = '\u2197';
 const ARROW_MEASURED = 0.48;
 const ARROW_COUNTED = 1;
-const FACES = { 'Black Ops One': BLACK_OPS_ONE, 'Special Elite': SPECIAL_ELITE };
+const FACES = { 'Russo One': RUSSO_ONE, 'Special Elite': SPECIAL_ELITE };
 
 /** The products' names: the catalogue's on GitHub (brief of #182, the site at a8c937a), each 9 letters at most, and those of the pages of dist/. */
 const CATALOGUE = ['Basilisk', 'Berserker', 'Cyclops', 'Kaiju', 'Kraken', 'Maelstrom', 'Unicorn', 'Wraith'];

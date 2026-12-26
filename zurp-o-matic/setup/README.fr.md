@@ -537,6 +537,8 @@ GitHub, jamais un secret ni une variable que quelqu'un doit penser à poser.
 
 Dans le dépôt du site : **Settings → Pages → Build and deployment → Source: GitHub Actions**. Le
 workflow déploie avec `actions/deploy-pages`, grâce aux `pages: write` et `id-token: write` des jobs.
+Les fichiers cachés de `dist/` (un `.well-known/`, par exemple) sont publiés avec le reste : la
+référence envoie le site avec `include-hidden-files: true`.
 
 - [Configuring a publishing source for your GitHub Pages site — Publishing with a custom GitHub Actions workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow)
 - [Using custom workflows with GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)

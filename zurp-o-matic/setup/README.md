@@ -524,6 +524,8 @@ secret or a variable someone must remember to set.
 
 In the site's repository: **Settings → Pages → Build and deployment → Source: GitHub Actions**. The
 workflow deploys with `actions/deploy-pages`, from the jobs' `pages: write` and `id-token: write`.
+The hidden files of `dist/` (a `.well-known/`, for instance) are published with the rest: the
+reference uploads the site with `include-hidden-files: true`.
 
 - [Configuring a publishing source for your GitHub Pages site — Publishing with a custom GitHub Actions workflow](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site#publishing-with-a-custom-github-actions-workflow)
 - [Using custom workflows with GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/using-custom-workflows-with-github-pages)

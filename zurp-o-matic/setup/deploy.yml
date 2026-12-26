@@ -67,10 +67,10 @@ jobs:
       org-readme-repo: ${{ steps.config.outputs.org-readme-repo }}
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v5
         with:
           # The Node of the engine (its package.json `engines`).
           node-version: 24
@@ -120,12 +120,13 @@ jobs:
         run: node zurp-o-matic/publish-gate.mjs
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@v5
         with:
           path: ./dist
+          include-hidden-files: true
 
       - name: Upload README kit
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: readme-kit
           path: .zurp-catalog/readme-kit/
@@ -136,7 +137,7 @@ jobs:
       # The snapshot of this build and its report (zurp-o-matic/catalog/compare.mjs): published with the
       # kit in the repository of the organisation README, where the next build compares itself with them.
       - name: Upload catalog snapshot and report
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: catalog
           path: |
@@ -155,7 +156,7 @@ jobs:
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
 
   org-readme:
     needs: [build, deploy]
@@ -167,13 +168,13 @@ jobs:
       cancel-in-progress: false
     steps:
       - name: README kit (this deployment)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: readme-kit
           path: kit
 
       - name: Catalog snapshot and report (this deployment)
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v7
         with:
           name: catalog
           path: catalog
@@ -181,7 +182,7 @@ jobs:
       # The token of the job cannot push to another repository: README_SYNC_TOKEN can, to that one
       # only (zurp-o-matic/setup/README.md).
       - name: Organisation repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: ${{ needs.build.outputs.org-readme-repo }}
           token: ${{ secrets.README_SYNC_TOKEN }}

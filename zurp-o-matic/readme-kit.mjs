@@ -687,6 +687,9 @@ if (!posterFormats.length) throw new Error(`readme-kit: no extension of a poster
 /** The type of a field, for the guide: its type, and the type of its items when it is a list. */
 const typeOf = (spec) => ({ type: spec.type, items: spec.items ? typeOf(spec.items) : null });
 
+/** The type of a field in words, at any depth of its items: `list of list of text`. */
+const typeSaid = (t) => (t.items ? `${t.type} of ${typeSaid(t.items)}` : t.type);
+
 /** The natures a sheet may declare, as the guide says them: `hardware`, `firmware`… (the configuration's, resolved). */
 const naturesSaid = Object.keys(config.natures).map((id) => `\`${id}\``).join(', ');
 
@@ -712,9 +715,9 @@ const BASE_RULES = {
 /**
  * The fields of a sheet, in its order — the engine's base, then the organisation's (`sheetFields`) —
  * each with every key a template may name, null or false when it does not apply: `name`, `type` and
- * `items` (the type of a list's items), `required`, `means` and `pattern` (a text's), `values` (its
- * `ids`, the identifiers it must be one of), `poster` (the file of the poster), `base` (the
- * engine's own).
+ * `items` (the type of a list's items), `typeSaid` (its type in words, every level of its items
+ * said), `required`, `means` and `pattern` (a text's), `values` (its `ids`, the identifiers it must
+ * be one of), `poster` (the file of the poster), `base` (the engine's own).
  */
 const fieldsOfSheet = [
   ...BASE_SHEET_FIELDS.map((name) => {
@@ -731,7 +734,7 @@ const fieldsOfSheet = [
     poster: false,
     base: false,
   })),
-];
+].map((f) => ({ ...f, typeSaid: typeSaid(f) }));
 
 // --- 3b. The start of a project: the example of its sheet, the skeleton of its README ---------------
 //

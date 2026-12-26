@@ -22,7 +22,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { exec, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import yaml from 'js-yaml';
@@ -507,6 +507,7 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   const file = join(root, CONFIG_FILE);
   const config = yaml.load(readFileSync(file, 'utf8'));
   config.sheetFields.weight = { type: 'number', optional: true };
+  config.sheetFields.layers = { type: 'list', items: { type: 'list', items: { type: 'list', items: { type: 'text' } } }, optional: true };
   config.artifacts = { kinds: { crate: { match: '*.crate', fetch: 'download' }, notes: { match: 'NOTES.txt', fetch: 'link' } }, select: ['crate'] };
   config.repoFiles = ['CHANGELOG.md'];
   // A nature the organisation adds (`natures`): named among those `kinds` may hold.
@@ -518,7 +519,8 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   const after = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
   const withRobot = fields.map((f) => f.replace('`web`, `custom`', '`web`, `custom`, `robot`'));
   assert.notDeepEqual(withRobot, fields);
-  assert.ok(after.includes(`${withRobot.join('\n')}\n- **\`weight\`** — optional; number.\n\n`), after);
+  // A list at any depth: every level of its items said, the fourth one too.
+  assert.ok(after.includes(`${withRobot.join('\n')}\n- **\`weight\`** — optional; number.\n- **\`layers\`** — optional; list of list of list of text.\n\n`), after);
   assert.ok(after.includes('- `*.crate` — read by the site; selects the release\n- `NOTES.txt` — linked where GitHub serves it\n'), after);
   assert.ok(after.includes('when they are there:\n`CHANGELOG.md`.'), after);
   assert.doesNotMatch(after, /To be installable/, 'the install tool not declared: its section not said');
@@ -1107,6 +1109,7 @@ test('13. the example of a sheet, drawn from the schema of the organisation: eve
     c.sheetFields.weight = { type: 'number', optional: true };
     c.sheetFields.extra = { type: 'opaque', optional: true };
     c.sheetFields.sizes = { type: 'list', items: { type: 'list', items: { type: 'number' } }, optional: true };
+    c.sheetFields.layers = { type: 'list', items: { type: 'list', items: { type: 'list', items: { type: 'text' } } }, optional: true };
     c.natures = { ...c.natures, robot: { requires: [{ manual: 'assembly' }] } };
   }));
   const after = kit.get(EXAMPLE);
@@ -1116,6 +1119,8 @@ test('13. the example of a sheet, drawn from the schema of the organisation: eve
     ['# weight — optional; number.', '# weight:'],
     ['# extra — optional; opaque: any YAML value, of the form the documentation of Acme-Tools gives.', '# extra:'],
     ['# sizes — optional; list of list of number.', '# sizes:'],
+    // A list at any depth: every level said, the fourth one too.
+    ['# layers — optional; list of list of list of text.', '# layers:'],
   ];
   assert.ok(after.endsWith(body([...withRobot, ...added])), after);
   rmSync(root, { recursive: true, force: true });
@@ -1485,7 +1490,7 @@ test('18. a product published without a poster: its header block and its row of 
 });
 
 // 19 -----------------------------------------------------------------------------------------------
-test('19. every product is in the organisation README, a section out of the vocabulary included: after the sections of the vocabulary, by name, titled by its identifier; an identifier the site\'s file of texts does not title — a section, of the vocabulary or not, a tab of the manual — takes its identifier for title, with a notice, never an error', async () => {
+test('19. every product is in the organisation README, the sections out of the vocabulary included: after the sections of the vocabulary, by name — not in the order the repositories are read —, each titled by its identifier; an identifier the site\'s file of texts does not title — a section, of the vocabulary or not, a tab of the manual — takes its identifier for title, with a notice, never an error', async () => {
   const root = acmeRoot(
     (c) => Object.assign(c.files, { readmeKitSections: 'texts/catalog.yml', readmeKitSiteTexts: 'texts/site.yml' }),
     (sim) => {
@@ -1493,6 +1498,13 @@ test('19. every product is in the organisation README, a section out of the voca
       const text = readFileSync(sheet, 'utf8');
       assert.ok(text.includes('section: future\nstatus: future\n'));
       writeFileSync(sheet, text.replace('section: future\nstatus: future\n', 'section: optics\nstatus: beta\n'));
+      // A second section out of the vocabulary, in a repository read before Compass's — Beacon —
+      // and named after Compass's section: by name, `optics` comes first.
+      cpSync(join(sim, 'repos', 'Compass'), join(sim, 'repos', 'Beacon'), { recursive: true });
+      writeFileSync(
+        join(sim, 'repos', 'Beacon', 'hardware', 'product.yml'),
+        text.replace('name: Compass\n', 'name: Beacon\n').replace('section: future\nstatus: future\n', 'section: relays\nstatus: beta\n'),
+      );
     },
   );
   mkdirSync(join(root, 'texts'));
@@ -1503,25 +1515,29 @@ test('19. every product is in the organisation README, a section out of the voca
     yaml.dump({ name: 'Acme-Tools', tagline: 'Tools.', product: { manual: { tabs: [{ id: 'intro', title: 'Introduction', holds: 'what it is' }, { id: 'build', title: 'Building', holds: 'how to build it' }] } } }),
   );
   const { products, sections, problems } = await built(root);
-  assert.deepEqual(sections.map((s) => s.id), ['tools', 'lamps', 'future', 'optics'], 'the vocabulary, then the section out of it');
-  assert.deepEqual(products.map((p) => [p.slug, p.section, p.status]), [['anvil', 'tools', 'done'], ['lantern', 'lamps', 'draft'], ['compass', 'optics', 'beta']]);
-  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => p.field), ['section', 'status']);
+  assert.deepEqual(sections.map((s) => s.id), ['tools', 'lamps', 'future', 'optics', 'relays'], 'the vocabulary, then the sections out of it, by name');
+  assert.deepEqual(products.map((p) => [p.slug, p.section, p.status]), [['anvil', 'tools', 'done'], ['lantern', 'lamps', 'draft'], ['compass', 'optics', 'beta'], ['beacon', 'relays', 'beta']]);
+  assert.deepEqual(problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => [p.repo, p.field]), [['Beacon', 'section'], ['Beacon', 'status'], ['Compass', 'section'], ['Compass', 'status']], 'Beacon is read before Compass');
   const run = kitOf(root);
   assert.equal(run.status, 0, run.stderr);
   assert.deepEqual(run.stdout.split('\n').filter((l) => l.startsWith('README kit: notice: ')), [
     'README kit: notice: section "future" has no title in texts/catalog.yml — titled by its identifier',
     'README kit: notice: section "optics" has no title in texts/catalog.yml — titled by its identifier',
+    'README kit: notice: section "relays" has no title in texts/catalog.yml — titled by its identifier',
     'README kit: notice: tab "setup" has no title and holds in texts/site.yml — titled by its identifier',
     'README kit: notice: tab "howto" has no title and holds in texts/site.yml — titled by its identifier',
   ]);
   const org = readKit(join(root, KIT_DIR)).get('profile/README.md');
   const headings = org.split('\n').filter((l) => l.startsWith('## '));
-  assert.deepEqual(headings, ['## The tools', '## The lamps', '## optics'], 'every product, its section after those of the vocabulary, titled by its identifier');
-  assert.ok(org.slice(org.indexOf('## optics')).includes('https://github.com/Acme-Tools/Compass'), 'Compass under its section');
+  assert.deepEqual(headings, ['## The tools', '## The lamps', '## optics', '## relays'], 'every product, the sections out of the vocabulary after those of the vocabulary, by name, each titled by its identifier');
+  const under = (heading) => org.slice(org.indexOf(heading)).split('\n## ')[0];
+  assert.ok(under('## optics').includes('https://github.com/Acme-Tools/Compass'), 'Compass under its section');
+  assert.ok(under('## relays').includes('https://github.com/Acme-Tools/Beacon'), 'Beacon under its section');
+  assert.ok(!under('## optics').includes('https://github.com/Acme-Tools/Beacon'), 'Beacon not under Compass\'s section');
   // The guide: the rule of the sections is the vocabulary's, each titled or not; the tabs the same.
   const guide = readKit(join(root, KIT_DIR)).get('readme-kit/README.md');
   assert.ok(guide.includes('- `tools` — The tools\n- `lamps` — The lamps\n- `future`\n'), guide);
-  assert.ok(!guide.includes('`optics`'), 'a section out of the vocabulary is no rule of the guide');
+  for (const id of ['optics', 'relays']) assert.ok(!guide.includes(`\`${id}\``), `${id}: a section out of the vocabulary is no rule of the guide`);
   assert.ok(guide.includes('it is published as written, never replaced'), 'the guide says a section or a status out of the vocabulary is published as written');
   rmSync(root, { recursive: true, force: true });
 });

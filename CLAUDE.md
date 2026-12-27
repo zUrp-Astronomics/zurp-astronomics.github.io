@@ -259,13 +259,14 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
   une copie du site chez un autre propriétaire ne déploie rien. `test/publish.test.mjs` la vérifie ;
   elle reste.
-- L'accueil et les pages produit ont deux aspects, exprès : l'accueil (mur bleu suie, titres rouges
-  penchés, craie, son pied de page) porte le sien dans `src/pages/index.astro`, `PosterTile.astro` et
-  `src/components/v2/home/`, sous la classe `home` de `<html>` ; les pages produit gardent le mur de
-  suie de `V2Layout.astro`. Rien de l'accueil ne se met dans le layout. Seuls penchent les éléments
-  de l'accueil que nomme `TILTED` (`scripts/lib/check-style.mjs`) ; ses croquis ne prennent que des
-  places laissées libres par les produits (`sketchOf`, `src/lib/home.mjs`). `test/home.test.mjs` le
-  vérifie.
+- L'accueil a son mur à lui, bleu suie ; les pages produit gardent le mur noir suie de
+  `V2Layout.astro`. C'est la seule différence d'aspect, et elle est exprès : le mur est écrit dans
+  `src/pages/index.astro`, sous la classe `home` de `<html>`, jamais dans le layout ; la plaque usée,
+  les bandeaux de titre, le bouton des langues et le pied de page sont les styles communs, sans copie
+  pour l'accueil. Les fichiers d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile
+  la rogne (`.frame`, `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque
+  sans couvrir sa signature. Seuls penchent l'affiche de l'accueil, son scotch et son étiquette
+  (`TILTED`, `scripts/lib/check-style.mjs`). `test/home.test.mjs` le vérifie.
 - Un seul mécanisme de langue, celui du moteur : aucun code du site ne lit la langue du navigateur
   (`navigator.language(s)`) ni n'écrit son stockage (`localStorage`, `sessionStorage`) —
   `test/languages.test.mjs` et `scripts/lib/check-languages.mjs` échouent sinon. Un texte ajouté à

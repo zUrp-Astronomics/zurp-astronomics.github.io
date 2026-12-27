@@ -1,15 +1,13 @@
-// What the built styles of dist/ must hold: nothing tilted but five elements
-// of the home page; nothing moving under the pointer; every link opening a new tab marked ↗, no other.
+// What the built styles of dist/ must hold: nothing tilted but the home page's poster, its tape and
+// its label; nothing moving under the pointer; every link opening a new tab marked ↗, no other.
 //
 // Pure checks, called by scripts/check-dist.mjs on the CSS and the pages of dist/ and tested by
 // test/style.test.mjs. Each returns the list of its problems, empty when the build keeps the rules.
 //
 // THE RULES (ticket #117, the human's, 2026-10-21 — « on est punk mais on est rigoureux »):
 //   - STRAIGHT: no rule tilts anything (a `rotate()`, `skew()` or `matrix()` transform, a `rotate`
-//     property) other than five elements of the home page, tilted on purpose: its poster
-//     (`.home-poster`), its slogan (`.home-slogan`), its red title blocks (`.home-slab`), the
-//     rocket's sheet, pinned upside down (`.home-plan`), and the build stamp scribbled in its footer
-//     (`.home-scribble`). The product pages have none, their title bands (`.z2-band`) included;
+//     property) other than the home page's poster, tilted on purpose: the poster (`.affiche`), the
+//     tape at its corners (`.tape`) and its label (`.cartel`);
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,
 //     scale). A state is not a hover: the selected tab stays raised;
 //   - ↗ FOR A NEW TAB: every link of a page opening a new tab (`target="_blank"`) shows
@@ -18,8 +16,8 @@
 // scope attribute on each selector): the exceptions are found by their class, the one thing the
 // styles name them by.
 
-/** The classes allowed to tilt: elements of the home page, on no other page (test/home.test.mjs). */
-export const TILTED = ['home-poster', 'home-slogan', 'home-slab', 'home-plan', 'home-scribble'];
+/** The classes allowed to tilt. */
+export const TILTED = ['affiche', 'tape', 'cartel'];
 
 const MOVES = new Set(['transform', 'translate', 'rotate', 'scale']);
 

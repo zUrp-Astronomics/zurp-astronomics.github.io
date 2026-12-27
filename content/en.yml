@@ -15,16 +15,16 @@
 # without its English here. The markers are those of the French text (`{{product}}`, `{{basedOn}}`,
 # `{{tag}}`, `{{file}}`, `{{board}}`, `{{label}}`, `{{licence}}`, `{{name}}`, `{{affiliation}}`).
 # No English for what is the same in both languages: the names (`name`, the organisation, the page's
-# <title>), the arrows (`newTabArrow`, `downloadArrow`), the signature (only its
+# <title>), the arrows (`newTabArrow`, `downloadArrow`, `home.stampArrow`), the signature (only its
 # markers: `affiliation` below is its English), the name of each language on the button
 # (`language.names`). Nor for what only the README kit reads: what each
 # tab holds (`holds`), the status badge (`statusBadge`), the licence badges, the titles of the
 # hardware licences.
 
-# Who owns us, for the footer (site.yml `affiliation`).
+# Who owns us, for the footer's product line (site.yml `affiliation`).
 affiliation: a subsidiary of zUrp Industries
 
-# The tagline: the first line of the home page's pitch, the default meta description.
+# The tagline: the home page's exhibition label, the default meta description.
 tagline: Astronomy hardware out of the workshop.
 
 header:
@@ -41,22 +41,9 @@ home:
   posterAlt: >-
     Worn Low-Tech & DIY poster: a riveted Nyan Cat in front of the Moon, on a background of
     blueprints and red rays.
-  orgLink: GitHub
+  stampLabel: GitHub
   catalogTitle: The machines
   manifestoTitle: Out of the workshop
-  # The words of the chalk sketches.
-  sketches:
-    moon:
-      first: test 1
-      second: test 2
-      third: 'test 3:'
-      almost: almost
-    rocket:
-      number: plan no. 321
-      thrust: 'thrust: all of it'
-      brakes: 'brakes: we’ll see'
-      up: UP
-      author: J. Doe, intern
 
 product:
   basedOn: 'based on {{basedOn}}'
@@ -115,7 +102,6 @@ product:
 
 footer:
   orgLabel: GitHub ·
-  homeLead: Scribbled & pinned by
   productLine: '{{product}} — a product of {{name}}, {{affiliation}}.'
   stamp:
     lead: Stamped & filed by

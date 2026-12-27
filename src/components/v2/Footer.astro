@@ -1,28 +1,20 @@
 ---
-// The footer of every page of the main site, on a black band: the site's name (its signature band),
-// the link to the GitHub organisation, and one line in italics — the site's signature without a
-// product, the product's line with one (`productName`). Every text comes from content/site.yml
-// (`name`, `affiliation`, `signature`, `org`, `footer`) and its English from content/en.yml; the
-// reader sees one language (src/lib/languages.mjs), the names are the same in both. The footer is
-// cut off from the page by ONE thin rule (a red border would double the signature's own red rules).
+// The footer of every page of the main site, the same on all of them, to the letter: it takes no
+// property. On a black band: the site's name (its signature band), the link to the GitHub
+// organisation, and the site's signature in italics. Every text comes from content/site.yml (`name`,
+// `affiliation`, `signature`, `org`, `footer`) and its English from content/en.yml; the reader sees one
+// language (src/lib/languages.mjs), the names are the same in both. The footer is cut off from the
+// page by ONE thin rule (a red border would double the signature's own red rules).
 // It closes on the build stamp (src/lib/build-stamp.mjs): what the engine says of the build
-// (`buildStamp()`, read once per build), in the site's words and look — a cream-ruled box in the
-// typewriter face, a link to the engine's page.
+// (`buildStamp()`, read once per build), on one hand-written line — the engine's name, a link to its
+// page, then the day and the commit built.
 import { buildStamp, stampView } from '../../lib/build-stamp.mjs';
-import { fill, siteView } from '../../lib/content.mjs';
 import { inSiteLangs, siteTexts } from '../../lib/languages.mjs';
 import Lang from './Lang.astro';
-
-interface Props {
-  productName?: string;
-}
-
-const { productName } = Astro.props;
 
 const texts = siteTexts();
 const site = texts.fr.site;
 const t = (fn: (x: ReturnType<typeof siteTexts>['fr']) => unknown) => inSiteLangs(texts, fn);
-const line = productName ? t((x) => fill(x.site.footer.productLine, { ...siteView(x.site), product: productName })) : t((x) => x.site.signature);
 const stamp = stampView(buildStamp(), texts);
 ---
 
@@ -33,13 +25,9 @@ const stamp = stampView(buildStamp(), texts);
       <Lang value={t((x) => x.site.footer.orgLabel)} /> <a href={site.org.url}>{site.org.handle}</a>
     </p>
     <p>
-      <em><Lang value={line} /></em>
+      <em><Lang value={t((x) => x.site.signature)} /></em>
     </p>
-    <a class="foot-stamp" href={stamp.href} title={stamp.title}>
-      <span class="foot-stamp-lead"><Lang value={stamp.lead} /></span>
-      <span class="foot-stamp-engine">{stamp.engine}</span>
-      <span class="foot-stamp-date"><Lang value={stamp.date} /></span>
-    </a>
+    <p class="foot-line"><a href={stamp.href} title={stamp.title}>{stamp.engine}</a> <Lang value={stamp.date} /></p>
   </div>
 </footer>
 
@@ -74,10 +62,6 @@ const stamp = stampView(buildStamp(), texts);
     margin-bottom: 0.75rem;
   }
 
-  .foot p:last-child {
-    margin-bottom: 0;
-  }
-
   .foot .foot-sig {
     color: var(--z2-cream);
   }
@@ -91,40 +75,28 @@ const stamp = stampView(buildStamp(), texts);
     color: var(--z2-cream);
   }
 
-  /* The build stamp: an inked box, straight (scripts/lib/check-style.mjs tilts nothing here), in the
-     typewriter face of the GitHub line — a double cream rule, its lead and date dimmed, the engine's
-     name in full cream. */
-  .foot-stamp {
-    display: inline-block;
-    margin-top: 1.75rem;
-    padding: 0.55rem 1.1rem 0.6rem;
-    border: 3px double var(--z2-cream-dim);
-    border-radius: 3px;
-    font-family: var(--z2-font-type);
-    line-height: 1.35;
-    color: var(--z2-cream-dim);
-    text-decoration: none;
-    text-align: center;
+  /* The build stamp: one line scribbled by hand, slightly crooked — the one thing of a product page
+     that tilts (scripts/lib/check-style.mjs, TILTED_EVERYWHERE) — and no frame around it. Its colour is
+     #eaf2ff at 75 %. */
+  .foot .foot-line {
+    width: fit-content;
+    margin: 1.75rem auto 0;
+    font-family: var(--z2-font-hand);
+    font-size: 1.15rem;
+    line-height: 1.2;
+    color: rgba(234, 242, 255, 0.75);
+    transform: rotate(-1.5deg);
   }
 
-  .foot-stamp > span {
-    display: block;
+  /* The engine's name, the only word underlined: a thin line of the text's own colour, at rest and
+     under the pointer, where the word only brightens. */
+  .foot .foot-line a {
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 1px;
   }
 
-  .foot-stamp-lead,
-  .foot-stamp-date {
-    font-size: 0.74rem;
-    letter-spacing: 0.08em;
-  }
-
-  .foot-stamp-engine {
-    color: var(--z2-cream);
-    font-size: 1.05rem;
-    letter-spacing: 0.06em;
-  }
-
-  .foot-stamp:hover,
-  .foot-stamp:focus-visible {
-    border-color: var(--z2-cream);
+  .foot .foot-line a:hover,
+  .foot .foot-line a:focus-visible {
+    color: #eaf2ff;
   }
 </style>

@@ -1,8 +1,10 @@
 // The home page: what hangs on its wall and in which order, its own wall — sooty blueprint blue — and
 // the compact bar cut in it, the styles it shares with the product pages and does not copy, its two
 // title bands — the common band in a worn red —, its text in the middle of the plate, the titles
-// of its shelves on one line, its tiles without the dark margin of the poster files, what tilts, and
-// nothing of its own on a product page.
+// of its shelves on one line, its tiles without the dark margin of the poster files, its two chalk
+// sketches where the products leave room and nowhere else, what tilts, and nothing of its own on a
+// product page; and the footer, the same on every page. The arithmetic of the sketches
+// (src/lib/home.mjs) is tested on every count of products, the built page on the simulator's catalog.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. jsdom
 // applies the stylesheets of dist/ but lays nothing out and reads no media query: what depends on a
@@ -16,7 +18,10 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
-import { TILTED, cssRules } from '../scripts/lib/check-style.mjs';
+import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
+import { TILTED_EVERYWHERE, TILTED_HOME, cssRules } from '../scripts/lib/check-style.mjs';
+import { catalogContent } from '../src/lib/content.mjs';
+import { MOON_SECTION, ROCKET_SECTION, freeCells, sketchOf } from '../src/lib/home.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -62,7 +67,7 @@ test('1. the page, from top to bottom — the reading order, which is the phone\
   const inOrder = [
     '.site-head-full h1 img.site-head-plate', '.site-head-full p.site-head-subtitle', '.site-head-full hr.site-head-rule', '.site-head-full .lang-switch',
     '.affiche img.affiche-img', '.cartel .pin', '.cartel .tagline', '.cartel .pitch', 'a.stamp',
-    'section.manifesto.z2-plate h2.z2-band', 'section.catalog h2.z2-band', 'footer.foot a.foot-stamp',
+    'section.manifesto.z2-plate h2.z2-band', 'section.catalog h2.z2-band', 'footer.foot .foot-line',
   ].map((selector) => {
     const found = doc.querySelectorAll(selector);
     assert.equal(found.length, 1, `${selector}: once`);
@@ -79,8 +84,9 @@ test('1. the page, from top to bottom — the reading order, which is the phone\
   assert.equal(stamp.getAttribute('target'), null, 'in the same tab');
   assert.equal(stamp.firstElementChild.textContent, '=>');
   for (const lang of ['fr', 'en']) assert.equal(doc.querySelector(`.site-head-full .site-head-subtitle [lang="${lang}"]`).textContent, T[lang].site.header.subtitle);
-  const tiles = [...doc.querySelectorAll('.shelf .grid > *')];
-  assert.ok(tiles.length > 5 && tiles.every((t) => t.matches('a.tile')), 'on the shelves, the products and nothing else');
+  const cells = [...doc.querySelectorAll('.shelf .grid > *')];
+  assert.ok(cells.filter((c) => c.matches('a.tile')).length > 5 && cells.every((c) => c.matches('a.tile, [data-sketch]')), 'on the shelves, the products, the sketches and nothing else');
+  assert.equal(doc.querySelectorAll('[class*="slogan"]:not(.z2-slogan), .home-poster, .home-slab, .home-foot').length, 0, 'nothing else of the look of ticket #200');
 });
 
 test('2. its sizes and its faces: the plate 440 px at most, 300 px on a phone; the label typewritten; the common title band red on black, with its screen of dots', { skip }, () => {
@@ -124,9 +130,9 @@ test('3. its wall: sooty blueprint blue, #1c2f41, on the root and the whole page
   assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#1c2f41');
 });
 
-test('4. the wall, and the colour and the tilt of the title bands, are all the page has of its own: the plate, the bands\' tear, face and padding, the signature rules, the button of the languages and the footer are the common styles', { skip }, () => {
+test('4. the wall, the chalk of the sketches, and the colour and the tilt of the title bands, are all the page has of its own: the plate, the bands\' tear, face and padding, the signature rules, the button of the languages and the footer are the common styles', { skip }, () => {
   const own = cssRules(home.css).flatMap((r) => r.selectors).filter((s) => /\.home(?![-\w])/.test(s));
-  const allowed = ['html.z2.home', 'html.z2.home body', 'html.z2.home .site-bar', 'html.z2.home .site-bar:before'];
+  const allowed = ['html.z2.home', 'html.z2.home body', 'html.z2.home .site-bar', 'html.z2.home .site-bar:before', 'html.z2.home .home-chalk', 'html.z2.home .home-chalk text'];
   assert.deepEqual([...new Set(own.map((s) => s.replace('::', ':')))].sort(), allowed.sort());
   // The same rules, to the letter, as a product page's.
   const common = /\.(z2-plate|z2-band|z2-signature|lang-switch|lang-option|foot)(?![\w])/;
@@ -210,8 +216,10 @@ test('6. on the blue wall, a tile shows no dark margin of its poster file and cu
   for (const label of doc.querySelectorAll('.tile .label .name')) assert.match(styleOf(label).fontFamily, /^['"]?Russo One/);
 });
 
-test('7. what tilts is the poster, its tape, its label and the two title bands, and they do; the common band stands straight', { skip }, () => {
-  assert.deepEqual(TILTED, ['affiche', 'tape', 'cartel', 'home-band']);
+test('7. what tilts is the poster, its tape, its label, the two title bands and the rocket\'s sheet — upside down, its words with it —, and on every page the last line of the footer, and they do; the common band stands straight', { skip }, () => {
+  assert.deepEqual(TILTED_HOME, ['affiche', 'tape', 'cartel', 'home-band', 'home-plan']);
+  assert.deepEqual(TILTED_EVERYWHERE, ['foot-line']);
+  assert.equal(declared(home.css, '.home-plan').transform, 'rotate(178deg)');
   assert.match(declared(outOfMedia(home.css), '.affiche').transform, /^rotate\(-1\.5deg\)$/);
   assert.match(declared(outOfMedia(home.css), '.cartel').transform, /^rotate\(1\.2deg\)$/);
   for (const corner of ['tl', 'tr', 'bl', 'br']) assert.match(declared(outOfMedia(home.css), `.tape.${corner}`).transform, /rotate\(-?4\ddeg\)/);
@@ -219,14 +227,16 @@ test('7. what tilts is the poster, its tape, its label and the two title bands, 
   assert.equal(declared(home.css, 'html.z2 .z2-band').transform, undefined);
 });
 
-test('8. nothing of the home page on a product page: not the root\'s class, not its wall, not its rules, not an element of its own', { skip }, () => {
+test('8. nothing of the home page on a product page: not the root\'s class, not its wall, not its rules, not an element of its own, no sketch; nothing tilted there but the last line of the footer', { skip }, () => {
   assert.ok(productPages.length > 5);
   for (const file of productPages) {
     const { doc, css, styleOf } = open(file);
     assert.equal(doc.documentElement.className, 'z2', file);
     assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#1a1917', file);
-    assert.equal(doc.querySelectorAll(TILTED.map((c) => `.${c}`).join()).length, 0, file);
-    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-band|#1c2f41|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
+    assert.equal(doc.querySelectorAll([...TILTED_HOME.map((c) => `.${c}`), '[data-sketch]', '.home-chalk'].join()).length, 0, file);
+    const tilted = [...doc.querySelectorAll('body *')].filter((el) => /rotate|skew|matrix/.test(styleOf(el).transform));
+    assert.deepEqual(tilted.map((el) => el.className), ['foot-line'], `${file}: what tilts`);
+    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|#1c2f41|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
     assert.match(declared(css, 'html.z2 body').background, /var\(--z2-soot\)$/, `${file}: the soot wall`);
     const bands = [...doc.querySelectorAll('.z2-band')];
     assert.ok(bands.length > 0, file);
@@ -290,4 +300,83 @@ test('11. the title of the manifesto has the lines its text is written with (con
   const band = declared(css, 'html.z2 .z2-band');
   assert.equal(band.width, 'fit-content');
   assert.equal(band['max-width'], '100%');
+});
+
+test('12. where the sketches fit, for every count of products: the moon only at the numbers of columns whose last row has a free cell, none on a shelf full at both; the rocket\'s sheet in the free cells of three columns, on a row of its own when there is none; no sketch on another shelf, none on an empty one', () => {
+  //                      products:   1  2  3  4  5  6
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => freeCells(n, 3)), [2, 1, 0, 2, 1, 0]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => freeCells(n, 2)), [1, 0, 1, 0, 1, 0]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => sketchOf(MOON_SECTION, n)?.columns ?? null), [[2, 3], [3], [2], [3], [2, 3], null]);
+  assert.deepEqual([1, 2, 3, 4].map((n) => sketchOf(ROCKET_SECTION, n)), [2, 1, 0, 2].map((span) => ({ kind: 'rocket', span })));
+  for (const [section, count] of [[MOON_SECTION, 0], [ROCKET_SECTION, 0], ['cameras', 1]]) assert.equal(sketchOf(section, count), null, section);
+  const ids = catalogContent(ROOT).sections.map((s) => s.id);
+  for (const id of [MOON_SECTION, ROCKET_SECTION]) assert.ok(ids.includes(id), `${id}: a section of content/catalog.yml`);
+});
+
+test('13. the sketches on the page: each after the last product of its shelf, as sketchOf says of its products, with its words (content/) in French and in English, hidden from screen readers; their widths are those of the shelves, 680 and 1012 px', { skip }, async () => {
+  const { doc, css } = home;
+  const { products } = await loadBuiltCatalog({ root: ROOT });
+  const drawn = [];
+  for (const shelf of doc.querySelectorAll('.shelf')) {
+    const id = shelf.getAttribute('aria-labelledby').replace(/^shelf-/, '');
+    const cells = [...shelf.querySelector('.grid').children];
+    const count = products.filter((p) => p.section === id).length;
+    const sketch = sketchOf(id, count);
+    assert.ok(count > 0 && cells.slice(0, count).every((c) => c.matches('a.tile')), `${id}: every product first`);
+    assert.deepEqual(cells.slice(count).map((c) => c.dataset.sketch), sketch ? [sketch.kind] : [], `${id}: then its sketch, if any`);
+    if (!sketch) continue;
+    drawn.push(sketch.kind);
+    const el = cells.at(-1);
+    assert.equal(el.getAttribute('aria-hidden'), 'true');
+    if (sketch.kind === 'moon') assert.deepEqual([...el.classList].filter((c) => c.startsWith('moon-at-')), sketch.columns.map((n) => `moon-at-${n}`));
+    else {
+      assert.deepEqual([...el.classList].filter((c) => c.startsWith('plan-span-')), sketch.span ? [`plan-span-${sketch.span}`] : []);
+      assert.equal(el.querySelectorAll('.sheet-pin').length, 2, 'two pins');
+    }
+    for (const lang of ['fr', 'en']) assert.deepEqual([...el.querySelectorAll(`text [lang="${lang}"]`)].map((x) => x.textContent).sort(), Object.values(T[lang].site.home.sketches[sketch.kind]).sort(), `${sketch.kind}: its words in ${lang}`);
+  }
+  assert.deepEqual(drawn, ['moon', 'rocket'], 'the simulator draws both');
+  // The rules, width by width: the columns and the sketches change together.
+  const [two, three] = [/^\((min-width:680px|width>=680px)\)$/, /^\((min-width:1012px|width>=1012px)\)$/].map((q) => inMedia(css, q));
+  assert.equal(declared(outOfMedia(css), '.shelves')['--cols'], '1');
+  assert.equal(declared(two, '.shelves')['--cols'], '2');
+  assert.equal(declared(three, '.shelves')['--cols'], '3');
+  assert.equal(declared(outOfMedia(css), '.moon').display, 'none', 'one column: no moon');
+  assert.equal(declared(two, '.moon-at-2').display, 'block');
+  assert.equal(declared(two, '.moon-at-3').display, undefined, 'a moon of three columns alone is not drawn on two');
+  assert.equal(declared(three, '.moon-at-2').display, 'none', 'nor one of two columns on three');
+  assert.equal(declared(three, '.moon-at-3').display, 'block');
+  assert.match(declared(outOfMedia(css), '.home-plan')['grid-column'], /^1\s*\/\s*-1$/, 'the sheet: a row of its own, but');
+  for (const n of [1, 2]) assert.equal(declared(three, `.plan-span-${n}`)['grid-column'], `span ${n}`, 'in the free cells, on three columns');
+  assert.deepEqual(cssRules(two).flatMap((r) => r.selectors).filter((s) => /plan-span/.test(s)), []);
+  assert.match(declared(css, 'html.z2.home .home-chalk text')['font-family'], /var\(--z2-font-hand\)/);
+});
+
+test('14. one footer on the whole site: the home page\'s, to the letter, on every product page, under the same rules; its last line hand-written, small, pale, centred, slightly crooked, without a frame, « zurp-o-matic » alone underlined, thinly, in the colour of the text', { skip }, () => {
+  const footer = (file) => read(file).match(/<footer[\s\S]*?<\/footer>/g);
+  const [ours, ...more] = footer('index.html');
+  assert.equal(more.length, 0);
+  const rules = (css) => cssRules(css).filter((r) => r.selectors.some((s) => /\.foot(?!\w)|\.z2-signature|--z2-font-hand/.test(s))).filter((r) => !r.selectors.some((s) => /shelf-title/.test(s))).map((r) => JSON.stringify(r)).sort();
+  const looks = ({ doc, styleOf }) => [...doc.querySelectorAll('footer, footer *')].map((el) => styleOf(el).cssText);
+  assert.ok(productPages.length > 5);
+  const look = looks(home);
+  for (const file of productPages) {
+    const page = open(file);
+    assert.deepEqual(footer(file), [ours], `${file}: the same footer`);
+    assert.deepEqual(rules(page.css), rules(home.css), `${file}: the same rules`);
+    assert.deepEqual(looks(page), look, `${file}: the same look`);
+  }
+  const { css } = home;
+  const line = declared(css, '.foot .foot-line');
+  assert.match(declared(css, 'html.z2')['--z2-font-hand'], /^['"]?Covered By Your Grace/);
+  assert.equal(line['font-family'], 'var(--z2-font-hand)');
+  assert.equal(line['font-size'], '1.15rem');
+  assert.deepEqual(colours(line.color), [[0xea, 0xf2, 0xff, 0.75]]);
+  assert.equal(line.transform, 'rotate(-1.5deg)');
+  assert.equal(line.width, 'fit-content');
+  assert.match(line.margin, /^\S+ auto 0$/, 'centred');
+  for (const property of Object.keys(line)) assert.doesNotMatch(property, /^(border|outline|background|box-shadow)/, 'no frame');
+  const link = declared(css, '.foot .foot-line a');
+  assert.deepEqual(link, { 'text-decoration-color': 'currentColor', 'text-decoration-thickness': '1px' });
+  assert.deepEqual(declared(css, '.foot .foot-line a:hover'), { color: '#eaf2ff' }, 'under the pointer, it only brightens');
 });

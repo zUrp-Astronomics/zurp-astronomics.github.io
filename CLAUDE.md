@@ -262,14 +262,25 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - L'accueil a son mur à lui, bleu suie ; les pages produit gardent le mur noir suie de
   `V2Layout.astro`. Ses deux bandeaux de titre sont rouge usé uni, à lettres crème, et penchent de
   -1,3 degré (`.home-band`) ; ceux des pages produit sont noirs, tramés, à lettres rouges, et droits.
-  Ce sont les seules différences d'aspect, et elles sont exprès : elles sont écrites dans
-  `src/pages/index.astro` (le mur sous la classe `home` de `<html>`), jamais dans le layout ; la
-  découpe, la police et les marges intérieures des bandeaux (`.z2-band`), la plaque usée, le bouton
+  L'accueil a aussi deux dessins à la craie, décoratifs, qu'aucune page produit ne porte
+  (`src/components/v2/home/`, mots dans `home.sketches` de `content/`) : la Lune après les montures,
+  la feuille de la fusée, punaisée à l'envers exprès, après les produits à venir. Ils ne prennent
+  jamais la place d'un produit (`sketchOf`, `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
+  case libre, la feuille passe sur sa propre rangée faute de case, aux largeurs de bascule des
+  étagères (680 et 1012 px). Ce sont les seules différences d'aspect, et elles sont exprès : elles
+  sont écrites dans `src/pages/index.astro` (le mur sous la classe `home` de `<html>`) et ces deux
+  composants, jamais dans le layout ; la découpe, la police et les marges intérieures des bandeaux
+  (`.z2-band`), la plaque usée, le bouton
   des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
   d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile la rogne (`.frame`,
   `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque sans couvrir sa
-  signature. Seuls penchent l'affiche de l'accueil, son scotch, son étiquette et ses deux bandeaux de
-  titre (`TILTED`, `scripts/lib/check-style.mjs`). `test/home.test.mjs` le vérifie.
+  signature. Seuls penchent, sur l'accueil, l'affiche, son scotch, son étiquette, les deux bandeaux de
+  titre et la feuille de la fusée (`TILTED_HOME`, `scripts/lib/check-style.mjs`) et, sur toutes les
+  pages, la ligne manuscrite du pied de page (`TILTED_EVERYWHERE`). `test/home.test.mjs` le vérifie.
+- Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
+  aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
+  manuscrite nue, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et
+  sa phrase sont à zUrp Embedded. `test/home.test.mjs` et `test/languages.test.mjs` le vérifient.
 - Un seul mécanisme de langue, celui du moteur : aucun code du site ne lit la langue du navigateur
   (`navigator.language(s)`) ni n'écrit son stockage (`localStorage`, `sessionStorage`) —
   `test/languages.test.mjs` et `scripts/lib/check-languages.mjs` échouent sinon. Un texte ajouté à

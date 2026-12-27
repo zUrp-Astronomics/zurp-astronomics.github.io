@@ -15,13 +15,13 @@
 # without its English here. The markers are those of the French text (`{{product}}`, `{{basedOn}}`,
 # `{{tag}}`, `{{file}}`, `{{board}}`, `{{label}}`, `{{licence}}`, `{{name}}`, `{{affiliation}}`).
 # No English for what is the same in both languages: the names (`name`, the organisation, the page's
-# <title>), the arrows (`newTabArrow`, `downloadArrow`, `home.stampArrow`), the signature (only its
-# markers: `affiliation` below is its English), the name of each language on the button
-# (`language.names`). Nor for what only the README kit reads: what each
+# <title>), the arrows (`newTabArrow`, `downloadArrow`, `home.stampArrow`), the signature and
+# `footer.stamp.date` (only markers: `affiliation` below is the signature's English), the name of
+# each language on the button (`language.names`). Nor for what only the README kit reads: what each
 # tab holds (`holds`), the status badge (`statusBadge`), the licence badges, the titles of the
 # hardware licences.
 
-# Who owns us, for the footer's product line (site.yml `affiliation`).
+# Who owns us, for the signature in the footer (site.yml `affiliation`).
 affiliation: a subsidiary of zUrp Industries
 
 # The tagline: the home page's exhibition label, the default meta description.
@@ -49,6 +49,19 @@ home:
   manifestoTitle: |-
     Out of the
     workshop
+  # The words of the chalk sketches.
+  sketches:
+    moon:
+      first: test 1
+      second: test 2
+      third: 'test 3:'
+      almost: almost
+    rocket:
+      number: plan no. 321
+      thrust: 'thrust: all of it'
+      brakes: 'brakes: we’ll see'
+      up: UP
+      author: J. Doe, intern
 
 product:
   basedOn: 'based on {{basedOn}}'
@@ -107,10 +120,8 @@ product:
 
 footer:
   orgLabel: GitHub ·
-  productLine: '{{product}} — a product of {{name}}, {{affiliation}}.'
   stamp:
-    lead: Stamped & filed by
-    dateRev: '{{date}} · rev {{rev}}'
+    dateRev: '· {{date}} · rev {{rev}}'
 
 # The titles of the sections (catalog.yml `sections`), by id.
 sections:

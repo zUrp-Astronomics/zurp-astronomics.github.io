@@ -6,8 +6,9 @@
 // (src/lib/languages.mjs): the page only places it, and the reader sees one language (English without
 // JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
-// Of the home page alone: its wall (the global style below, under `html.z2.home`), its layout, and the
-// colour and the tilt of its two title bands (`.home-band`). The bands themselves (their torn edge,
+// Of the home page alone: its wall (the global style below, under `html.z2.home`), its layout, the
+// colour and the tilt of its two title bands (`.home-band`), and its two chalk sketches
+// (src/components/v2/home/). The bands themselves (their torn edge,
 // their face, their padding), the plate, the signature rules, the button of the languages and the
 // footer are the product pages' too, taken from V2Layout.astro and its components, never copied here.
 //
@@ -24,18 +25,25 @@
 //     content/catalog.yml, never listed here. Inside a shelf, the catalog's order (the engine's:
 //     latest GitHub release first, then the products without a release by name). A section with no
 //     product is not drawn. Tiles are left-aligned on 3, 2 or 1 columns; a short shelf leaves the rest
-//     of its row empty, by design.
+//     of its row empty, by design. Two shelves carry a chalk sketch after their last product, only
+//     where the products leave room (sketchOf, src/lib/home.mjs): three shots at the Moon beside the
+//     mounts, a rocket's blueprint, pinned upside down on purpose, beside what is to come. Decorations,
+//     hidden from screen readers.
 //
-// Tilted on purpose, and nothing else on the site: the poster, its tape, its label and the two title
-// bands (scripts/lib/check-style.mjs, TILTED).
+// Tilted on purpose, and nothing else on the page but the last line of the common footer: the poster,
+// its tape, its label, the two title bands and the rocket's sheet (scripts/lib/check-style.mjs,
+// TILTED_HOME).
 import { Image, getImage } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
 import Lang from '../components/v2/Lang.astro';
+import MoonSketch from '../components/v2/home/MoonSketch.astro';
+import RocketSheet from '../components/v2/home/RocketSheet.astro';
 import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent } from '../lib/content.mjs';
+import { sketchOf } from '../lib/home.mjs';
 import { attributesOf, fixedOf, inSiteLangs, pageLangsOf, sheetValue, siteTexts } from '../lib/languages.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
@@ -70,7 +78,22 @@ const shelves = catalogSections(sections, catalog)
         accent: fixedOf(p.accent) ?? '#dc2a1c',
       })),
   }))
-  .filter((shelf) => shelf.tiles.length > 0);
+  .filter((shelf) => shelf.tiles.length > 0)
+  .map((shelf) => ({ ...shelf, sketch: sketchOf(shelf.id, shelf.tiles.length) }));
+// The words of the sketches, each in the site's languages.
+const moonWords = {
+  first: t((x) => x.site.home.sketches.moon.first),
+  second: t((x) => x.site.home.sketches.moon.second),
+  third: t((x) => x.site.home.sketches.moon.third),
+  almost: t((x) => x.site.home.sketches.moon.almost),
+};
+const rocketWords = {
+  number: t((x) => x.site.home.sketches.rocket.number),
+  thrust: t((x) => x.site.home.sketches.rocket.thrust),
+  brakes: t((x) => x.site.home.sketches.rocket.brakes),
+  up: t((x) => x.site.home.sketches.rocket.up),
+  author: t((x) => x.site.home.sketches.rocket.author),
+};
 const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) => [tile.tagline, tile.posterAlt])));
 ---
 
@@ -145,6 +168,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
                 {shelf.tiles.map((tile) => (
                   <PosterTile {...tile} />
                 ))}
+                {shelf.sketch?.kind === 'moon' && <MoonSketch columns={shelf.sketch.columns} words={moonWords} />}
+                {shelf.sketch?.kind === 'rocket' && <RocketSheet span={shelf.sketch.span} words={rocketWords} />}
               </div>
             </section>
           ))
@@ -157,8 +182,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 <style is:global>
   /*
    * The home page's wall. Global, under `html.z2.home`: the root's class, which no other page has, and
-   * this stylesheet is loaded by the home page alone. The wall and nothing else: what hangs on it is
-   * styled below, or by the styles common to every page (V2Layout.astro).
+   * this stylesheet is loaded by the home page alone. The wall, and the chalk its two sketches are
+   * drawn with; what else hangs on it is styled below, or by the styles common to every page
+   * (V2Layout.astro).
    */
   html.z2.home {
     --home-ground: #1c2f41;
@@ -193,6 +219,34 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   html.z2.home .site-bar::before {
     background: rgba(10, 10, 9, 0.32);
+  }
+
+  /* Chalk on the wall and on the sheet (src/components/v2/home/); the displacement filter that
+     roughens it is in each drawing. */
+  html.z2.home .home-chalk {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    fill: none;
+    stroke: #eaf2ff;
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  html.z2.home .home-chalk text {
+    fill: #eaf2ff;
+    stroke: none;
+    font-family: var(--z2-font-hand);
+    font-size: 27px;
+  }
+
+  /* One column: the sheet is small, its words a little larger. */
+  @media (max-width: 679.98px) {
+    html.z2.home .home-chalk text {
+      font-size: 30px;
+    }
   }
 </style>
 
@@ -389,7 +443,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   /* The catalog is a stack of shelves, one per row (ticket #25). Every shelf lays its tiles on the
      same grid of --cols columns (1 on phones, 2 in between, 3 on desktop: the breakpoints keep a
      column at 300 px or more, as the old auto-fill grid did), left-aligned; a shelf with fewer tiles
-     than columns leaves the rest of its row empty, one with more wraps. */
+     than columns leaves the rest of its row empty (or to its sketch), one with more wraps. The
+     sketches change at the same two breakpoints (src/components/v2/home/). */
   .shelves {
     --cols: 1;
     --col-gap: 2rem;

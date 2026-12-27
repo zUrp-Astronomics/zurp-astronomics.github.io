@@ -16,7 +16,7 @@
 // the language shown (8); one mechanism: no code of the site, in src/ or in dist/, reads the
 // browser's language or its storage (9); the guard of dist/ (scripts/lib/check-languages.mjs)
 // bites; and the footer of every page, in French and in English: the site's name, the link to the
-// organisation, the line in italics and, last, the build stamp, nothing else (12) — the stamp
+// organisation, the line in italics and, last, the line of the build stamp, nothing else (12) — the stamp
 // without a commit when the build read none (13).
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/.
@@ -34,7 +34,7 @@ import { LANG_BOOT, LANG_STORAGE_KEY, LANG_STYLE } from '../zurp-o-matic/lang/pa
 import { builtCommit } from '../zurp-o-matic/build-stamp.mjs';
 import { stampView } from '../src/lib/build-stamp.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
-import { fill, siteView } from '../src/lib/content.mjs';
+import { fill } from '../src/lib/content.mjs';
 import { SITE_LANG, SITE_TEXT_LANGS, fixedOf, headOf, sheetValue, siteTexts } from '../src/lib/languages.mjs';
 import { LANGUAGE_READER, langAttributeProblems, langTextProblems, pageLanguageProblems, scriptLanguageProblems, textIn } from '../scripts/lib/check-languages.mjs';
 
@@ -460,7 +460,7 @@ const ENGINE_PAGE = 'https://zurp-embedded.github.io/zurp-o-matic/';
 /** A day `YYYY-MM-DD` as a number of days. */
 const dayOf = (date) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
-test('12. the footer of every page holds the site\'s name, the link to https://github.com/zUrp-Astronomics, the line in italics — the site\'s signature on the home page, the product\'s line on a product page — and, last, the build stamp: one link to the engine\'s page, « Stamped & filed by » / « Tamponné & classé par », zurp-o-matic, the day of the build and « · rev » / « · rév. » with the 7 first characters of the commit built, in French and in English; no page\'s footer holds the small line (« Built with Astro… keiretsu ») nor the Low-Tech & DIY panel and its link back to the top, and no page of dist/ the corner stamp (`z2-stamp`)', { skip: noDist }, () => {
+test('12. the footer of every page holds the site\'s name, the link to https://github.com/zUrp-Astronomics, the site\'s signature in italics and, last, the line of the build stamp: « zurp-o-matic », a link to the engine\'s page in the same tab, « · », the day of the build and « · rev » / « · rév. » with the 7 first characters of the commit built, in French and in English; no phrase with it — neither « Stamped & filed » / « Tamponné & classé », « Scribbled & pinned » / « Griffonné & punaisé », nor the small line (« Built with Astro… keiretsu ») —, nor the Low-Tech & DIY panel and its link back to the top, and no page of dist/ the corner stamp (`z2-stamp`)', { skip: noDist }, () => {
   const ORG = 'https://github.com/zUrp-Astronomics';
   const pages = [HOME, ...BUILT.products.map((p) => p.slug)];
   assert.ok(pages.length > 1, 'the home page and the product pages');
@@ -473,16 +473,20 @@ test('12. the footer of every page holds the site\'s name, the link to https://g
     assert.equal(footers.length, 1, `${page || 'home'}: one footer`);
     const [footer] = footers;
     assert.equal(footer.querySelector('.legalese, .lowtech-link, .lowtech-panel, a[href="#top"], img'), null, `${page || 'home'}: neither the small line nor the panel, nor its link back to the top`);
-    assert.doesNotMatch(footer.innerHTML, /keiretsu|Built with|Construit avec|Low-Tech/i, `${page || 'home'}: none of their texts`);
-    // One stamp, the footer's last element: nothing after it, at any depth.
+    assert.doesNotMatch(footer.innerHTML, /keiretsu|Built with|Construit avec|Low-Tech|Tamponn|class[ée]|Stamped|filed|Griffonn|punais|Scribbled|pinned/i, `${page || 'home'}: none of their texts`);
+    // One stamp, on the footer's last line: nothing after it.
     const stamps = [...doc.querySelectorAll(`a[href="${ENGINE_PAGE}"]`)];
     assert.equal(stamps.length, 1, `${page || 'home'}: one build stamp, a link to the engine's page`);
     const [stamp] = stamps;
+    assert.equal(stamp.textContent, 'zurp-o-matic', `${page || 'home'}: the engine's name alone is the link`);
+    assert.equal(stamp.getAttribute('target'), null, `${page || 'home'}: in the same tab`);
+    const line = stamp.parentElement;
+    assert.ok(line.matches('p.foot-line') && !line.closest('[aria-hidden]'), `${page || 'home'}: a line screen readers read`);
     let last = footer;
-    while (last.lastElementChild && last !== stamp) last = last.lastElementChild;
-    assert.equal(last, stamp, `${page || 'home'}: the stamp is the footer's last element`);
+    while (last.lastElementChild && last !== line) last = last.lastElementChild;
+    assert.equal(last, line, `${page || 'home'}: the stamp's line is the footer's last element`);
     assert.equal(stamp.getAttribute('title'), commit, `${page || 'home'}: the commit in full, as its title`);
-    const day = stamp.textContent.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1];
+    const day = line.textContent.match(/\b(\d{4}-\d{2}-\d{2})\b/)?.[1];
     assert.ok(day, `${page || 'home'}: the day of the build`);
     days.add(day);
   }
@@ -496,20 +500,17 @@ test('12. the footer of every page holds the site\'s name, the link to https://g
       const { site } = T[lang];
       const footer = open(page, { languages: [lang] }).doc.querySelector('footer');
       const where = `${page || 'home'} in ${lang}`;
-      const stamp = footer.querySelector(`a[href="${ENGINE_PAGE}"]`);
-      const dated = commit ? fill(site.footer.stamp.dateRev, { date: day, rev: commit.slice(0, 7) }) : day;
-      assert.equal(seenText(stamp), squash(`${site.footer.stamp.lead} zurp-o-matic ${dated}`), `${where}: the stamp, in its language`);
-      if (commit) assert.match(seenText(stamp), new RegExp(`${day} · ${lang === 'fr' ? 'rév\\.' : 'rev'} ${commit.slice(0, 7)}$`), `${where}: the day, then the short commit`);
+      const stamp = footer.querySelector('.foot-line');
+      assert.equal(seenText(stamp), `zurp-o-matic · ${day}${commit ? ` · ${lang === 'fr' ? 'rév.' : 'rev'} ${commit.slice(0, 7)}` : ''}`, `${where}: the stamp, in its language`);
       if (page !== HOME && page !== 'wraith') continue;
       assert.equal(seenText(footer.querySelector('.foot-sig')), squash(site.name), `${where}: the site's name`);
       const org = footer.querySelector(`a[href="${ORG}"]`);
       assert.ok(org, `${where}: the link to the organisation`);
       assert.equal(seenText(org.parentElement), squash(`${site.footer.orgLabel} ${site.org.handle}`), `${where}: the link and its label`);
-      const line = page ? fill(site.footer.productLine, { ...siteView(site), product: PRODUCTS[page].name }) : site.signature;
-      assert.deepEqual([...footer.querySelectorAll('em')].map(seenText), [squash(line)], `${where}: the line in italics`);
+      assert.deepEqual([...footer.querySelectorAll('em')].map(seenText), [squash(site.signature)], `${where}: the line in italics`);
       const lines = [...footer.querySelectorAll('p')].filter((p) => seenText(p));
-      assert.equal(lines.length, 3, `${where}: those three lines, nothing more`);
-      assert.equal(seenText(footer), squash([...lines.map(seenText), seenText(stamp)].join(' ')), `${where}: the three lines and the stamp, nothing else`);
+      assert.equal(lines.length, 4, `${where}: those three lines and the stamp's, nothing more`);
+      assert.equal(seenText(footer), squash(lines.map(seenText).join(' ')), `${where}: the four lines, nothing else`);
     }
   }
   // The corner stamp is gone: no page of dist/ holds it.
@@ -518,17 +519,15 @@ test('12. the footer of every page holds the site\'s name, the link to https://g
   assert.deepEqual(html.filter((f) => readFileSync(f, 'utf8').includes('z2-stamp')), [], 'no corner stamp');
 });
 
-test('13. the build stamp without a commit (`rev: null`): its third line is the day alone — no commit, neither « rev » nor « rév. », no title —, in French and in English; with one, the day, « · rev » / « · rév. » and the short commit', () => {
+test('13. the build stamp without a commit (`rev: null`): the day alone after the engine\'s name — no commit, neither « rev » nor « rév. », no title —, in French and in English; with one, the day, « · rev » / « · rév. » and the short commit', () => {
   const base = { engine: 'zurp-o-matic', page: ENGINE_PAGE, date: '2026-12-07' };
   const none = stampView({ ...base, commit: null, rev: null }, T);
   assert.equal(none.href, ENGINE_PAGE);
   assert.equal(none.engine, 'zurp-o-matic');
   assert.equal(none.title, null, 'no commit in the title');
-  assert.equal(none.date, '2026-12-07', 'the day alone, the same in both languages');
-  assert.deepEqual(none.lead, { fr: 'Tamponné & classé par', en: 'Stamped & filed by' });
-  for (const lang of SITE_TEXT_LANGS) assert.doesNotMatch([none.lead[lang], none.engine, none.date].join(' '), /\brev\b|rév\.|·/, `${lang}: no commit`);
+  assert.equal(none.date, '· 2026-12-07', 'the day alone, the same in both languages');
   const commit = '0123456789abcdef0123456789abcdef01234567';
   const some = stampView({ ...base, commit, rev: commit.slice(0, 7) }, T);
   assert.equal(some.title, commit);
-  assert.deepEqual(some.date, { fr: '2026-12-07 · rév. 0123456', en: '2026-12-07 · rev 0123456' });
+  assert.deepEqual(some.date, { fr: '· 2026-12-07 · rév. 0123456', en: '· 2026-12-07 · rev 0123456' });
 });

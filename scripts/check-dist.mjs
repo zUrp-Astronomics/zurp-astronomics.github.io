@@ -76,10 +76,11 @@
 //     GitHub link to its repository, « GitHub ↗ » (content/site.yml) in a new tab, on the row of the
 //     manual's tabs after the tab list — without a manual, under the pitch, before « About »;
 //   - (ticket #117, scripts/lib/check-style.mjs) a rule of the site's CSS (dist/_astro/*.css, the
-//     <style> and style="" of the pages) tilts anything but the home page's poster, its tape, its
-//     label and its title bands, or moves anything under the pointer (:hover); a link of a page
-//     opens a new tab without ↗, or shows ↗ without opening one. The benches (*_bench.html) are the
-//     product repositories' pages, served as they are: not read;
+//     <style> and style="" of the pages) tilts anything but the elements it names — the
+//     last line of the footer on every page, others on the home page, which no style a product page
+//     loads may tilt —, or moves anything under the pointer (:hover); a link of a page opens a new
+//     tab without ↗, or shows ↗ without opening one. The benches (*_bench.html) are the product
+//     repositories' pages, served as they are: not read;
 //   - (scripts/lib/check-languages.mjs) the home page or a product page has not the engine's
 //     mechanism of languages as the site gives it — <html lang> its default language, the <style> and
 //     the inline <script> of langHead after the <title>, given the page's languages and its title in
@@ -106,7 +107,7 @@ import { fabBlockProblems } from './lib/check-fab.mjs';
 import { fabArtifactProblems } from '../src/lib/fab.mjs';
 import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { pageLanguageProblems, scriptLanguageProblems } from './lib/check-languages.mjs';
-import { inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
+import { TILTED, TILTED_EVERYWHERE, inlineStyles, newTabProblems, styleProblems } from './lib/check-style.mjs';
 import { manualTabs } from '../src/lib/manual.mjs';
 import { fill } from '../src/lib/content.mjs';
 import { inSiteLangs, pageLangsOf, productLangs, sheetValue, siteTexts, valueIn } from '../src/lib/languages.mjs';
@@ -251,7 +252,12 @@ for (const f of sheets) errors.push(...styleProblems(readFileSync(f.abs, 'utf8')
 const pages = files.filter((f) => readPages.has(f.rel));
 for (const f of pages) {
   const html = readFileSync(f.abs, 'utf8');
-  errors.push(...styleProblems(inlineStyles(html), `dist/${f.rel} (inline)`));
+  // A product page: its own styles and every stylesheet it loads, without the home page's exceptions.
+  const allowed = f.rel === HOME_PAGE ? TILTED : TILTED_EVERYWHERE;
+  errors.push(...styleProblems(inlineStyles(html), `dist/${f.rel} (inline)`, allowed));
+  if (f.rel !== HOME_PAGE) {
+    for (const s of sheets.filter((s) => html.includes(`/${s.rel}"`))) errors.push(...styleProblems(readFileSync(s.abs, 'utf8'), `dist/${f.rel} (${s.rel})`, allowed));
+  }
   errors.push(...newTabProblems(html, `dist/${f.rel}`, productTexts.newTabArrow));
 }
 console.log(`Styles: ${sheets.length} stylesheet(s) and ${pages.length} page(s) read`);

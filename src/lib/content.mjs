@@ -129,9 +129,7 @@ export function markdownParagraphs(text) {
 
 /**
  * content/site.yml: the site's name, tagline, signature, titles, labels and alt texts.
- * `signature` comes back filled (its `{{name}}` / `{{affiliation}}` markers: one source for the
- * affiliation, which the footer's `productLine` shares — that one is filled where its product is
- * known, with `siteView(site)` plus `product`).
+ * `signature` comes back filled (its `{{name}}` / `{{affiliation}}` markers).
  */
 export function siteContent(root) {
   const site = readYaml('site.yml', root);
@@ -283,13 +281,15 @@ const ENGLISH_KEYS = [
   'affiliation', 'tagline',
   'header.plateAlt', 'header.homeLabel', 'header.subtitle', 'language.label',
   'home.posterAlt', 'home.stampLabel', 'home.catalogTitle', 'home.manifestoTitle',
+  ...['first', 'second', 'third', 'almost'].map((k) => `home.sketches.moon.${k}`),
+  ...['number', 'thrust', 'brakes', 'up', 'author'].map((k) => `home.sketches.rocket.${k}`),
   'product.basedOn', 'product.aboutTitle', 'product.repoLink', 'product.manual.label',
   'product.install.title', 'product.install.version', 'product.install.esp.intro', 'product.install.esp.button',
   'product.install.download', 'product.install.hex', 'product.install.img',
   'product.install.bench.intro', 'product.install.bench.button', 'product.install.bench.tab', 'product.install.bench.close', 'product.install.bench.frame',
   'product.fab.title', 'product.fab.version', 'product.fab.intro', 'product.fab.board', 'product.fab.all', 'product.fab.file', 'product.fab.variant',
   ...FAB_FILES.map((f) => `product.fab.files.${f.id}`),
-  'footer.orgLabel', 'footer.productLine', 'footer.stamp.lead', 'footer.stamp.dateRev',
+  'footer.orgLabel', 'footer.stamp.dateRev',
   'licences.software.stamp', 'licences.software.unrecognised', 'licences.hardware.stamp', 'licences.hardware.unrecognised',
 ];
 

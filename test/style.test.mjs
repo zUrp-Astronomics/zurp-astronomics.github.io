@@ -30,7 +30,7 @@ test('2. straight: no rule tilts anything but .foot-line (the last line of the f
     '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
     '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
     '.z2-band.home-band[data-astro-cid-j7pv25f6]{transform:rotate(-1.3deg)}' +
-    '.home-plan[data-astro-cid-r]{transform:rotate(178deg)}' +
+    '.home-plan[data-astro-cid-r]{transform:rotate(-2deg)}' +
     '.stamp[data-astro-cid-j7pv25f6]{transform:rotate(0deg)}';
   const footer = '.foot[data-astro-cid-f] .foot-line[data-astro-cid-f]{transform:rotate(-1.5deg)}';
   assert.deepEqual(check(exceptions + footer), []);

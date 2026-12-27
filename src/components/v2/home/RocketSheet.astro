@@ -1,9 +1,9 @@
 ---
-// The home page's sheet of blueprint paper, a rocket drawn on it in chalk, pinned UPSIDE DOWN on
-// purpose, its words included: the wink is never explained on the page. After the last product of its
-// shelf, in the free cells of the last row (`span`) or on a row of its own (src/lib/home.mjs,
-// sketchOf). A decoration, hidden from screen readers; its words are content/site.yml
-// `home.sketches.rocket`.
+// The home page's sheet of blueprint paper, a rocket drawn on it in chalk, pinned slightly crooked.
+// Its arrow points DOWN under the word « UP » on purpose: the wink is never explained on the page.
+// After the last product of its shelf, in the free cells of the last row (`span`) or on a row of its
+// own (src/lib/home.mjs, sketchOf). A decoration, hidden from screen readers; its words are
+// content/site.yml `home.sketches.rocket`.
 import Lang from '../Lang.astro';
 
 interface Props {
@@ -29,9 +29,9 @@ const { span, words } = Astro.props;
         <path d="M261 148c10 0 17 7 17 16s-8 16-17 16-16-7-16-16 7-16 16-16"></path>
         <path d="M226 206c-20 14-34 34-38 66l38-18M296 206c20 14 35 34 39 66l-39-18"></path>
         <path d="M240 262c-8 24 2 38 8 52 4-10 8-14 13-22 6 10 8 14 12 24 8-16 18-30 9-54M254 266c-2 12 2 18 6 26 4-8 9-14 7-26"></path>
-        <path d="M396 210C398 160 397 120 398 66M384 84c6-8 10-14 14-22 5 9 9 14 15 21"></path>
-        <text x="404" y="244" class="up"><Lang value={words.up} as="tspan" version="tspan" /></text>
-        <path d="M372 252c20-4 42-4 62-1M374 258c20-3 38-3 56-1"></path>
+        <path class="arrow" d="M398 104C396 154 398 194 396 248M382 230c5 8 9 14 14 22 6-8 10-14 16-21"></path>
+        <text x="404" y="68" class="up"><Lang value={words.up} as="tspan" version="tspan" /></text>
+        <path class="underline" d="M372 80c20-4 42-4 62-1M374 86c20-3 38-3 56-1"></path>
         <text x="8" y="76"><Lang value={words.number} as="tspan" version="tspan" /></text>
         <text x="8" y="150"><Lang value={words.thrust} as="tspan" version="tspan" /></text>
         <text x="8" y="190"><Lang value={words.brakes} as="tspan" version="tspan" /></text>
@@ -53,7 +53,7 @@ const { span, words } = Astro.props;
     align-self: start;
     justify-self: center;
     width: min(100%, 560px);
-    transform: rotate(178deg);
+    transform: rotate(-2deg);
   }
 
   /* The breakpoint of the shelves' three columns (src/pages/index.astro, `.shelves`). */
@@ -66,13 +66,13 @@ const { span, words } = Astro.props;
     }
   }
 
-  /* The shadow is drawn upside down too: it falls down and to the right, like the others. */
+  /* The shadow falls down and to the right, like the others. */
   .home-plan::before {
     content: '';
     position: absolute;
     inset: 0;
     background: rgba(0, 0, 0, 0.35);
-    transform: translate(-9px, -10px);
+    transform: translate(9px, 10px);
   }
 
   .paper {
@@ -98,14 +98,13 @@ const { span, words } = Astro.props;
     box-shadow: 2px 3px 2px rgba(0, 0, 0, 0.5);
   }
 
-  /* At the bottom of the sheet, which is its top once it hangs. */
   .pin-left {
     left: 3%;
-    bottom: 4%;
+    top: 4%;
   }
 
   .pin-right {
-    right: 4%;
-    bottom: 5%;
+    right: 3%;
+    top: 5%;
   }
 </style>

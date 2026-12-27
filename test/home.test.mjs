@@ -55,6 +55,20 @@ const outOfMedia = (css) => css.replace(/@media[^{]+\{(?:[^{}]*\{[^{}]*\})*\}/g,
 /** The declarations of the rules of `css` one of whose selectors is `selector`, the last one of each property. */
 const declared = (css, selector) =>
   Object.fromEntries(cssRules(css).filter((r) => r.selectors.includes(selector)).flatMap((r) => r.declarations).map((d) => [d.property, d.value]));
+/** The strokes of an SVG path of `M`, `C`, `c` and `l` commands: of each, the points it goes through, control points left out. */
+const strokes = (d) => {
+  const out = [];
+  for (const [, command, args] of d.matchAll(/([a-z])([^a-z]*)/gi)) {
+    assert.match(command, /[MCcl]/, `${d}: a command this reader knows`);
+    const n = args.match(/-?(?:\d+\.?\d*|\.\d+)/g).map(Number);
+    if (command === 'M') out.push([n]);
+    else for (let i = command === 'l' ? 0 : 4; i < n.length; i += command === 'l' ? 2 : 6) {
+      const [x, y] = command === 'C' ? [0, 0] : out.at(-1).at(-1);
+      out.at(-1).push([x + n[i], y + n[i + 1]]);
+    }
+  }
+  return out;
+};
 /** The colours of a CSS value in their order, `#rrggbb(aa)` or `rgb()`: [r, g, b, opacity to the nearest 0.005]. */
 const colours = (value) =>
   [...value.matchAll(/#([0-9a-f]{8}|[0-9a-f]{6})\b|rgba?\(([^)]*)\)/gi)].map(([, hex, rgb]) => {
@@ -216,10 +230,10 @@ test('6. on the blue wall, a tile shows no dark margin of its poster file and cu
   for (const label of doc.querySelectorAll('.tile .label .name')) assert.match(styleOf(label).fontFamily, /^['"]?Russo One/);
 });
 
-test('7. what tilts is the poster, its tape, its label, the two title bands and the rocket\'s sheet — upside down, its words with it —, and on every page the last line of the footer, and they do; the common band stands straight', { skip }, () => {
+test('7. what tilts is the poster, its tape, its label, the two title bands and the rocket\'s sheet, and on every page the last line of the footer, and they do; the common band stands straight', { skip }, () => {
   assert.deepEqual(TILTED_HOME, ['affiche', 'tape', 'cartel', 'home-band', 'home-plan']);
   assert.deepEqual(TILTED_EVERYWHERE, ['foot-line']);
-  assert.equal(declared(home.css, '.home-plan').transform, 'rotate(178deg)');
+  assert.equal(declared(home.css, '.home-plan').transform, 'rotate(-2deg)');
   assert.match(declared(outOfMedia(home.css), '.affiche').transform, /^rotate\(-1\.5deg\)$/);
   assert.match(declared(outOfMedia(home.css), '.cartel').transform, /^rotate\(1\.2deg\)$/);
   for (const corner of ['tl', 'tr', 'bl', 'br']) assert.match(declared(outOfMedia(home.css), `.tape.${corner}`).transform, /rotate\(-?4\ddeg\)/);
@@ -379,4 +393,40 @@ test('14. one footer on the whole site: the home page\'s, to the letter, on ever
   const link = declared(css, '.foot .foot-line a');
   assert.deepEqual(link, { 'text-decoration-color': 'currentColor', 'text-decoration-thickness': '1px' });
   assert.deepEqual(declared(css, '.foot .foot-line a:hover'), { color: '#eaf2ff' }, 'under the pointer, it only brightens');
+});
+
+test('15. the rocket\'s sheet hangs the right way up, and its arrow points down under « UP » (« HAUT »), on purpose: the word, its two underlines, then the arrow, its head at its lower end; the two pins at the top of the sheet, its shadow down and to the right', { skip }, () => {
+  const { doc, css, styleOf } = home;
+  const sheet = doc.querySelector('.home-plan');
+  assert.equal(styleOf(sheet).transform, 'rotate(-2deg)');
+  // Nothing in the sheet is turned again: down in the drawing is down on the screen.
+  for (const el of sheet.querySelectorAll('*')) {
+    assert.ok(!el.hasAttribute('transform') && ['', 'none'].includes(styleOf(el).transform) && ['', 'none'].includes(styleOf(el).rotate ?? ''), `<${el.localName} class="${el.getAttribute('class')}"> is not turned`);
+  }
+  const words = [...sheet.querySelectorAll('text')].filter((x) => x.querySelector('[lang="en"]').textContent === T.en.site.home.sketches.rocket.up);
+  assert.equal(words.length, 1);
+  assert.equal(words[0].querySelector('[lang="fr"]').textContent, T.fr.site.home.sketches.rocket.up);
+  const [x, baseline] = ['x', 'y'].map((name) => Number(words[0].getAttribute(name)));
+  const drawn = (name) => strokes(sheet.querySelector(`path.${name}`).getAttribute('d'));
+  const ys = (points) => points.map(([, y]) => y);
+
+  const [shaft, head, ...others] = drawn('arrow');
+  assert.equal(others.length, 0, 'a shaft and a head');
+  const [top, bottom] = [Math.min(...ys(shaft)), Math.max(...ys(shaft))];
+  assert.ok(bottom - top > 100, 'the shaft stands');
+  assert.equal(head.length, 3, 'the head: a side, the tip, the other side');
+  const [left, tip, right] = head;
+  assert.ok(tip[1] > left[1] && tip[1] > right[1] && left[0] < tip[0] && tip[0] < right[0], 'the tip is the lowest point of the head, between its sides');
+  assert.ok(Math.abs(tip[1] - bottom) < 10, 'at the lower end of the shaft');
+  assert.ok(Math.abs(x - tip[0]) < 20, 'the word is over the arrow');
+
+  const lines = drawn('underline');
+  assert.equal(lines.length, 2, 'underlined twice');
+  for (const y of lines.flatMap(ys)) assert.ok(baseline < y && y < top, 'the underlines are between the word and the arrow');
+
+  for (const side of ['left', 'right']) {
+    const pin = declared(css, `.pin-${side}`);
+    assert.ok(parseFloat(pin.top) < 10 && parseFloat(pin[side]) < 10 && pin.bottom === undefined, `a pin at the top ${side}`);
+  }
+  assert.match(declared(css, '.home-plan:before').transform ?? declared(css, '.home-plan::before').transform, /^translate\(\d+px,\s*\d+px\)$/);
 });

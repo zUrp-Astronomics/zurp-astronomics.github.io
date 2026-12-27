@@ -59,8 +59,8 @@ language:
     en: EN
 
 # Home page. `sketches`: the words chalked on the two sketches of the catalog, the shots at the Moon
-# and the rocket's sheet (pinned upside down on purpose). They are a joke, and must never read as a
-# dimension or an instruction of a product: readers build this hardware.
+# and the rocket's sheet (its arrow points down under `up` on purpose). They are a joke, and must never
+# read as a dimension or an instruction of a product: readers build this hardware.
 home:
   posterAlt: >-
     Affiche usée Low-Tech & DIY : un Nyan Cat riveté devant la Lune, sur fond de plans et de rayons

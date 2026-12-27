@@ -264,8 +264,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   -1,3 degré (`.home-band`) ; ceux des pages produit sont noirs, tramés, à lettres rouges, et droits.
   L'accueil a aussi deux dessins à la craie, décoratifs, qu'aucune page produit ne porte
   (`src/components/v2/home/`, mots dans `home.sketches` de `content/`) : la Lune après les montures,
-  la feuille de la fusée, punaisée à l'envers exprès, après les produits à venir. Ils ne prennent
-  jamais la place d'un produit (`sketchOf`, `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
+  la feuille de la fusée, dont la flèche pointe exprès vers le bas sous le mot « UP » / « HAUT »,
+  après les produits à venir. Ils ne prennent jamais la place d'un produit (`sketchOf`,
+  `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
   case libre, la feuille passe sur sa propre rangée faute de case, aux largeurs de bascule des
   étagères (680 et 1012 px). Ce sont les seules différences d'aspect, et elles sont exprès : elles
   sont écrites dans `src/pages/index.astro` (le mur sous la classe `home` de `<html>`) et ces deux

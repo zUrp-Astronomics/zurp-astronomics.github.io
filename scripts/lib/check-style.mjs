@@ -10,7 +10,7 @@
 //     property) other than, on purpose: on every page, the hand-written line closing the footer
 //     (`.foot-line`), the human's one exception for the product pages; on the home page alone, the
 //     poster (`.affiche`), the tape at its corners (`.tape`), its label (`.cartel`), the two title
-//     bands (`.home-band`) and the rocket's sheet, pinned upside down (`.home-plan`). The common band
+//     bands (`.home-band`) and the rocket's sheet (`.home-plan`). The common band
 //     (`.z2-band`), the product pages', stands straight. What a product page loads is read with the
 //     first exception alone (`allowed`, scripts/check-dist.mjs);
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,

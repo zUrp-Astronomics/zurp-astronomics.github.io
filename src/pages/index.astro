@@ -122,7 +122,10 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   <main class="z2-container">
     <section class="manifesto z2-plate" aria-labelledby="manifesto-title">
-      <h2 id="manifesto-title" class="z2-band home-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)} /></h2>
+      {/* A line break written in the title is one on the page; the space before it keeps its words apart where the text is read without its lines. */}
+      <h2 id="manifesto-title" class="z2-band home-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)}>
+        {(title: string) => title.trim().split(/\s*\n\s*/).map((line, i) => <Fragment>{i > 0 && <Fragment>{' '}<br /></Fragment>}{line}</Fragment>)}
+      </Lang></h2>
       {/* Paragraphs separated by a space, as they were when written in this template. */}
       <Lang value={t((x) => x.prose.manifesto)} as="div" version="div">
         {(paragraphs: string[]) => paragraphs.map((paragraph, i) => <Fragment>{i > 0 && ' '}<p set:html={paragraph} /></Fragment>)}

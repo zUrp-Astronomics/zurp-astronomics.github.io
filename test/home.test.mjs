@@ -272,3 +272,22 @@ test('10. the text of the manifesto: a block of 720 px at most in the middle of 
   // The plate's own margins are the same on both sides: `<top> <sides> <bottom>`.
   for (const sheet of [outOfMedia(css), inMedia(css, /max-width:640px|width<=640px/)]) assert.equal(declared(sheet, '.manifesto').padding.split(' ').length, 3);
 });
+
+test('11. the title of the manifesto has the lines its text is written with (content/site.yml, content/en.yml), in each language: a line break written there is one on the page, at the same place, at every width, and nowhere else; read without its lines, its words stay apart; the band is as wide as its longest line', { skip }, () => {
+  const { doc, css } = home;
+  const title = doc.querySelector('#manifesto-title').cloneNode(true);
+  const squash = (text) => text.replace(/\s+/g, ' ').trim();
+  for (const lang of ['fr', 'en']) {
+    const written = T[lang].site.home.manifestoTitle.trim().split('\n').map(squash);
+    const shown = title.querySelector(`[lang="${lang}"]`);
+    // What a reader of the text alone gets — a screen reader, a search engine —, before any line is made.
+    assert.equal(squash(shown.textContent), written.join(' '), `${lang}: the words apart, no markup among them`);
+    assert.ok([...shown.querySelectorAll('*')].every((el) => el.matches('br')), `${lang}: line breaks, and no other element`);
+    for (const br of shown.querySelectorAll('br')) br.replaceWith('\u2028');
+    assert.deepEqual(shown.textContent.split('\u2028').map(squash), written, `${lang}: its lines`);
+  }
+  assert.doesNotMatch(css, /(^|[\s,{}])br[\s,{:]/, 'no rule on a line break: it holds at every width');
+  const band = declared(css, 'html.z2 .z2-band');
+  assert.equal(band.width, 'fit-content');
+  assert.equal(band['max-width'], '100%');
+});

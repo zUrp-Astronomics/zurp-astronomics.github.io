@@ -43,7 +43,12 @@ home:
     blueprints and red rays.
   stampLabel: GitHub
   catalogTitle: The machines
-  manifestoTitle: Out of the workshop
+  # Its lines are those of the page, at every width: a line break here is one there, and the red band
+  # takes the width of the longest line. To move the break, move the words; for a title without one,
+  # `manifestoTitle: Out of the workshop`.
+  manifestoTitle: |-
+    Out of the
+    workshop
 
 product:
   basedOn: 'based on {{basedOn}}'

@@ -1,0 +1,101 @@
+---
+// The home page's sheet of blueprint paper, a rocket drawn on it in chalk, pinned UPSIDE DOWN on
+// purpose, its words included: the wink is never explained on the page. After the last product of its
+// shelf, in the free cells of the last row (`span`) or on a row of its own (src/lib/home.mjs,
+// sketchOf). A decoration, hidden from screen readers; its words are content/site.yml
+// `home.sketches.rocket`.
+import Lang from '../Lang.astro';
+
+interface Props {
+  /** The free cells it takes on a wide screen; 0, a row of its own. */
+  span: number;
+  /** Its words, each written once or by language. */
+  words: { number: unknown; thrust: unknown; brakes: unknown; up: unknown; author: unknown };
+}
+
+const { span, words } = Astro.props;
+---
+
+<div class:list={['home-plan', span > 0 && `plan-span-${span}`]} aria-hidden="true" data-sketch="rocket">
+  <div class="paper">
+    <svg class="home-chalk" viewBox="0 0 520 400">
+      <filter id="chalk-rocket" x="-5%" y="-5%" width="110%" height="110%">
+        <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="g"></feTurbulence>
+        <feDisplacementMap in="SourceGraphic" in2="g" scale="2.6"></feDisplacementMap>
+      </filter>
+      <g filter="url(#chalk-rocket)">
+        <path d="M262 46c-24 26-34 54-35 82l-1 128c22 5 48 5 70 0l-1-130c-1-28-11-56-33-80"></path>
+        <path d="M227 130c22 6 46 6 68 0M227 204c22 5 47 5 69 0M227 220c22 5 47 5 69 0"></path>
+        <path d="M261 148c10 0 17 7 17 16s-8 16-17 16-16-7-16-16 7-16 16-16"></path>
+        <path d="M226 206c-20 14-34 34-38 66l38-18M296 206c20 14 35 34 39 66l-39-18"></path>
+        <path d="M240 262c-8 24 2 38 8 52 4-10 8-14 13-22 6 10 8 14 12 24 8-16 18-30 9-54M254 266c-2 12 2 18 6 26 4-8 9-14 7-26"></path>
+        <path d="M396 210C398 160 397 120 398 66M384 84c6-8 10-14 14-22 5 9 9 14 15 21"></path>
+        <text x="404" y="244" class="up"><Lang value={words.up} as="tspan" version="tspan" /></text>
+        <path d="M372 252c20-4 42-4 62-1M374 258c20-3 38-3 56-1"></path>
+        <text x="8" y="76"><Lang value={words.number} as="tspan" version="tspan" /></text>
+        <text x="8" y="150"><Lang value={words.thrust} as="tspan" version="tspan" /></text>
+        <text x="8" y="190"><Lang value={words.brakes} as="tspan" version="tspan" /></text>
+        <path d="M6 183c54-6 110-3 166-5M8 189c50-4 106-4 162-6"></path>
+        <text x="352" y="330"><Lang value={words.author} as="tspan" version="tspan" /></text>
+        <path d="M330 346c24 12 60-10 90 2 20 8 44-6 66-4"></path>
+        <path d="M60 356c60-8 120-6 190-3M70 366l14-10M106 365l13-11M142 364l13-11M178 364l13-11M214 364l13-11"></path>
+      </g>
+    </svg>
+  </div>
+  <span class="home-pin pin-left"></span>
+  <span class="home-pin pin-right"></span>
+</div>
+
+<style>
+  .home-plan {
+    position: relative;
+    grid-column: 1 / -1;
+    align-self: start;
+    justify-self: center;
+    width: min(100%, 560px);
+    transform: rotate(178deg);
+  }
+
+  @media (min-width: 901px) {
+    .plan-span-1 {
+      grid-column: span 1;
+    }
+    .plan-span-2 {
+      grid-column: span 2;
+    }
+  }
+
+  /* The shadow is drawn upside down too: it falls down and to the right, like the others. */
+  .home-plan::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.35);
+    transform: translate(-9px, -10px);
+  }
+
+  .paper {
+    position: relative;
+    padding: 1.2rem;
+    background:
+      linear-gradient(rgba(234, 242, 255, 0.1) 1px, transparent 1px) 0 0 / 22px 22px,
+      linear-gradient(90deg, rgba(234, 242, 255, 0.1) 1px, transparent 1px) 0 0 / 22px 22px,
+      var(--home-paper);
+    clip-path: polygon(0 1%, 38% 0, 100% 0.8%, 99.4% 52%, 100% 91%, 95% 100%, 40% 99.2%, 1% 100%, 0.5% 60%);
+  }
+
+  .up {
+    text-anchor: middle;
+  }
+
+  /* At the bottom of the sheet, which is its top once it hangs. */
+  .pin-left {
+    left: 3%;
+    bottom: 4%;
+  }
+
+  .pin-right {
+    right: 4%;
+    bottom: 5%;
+  }
+</style>

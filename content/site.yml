@@ -26,25 +26,25 @@
 # signature drawn on the social preview cards (/brand/social/<slug>.jpg), the title of the org README.
 name: zUrp Astronomics
 
-# The tagline: home page (exhibition label), default meta description of every page, org README.
+# The tagline: home page (the first line of the pitch), default meta description of every page, org README.
 tagline: Matériel astro sorti de l'atelier.
 
 # Who owns us, written ONCE: the signature just below and the footer's product line (`productLine`)
-# both take it through their `{{affiliation}}` marker.
+# both take it through their `{{affiliation}}` marker; the home page's footer shows it alone.
 affiliation: une filiale de zUrp Industries
 
-# The signature: footer of the home page, foot of the org README, and the signature image of the
+# The signature: foot of the org README, and the signature image of the
 # product READMEs' footer block (/brand/signature.png, with `header.subtitle`: ticket #115). `{{name}}` / `{{affiliation}}` are
 # the two texts above.
 signature: '{{name}} — {{affiliation}}.'
 
-# The organisation on GitHub: the « => GitHub » stamp, the footer link, the README kit.
+# The organisation on GitHub: the home page's « GitHub ↗ » button, the footer link, the README kit.
 org:
   url: https://github.com/zUrp-Astronomics
   handle: '@zUrp-Astronomics'
 
-# The header of every page: the zUrp plate (a link to the home page) and the subtitle under it (also
-# on the signature image of the product READMEs' footer, /brand/signature.png).
+# The header of every page: the zUrp plate (a link to the home page) and the subtitle under it — on
+# the home page, the big slogan, one line per word, the last word on the red block — (also on the signature image of the product READMEs' footer, /brand/signature.png).
 header:
   plateAlt: zUrp Astronomics
   homeLabel: zUrp Astronomics — accueil
@@ -59,15 +59,30 @@ language:
     fr: FR
     en: EN
 
-# Home page.
+# Home page. `orgLink` is the button to the organisation, in a new tab: followed by
+# `product.newTabArrow`. `sketches`: the words chalked on the two sketches of the catalog, the shots at
+# the Moon and the rocket's sheet (pinned upside down on purpose). They are a joke, and must never
+# read as a dimension or an instruction of a product: readers build this hardware.
 home:
   posterAlt: >-
     Affiche usée Low-Tech & DIY : un Nyan Cat riveté devant la Lune, sur fond de plans et de rayons
     rouges.
-  stampArrow: '=>'
-  stampLabel: GitHub
+  orgLink: GitHub
   catalogTitle: Les machines
   manifestoTitle: Sortie d’atelier
+  sketches:
+    moon:
+      first: essai 1
+      second: essai 2
+      third: 'essai 3 :'
+      almost: presque
+    rocket:
+      number: plan n° 321
+      thrust: 'poussée : à fond'
+      # Struck out on the sheet.
+      brakes: 'freins : on verra'
+      up: HAUT
+      author: J. Doe, stagiaire
 
 # Product pages. The licence stamps are in licences.yml (ticket #75).
 product:
@@ -176,13 +191,15 @@ product:
       bom: Nomenclature, références LCSC (XLSX)
       pnp: Placement des composants (XLSX)
 
-# Footer of every page. `productLine` replaces the signature on a product page: `{{product}}` is the
-# product's name, `{{name}}` / `{{affiliation}}` the texts at the top of this file. `stamp` is the
+# Footer of every page. `productLine` is the line of a product page: `{{product}}` is the product's
+# name, `{{name}}` / `{{affiliation}}` the texts at the top of this file. `homeLead` replaces
+# `stamp.lead` on the home page, whose stamp is scribbled in chalk: the two differ on purpose. `stamp` is the
 # build stamp closing it (src/lib/build-stamp.mjs): `lead` above the engine's name, then `dateRev`,
 # the day of the build (`{{date}}`) and the short commit built (`{{rev}}`) — without a commit, the
 # day alone.
 footer:
   orgLabel: GitHub ·
+  homeLead: Griffonné & punaisé par
   productLine: '{{product}} — un projet {{name}}, {{affiliation}}.'
   stamp:
     lead: Tamponné & classé par

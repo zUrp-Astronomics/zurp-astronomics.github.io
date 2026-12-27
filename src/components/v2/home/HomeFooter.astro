@@ -1,0 +1,89 @@
+---
+// The footer of the home page alone: a black band cut on a slant, the site's name, who owns it and
+// the link to the GitHub organisation on the left, and the build stamp on the right, scribbled in
+// chalk. The product pages keep theirs (src/components/v2/Footer.astro), whose stamp has other words:
+// the two differ on purpose. What the stamp says of the build is the same (src/lib/build-stamp.mjs);
+// only its lead is the home page's (content/site.yml `footer.homeLead`).
+import { buildStamp, stampView } from '../../../lib/build-stamp.mjs';
+import { inSiteLangs, siteTexts } from '../../../lib/languages.mjs';
+import Lang from '../Lang.astro';
+
+const texts = siteTexts();
+const site = texts.fr.site;
+const t = (fn: (x: ReturnType<typeof siteTexts>['fr']) => unknown) => inSiteLangs(texts, fn);
+const stamp = stampView(buildStamp(), texts);
+---
+
+<footer class="home-foot">
+  <div class="z2-container home-foot-inner">
+    <div>
+      <p class="foot-sig"><strong>{site.name}</strong></p>
+      <p class="foot-owner"><Lang value={t((x) => x.site.affiliation)} as="span" /></p>
+      <p><Lang value={t((x) => x.site.footer.orgLabel)} /> <a href={site.org.url}>{site.org.handle}</a></p>
+    </div>
+    <a class="home-scribble" href={stamp.href} title={stamp.title}>
+      <span class="scribble-line"><Lang value={t((x) => x.site.footer.homeLead)} /> <span class="scribble-engine">{stamp.engine}</span></span>
+      <span class="scribble-line"><Lang value={stamp.date} /></span>
+    </a>
+  </div>
+</footer>
+
+<style>
+  .home-foot {
+    margin-top: 2rem;
+    padding-block: 4.5rem 4rem;
+    background: var(--home-ink);
+    color: var(--home-cream);
+    clip-path: polygon(0 2.6rem, 100% 0, 100% 100%, 0 100%);
+  }
+
+  .home-foot-inner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1.5rem 3rem;
+  }
+
+  .foot-sig {
+    font-size: 1.2rem;
+  }
+
+  /* The affiliation is written to follow the name in a sentence; here it opens its line. */
+  .foot-owner {
+    width: fit-content;
+  }
+
+  .foot-owner :global(span) {
+    display: inline-block;
+  }
+
+  .foot-owner :global(span::first-letter) {
+    text-transform: uppercase;
+  }
+
+  .home-scribble {
+    font-family: var(--home-hand);
+    font-size: 1.5rem;
+    line-height: 1.15;
+    color: var(--home-chalk);
+    text-decoration: none;
+    transform: rotate(-2deg);
+  }
+
+  .scribble-line {
+    display: block;
+  }
+
+  .scribble-engine {
+    text-decoration: underline;
+    text-decoration-color: currentColor;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+
+  .home-scribble:hover .scribble-engine,
+  .home-scribble:focus-visible .scribble-engine {
+    text-decoration-thickness: 3px;
+  }
+</style>

@@ -1,5 +1,5 @@
-// The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but the
-// home page's poster, its tape and its label; nothing moving under the pointer; ↗ on every link
+// The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but
+// five elements of the home page; nothing moving under the pointer; ↗ on every link
 // opening a new tab, on no other.
 //
 // Run with `npm test`. The CSS below is written as Astro minifies it (scope attributes, no spaces),
@@ -11,7 +11,7 @@ import assert from 'node:assert/strict';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { cssRules, inlineStyles, newTabProblems, styleProblems } from '../scripts/lib/check-style.mjs';
+import { TILTED, cssRules, inlineStyles, newTabProblems, styleProblems } from '../scripts/lib/check-style.mjs';
 import { siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -23,14 +23,19 @@ test('1. the rules of a stylesheet: through @media and @supports, not @keyframes
   assert.equal(rules[0].declarations.length, 2);
 });
 
-test('2. straight: no rule tilts anything but .affiche, .tape and .cartel; rotate(0) is straight', () => {
+test('2. straight: no rule tilts anything but the five elements of the home page — its poster, slogan, title blocks, rocket sheet and footer scribble —, a product page\'s title band and the former exceptions included; rotate(0) is straight', () => {
+  assert.deepEqual(TILTED, ['home-poster', 'home-slogan', 'home-slab', 'home-plan', 'home-scribble']);
   // The exceptions, as the home page writes them, phone layout included.
   const exceptions =
-    '.affiche[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
-    '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
-    '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
+    '.home-poster[data-astro-cid-j7pv25f6]{transform:rotate(-1.4deg)}' +
+    '.home-slogan[data-astro-cid-j7pv25f6]{transform:rotate(-5deg);transform-origin:0}' +
+    '@media (max-width:560px){.home-slab[data-astro-cid-j7pv25f6]{transform:rotate(-2.4deg)}}' +
+    '.home-plan[data-astro-cid-f24uk5bu]{transform:rotate(178deg)}' +
+    '.home-scribble[data-astro-cid-hdzjhlcg]{transform:rotate(-2deg)}' +
     '.stamp[data-astro-cid-j7pv25f6]{transform:rotate(0deg)}';
   assert.deepEqual(check(exceptions), []);
+  // The exceptions of the former home page are none any more: its poster's tape and its label.
+  for (const gone of ['affiche', 'tape', 'cartel']) assert.match(check(`.${gone}{transform:rotate(1deg)}`).join('\n'), /tilts/, gone);
   // A title band, a tab, a stamp, a matrix and the `rotate` property: all tilted, all refused.
   assert.match(check('html.z2 .z2-band{transform:rotate(-2.2deg)}').join('\n'), /`html\.z2 \.z2-band` tilts/);
   assert.match(check('.manual-tab[data-astro-cid-a]:nth-child(2n){transform:rotate(.5deg)}').join('\n'), /tilts/);
@@ -40,7 +45,7 @@ test('2. straight: no rule tilts anything but .affiche, .tape and .cartel; rotat
   // The home page's prefers-reduced-motion block (ticket #117 § 6): it must not tilt the stamp back.
   assert.match(check('@media (prefers-reduced-motion:reduce){.stamp[data-astro-cid-j7pv25f6]:hover{transform:rotate(-1.5deg)}}').join('\n'), /`\.stamp\[data-astro-cid-j7pv25f6\]:hover` tilts/);
   // A class that only starts like an exception's is not one.
-  assert.match(check('.affiche-img{transform:rotate(1deg)}').join('\n'), /tilts/);
+  assert.match(check('.home-poster-img{transform:rotate(1deg)}').join('\n'), /tilts/);
 });
 
 test('3. still under the pointer: no :hover rule moves anything; a state (the selected tab) is not a hover', () => {
@@ -49,7 +54,7 @@ test('3. still under the pointer: no :hover rule moves anything; a state (the se
   for (const css of [
     '.tile[data-astro-cid-t]:hover{transform:translateY(-4px)}',
     '.esp-install[data-astro-cid-e]:hover{transform:translate(-2px,-2px)}',
-    '@media (prefers-reduced-motion:no-preference) and (min-width:761px){.affiche[data-astro-cid-j]:hover{transform:scale(1.01)}}',
+    '@media (prefers-reduced-motion:no-preference) and (min-width:761px){.home-poster[data-astro-cid-j]:hover{transform:scale(1.01)}}',
     '.repo-link:hover{translate:-2px -2px}',
     '.manual-tab:hover{scale:1.05}',
     '.badge[data-astro-cid-b]:hover .icon[data-astro-cid-b],.badge[data-astro-cid-b]:focus-visible .icon[data-astro-cid-b]{transform:scale(1.1) rotate(1deg)}',

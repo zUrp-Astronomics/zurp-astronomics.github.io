@@ -1,6 +1,6 @@
 // The display face of the pages, Russo One: the section titles, the manuals' titles and the products'
 // names (under the tiles of the home page, at the left of a manual's tabs) are set in it, every page
-// asks Google Fonts for it as for the site's other faces, and nothing of dist/ names Black Ops One any
+// asks Google Fonts for it as for the site's other faces (the home page, for its hand-written one too), and nothing of dist/ names Black Ops One any
 // more. (The images the site draws keep that one: src/lib/social-card.ts, src/lib/signature-image.mjs.)
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. The face of
@@ -44,7 +44,8 @@ function familiesOf(doc, el) {
 
 /** What is set in the display face, each by where it is on the site. */
 const DISPLAYED = {
-  'a section title': 'h2.z2-band',
+  'a section title of a product page': 'h2.z2-band',
+  'a section title of the home page': 'h2.home-slab',
   'a title of a manual': '[data-manual-text] :is(h1, h2, h3)',
   'a name under a tile': 'a.tile .name',
   'a name at the left of the tabs': '[data-manual-band] .manual-name',
@@ -69,11 +70,14 @@ test('2. nothing of dist/ names Black Ops One, in a style, a page or a script', 
   assert.deepEqual(named, [], 'the files that name it');
 });
 
-test('3. every page asks Google Fonts, in one stylesheet, for Russo One as for the site\'s other faces', { skip }, () => {
+test('3. every page asks Google Fonts, in one stylesheet, for Russo One as for the site\'s other faces: those three alone on a product page; on the home page, its chalk hand too', { skip }, () => {
+  assert.ok(pages.some(({ file }) => file === 'index.html') && pages.length > 1, 'the home page and the product pages');
   for (const { file, doc } of pages) {
     const sheets = [...doc.querySelectorAll('head link[rel="stylesheet"]')].map((l) => l.getAttribute('href')).filter((h) => h.startsWith('https://fonts.googleapis.com/'));
     assert.equal(sheets.length, 1, `${file}: one stylesheet of Google Fonts`);
     const asked = new URL(sheets[0]).searchParams.getAll('family').map((f) => f.split(':')[0]);
-    assert.deepEqual(asked.sort(), ['Archivo', FACE, 'Special Elite'], `${file}: the faces asked for`);
+    const faces = ['Archivo', FACE, 'Special Elite'];
+    if (file === 'index.html') faces.push('Covered By Your Grace');
+    assert.deepEqual(asked.sort(), faces.sort(), `${file}: the faces asked for`);
   }
 });

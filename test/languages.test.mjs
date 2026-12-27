@@ -16,7 +16,8 @@
 // the language shown (8); one mechanism: no code of the site, in src/ or in dist/, reads the
 // browser's language or its storage (9); the guard of dist/ (scripts/lib/check-languages.mjs)
 // bites; and the footer of every page, in French and in English: the site's name, the link to the
-// organisation, the line in italics and, last, the build stamp, nothing else (12) — the stamp
+// organisation, a line — on a product page in italics, on the home page who owns the site — and, last,
+// the build stamp, nothing else (12) — the stamp
 // without a commit when the build read none (13).
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/.
@@ -283,7 +284,7 @@ test('6. the home page in English shows no French text of the site, and the Engl
     const { site, sections, prose } = T[lang];
     const shelves = new Set(BUILT.products.map((p) => p.section));
     return {
-      text: [site.tagline, plain(prose.pitch), site.home.manifestoTitle, ...prose.manifesto.map(plain), site.home.catalogTitle, ...Object.entries(sections).filter(([id]) => shelves.has(id)).map(([, t]) => t), site.header.subtitle, site.footer.orgLabel, site.signature].map(squash),
+      text: [site.tagline, plain(prose.pitch), site.home.manifestoTitle, ...prose.manifesto.map(plain), site.home.catalogTitle, ...Object.entries(sections).filter(([id]) => shelves.has(id)).map(([, t]) => t), site.header.subtitle, site.footer.orgLabel, site.affiliation, site.footer.homeLead, site.home.orgLink, ...leaves(site.home.sketches)].map(squash),
       attributes: [site.home.posterAlt, site.header.homeLabel, site.language.label].map(squash),
     };
   };
@@ -460,7 +461,7 @@ const ENGINE_PAGE = 'https://zurp-embedded.github.io/zurp-o-matic/';
 /** A day `YYYY-MM-DD` as a number of days. */
 const dayOf = (date) => Date.parse(`${date}T00:00:00Z`) / 86_400_000;
 
-test('12. the footer of every page holds the site\'s name, the link to https://github.com/zUrp-Astronomics, the line in italics — the site\'s signature on the home page, the product\'s line on a product page — and, last, the build stamp: one link to the engine\'s page, « Stamped & filed by » / « Tamponné & classé par », zurp-o-matic, the day of the build and « · rev » / « · rév. » with the 7 first characters of the commit built, in French and in English; no page\'s footer holds the small line (« Built with Astro… keiretsu ») nor the Low-Tech & DIY panel and its link back to the top, and no page of dist/ the corner stamp (`z2-stamp`)', { skip: noDist }, () => {
+test('12. the footer of every page holds the site\'s name, the link to https://github.com/zUrp-Astronomics, a line — the site\'s owner on the home page, the product\'s line in italics on a product page — and, last, the build stamp: one link to the engine\'s page, « Stamped & filed by » / « Tamponné & classé par » on a product page, « Scribbled & pinned by » / « Griffonné & punaisé par » on the home page, zurp-o-matic, the day of the build and « · rev » / « · rév. » with the 7 first characters of the commit built, in French and in English; no page\'s footer holds the small line (« Built with Astro… keiretsu ») nor the Low-Tech & DIY panel and its link back to the top, and no page of dist/ the corner stamp (`z2-stamp`)', { skip: noDist }, () => {
   const ORG = 'https://github.com/zUrp-Astronomics';
   const pages = [HOME, ...BUILT.products.map((p) => p.slug)];
   assert.ok(pages.length > 1, 'the home page and the product pages');
@@ -498,15 +499,18 @@ test('12. the footer of every page holds the site\'s name, the link to https://g
       const where = `${page || 'home'} in ${lang}`;
       const stamp = footer.querySelector(`a[href="${ENGINE_PAGE}"]`);
       const dated = commit ? fill(site.footer.stamp.dateRev, { date: day, rev: commit.slice(0, 7) }) : day;
-      assert.equal(seenText(stamp), squash(`${site.footer.stamp.lead} zurp-o-matic ${dated}`), `${where}: the stamp, in its language`);
+      const lead = page === HOME ? site.footer.homeLead : site.footer.stamp.lead;
+      assert.equal(seenText(stamp), squash(`${lead} zurp-o-matic ${dated}`), `${where}: the stamp, in its language`);
       if (commit) assert.match(seenText(stamp), new RegExp(`${day} · ${lang === 'fr' ? 'rév\\.' : 'rev'} ${commit.slice(0, 7)}$`), `${where}: the day, then the short commit`);
       if (page !== HOME && page !== 'wraith') continue;
       assert.equal(seenText(footer.querySelector('.foot-sig')), squash(site.name), `${where}: the site's name`);
       const org = footer.querySelector(`a[href="${ORG}"]`);
       assert.ok(org, `${where}: the link to the organisation`);
       assert.equal(seenText(org.parentElement), squash(`${site.footer.orgLabel} ${site.org.handle}`), `${where}: the link and its label`);
-      const line = page ? fill(site.footer.productLine, { ...siteView(site), product: PRODUCTS[page].name }) : site.signature;
-      assert.deepEqual([...footer.querySelectorAll('em')].map(seenText), [squash(line)], `${where}: the line in italics`);
+      if (page) {
+        const line = fill(site.footer.productLine, { ...siteView(site), product: PRODUCTS[page].name });
+        assert.deepEqual([...footer.querySelectorAll('em')].map(seenText), [squash(line)], `${where}: the line in italics`);
+      } else assert.equal(seenText(footer.querySelector('.foot-owner')), squash(site.affiliation), `${where}: who owns the site`);
       const lines = [...footer.querySelectorAll('p')].filter((p) => seenText(p));
       assert.equal(lines.length, 3, `${where}: those three lines, nothing more`);
       assert.equal(seenText(footer), squash([...lines.map(seenText), seenText(stamp)].join(' ')), `${where}: the three lines and the stamp, nothing else`);

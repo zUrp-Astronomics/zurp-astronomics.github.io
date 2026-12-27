@@ -1,6 +1,6 @@
 ---
 Date: 2026-10-06
-Dernière révision: 2026-12-07
+Dernière révision: 2026-12-27
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
 Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), fabZip (la fin du nom du zip de fabrication d'une carte, § 5) — ces quatre-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre ; members (assets, sheet : le dossier des ressources et le chemin de la fiche dans un dépôt produit), sheetFields (les champs de la fiche, ceux du moteur puis ceux de l'org, dans l'ordre : name, type, items — type, items —, required, means, pattern, values — ids : id, last —, poster, base, last), sections (id, title, titled, last), statuses (id, last), posterFormats (ext, last), check (source, config : l'adresse où la configuration du site est publiée telle quelle), natures (id ; custom — field — pour la nature `custom`, nul sinon ; requires — manual, manualFile, field, repoFile, anyOf — requires, de même forme —, said, last — ; last), releasedStatus (le statut publié, ou nul) — le § 9 les montre. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
@@ -9,7 +9,7 @@ Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar,
 # Kit README — mode d'emploi
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-12-07
+**Dernière révision** : 2026-12-27
 **Statut** : généré par `zurp-o-matic/readme-kit.mjs` (dépôt du site) à chaque déploiement — ne pas éditer à la main
 **Référencé par** : `.github/workflows/deploy.yml` du site (job « README de l'org »), `readme-kit/README.md` du site
 
@@ -602,11 +602,10 @@ Sans ancre, la page s'ouvre sur son premier onglet.
 
 ### Demander un onglet
 
-Un manuel qui a besoin d'un onglet absent du vocabulaire ne l'invente pas : son projet le demande
-à l'architecte du site, en disant ce que l'onglet porterait. L'architecte l'ajoute au vocabulaire
-s'il n'existe pas déjà sous un autre nom, et s'il peut servir à d'autres produits que celui qui le
-demande. L'onglet sert alors à tous les produits, avec le même titre sur toutes les pages : le
-projet écrit son fichier, et le site le publie au build suivant.
+Un manuel qui a besoin d'un onglet absent du vocabulaire ne l'invente pas : son projet le demande,
+en disant ce que l'onglet porterait. La règle est celle de tout élément nouveau (§ 9, « Demander un
+élément nouveau »). Un onglet admis entre dans le vocabulaire et sert à tous les produits, avec le
+même titre sur toutes les pages : le projet écrit son fichier, et le site le publie au build suivant.
 
 Tant que l'onglet n'existe pas, son fichier est livré mais signalé au build, et la page ne
 l'affiche pas : le reste du manuel l'est.
@@ -679,7 +678,8 @@ La fiche d'un produit, `{{{members.sheet}}}` de son dépôt, est ce que le site
 lit de lui à chaque build : son nom, sa section, son statut, ses textes, son affiche, ses natures.
 Ce qui suit est la norme du site, tirée de sa configuration à chaque déploiement. Le site surveille
 les inattentions, pas les choix : une valeur hors de la norme est permise, elle est publiée et
-signalée. Cette section dit ce qui arrive alors, et ce qui, seul, retire un produit du site.
+signalée. Cette section dit ce qui arrive alors, comment demander un élément que la norme n'a pas,
+et ce qui, seul, retire un produit du site.
 
 ### Les champs
 
@@ -745,6 +745,9 @@ main : il n'est jamais déduit des releases.{{#releasedStatus}} `{{{releasedStat
 publié : celui auquel une exigence de nature non remplie est l'avis le plus grave (ci-dessous, « Les
 natures d'un projet »).{{/releasedStatus}}
 
+Une section ou un statut absent de ces listes se demande : « Demander un élément nouveau »,
+ci-dessous.
+
 ### Ce que le site fait d'une fiche hors norme
 
 Le produit est publié, la valeur telle qu'écrite ou sans le champ, et rien n'est corrigé en
@@ -781,9 +784,30 @@ hors du mode strict. Le mode strict est la clé `strict` de la configuration du 
 quelle à <{{{check.source}}}{{{check.config}}}> : quand elle vaut `true`, chacun de ces écarts,
 sauf un champ ignoré, fait échouer le build, et rien n'est publié.
 
-Une faute de frappe se corrige dans la fiche. Une section ou un statut que le projet veut voir dans
-la liste se demande à l'architecte du site, qui l'ajoute à la configuration du site (comme un
-onglet du manuel, § 7) ou répond.
+Une faute de frappe se corrige dans la fiche. Une section, un statut ou un champ que le projet veut
+voir dans la norme se demande, selon la règle qui suit.
+
+### Demander un élément nouveau
+
+La norme est commune à tous les produits. Un projet qui a besoin d'un élément qu'elle n'a pas — un
+onglet du manuel (§ 7), une section du catalogue, un champ de la fiche — le demande à l'architecte du
+site, en disant à quoi il servirait. La règle est la même pour tous : l'élément est admis si quatre
+conditions tiennent.
+
+1. **Il n'existe pas déjà sous un autre nom.** Sinon, la réponse est celui à employer.
+2. **Son nom est général** : il peut servir à d'autres produits que celui qui le demande.
+3. **Il a ses titres en anglais et en français.**
+4. **Sa place est fixée une fois**, la même partout.
+
+L'architecte ajoute l'élément admis à la configuration du site, pour tous les produits.
+
+**L'humain tranche le fond et les contestations.** Le fond, c'est un nouveau statut, ou le rangement
+d'un produit dans une section ; une contestation, c'est un projet qui n'accepte pas la réponse reçue.
+Là aussi, la demande se fait à l'architecte du site, qui la porte à l'humain.
+
+D'ici là, rien ne change pour un élément hors de la norme : il est publié ou signalé comme le disent
+« Demander un onglet » (§ 7) pour un onglet, et « Ce que le site fait d'une fiche hors norme »
+(ci-dessus) pour une section, un statut ou un champ.
 
 ### Ce qui retire un produit du site
 

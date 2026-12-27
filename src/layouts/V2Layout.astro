@@ -14,7 +14,12 @@
 // Common header (tickets #27, #31, src/components/v2/SiteHeader.astro): the compact bar (plate,
 // subtitle, hairline) is drawn HERE, before the page's slot, on every v2 page — sticky on product
 // pages; on the home page (`home`) fixed and faded in by the scroll. The home page's big header
-// (the plate is its h1) is drawn by the page itself, inside its hero, on the hero's concrete wall.
+// (the plate is its h1) is drawn by the page itself, inside its hero.
+//
+// The home page has its own look (a sooty blueprint wall, its own footer, a hand-written face), and
+// nothing of it is here: the root carries the class `home`, which only src/pages/index.astro styles;
+// its footer replaces the common one through the slot `footer`; `fonts` asks for its face. The
+// product pages get none of the three.
 //
 // Languages (src/lib/languages.mjs): every page holds its texts in every language it has, and the
 // reader sees one — theirs, else the site's default, English. `<html lang>` is the site's default
@@ -42,8 +47,12 @@ interface Props {
   ogImage?: string;
   /** Product line for the footer; omitted on the home page. */
   productName?: string;
-  /** Home page: the compact bar is fixed and faded in by the scroll (the page draws its big header). */
+  /** Home page: the compact bar is fixed and faded in by the scroll (the page draws its big header); the root has the class `home`. */
   home?: boolean;
+  /** Families of Google Fonts the page asks for besides the site's, as its API writes them (`Russo+One`). */
+  fonts?: string[];
+  /** The colour of the browser's own bars; default: the soot wall. */
+  themeColor?: string;
   /** The languages the page holds (src/lib/languages.mjs, pageLangsOf / productLangs): the button proposes them. */
   langs?: string[];
 }
@@ -56,6 +65,8 @@ const {
   ogImage = '/brand/low-tech-diy.webp',
   productName,
   home = false,
+  fonts = [],
+  themeColor = '#1a1917',
   langs = pageLangsOf(),
 } = Astro.props;
 // The title in each language of the page that has one (a title written once is the same in all).
@@ -68,16 +79,20 @@ const descriptionShown = String(fixedOf(description));
 const siteUrl = import.meta.env.SITE;
 const canonicalURL = new URL(Astro.url.pathname, Astro.site ?? siteUrl).toString();
 const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
+
+// One stylesheet of Google Fonts per page: the site's faces, then the page's own.
+const families = ['Archivo:wdth,wght@62..125,400..900', 'Russo+One', 'Special+Elite', ...fonts];
+const fontsURL = `https://fonts.googleapis.com/css2?${families.map((f) => `family=${f}`).join('&')}&display=swap`;
 ---
 
 <!doctype html>
-<html lang={SITE_LANG} class="z2">
+<html lang={SITE_LANG} class={home ? 'z2 home' : 'z2'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="description" content={descriptionShown} />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="robots" content="noindex, nofollow" />
-    <meta name="theme-color" content="#1a1917" />
+    <meta name="theme-color" content={themeColor} />
     <!-- Icons (src/lib/site-icons.ts): the large one first, the tab sizes last — Firefox has long
          taken the last declared icon whatever its `sizes`, so the 32 px crop must close the list.
          /favicon.ico (16 + 32) is not declared: it is there for clients that request it on their own. -->
@@ -102,7 +117,7 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@62..125,400..900&family=Russo+One&family=Special+Elite&display=swap"
+      href={fontsURL}
       rel="stylesheet"
     />
     <title>{titleShown}</title>
@@ -112,7 +127,7 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
   <body>
     <SiteHeader home={home} langs={langs} />
     <slot />
-    <Footer productName={productName} />
+    <slot name="footer"><Footer productName={productName} /></slot>
   </body>
 </html>
 
@@ -181,8 +196,8 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
     line-height: 1.6;
     font-size: 1rem;
     overflow-x: hidden;
-    /* Soot wall: faint blueprint grid, water marks, grime. (The concrete mottling is a patch at the
-       top of the home page only, `.hero::before` in index.astro — ticket #31, back to ticket #20.) */
+    /* Soot wall: faint blueprint grid, water marks, grime. (The home page has its own wall:
+       src/pages/index.astro.) */
     background:
       radial-gradient(ellipse 60% 40% at 12% 8%, rgba(120, 90, 50, 0.1), transparent 70%),
       radial-gradient(ellipse 50% 35% at 88% 60%, rgba(120, 90, 50, 0.08), transparent 70%),

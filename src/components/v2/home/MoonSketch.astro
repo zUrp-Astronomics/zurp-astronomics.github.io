@@ -1,0 +1,59 @@
+---
+// The home page's chalk sketch of three shots at the Moon, in a cell the last row of a shelf leaves
+// free (src/lib/home.mjs, sketchOf): drawn only on the screens whose row has one (`columns`). A
+// decoration, hidden from screen readers; its words are content/site.yml `home.sketches.moon`.
+import Lang from '../Lang.astro';
+
+interface Props {
+  /** The numbers of columns at which the shelf's last row has a free cell. */
+  columns: number[];
+  /** Its words, each written once or by language. */
+  words: { first: unknown; second: unknown; third: unknown; almost: unknown };
+}
+
+const { columns, words } = Astro.props;
+---
+
+<div class:list={['moon', ...columns.map((n) => `moon-at-${n}`)]} aria-hidden="true" data-sketch="moon">
+  <svg class="home-chalk" viewBox="0 0 340 380">
+    <filter id="chalk-moon" x="-5%" y="-5%" width="110%" height="110%">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="g"></feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="g" scale="2.6"></feDisplacementMap>
+    </filter>
+    <g filter="url(#chalk-moon)">
+      <path d="M262 24c34 2 58 28 57 60-1 33-27 57-59 56-32 0-57-27-56-59 1-31 27-58 58-57"></path>
+      <path d="M240 62c8-6 18-2 18 7s-14 12-19 5c-2-4-2-9 1-12M282 94c7-4 14 0 14 7s-11 9-15 3M252 112c4-3 9-1 9 3s-7 6-10 2" stroke-width="2"></path>
+      <path d="M22 352c22-120 62-196 128-226 40-18 58 20 40 60-14 34-30 90-34 148" stroke-dasharray="11 10"></path>
+      <path d="M148 326l8 14 10-12"></path>
+      <path d="M34 352C70 226 128 130 186 40c8-13 14-22 20-32" stroke-dasharray="11 10"></path>
+      <path d="M194 12l14-8 1 16"></path>
+      <path d="M48 352c70-60 138-128 164-188" stroke-dasharray="11 10"></path>
+      <path d="M201 170l13-10 1 17M224 146l10 10M234 145l-9 12"></path>
+      <path d="M6 356c26-5 52-4 78-1"></path>
+      <text x="170" y="350"><Lang value={words.first} as="tspan" version="tspan" /></text>
+      <text x="92" y="44"><Lang value={words.second} as="tspan" version="tspan" /></text>
+      <text x="236" y="196"><Lang value={words.third} as="tspan" version="tspan" /></text>
+      <text x="236" y="224"><Lang value={words.almost} as="tspan" version="tspan" /></text>
+    </g>
+  </svg>
+</div>
+
+<style>
+  .moon {
+    display: none;
+    align-self: center;
+  }
+
+  /* The breakpoints of the shelves (src/pages/index.astro, `.grid`): two columns, then three. */
+  @media (min-width: 561px) and (max-width: 900px) {
+    .moon-at-2 {
+      display: block;
+    }
+  }
+
+  @media (min-width: 901px) {
+    .moon-at-3 {
+      display: block;
+    }
+  }
+</style>

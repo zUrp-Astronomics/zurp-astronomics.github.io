@@ -76,8 +76,8 @@
 //     GitHub link to its repository, « GitHub ↗ » (content/site.yml) in a new tab, on the row of the
 //     manual's tabs after the tab list — without a manual, under the pitch, before « About »;
 //   - (ticket #117, scripts/lib/check-style.mjs) a rule of the site's CSS (dist/_astro/*.css, the
-//     <style> and style="" of the pages) tilts anything but the home page's poster, its tape and its
-//     label, or moves anything under the pointer (:hover); a link of a page opens a new tab without
+//     <style> and style="" of the pages) tilts anything but the elements of the home page it
+//     names (TILTED), or moves anything under the pointer (:hover); a link of a page opens a new tab without
 //     ↗, or shows ↗ without opening one. The benches (*_bench.html) are the product repositories'
 //     pages, served as they are: not read;
 //   - (scripts/lib/check-languages.mjs) the home page or a product page has not the engine's

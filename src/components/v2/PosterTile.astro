@@ -1,10 +1,7 @@
 ---
-// SOURCE: zurp-astronomics-site — main site (v2) catalog tile: a series 2 poster hung on the soot wall, with a label strip
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-21 (ticket #117) — a tile no longer moves under the pointer: the accent ring
-//   around its poster (hover, focus) and the dashed focus outline say it
+// A tile of the home page's catalog: a poster hung on the wall, then a rule of the product's colour,
+// its name and its tagline. The whole tile is the link. It never moves under the pointer: a ring of
+// the product's colour around its poster (hover, focus) and the dashed focus outline say it.
 //
 // `data-catalog-tile` on the <Image> is what scripts/check-dist.mjs keys its 600 px tile rule on.
 // A product the engine publishes without a poster (`poster` null, zurp-o-matic/catalog/read.mjs):
@@ -30,23 +27,21 @@ const { name, tagline, href, poster, posterAlt, accent } = Astro.props;
 ---
 
 <a class="tile" href={href} style={`--tile-accent: ${accent}`}>
-  <!-- Whole poster, never cropped: name, slogan and signature run to the plate's edge. Its
-       near-black corners are opaque pixels; the soot ground absorbs them, and the 5 % radius only
-       trims that dark margin (the plate's own rounded corner starts further in).
+  <!-- The poster files carry an opaque near-black margin around their rounded plate, which would show
+       on the blue wall: the frame crops it (`.frame` below), and draws the ring, never cropped.
        Weight budget: no variant wider than 600 px, `width` pins the fallback src at 600 too. -->
-  {poster && <Image
+  {poster && <span class="frame"><Image
     src={poster}
     {...attributesOf({ alt: posterAlt ?? name })}
     width={600}
     widths={[320, 480, 600]}
-    sizes="(max-width: 640px) min(calc(100vw - 2rem), 600px), (max-width: 1100px) 45vw, 350px"
+    sizes="(max-width: 560px) calc(105vw - 2rem), (max-width: 900px) calc(52vw - 2rem), 380px"
     format="webp"
     quality={78}
     class="poster"
     data-catalog-tile
-  />}
+  /></span>}
   <span class="label">
-    <span class="rule" aria-hidden="true"></span>
     <strong class="name">{name}</strong>
     {tagline && <span class="tagline"><Lang value={tagline} /></span>}
   </span>
@@ -54,78 +49,68 @@ const { name, tagline, href, poster, posterAlt, accent } = Astro.props;
 
 <style>
   .tile {
-    display: flex;
-    flex-direction: column;
-    height: 100%;
-    color: var(--z2-cream);
+    display: block;
+    color: var(--home-cream);
     text-decoration: none;
   }
 
-  .poster {
-    display: block;
-    width: 100%;
-    height: auto;
-    aspect-ratio: 1 / 1;
-    border-radius: 5%;
-    background: var(--z2-soot);
-    transition: box-shadow 0.2s ease, filter 0.2s ease;
-    filter: saturate(0.92) contrast(1.02);
-  }
-
-  /* A label strip screwed under the plate: black band, accent rule, cream text. */
-  .label {
+  /* The window on the plate: 95.5 % of the file, its margins (about 2 % at the top and the sides, 2.5 %
+     at the bottom, measured on the posters of the catalog) out of it, and the plate's own rounded
+     corners cut by the frame's. */
+  .frame {
     position: relative;
     display: block;
-    flex: 1;
-    margin: -0.4rem 0.6rem 0;
-    padding: 1.1rem 1rem 1rem;
-    background:
-      radial-gradient(circle, rgba(255, 255, 255, 0.045) 0 1px, transparent 1.6px) 0 0 / 5px 5px,
-      var(--z2-soot-deep);
-    border: 1px solid rgba(236, 223, 191, 0.12);
-    border-top: 0;
-    clip-path: polygon(0 0, 100% 0, 100% 92%, 97% 100%, 62% 97%, 30% 100%, 3% 98%, 0 90%);
+    overflow: hidden;
+    aspect-ratio: 1 / 1;
+    margin-bottom: 1.5rem;
+    border-radius: 8.5%;
+    box-shadow: 9px 11px 0 rgba(0, 0, 0, 0.32);
+    transition: box-shadow 0.2s ease;
   }
 
-  .rule {
+  .tile .poster {
     position: absolute;
-    left: 0;
-    right: 0;
-    top: 0.4rem;
-    height: 4px;
-    background: var(--tile-accent);
-    box-shadow: 0 3px 0 rgba(0, 0, 0, 0.5);
+    top: -2.1%;
+    left: -2.35%;
+    display: block;
+    width: 104.7%;
+    max-width: none;
+    height: 104.7%;
+  }
+
+  .label {
+    display: block;
+    padding-top: 0.85rem;
+    border-top: 4px solid var(--tile-accent);
   }
 
   .name {
     display: block;
-    margin-top: 0.35rem;
     font-family: var(--z2-font-display);
     font-weight: 400;
-    font-size: 1.35rem;
+    font-size: 1.45rem;
     line-height: 1.1;
-    letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: var(--z2-cream-light);
-    text-shadow: 1.5px 1px 0 color-mix(in srgb, var(--tile-accent) 55%, transparent);
+    overflow-wrap: anywhere;
   }
 
   .tagline {
     display: block;
-    margin-top: 0.4rem;
-    font-size: 0.93rem;
-    line-height: 1.45;
-    color: var(--z2-cream-dim);
+    margin-top: 0.3rem;
+    font-size: 0.975rem;
+    line-height: 1.5;
   }
 
-  .tile:hover .poster,
-  .tile:focus-visible .poster {
-    filter: none;
-    box-shadow: 0 0 0 3px var(--z2-soot), 0 0 0 6px var(--tile-accent);
+  .tile:hover .frame,
+  .tile:focus-visible .frame {
+    box-shadow:
+      0 0 0 3px var(--home-ground),
+      0 0 0 6px var(--tile-accent),
+      9px 11px 0 4px rgba(0, 0, 0, 0.32);
   }
 
   .tile:focus-visible {
-    outline: 3px dashed var(--z2-cream);
-    outline-offset: 6px;
+    outline: 3px dashed var(--home-cream);
+    outline-offset: 10px;
   }
 </style>

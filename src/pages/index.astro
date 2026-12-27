@@ -1,57 +1,39 @@
 ---
-// SOURCE: zurp-astronomics-site — home of the main site (v2, at `/`): the "Low-Tech & DIY" poster pinned to the soot wall, series 2 catalog
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-06 (ticket #49) — every text comes from content/ (site.yml, home/pitch.md, home/manifesto.md, catalog.yml)
-// REVISED: 2026-10-21 (ticket #117) — the « => GitHub » stamp stands straight (and stays so under
-//   prefers-reduced-motion); the poster no longer moves under the pointer. The poster, its tape and
-//   the label keep their tilt: the one crooked gesture of the site, on purpose
+// The home page: a sooty blueprint wall, posters hung on it, poster-red title blocks, and everything
+// that is a joke scribbled in chalk. Its look is its own and lives here (this file, PosterTile.astro
+// and src/components/v2/home/): the product pages keep the soot wall of V2Layout.astro, on purpose.
 //
-// Content: pitch, manifesto, catalog, footer. The copy began as the v1 home's (v1 deleted in
-// ticket #35) and lives in content/ (src/lib/content.mjs): this page only places it. The catalog
-// comes from src/data/catalog.ts (the product repositories).
+// Every text comes from content/ (src/lib/content.mjs), in French and in English
+// (src/lib/languages.mjs): the page only places it, and the reader sees one language (English without
+// JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
-// Catalog: one titled shelf per section (Mounts, Cameras, Gadgets, Future), sections and their order
-// read from content/catalog.yml (`sections`, each product's `section`), never listed here. Inside a
-// shelf, products keep the catalog's order (ticket #46: latest GitHub release first, then the
-// products without a release by name — src/lib/catalog/assemble.mjs). A section with no product is
-// not drawn.
-// Shelves are stacked, one per row (ticket #25: the continuous grid of #23, which put Cameras beside
-// Mounts, is abandoned — the human wants Cameras in the stack). Each shelf lays its tiles left-aligned
-// on the usual 3/2/1-column grid; a one-tile shelf leaves the rest of its row empty, by design.
-// Shelf titles sit on the left: a short red tab, the name, a red rule; the whole title line is
-// exactly one tile column wide at every screen width (ticket #25), the rule filling up to the first
-// tile's right edge.
+// From top to bottom:
+//   - the hero, on the rays of a propaganda poster: the big header (the enamel plate, the page's h1,
+//     and the button of the languages: SiteHeader.astro, part="full"), the slogan in large tilted
+//     capitals, its last word on a red block (sloganLines, src/lib/home.mjs), the pitch written on the
+//     wall, the button to the organisation, and the "Low-Tech & DIY" poster, pinned;
+//   - the manifesto, on a cream plate;
+//   - the catalog: one titled shelf per section, sections and their order read from
+//     content/catalog.yml, never listed here. Inside a shelf, the catalog's order (the engine's:
+//     latest GitHub release first, then the products without a release by name). A section with no
+//     product is not drawn. Tiles are left-aligned on 3, 2 or 1 columns. Two shelves carry a chalk
+//     sketch after their last product, only where the products leave room (sketchOf, src/lib/home.mjs);
+//   - its own footer (src/components/v2/home/HomeFooter.astro), given to the layout's slot.
 //
-// Header: a title, then an illustration. The title block — the photographed zUrp enamel plate (the
-// h1 on this page), the subtitle "Because buying is cheating." and the hairline that detaches it
-// from the poster (tickets #20, #23) — is the big header of src/components/v2/SiteHeader.astro
-// (part="full"), drawn here as the first thing in the hero: it scrolls away with the page and fades
-// out as the compact bar (drawn by V2Layout, `home`) fades in (ticket #31). The wide gap between the
-// hairline and the poster is the top padding of `.hero-body`.
-// The wall (ticket #31, back to ticket #20): the hero's `.hero::before` paints the concrete mottling,
-// dot screen and gallery light from the top of the page, behind the big header and the poster, and
-// fades out just under the poster and its label; the rest of the page is the plain soot wall.
-// The drawing is a real poster taped to the wall (crooked, tape, drop shadow); motto + pitch are the
-// exhibition label (cartel) pinned beside it. No rainbow trail leaving the poster: the human ruled
-// it out. The label is centred on the poster's height (the human's call), and
-// under it hangs a separate rubber stamp "=> GitHub" linking to the organisation, drawn like the
-// licence stamps of the product pages (.badge-license in src/pages/[slug]/index.astro; copied here,
-// not shared, so the product pages render exactly as before).
-//
-// Languages (src/lib/languages.mjs): every text of the page in French and in English — content/site.yml,
-// catalog.yml and en.yml, home/*.md and their .en.md —, the reader sees one (English without
-// JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them (once,
-// or by language). The button of the languages is in the big header and in the compact bar.
+// Tilted on purpose, and nothing else on the site: the poster, the slogan, the title blocks, the
+// rocket's sheet and the footer's scribble (scripts/lib/check-style.mjs, TILTED).
 import { Image, getImage } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
 import Lang from '../components/v2/Lang.astro';
+import HomeFooter from '../components/v2/home/HomeFooter.astro';
+import MoonSketch from '../components/v2/home/MoonSketch.astro';
+import RocketSheet from '../components/v2/home/RocketSheet.astro';
 import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent } from '../lib/content.mjs';
+import { sketchOf, sloganLines } from '../lib/home.mjs';
 import { attributesOf, fixedOf, inSiteLangs, pageLangsOf, sheetValue, siteTexts } from '../lib/languages.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
@@ -86,426 +68,481 @@ const shelves = catalogSections(sections, catalog)
         accent: fixedOf(p.accent) ?? '#dc2a1c',
       })),
   }))
-  .filter((shelf) => shelf.tiles.length > 0);
+  .filter((shelf) => shelf.tiles.length > 0)
+  .map((shelf) => ({ ...shelf, sketch: sketchOf(shelf.id, shelf.tiles.length) }));
+// The words of the sketches, each in the site's languages.
+const moonWords = {
+  first: t((x) => x.site.home.sketches.moon.first),
+  second: t((x) => x.site.home.sketches.moon.second),
+  third: t((x) => x.site.home.sketches.moon.third),
+  almost: t((x) => x.site.home.sketches.moon.almost),
+};
+const rocketWords = {
+  number: t((x) => x.site.home.sketches.rocket.number),
+  thrust: t((x) => x.site.home.sketches.rocket.thrust),
+  brakes: t((x) => x.site.home.sketches.rocket.brakes),
+  up: t((x) => x.site.home.sketches.rocket.up),
+  author: t((x) => x.site.home.sketches.rocket.author),
+};
 const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) => [tile.tagline, tile.posterAlt])));
 ---
 
-<V2Layout title={site.name} ogImage={ogPoster.src} home langs={langs}>
+<V2Layout title={site.name} ogImage={ogPoster.src} home fonts={['Covered+By+Your+Grace']} themeColor="#1f3346" langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
-    <!-- The title (plate h1, subtitle, hairline): the site's big header, on this hero's wall. -->
     <SiteHeader part="full" langs={langs} />
 
     <div class="z2-container hero-body">
-      <div class="display">
-        <!-- The creases are in the image; the tape and the cast shadow make it read as paper.
-             Not a catalog tile (no data-catalog-tile): it spans the container, so it gets variants
-             wider than 600 px. Widest variant 1200 px (≈ 300 KB): the grainy print is heavy. -->
-        <figure class="affiche">
-          <Image
-            src={lowTechPoster}
-            {...attributesOf({ alt: t((x) => x.site.home.posterAlt) })}
-            width={1200}
-            widths={[480, 800, 1200]}
-            sizes="(max-width: 760px) calc(100vw - 2rem), (max-width: 1140px) calc(76vw - 4rem), 770px"
-            format="webp"
-            quality={72}
-            loading="eager"
-            fetchpriority="high"
-            class="affiche-img"
-          />
-          <span class="tape tl" aria-hidden="true"></span>
-          <span class="tape tr" aria-hidden="true"></span>
-          <span class="tape bl" aria-hidden="true"></span>
-          <span class="tape br" aria-hidden="true"></span>
-        </figure>
-
-        <!-- The label is centred on the poster; the stamp hangs under it without moving it (on
-             desktop it is taken out of the flow, see .stamp-hook). -->
-        <div class="aside">
-          <div class="cartel">
-            <span class="pin" aria-hidden="true"></span>
-            <p class="tagline"><Lang value={t((x) => x.site.tagline)} /></p>
-            <p class="pitch"><Lang value={t((x) => x.prose.pitch)} html /></p>
-          </div>
-          <p class="stamp-hook">
-            <a class="stamp" href={site.org.url}><span aria-hidden="true">{site.home.stampArrow}</span> <Lang value={t((x) => x.site.home.stampLabel)} /></a>
-          </p>
-        </div>
+      <div class="words">
+        <p class="home-slogan">
+          <Lang value={t((x) => x.site.header.subtitle)}>
+            {(slogan: string) => sloganLines(slogan).map((line, i, lines) => <Fragment>{i > 0 && ' '}<span class:list={['slogan-line', i === lines.length - 1 && 'slogan-hit']}>{line}</span></Fragment>)}
+          </Lang>
+        </p>
+        <p class="pitch">
+          <strong><Lang value={t((x) => x.site.tagline)} /></strong>{' '}
+          <Lang value={t((x) => x.prose.pitch)} html />
+        </p>
+        <a class="org-button" href={site.org.url} target="_blank" rel="noopener"><Lang value={t((x) => x.site.home.orgLink)} /> <span aria-hidden="true">{site.product.newTabArrow}</span></a>
       </div>
+
+      <!-- Not a catalog tile (no data-catalog-tile): it gets variants wider than 600 px. Widest
+           variant 1200 px (≈ 300 KB): the grainy print is heavy. -->
+      <figure class="home-poster">
+        <Image
+          src={lowTechPoster}
+          {...attributesOf({ alt: t((x) => x.site.home.posterAlt) })}
+          width={1200}
+          widths={[480, 800, 1200]}
+          sizes="(max-width: 900px) calc(100vw - 2rem), (max-width: 1180px) calc(58vw - 3rem), 640px"
+          format="webp"
+          quality={72}
+          loading="eager"
+          fetchpriority="high"
+          class="home-poster-img"
+        />
+        <span class="home-pin pin-left" aria-hidden="true"></span>
+        <span class="home-pin pin-right" aria-hidden="true"></span>
+      </figure>
     </div>
   </div>
 
   <main class="z2-container">
-    <section class="manifesto z2-plate" aria-labelledby="manifesto-title">
-      <h2 id="manifesto-title" class="z2-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)} /></h2>
-      {/* Paragraphs separated by a space, as they were when written in this template. */}
-      <Lang value={t((x) => x.prose.manifesto)} as="div" version="div">
-        {(paragraphs: string[]) => paragraphs.map((paragraph, i) => <Fragment>{i > 0 && ' '}<p set:html={paragraph} /></Fragment>)}
-      </Lang>
-    </section>
-
-    <section class="catalog" aria-labelledby="catalog-title">
-      <h2 id="catalog-title" class="z2-band section-title"><Lang value={t((x) => x.site.home.catalogTitle)} /></h2>
-      <div class="shelves">
-        {
-          shelves.map((shelf) => (
-            <section class="shelf" aria-labelledby={`shelf-${shelf.id}`}>
-              <h3 id={`shelf-${shelf.id}`} class="z2-signature shelf-title">
-                <span><Lang value={shelf.title} /></span>
-              </h3>
-              <div class="grid">
-                {shelf.tiles.map((tile) => (
-                  <PosterTile {...tile} />
-                ))}
-              </div>
-            </section>
-          ))
-        }
+    <section class="manifesto" aria-labelledby="manifesto-title">
+      <h2 id="manifesto-title" class="home-slab"><span class="slab-text"><Lang value={t((x) => x.site.home.manifestoTitle)} /></span></h2>
+      <div class="plate">
+        {/* Paragraphs separated by a space, as they were when written in this template. */}
+        <Lang value={t((x) => x.prose.manifesto)} as="div" version="div">
+          {(paragraphs: string[]) => paragraphs.map((paragraph, i) => <Fragment>{i > 0 && ' '}<p set:html={paragraph} /></Fragment>)}
+        </Lang>
       </div>
     </section>
 
-
+    <section class="catalog" aria-labelledby="catalog-title">
+      <h2 id="catalog-title" class="home-slab"><span class="slab-text"><Lang value={t((x) => x.site.home.catalogTitle)} /></span></h2>
+      {
+        shelves.map((shelf) => (
+          <section class="shelf" aria-labelledby={`shelf-${shelf.id}`}>
+            <h3 id={`shelf-${shelf.id}`} class="shelf-title">
+              <span><Lang value={shelf.title} /></span>
+            </h3>
+            <div class="grid">
+              {shelf.tiles.map((tile) => (
+                <PosterTile {...tile} />
+              ))}
+              {shelf.sketch?.kind === 'moon' && <MoonSketch columns={shelf.sketch.columns} words={moonWords} />}
+              {shelf.sketch?.kind === 'rocket' && <RocketSheet span={shelf.sketch.span} words={rocketWords} />}
+            </div>
+          </section>
+        ))
+      }
+    </section>
   </main>
+
+  <HomeFooter slot="footer" />
 </V2Layout>
 
-<style>
-  /* --- The wall ------------------------------------------------------------------------------ */
+<style is:global>
+  /*
+   * The home page's wall and what its components share. Global, under `html.z2.home`: the root's
+   * class, which no other page has, and this stylesheet is loaded by the home page alone.
+   */
+  html.z2.home {
+    --home-ground: #1f3346;
+    --home-ray: #293f54;
+    --home-paper: #214666;
+    --home-line: rgba(214, 228, 240, 0.05);
+    --home-line-major: rgba(214, 228, 240, 0.115);
+    --home-chalk: #eaf2ff;
+    --home-cream: #f1e4c4;
+    --home-ink: #15130f;
+    --home-red: #cf2618;
+    --home-hand: 'Covered By Your Grace', 'Segoe Print', 'Bradley Hand', cursive;
+    /* A blueprint's grid: a line every 24 px, a stronger one every 120 px. */
+    --home-grid:
+      linear-gradient(var(--home-line-major) 1px, transparent 1px) 0 0 / 120px 120px,
+      linear-gradient(90deg, var(--home-line-major) 1px, transparent 1px) 0 0 / 120px 120px,
+      linear-gradient(var(--home-line) 1px, transparent 1px) 0 0 / 24px 24px,
+      linear-gradient(90deg, var(--home-line) 1px, transparent 1px) 0 0 / 24px 24px;
+    background-color: var(--home-ground);
+  }
 
-  /* From the top of the page (the big header is its first child) to just under the poster. */
+  /* From the top: the edges of the wall, dirtier; a fine dark grain; the trails of soot; the grid.
+     The trails are a small transparent image (12 KB, 275 px, seamless) stretched four times: a smoke
+     has no detail to lose, and the browser computes no large SVG turbulence. */
+  html.z2.home body {
+    color: var(--home-cream);
+    font-size: 1.0625rem;
+    background:
+      linear-gradient(90deg, rgba(10, 10, 9, 0.5), transparent 16%, transparent 84%, rgba(10, 10, 9, 0.5)),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .04 0 0 0 0 .04 0 0 0 0 .04 0 0 1.5 0 -.62'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E"),
+      url('../assets/home/soot.webp') 0 0 / 1100px 1100px,
+      var(--home-grid),
+      var(--home-ground);
+  }
+
+  /* The wall has its own grain: not the layout's, laid over every page. */
+  html.z2.home body::after {
+    content: none;
+  }
+
+  html.z2.home .z2-container {
+    max-width: 1180px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+
+  /* The compact bar: a darker band of this wall. */
+  html.z2.home .site-bar {
+    background: var(--home-grid), var(--home-ground);
+  }
+
+  html.z2.home .site-bar::before {
+    background: rgba(10, 10, 9, 0.32);
+  }
+
+  /* The button of the languages, in the bar and in the big header: cream and ink, no red rim. */
+  html.z2.home .lang-switch {
+    right: max(16px, env(safe-area-inset-right, 0px), calc((100% - 1180px) / 2 + 16px));
+  }
+
+  html.z2.home .lang-switch-full {
+    top: 2.25rem;
+  }
+
+  html.z2.home .lang-option {
+    padding: 0.2rem 0.5rem;
+    border: 2px solid var(--home-cream);
+    border-radius: 0;
+    background: var(--home-ground);
+    color: var(--home-cream);
+    font-family: var(--z2-font-body);
+    font-size: 0.8125rem;
+    font-weight: 700;
+    line-height: 1.6;
+    letter-spacing: 0.06em;
+  }
+
+  html.z2.home .lang-option[aria-pressed='true'] {
+    border-color: var(--home-cream);
+    background: var(--home-cream);
+    color: var(--home-ink);
+  }
+
+  /* A pin: on the poster, and on the rocket's sheet. */
+  html.z2.home .home-pin {
+    position: absolute;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #fff, #b9b2a2 45%, #615b50);
+    box-shadow: 2px 3px 2px rgba(0, 0, 0, 0.5);
+  }
+
+  /* Chalk on the wall and on the sheet; the displacement filter that roughens it is in each drawing. */
+  html.z2.home .home-chalk {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    fill: none;
+    stroke: var(--home-chalk);
+    stroke-width: 2.6;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  html.z2.home .home-chalk text {
+    fill: var(--home-chalk);
+    stroke: none;
+    font-family: var(--home-hand);
+    font-size: 27px;
+  }
+
+  @media (max-width: 560px) {
+    html.z2.home .home-chalk text {
+      font-size: 30px;
+    }
+  }
+</style>
+
+<style>
+  /* --- The hero ------------------------------------------------------------------------------- */
+
   .hero {
     position: relative;
     isolation: isolate;
-    padding: 0 0 1.5rem;
+    overflow: hidden;
+    padding-bottom: 4.5rem;
   }
 
-  /* Soot wall with a little poured-concrete mottling and a gallery light from above. Masked so it
-     fades into the page's own wall instead of ending on a hard edge. (Ticket #31: restored as it was
-     after ticket #20; it covers the big header too, which is the hero's first child.) */
+  /* The rays, tone on tone, from behind the poster; they fade out before the manifesto. */
   .hero::before {
     content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background:
-      radial-gradient(ellipse 55% 60% at 50% 0%, rgba(255, 236, 200, 0.07), transparent 75%),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .52 0 0 0 0 .47 0 0 0 -.7 .32'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E") 0 0 / 480px 480px,
-      radial-gradient(circle, rgba(255, 255, 255, 0.035) 0 1px, transparent 1.5px) 0 0 / 7px 7px;
-    opacity: 0.45;
-    -webkit-mask-image: linear-gradient(#000 70%, transparent);
-    mask-image: linear-gradient(#000 70%, transparent);
+    background: repeating-conic-gradient(from 4deg at 31% 62%, var(--home-ray) 0 9deg, transparent 9deg 22.5deg);
+    -webkit-mask-image: linear-gradient(#000 55%, transparent);
+    mask-image: linear-gradient(#000 55%, transparent);
     pointer-events: none;
   }
 
-  /* The top padding is the wide gap under the header's hairline (ticket #20). */
-  .hero-body {
-    padding-top: 4rem;
-  }
-
-  /* --- The poster and its label --------------------------------------------------------------- */
-
-  /* The label is centred on the poster's height (ticket #23; it used to sit on its bottom). */
-  .display {
+  /* `.hero` in front: over the margins of the layout's `.z2-container`. */
+  .hero .hero-body {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(200px, 24%, 270px);
-    gap: clamp(2rem, 4.5vw, 3.5rem);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: 3.25rem;
     align-items: center;
+    margin-top: 3rem;
   }
 
-  /* Holds the label; the stamp hangs from its bottom edge, out of the flow, so the label alone is
-     what gets centred. */
-  .aside {
+  .home-poster {
+    grid-column: 1;
+    grid-row: 1;
     position: relative;
+    transform: rotate(-1.4deg);
   }
 
-  .affiche {
-    position: relative;
-    margin: 0;
-    transform: rotate(-1.5deg);
-    /* Paper on a wall: a tight contact shadow plus a soft one cast down-right, so it lifts off. */
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.6),
-      0 12px 16px -8px rgba(0, 0, 0, 0.7),
-      16px 24px 38px -10px rgba(0, 0, 0, 0.6);
+  .words {
+    grid-column: 2;
+    grid-row: 1;
   }
 
-  .affiche-img {
+  .home-poster-img {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 3 / 2;
+    box-shadow: 12px 14px 0 rgba(0, 0, 0, 0.32);
   }
 
-  /* Light falling on paper that is not quite flat: brighter top, a hint of shade at the bottom. */
-  .affiche::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(172deg, rgba(255, 248, 230, 0.07), transparent 38%, transparent 70%, rgba(0, 0, 0, 0.16));
-    pointer-events: none;
+  .pin-left {
+    top: 2%;
+    left: 1.4%;
   }
 
-  /* Masking tape across each corner: translucent, a few fibres, torn ends. */
-  .tape {
-    --tape-w: clamp(64px, 10%, 104px);
-    position: absolute;
-    z-index: 1;
-    width: var(--tape-w);
-    height: calc(var(--tape-w) * 0.3);
-    background:
-      repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.07) 0 2px, transparent 2px 5px),
-      linear-gradient(rgba(236, 216, 168, 0.78), rgba(214, 192, 142, 0.74));
-    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
-    clip-path: polygon(0 8%, 6% 0, 12% 10%, 18% 2%, 82% 0, 88% 9%, 94% 1%, 100% 6%, 100% 94%, 93% 100%, 87% 90%, 80% 100%, 20% 98%, 13% 90%, 7% 100%, 0 91%);
+  .pin-right {
+    top: 2%;
+    right: 1.4%;
   }
 
-  .tape.tl { top: 0; left: 0; transform: translate(-42%, -38%) rotate(-42deg); }
-  .tape.tr { top: 0; right: 0; transform: translate(40%, -42%) rotate(46deg); }
-  .tape.bl { bottom: 0; left: 0; transform: translate(-40%, 40%) rotate(40deg); }
-  .tape.br { bottom: 0; right: 0; transform: translate(42%, 36%) rotate(-44deg); }
-
-  /* The exhibition label: a cream card, typewritten, pinned to the wall. */
-  .cartel {
-    position: relative;
-    padding: 1.6rem 1.25rem 1.3rem;
-    background:
-      var(--z2-stains),
-      linear-gradient(var(--z2-cream-light), var(--z2-cream));
-    background-size: 600px 600px, auto;
-    color: var(--z2-ink);
-    font-family: var(--z2-font-type);
-    border-radius: 2px;
-    transform: rotate(1.2deg);
-    box-shadow:
-      0 1px 1px rgba(0, 0, 0, 0.5),
-      5px 9px 16px -4px rgba(0, 0, 0, 0.6);
+  .home-slogan {
+    font-weight: 900;
+    font-stretch: 84%;
+    font-size: clamp(2.6rem, 5.5vw, 4.6rem);
+    line-height: 0.93;
+    letter-spacing: -0.01em;
+    text-transform: uppercase;
+    transform: rotate(-5deg);
+    transform-origin: left center;
   }
 
-  .pin {
-    position: absolute;
-    top: 0.45rem;
-    left: 50%;
-    width: 14px;
-    height: 14px;
-    translate: -50% 0;
-    border-radius: 50%;
-    background: radial-gradient(circle at 35% 32%, #ff8a70, var(--z2-red) 45%, #7c1309);
-    box-shadow:
-      1px 2px 0 rgba(0, 0, 0, 0.35),
-      3px 5px 5px rgba(0, 0, 0, 0.3);
+  .slogan-line {
+    display: block;
+    width: fit-content;
+    white-space: nowrap;
   }
 
-  .tagline {
-    padding-bottom: 0.7rem;
-    margin-bottom: 0.75rem;
-    border-bottom: 1px dashed rgba(74, 64, 51, 0.6);
-    font-size: 1.02rem;
-    line-height: 1.35;
-    letter-spacing: 0.02em;
+  .slogan-hit {
+    margin: 0.14em 0 0 -0.1em;
+    padding: 0.1em 0.3em 0.08em 0.16em;
+    background: var(--home-red);
+    clip-path: polygon(0 0, 100% 0, 94% 100%, 0 100%);
   }
 
   .pitch {
-    font-size: 0.9rem;
-    line-height: 1.5;
-    color: var(--z2-ink-muted);
+    max-width: 34ch;
+    margin-top: 2.5rem;
   }
 
-  /* The "=> GitHub" stamp: a separate object pinned under the label, drawn like the product pages'
-     licence stamps (.badge + .badge-license in src/pages/[slug]/index.astro — same type, size,
-     tracking, double cream border, translucent soot fill, straight). Kept in sync by hand. */
-  .stamp-hook {
-    position: absolute;
-    top: 100%;
-    left: 0;
-    right: 0;
-    padding-top: 1.75rem;
-    text-align: center;
+  .pitch strong {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 1.2rem;
+    line-height: 1.3;
   }
 
-  .stamp {
+  .org-button {
     display: inline-block;
-    font-family: var(--z2-font-type);
-    font-size: 0.85rem;
-    line-height: 1.6;
-    padding: 0.3rem 0.8rem 0.2rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: var(--z2-cream);
-    background: rgba(16, 15, 14, 0.7);
-    border: 4px double currentColor;
-    border-radius: 4px;
+    margin-top: 1.4rem;
+    padding: 0.55rem 1rem;
+    background: var(--home-cream);
+    color: var(--home-ink);
+    font-weight: 800;
+    letter-spacing: 0.03em;
     text-decoration: none;
-    transition: background-color 0.2s ease, color 0.2s ease;
   }
 
-  /* Hover / keyboard focus: the stamp darkens and takes the red underline of the site's links —
-     enough to say "this is a link", nothing louder; it does not move (ticket #117). The focus ring
-     is the site's dashed cream outline (html.z2 a:focus-visible). */
-  .stamp:hover,
-  .stamp:focus-visible {
-    background: rgba(16, 15, 14, 0.95);
-    color: var(--z2-cream-light);
+  .org-button:hover,
+  .org-button:focus-visible {
     text-decoration: underline;
-    text-decoration-color: var(--z2-red);
-    text-decoration-thickness: 2px;
-    text-underline-offset: 3px;
+    text-decoration-color: var(--home-red);
+    text-decoration-thickness: 3px;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .stamp {
-      transition: none;
-    }
+  /* --- The title blocks ------------------------------------------------------------------------- */
+
+  /* A red block going up, cut on a slant at its right, over a hard ink shadow. */
+  .home-slab {
+    position: relative;
+    z-index: 1;
+    width: fit-content;
+    max-width: 100%;
+    transform: rotate(-2.4deg);
+    transform-origin: left bottom;
   }
 
-  /* --- Below the header (unchanged) ----------------------------------------------------------- */
-
-  section {
-    padding: 4.5rem 0 0;
+  .home-slab::before,
+  .home-slab::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    clip-path: polygon(0 0, 100% 0, calc(100% - 1.6rem) 100%, 0 100%);
   }
 
-  .section-title {
-    font-size: clamp(1.5rem, 7.5vw, 4.75rem);
-    margin: 0 0 2.5rem -0.2rem;
+  .home-slab::before {
+    background: var(--home-ink);
+    transform: translate(0.55rem, 0.55rem);
   }
 
-  /* The catalog is a stack of shelves, one per row (ticket #25). Every shelf lays its tiles on the
-     same grid of --cols columns (1 on phones, 2 in between, 3 on desktop: the breakpoints keep a
-     column at 300 px or more, as the old auto-fill grid did), left-aligned; a shelf with fewer tiles
-     than columns leaves the rest of its row empty, one with more wraps. */
-  .shelves {
-    --cols: 1;
-    --col-gap: 2rem;
-    display: flex;
-    flex-direction: column;
-    row-gap: 4rem;
+  .home-slab::after {
+    background: var(--home-red);
+  }
+
+  .slab-text {
+    position: relative;
+    z-index: 1;
+    display: block;
+    padding: 0.3em 1em 0.24em 0.45em;
+    font-size: clamp(1.8rem, 4.6vw, 3.2rem);
+    line-height: 1;
+    letter-spacing: 0;
+    text-wrap: balance;
+  }
+
+  /* --- The manifesto ----------------------------------------------------------------------------- */
+
+  .manifesto {
+    padding-block: 1rem 5.5rem;
+  }
+
+  .manifesto .home-slab {
+    margin-left: -0.4rem;
+  }
+
+  /* A cream plate, an ink rule inside its edge; the title block overlaps its top. */
+  .plate {
+    margin-top: -1rem;
+    padding: 3.4rem clamp(1.25rem, 4vw, 3rem) 2.4rem;
+    background: var(--home-cream);
+    color: var(--home-ink);
+    border: 3px solid var(--home-cream);
+    outline: 2px solid var(--home-ink);
+    outline-offset: -13px;
+    box-shadow: 12px 14px 0 rgba(0, 0, 0, 0.3);
+  }
+
+  .plate p {
+    max-width: 64ch;
+  }
+
+  .plate p + p {
+    margin-top: 1rem;
+  }
+
+  /* --- The catalog -------------------------------------------------------------------------------- */
+
+  .catalog {
+    padding-bottom: 6rem;
   }
 
   .shelf {
-    min-width: 0;
-    padding: 0;
+    margin-top: 3.5rem;
   }
 
-  @media (min-width: 680px) {
-    .shelves {
-      --cols: 2;
-    }
-  }
-
-  @media (min-width: 1012px) {
-    .shelves {
-      --cols: 3;
-    }
-  }
-
-  /* A shelf's title: on the left edge of its tiles, a short red tab, the name in wide-tracked
-     capitals, then a red rule — the posters' signature rules, re-cut (ticket #23: the centred,
-     full-width version was judged ugly). The whole line is exactly one tile column wide (ticket
-     #25): the width below is the .grid track width, from the same --cols and --col-gap, so it
-     follows the real column at every screen width (full width on phones), and the rule stretches
-     to the first tile's right edge. */
+  /* The name on one line at every width, then a cream rule to the end of the shelf. A name too long for
+     the screen (a section out of the vocabulary) is cut short, never broken. */
   .shelf-title {
-    width: calc((100% - (var(--cols) - 1) * var(--col-gap)) / var(--cols));
-    margin: 0 0 2rem;
-    color: var(--z2-cream);
-    font-stretch: 125%;
-    font-size: clamp(1rem, 3.2vw, 1.35rem);
-    text-transform: uppercase;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    margin-bottom: 1.5rem;
+    font-family: var(--z2-font-body);
+    font-weight: 800;
+    font-stretch: 118%;
+    font-size: 1.25rem;
+    line-height: 1.3;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
   }
 
-  /* The selectors below outrank the global html.z2 .z2-signature rules (Astro's scoped selectors
-     alone do not). Tracking: 0.08em is what the titles have always rendered with — the 0.32em once
-     written here lost to .z2-signature and never applied; it is now stated, not changed. */
-  .shelves .shelf-title {
-    letter-spacing: 0.08em;
+  .shelf-title > span {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
   }
 
-  .shelves .shelf-title::before {
-    flex: 0 0 1.5rem;
+  .shelf-title::after {
+    content: '';
+    flex: 1 1 1.5rem;
+    height: 3px;
+    background: var(--home-cream);
   }
 
-  .shelves .shelf-title::after {
-    flex: 1 1 0;
-    min-width: 1.5rem;
-  }
-
-  /* The trailing tracking would leave a wider gap after the word than before it. */
-  .shelves .shelf-title span {
-    margin-right: -0.08em;
-  }
-
+  /* The same breakpoints as the sketches (src/components/v2/home/). */
   .grid {
     display: grid;
-    grid-template-columns: repeat(var(--cols), minmax(0, 1fr));
-    gap: 2.75rem var(--col-gap);
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 2.5rem 2rem;
   }
 
-  .manifesto {
-    margin-top: 5.5rem;
-    padding: 2.75rem 2.25rem 2rem;
-  }
-
-  /* The band straddles the plate's top rim. */
-  .manifesto .section-title {
-    margin-top: calc(-2.75rem - 0.8em);
-  }
-
-  .manifesto p {
-    max-width: 720px;
-    margin-bottom: 1.2rem;
-    font-size: 1.07rem;
-    color: var(--z2-ink);
-  }
-
-  /* Phones: the poster hangs straight across the full width, the label goes under it. Tape is
-     smaller and sits further in, so nothing pokes past the container's side padding. */
-  @media (max-width: 760px) {
-    .display {
+  @media (max-width: 900px) {
+    .hero .hero-body {
       grid-template-columns: minmax(0, 1fr);
-      gap: 2rem;
+      gap: 2.5rem;
+      margin-top: 2.5rem;
     }
-    .affiche {
-      transform: none;
-      box-shadow:
-        0 1px 2px rgba(0, 0, 0, 0.6),
-        0 10px 14px -6px rgba(0, 0, 0, 0.7),
-        8px 14px 22px -8px rgba(0, 0, 0, 0.55);
+    .home-poster,
+    .words {
+      grid-column: 1;
+      grid-row: auto;
     }
-    .tape {
-      --tape-w: 52px;
-    }
-    .tape.tl { transform: translate(-22%, -30%) rotate(-42deg); }
-    .tape.tr { transform: translate(22%, -32%) rotate(46deg); }
-    .tape.bl { transform: translate(-22%, 30%) rotate(40deg); }
-    .tape.br { transform: translate(22%, 28%) rotate(-44deg); }
-    .cartel {
-      margin: 0 0.25rem;
-      transform: rotate(0.6deg);
-    }
-    /* Back in the flow: poster, then label, then stamp. */
-    .stamp-hook {
-      position: static;
-      padding-top: 1.5rem;
+    .grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
     }
   }
 
-  @media (max-width: 640px) {
-    .hero-body {
-      padding-top: 2.75rem;
+  @media (max-width: 560px) {
+    .grid {
+      grid-template-columns: minmax(0, 1fr);
     }
-    section {
-      padding-top: 3.5rem;
+    .home-slogan {
+      font-size: clamp(2.6rem, 14.5vw, 4rem);
     }
-    .shelf {
-      padding-top: 0;
-    }
-    .shelves {
-      row-gap: 3rem;
-    }
-    .manifesto {
-      padding: 2.25rem 1.25rem 1.25rem;
-    }
-    .manifesto .section-title {
-      margin-top: calc(-2.25rem - 0.8em);
+    /* The longest title, « Out of the workshop », on one line from 320 px. */
+    .slab-text {
+      font-size: clamp(1.2rem, 6.4vw, 1.8rem);
     }
   }
 </style>

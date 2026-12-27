@@ -210,9 +210,12 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
       var(--home-ground);
   }
 
-  /* The compact bar: a darker band of this wall. */
+  /* The compact bar: a darker band of this wall. Its height is not a multiple of the grid's 24 px, so
+     its grid hangs from its bottom, where the header's hairline is: a line lies on the hairline's own
+     row, at any height of the bar, and never beside it. 23 px: the grid's step less the line. */
   html.z2.home .site-bar {
     background: var(--home-grid), var(--home-ground);
+    background-position: 0 calc(100% + 23px);
   }
 
   html.z2.home .site-bar::before {

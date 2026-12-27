@@ -1,7 +1,8 @@
 // The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: the
 // plate and the height of the home page's big header, the height of the compact bar, the size and the
 // place of the button of the languages in both, at every width from 320 to 1440 px. They are written
-// here as agreed, in CSS px.
+// here as agreed, in CSS px. And what those sizes leave to this site: the hairline against the grid of
+// the home page's wall, and the plate cut along its own edge in the photo.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Nothing
 // here lays a page out: the boxes are recomputed from the rules of the built pages
@@ -13,11 +14,13 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
+import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
-import { barHeight, styled } from './support.mjs';
+import { barHeight, matches, mediaHolds, specificity, splitTop, styled } from './support.mjs';
 
-const DIST = readConfig(join(import.meta.dirname, '..')).files.dist;
+const ROOT = join(import.meta.dirname, '..');
+const DIST = readConfig(ROOT).files.dist;
 const skip = !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first';
 
 const DESKTOP = [641, 660, 677, 678, 694, 695, 720, 721, 768, 1024, 1140, 1180, 1181, 1280, 1440];
@@ -195,4 +198,113 @@ test('7. without JavaScript there is no button, and the plate alone is centred, 
 test('8. the image of the big header\'s plate is asked at the plate\'s width (`sizes`)', { skip }, () => {
   const { doc } = open('index.html');
   assert.equal(doc.querySelector('.site-head-full .site-head-plate').getAttribute('sizes'), '(max-width: 640px) min(100vw - 90px, 300px), 450px');
+});
+
+/**
+ * The horizontal lines the background of `el` draws at `width`, `el` being `height` px high: of each
+ * layer that is one, where a line starts from the top of `el`, its thickness and its step, in px.
+ */
+function gridLines({ css }, el, width, height) {
+  // The shorthand resets the position: `background-position` counts only where it wins over it.
+  let background, position;
+  const rules = css.rules.filter((r) => mediaHolds(r.media, width)).map((r) => ({ ...r, spec: Math.max(-1, ...r.selectors.filter((s) => matches(el, s)).map(specificity)) })).filter((r) => r.spec >= 0);
+  for (const { property, value } of rules.sort((a, b) => a.spec - b.spec || a.order - b.order).flatMap((r) => r.declarations)) {
+    if (property === 'background') [background, position] = [value, undefined];
+    if (property === 'background-position') position = value;
+  }
+  const positions = position && splitTop(css.substitute(el, position, width), ',');
+  return splitTop(css.substitute(el, background, width), ',').flatMap((layer, i) => {
+    // `linear-gradient(<colour> 1px, transparent 1px) <x> <y> / <w> <h>`: no angle, a line at the top of its tile.
+    const m = layer.match(/^linear-gradient\(\s*(?:#|rgba?\()[^,]*(?:,[^)]*\))?\s*(\d+)px,\s*(?:transparent|#0000) 1px\s*\)\s*(.*)$/);
+    if (!m) return [];
+    const [own, size] = splitTop(m[2], '/').map((p) => splitTop(p, ' '));
+    const step = css.length(el, size[1] ?? size[0], width);
+    const [, y] = positions ? splitTop(positions[i % positions.length], ' ') : own;
+    return [{ start: css.length(el, y, width, height - step), thick: Number(m[1]), step }];
+  });
+}
+/** How far the closest line of `lines` is from the row of pixels at `y`, in rows. */
+const rowsToGrid = (lines, y) => Math.min(...lines.map(({ start, step }) => {
+  const apart = (((y - start) % step) + step) % step;
+  const nearest = apart > step / 2 ? y - apart + step : y - apart;
+  return Math.abs(Math.round(nearest) - Math.round(y));
+}));
+
+test('9. the home page\'s bar: its hairline is on the very row of a line of its grid, 1 px thick as it is, at every width from 320 to 1440 px, in every language', { skip }, () => {
+  const page = open('index.html');
+  const bar = page.doc.querySelector('.site-bar');
+  const rule = bar.querySelector('.site-head-rule');
+  // The subtitle holds on one line in each language (barHeight asserts it): the hairline has one place.
+  for (let width = 320; width <= 1440; width++) {
+    const { height } = boxes(page, '.site-bar', width);
+    const thick = page.css.px(rule, 'border-top-width', width);
+    const lines = gridLines(page, bar, width, height);
+    assert.deepEqual(lines.map((l) => [l.thick, l.step]), [[thick, 120], [thick, 24]], `${width} px: a strong line every 120 px, a fine one every 24 px`);
+    // The bar ends with the hairline: nothing under it.
+    assert.equal(page.css.px(rule, 'margin-bottom', width) + page.css.px(bar, 'padding-bottom', width), 0);
+    assert.equal(rowsToGrid(lines, height - thick), 0, `${width} px: the hairline at ${height - thick} px, the grid from ${lines.map((l) => l.start)} px`);
+  }
+});
+
+test('10. the home page\'s big header, over 640 px: its hairline is on a line of the wall\'s grid or 4 px from it at least, on one line of subtitle (English) and on two (French)', { skip }, () => {
+  const page = open('index.html');
+  const { doc, css } = page;
+  const head = doc.querySelector('.site-head-full');
+  for (const width of DESKTOP) {
+    // The header starts where the wall does: nothing over it but the bar, out of the flow.
+    for (let el = head; el !== doc.body; el = el.parentElement) {
+      for (const p of ['margin-top', 'padding-top']) if (el !== head || p === 'margin-top') assert.equal(css.px(el, p, width), 0, `${el.className || el.tagName}: ${p}`);
+      if (el !== head) assert.equal(el.firstElementChild.contains(head), true, `${el.className || el.tagName}: the header first`);
+    }
+    assert.equal(css.px(doc.body, 'margin-top', width) + css.px(doc.body, 'padding-top', width), 0);
+    const lines = gridLines(page, doc.body, width, 5000);
+    assert.deepEqual(lines, [{ start: 0, thick: 1, step: 120 }, { start: 0, thick: 1, step: 24 }], `${width} px: the wall's grid`);
+    for (const [lang, count] of [['en', 1], ['fr', 2]]) {
+      const y = boxes(page, '.site-head-full', width, { lines: count }).height - 1;
+      const rows = rowsToGrid(lines, y);
+      assert.ok(rows === 0 || rows >= 4, `${width} px, ${lang}: the hairline at ${y} px, ${rows} px from the grid`);
+    }
+  }
+});
+
+test('11. the plate is cut along its edge, on every page: nothing of the photo\'s brown ground is left, in the corners either, and none of its enamel is lost; the shadow is the link\'s, and follows the cut', { skip }, async () => {
+  const { data, info } = await sharp(join(ROOT, 'src/assets/header/zurp-astronomics-plate.webp')).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+  assert.deepEqual([info.width, info.height], [2172, 724], 'the photo the points below were read on');
+  // Points of the ground, 1 to 5 px of the file out of the plate's edge, clockwise from the top.
+  const GROUND = [[300, 7], [1086, 7], [1900, 7], [2148, 22], [2165, 150], [2165, 362], [2165, 600], [2149, 698], [1900, 717], [1086, 716], [300, 714], [24, 698], [6, 600], [7, 362], [8, 150], [26, 23]];
+  const cuts = new Set();
+  for (const file of pages) {
+    const { doc, css } = open(file);
+    for (const plate of doc.querySelectorAll('.site-head-plate')) {
+      const link = plate.closest('.site-head-home');
+      for (const width of [390, 1440]) {
+        const where = `${file}, ${width} px`;
+        cuts.add(css.value(plate, 'clip-path', width));
+        assert.equal(css.value(plate, 'box-shadow', width), undefined, `${where}: a shadow the cut would take away`);
+        assert.match(css.value(link, 'filter', width) ?? '', /^(drop-shadow\(.+\)\s*){2}$/, `${where}: the plate's shadow`);
+        for (const p of ['clip-path', 'overflow-x']) assert.equal(css.value(link, p, width), undefined, `${where}: the shadow whole`);
+      }
+    }
+  }
+  assert.equal(cuts.size, 1, 'one cut, at every size');
+  const m = [...cuts][0]?.match(/^inset\(([\d.]+)% ([\d.]+)% ([\d.]+)% ([\d.]+)% round ([\d.]+)%\s*\/\s*([\d.]+)%\)$/);
+  assert.ok(m, `an inset, in percent: ${[...cuts][0]}`);
+  const [top, right, bottom, left, rx, ry] = m.slice(1).map((v, i) => (Number(v) / 100) * [724, 2172, 724, 2172, 2172, 724][i]);
+  /** Whether the middle of the pixel at `x`, `y` of the file is shown. */
+  const shown = (x, y) => {
+    const [dx, dy] = [Math.min(x + 0.5 - left, 2172 - right - x - 0.5), Math.min(y + 0.5 - top, 724 - bottom - y - 0.5)];
+    return dx >= 0 && dy >= 0 && Math.hypot(Math.max(0, rx - dx) / rx, Math.max(0, ry - dy) / ry) <= 1;
+  };
+  for (const [x, y] of GROUND) assert.ok(!shown(x, y), `the ground at ${x}, ${y} of the photo is shown`);
+  let [enamel, lost] = [0, 0];
+  for (let y = 0; y < 724; y++) {
+    for (let x = 0; x < 2172; x++) {
+      const [red, green, blue] = data.subarray((y * 2172 + x) * 3);
+      if (red <= 150 || green <= 115 || red - blue <= 30) continue;
+      enamel++;
+      if (!shown(x, y)) lost++;
+    }
+  }
+  assert.ok(enamel > 1e6, 'the enamel, cream');
+  assert.equal(lost, 0, 'pixels of enamel cut away');
 });

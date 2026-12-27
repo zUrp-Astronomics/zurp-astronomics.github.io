@@ -283,7 +283,10 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
   grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du filet et du papier
   punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur. `--site-bar-h` est la seule
-  source de la hauteur de la barre. `test/header.test.mjs` le vérifie.
+  source de la hauteur de la barre. La grille de la barre de l'accueil part exprès de son bas, pas de
+  son haut (`src/pages/index.astro`) : une de ses lignes est ainsi sur la rangée du filet. La photo de
+  la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
+  lisent aussi. `test/header.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
   manuscrite nue, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et

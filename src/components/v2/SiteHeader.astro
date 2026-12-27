@@ -236,12 +236,18 @@ const Bar = home ? 'div' : 'header';
     border-radius: 6px;
   }
 
+  /* The photo is an opaque rectangle, with a brown ground around the plate and in its corners: the
+     image is cut along the plate's own edge. In percent of the box, so the same cut at every size;
+     the box keeps its size. The file itself stays whole: the READMEs show it too. A
+     `box-shadow` would be cut away with the ground: the shadow is a `drop-shadow` of the link, which
+     follows the cut (its third length blurs twice as much as a `box-shadow`'s). test/header.test.mjs
+     holds the cut against the photo. */
   html.z2 .site-head-plate {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 3 / 1;
-    border-radius: 6px;
+    clip-path: inset(1.4% 0.55% 2.1% 0.6% round 2.4% / 7.2%);
   }
 
   /* The subtitle: the posters' slogan type (Archivo 800, 125 % wide, cream capitals, wide
@@ -283,15 +289,10 @@ const Bar = home ? 'div' : 'header';
     opacity: calc(1 - var(--head-p, 0));
   }
 
+  /* With the shadow of a plate standing off a wall. */
   html.z2 .site-head-full .site-head-home {
     width: var(--head-plate-w);
-  }
-
-  /* The shadow of a plate standing off a wall. */
-  html.z2 .site-head-full .site-head-plate {
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.6),
-      5px 8px 14px rgba(0, 0, 0, 0.55);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(5px 8px 7px rgba(0, 0, 0, 0.55));
   }
 
   /* Never wider than the plate. */
@@ -397,12 +398,7 @@ const Bar = home ? 'div' : 'header';
 
   html.z2 .site-bar .site-head-home {
     width: 168px;
-  }
-
-  html.z2 .site-bar .site-head-plate {
-    box-shadow:
-      0 1px 2px rgba(0, 0, 0, 0.6),
-      2px 3px 6px rgba(0, 0, 0, 0.5);
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(2px 3px 3px rgba(0, 0, 0, 0.5));
   }
 
   html.z2 .site-bar .site-head-subtitle {

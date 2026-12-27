@@ -32,19 +32,24 @@ const { choices, label, place = 'bar' } = Astro.props;
 </div>
 
 <style>
-  /* Small stamps at the right end of the header, level with the plate; the pressed one in cream.
-     The bar is sticky (or fixed), the big header positioned: the group sits on it. */
+  /* Two small stamps, 44 × 32 px, 6 px apart, at the right end of the header: the size and the place
+     the three sites of the house agreed on (SiteHeader.astro). The right edge is that of a centred
+     column of 1140 px, 24 px past the hairline, and 20 px at least from the window's. The bar is
+     sticky (or fixed), the big header positioned: the group sits on it, in the middle of the bar's
+     height, 24 px from the top of the big header. */
   .lang-switch {
     position: absolute;
-    top: 1.45rem;
-    right: max(1.5rem, calc((100% - 1140px) / 2 + 1.5rem));
+    top: 50%;
+    right: max(20px, calc((100% - 1140px) / 2));
     z-index: 1;
     display: flex;
-    gap: 0.35rem;
+    gap: 6px;
+    transform: translateY(-50%);
   }
 
   .lang-switch-full {
-    top: 1rem;
+    top: 24px;
+    transform: none;
   }
 
   /* Without JavaScript: nothing to press. */
@@ -54,7 +59,9 @@ const { choices, label, place = 'bar' } = Astro.props;
 
   .lang-option {
     cursor: pointer;
-    padding: 0.3rem 0.55rem 0.2rem;
+    width: 44px;
+    height: 32px;
+    padding: 0.2rem 0 0 0.08em;
     border: 2px solid var(--z2-cream-dim);
     border-radius: 4px;
     background: var(--z2-soot-deep);
@@ -76,15 +83,20 @@ const { choices, label, place = 'bar' } = Astro.props;
     outline-offset: 2px;
   }
 
+  /* Phones. In the bar, 10 px from the top. In the big header, one above the other, in the order
+     written, at the right of the plate and centred on its height (`--head-top`, `--head-plate-w`:
+     SiteHeader.astro): the plate, 6 px and these 44 px are one centred group. */
   @media (max-width: 640px) {
-    .lang-switch {
-      top: 0.85rem;
-      right: 0.75rem;
-      gap: 0.25rem;
+    .lang-switch-bar {
+      top: 10px;
+      transform: none;
     }
-    .lang-option {
-      padding: 0.2rem 0.4rem 0.12rem;
-      font-size: 0.75rem;
+    .lang-switch-full {
+      top: calc(var(--head-top) + var(--head-plate-w) / 6);
+      right: auto;
+      left: calc(50% + var(--head-plate-w) / 2 - 19px);
+      display: grid;
+      transform: translateY(-50%);
     }
   }
 </style>

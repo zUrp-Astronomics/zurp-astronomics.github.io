@@ -10,11 +10,13 @@
 // in two parts, both drawn by this component, so the two sets of proportions live in one place:
 //
 //   - part="full" — the big header, HOME PAGE ONLY, drawn by src/pages/index.astro as the first
-//     thing inside its `.hero`, straight on the page's wall. Plate 440 px max (300 px on phones). The
-//     plate is the page's h1. It is in the flow and simply scrolls up with the page: no fixed
-//     position, no reserved height, no resizing. It fades out (opacity 1 → 0) as the compact bar fades in, see below.
+//     thing inside its `.hero`, straight on the page's wall. Plate 450 × 150 px (300 × 100 on
+//     phones, less under 390 px of width); 275 px high in English, whose subtitle holds on one line,
+//     a line more in French; 225 px at 390 px, in both. The plate is the page's h1. It is in the
+//     flow and simply scrolls up with the page: no fixed position, no reserved height, no resizing.
+//     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
 //   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. Plate
-//     168 px (120 px on phones), small subtitle, hairline; ≈ 98 px high on desktop, ≈ 71.5 px on
+//     168 px (120 px on phones), small subtitle, hairline; 100 px high on desktop, ≈ 71.5 px on
 //     phones; a slightly darker band of the wall with a soft drop shadow. Its plate is a link to
 //     `/` (on the home page, the way back to the top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
@@ -33,6 +35,12 @@
 //         `inert={home}`, a boolean: Astro 7 renders `inert` as a boolean attribute, so the former
 //         `inert={home ? '' : undefined}` (an empty string, falsy) dropped it from the markup
 //         (measured in ticket #43, Astro 4 → 7).
+//
+// These sizes, and the place and the size of the button of the languages (LanguageSwitch.astro), are
+// an agreement between the three sites of the house — Astronomics, Embedded, SoftWorks —, so that
+// nothing jumps from one to the other: they are not rounded nor aligned on this site's grid. The
+// button's right edge is that of a centred column of 1140 px, 24 px past the hairline: on purpose.
+// test/header.test.mjs holds them.
 //
 // Ticket #31 removed the #27 / #29 machinery (outer box locking the full height, sentinel,
 // hysteresis thresholds, 0.8 s transition on the plate's size): the header no longer changes size.
@@ -87,7 +95,7 @@ const Bar = home ? 'div' : 'header';
               {...attributesOf({ alt: header.plateAlt })}
               width={880}
               widths={[300, 440, 600, 880]}
-              sizes="(max-width: 640px) min(82vw, 300px), 440px"
+              sizes="(max-width: 640px) min(100vw - 90px, 300px), 450px"
               format="webp"
               quality={80}
               loading="eager"
@@ -201,7 +209,7 @@ const Bar = home ? 'div' : 'header';
      the tabs of a band stuck right under the bar stay out of the padding, so that focusing one
      never scrolls the page. */
   html.z2 {
-    --site-bar-h: calc(0.7rem + 168px / 3 + 0.4rem + 0.62rem * 1.4 + 0.6rem + 1px);
+    --site-bar-h: calc(0.75rem + 168px / 3 + 0.4rem + 0.62rem * 1.4 + 0.67rem + 1px);
     scroll-padding-top: 7rem;
   }
 
@@ -263,18 +271,23 @@ const Bar = home ? 'div' : 'header';
   /* --- The big header (home page, in the flow) ------------------------------------------------ */
 
   /* No background of its own: it hangs on the home page's wall (index.astro).
-     Fades out while the compact bar fades in (`--head-p`, set by the script; 0 without it). */
+     Fades out while the compact bar fades in (`--head-p`, set by the script; 0 without it).
+     `--head-top`, what is over the plate, and `--head-plate-w`, the plate's width (its height is a
+     third of it): on phones, the button of the languages takes its place from both
+     (LanguageSwitch.astro). */
   html.z2 .site-head-full {
+    --head-top: 3rem;
+    --head-plate-w: 450px;
     position: relative;
-    padding-top: 2.75rem;
+    padding-top: var(--head-top);
     opacity: calc(1 - var(--head-p, 0));
   }
 
-  /* The plate: 440 px at most, the shadow of a plate standing off a wall. */
   html.z2 .site-head-full .site-head-home {
-    width: min(100%, 440px);
+    width: var(--head-plate-w);
   }
 
+  /* The shadow of a plate standing off a wall. */
   html.z2 .site-head-full .site-head-plate {
     box-shadow:
       0 1px 2px rgba(0, 0, 0, 0.6),
@@ -283,14 +296,26 @@ const Bar = home ? 'div' : 'header';
 
   /* Never wider than the plate. */
   html.z2 .site-head-full .site-head-subtitle {
-    width: min(100%, 440px);
+    width: var(--head-plate-w);
     margin: 0.85rem auto 0;
     font-size: 0.9rem;
     line-height: 1.5;
   }
 
   html.z2 .site-head-full .site-head-rule {
-    margin-top: 2.5rem;
+    margin-top: 2.55rem;
+  }
+
+  /* Under 678 px the button of the languages, 24 to 56 px from the top, is over the right end of the
+     plate: the plate hangs lower, clear of it, in a header as high. 720 px: the room of a classic
+     scroll bar, and some air. */
+  @media (max-width: 720px) {
+    html.z2 .site-head-full {
+      --head-top: 4rem;
+    }
+    html.z2 .site-head-full .site-head-rule {
+      margin-top: 1.55rem;
+    }
   }
 
   /* --- The compact bar ------------------------------------------------------------------------ */
@@ -307,7 +332,7 @@ const Bar = home ? 'div' : 'header';
     top: 0;
     z-index: 40;
     isolation: isolate;
-    padding-top: 0.7rem;
+    padding-top: 0.75rem;
     background:
       radial-gradient(ellipse 55% 60% at 50% 0%, rgba(255, 236, 200, 0.045), transparent 75%) 0 0 / 100% 1100px no-repeat,
       url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .52 0 0 0 0 .47 0 0 0 -.315 .144'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E") 0 0 / 480px 480px,
@@ -388,7 +413,7 @@ const Bar = home ? 'div' : 'header';
   }
 
   html.z2 .site-bar .site-head-rule {
-    margin-top: 0.6rem;
+    margin-top: 0.67rem;
   }
 
   /* --- Phones --------------------------------------------------------------------------------- */
@@ -403,26 +428,33 @@ const Bar = home ? 'div' : 'header';
       letter-spacing: 0.14em;
     }
 
+    /* The plate and, 6 px at its right, the button of the languages, 44 px wide, are one centred
+       group: 350 px at a 390 px width, 20 px from both sides of the screen. Narrower, the plate
+       gives way. */
     html.z2 .site-head-full {
-      padding-top: 1.5rem;
+      --head-top: 2rem;
+      --head-plate-w: min(300px, 100vw - 90px);
     }
-    html.z2 .site-head-full .site-head-home {
-      width: min(82%, 300px);
+    /* Without JavaScript there is no button: the plate alone is centred. */
+    html.z2[data-lang-shown] .site-head-full .site-head-home {
+      margin-left: calc((100% - var(--head-plate-w) - 50px) / 2);
     }
     html.z2 .site-head-full .site-head-subtitle {
-      width: min(82%, 300px);
       margin-top: 0.75rem;
       font-size: 0.85rem;
     }
     html.z2 .site-head-full .site-head-rule {
-      margin-top: 1.75rem;
+      margin-top: 2.45rem;
     }
 
     html.z2 .site-bar {
       padding-top: 0.45rem;
     }
+    /* Centred from a 360 px width on; narrower, the plate moves left, to stay 6 px from the button
+       of the languages (its 94 px and the 20 at its right, less the container's 16). */
     html.z2 .site-bar .site-head-home {
       width: 120px;
+      margin-right: max(104px, calc((100% - 120px) / 2));
     }
     html.z2 .site-bar .site-head-subtitle {
       margin-top: 0.25rem;

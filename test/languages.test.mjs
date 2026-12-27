@@ -148,11 +148,12 @@ test('1. the button of the languages is on every page of dist/ — the home page
       assert.equal(s.querySelector('[tabindex]'), null, `${where}: the keyboard goes through them in the order written`);
     }
   }
-  // Nor does a style of the site put them in another order on the screen: a row, as written.
+  // Nor does a style of the site put them in another order on the screen: a row, or on
+  // phones, in the big header, a column (a grid of one), as written.
   const css = [...filesOf(DIST).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')), ...PAGES.flatMap((p) => [...open(p, { js: false }).doc.querySelectorAll('style')].map((s) => s.textContent))].join('\n');
   const rules = cssRules(css.replace(/\[data-astro-cid-[\w-]+\]/g, '')).filter((r) => r.selectors.some((s) => /\.lang-(switch|option)/.test(s))).flatMap((r) => r.declarations);
   assert.ok(rules.some((d) => d.property === 'display' && d.value === 'flex'), 'the rules of the button, read');
-  assert.deepEqual(rules.filter((d) => /^(order|flex-direction|flex-flow|direction|float)$/.test(d.property)), []);
+  assert.deepEqual(rules.filter((d) => /^(order|flex-direction|flex-flow|direction|float|grid(-.+)?)$/.test(d.property)), []);
   // A language the site does not write, brought by a sheet, whatever the order the sheet writes them in.
   assert.deepEqual(productLangs({ tagline: { de: 'x', fr: 'x', en: 'x' }, description: { es: 'x' } }), ['en', 'fr', 'de', 'es']);
   assert.deepEqual(pageLangsOf([{ de: 'x', fr: 'x' }]), ['en', 'fr', 'de']);

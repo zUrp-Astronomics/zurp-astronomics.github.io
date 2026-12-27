@@ -103,11 +103,8 @@ test('1. the page, from top to bottom — the reading order, which is the phone\
   assert.equal(doc.querySelectorAll('[class*="slogan"]:not(.z2-slogan), .home-poster, .home-slab, .home-foot').length, 0, 'nothing else of the look of ticket #200');
 });
 
-test('2. its sizes and its faces: the plate 440 px at most, 300 px on a phone; the label typewritten; the common title band red on black, with its screen of dots', { skip }, () => {
+test('2. its faces: the label typewritten; the common title band red on black, with its screen of dots (the sizes of its header: test/header.test.mjs)', { skip }, () => {
   const { doc, css, styleOf } = home;
-  const plate = 'html.z2 .site-head-full .site-head-home';
-  assert.equal(declared(outOfMedia(css), plate).width, 'min(100%,440px)');
-  assert.equal(declared(inMedia(css, /max-width:640px|width<=640px/), plate).width, 'min(82%,300px)');
   assert.match(styleOf(doc.querySelector('.cartel')).fontFamily, /^['"]?Special Elite/);
   const band = declared(css, 'html.z2 .z2-band');
   assert.equal(band.color, 'var(--z2-red)');

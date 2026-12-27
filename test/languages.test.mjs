@@ -128,10 +128,11 @@ const PAGES = [HOME, ...Object.keys(PRODUCTS)];
 // --- Criterion 2: the button on every page -------------------------------------------------------------
 
 test('1. the button of the languages is on every page of dist/ — the home page and each product page, whatever its sheet —, one choice per language of the page (`[data-lang-choice]`): in the compact bar, and on the home page in the big header too', { skip: noDist }, () => {
-  // The pages of dist/ are the home page and one per product; a bench (a member's page, served as it is) is not the site's.
+  // The pages of dist/ are the home page and one per product; a bench (a member's page, served as it is) is not the site's,
+  // nor is 404.html, without text nor language (public/404.html, test/not-found.test.mjs).
   const pages = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === '_astro' ? [] : pages(join(dir, e.name))) : e.name.endsWith('.html') ? [relative(DIST, join(dir, e.name)).split(sep).join('/')] : []));
-  const site = pages(DIST).filter((f) => !f.includes('/bench/'));
-  assert.deepEqual(site.sort(), PAGES.map((p) => (p ? `${p}/index.html` : 'index.html')).sort(), 'no page but the home page and the product pages, no /en/ route');
+  const site = pages(DIST).filter((f) => !f.includes('/bench/') && f !== '404.html');
+  assert.deepEqual(site.sort(), PAGES.map((p) => (p ? `${p}/index.html` : 'index.html')).sort(), 'no page but the home page, the product pages and 404.html, no /en/ route');
   for (const page of PAGES) {
     const { doc } = open(page, { js: false });
     const where = `dist/${page || '.'}`;

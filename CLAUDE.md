@@ -282,6 +282,13 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
   manuscrite nue, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et
   sa phrase sont à zUrp Embedded. `test/home.test.mjs` et `test/languages.test.mjs` le vérifient.
+- La page 404 (`public/404.html`, un seul fichier, son image comprise, en base64 sur sa longue ligne
+  de la fin ; servi tel quel à la racine) est la même, à l'octet près, sur les trois sites (zUrp
+  Astronomics, zUrp Embedded, zUrp SoftWorks) : l'image de zUrp Industries sur du noir, sans texte,
+  ni aide, ni lien visible, exprès.
+  Elle n'a rien du site, ni gabarit, ni mécanisme de langue, ni nom d'Astronomics ; son titre et le nom
+  accessible de son lien sont écrits dans le fichier, en anglais seulement : c'est l'exception à la
+  règle des textes dans `content/`. `test/not-found.test.mjs` le vérifie.
 - Un seul mécanisme de langue, celui du moteur : aucun code du site ne lit la langue du navigateur
   (`navigator.language(s)`) ni n'écrit son stockage (`localStorage`, `sessionStorage`) —
   `test/languages.test.mjs` et `scripts/lib/check-languages.mjs` échouent sinon. Un texte ajouté à
@@ -305,5 +312,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/home.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/home.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

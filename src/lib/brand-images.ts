@@ -42,12 +42,18 @@
 //                                                                     content/site.yml (`signature`,
 //                                                                     `header.subtitle`), 800 px wide
 //                                                                     opaque PNG (src/lib/signature-image.mjs)
+// And one for the site itself, which link unfurlers keep in memory:
+//   https://zurp-astronomics.github.io/brand/site-card.jpg            the site's social card (og:image of the
+//                                                                     home page and of any page without its
+//                                                                     own, V2Layout.astro): the enamel plate,
+//                                                                     the English motto under it,
+//                                                                     1200 × 630 px JPEG
 //
 // Panel and posters are WebP; the social cards are JPEG (GitHub's upload form takes PNG, JPG or
 // GIF). All well under the 614 400-byte ceiling of scripts/check-dist.mjs.
 //
 // HOW. Static endpoints write them at build time, from the SAME sources as the site, so they
-// follow the next poster change on their own (nothing is copied by hand):
+// follow the next poster change on their own (nothing is copied by hand, but the site's card):
 //   src/pages/brand/low-tech-diy.webp.ts        ← src/assets/header/low-tech-diy-poster.webp
 //   src/pages/brand/posters/[slug].webp.ts      ← each catalog product's `poster` (src/data/catalog.ts:
 //                                                 the product repository's sheet)
@@ -55,6 +61,10 @@
 //                                                 (composition: src/lib/social-card.ts)
 //   src/pages/brand/zurp-plate.webp.ts          ← src/assets/header/zurp-astronomics-plate.webp
 //   src/pages/brand/signature.png.ts            ← content/site.yml (src/lib/signature-image.mjs)
+// The site's card is no endpoint: public/brand/site-card.jpg, the human's file, served as it is. It is
+// not drawn at build time because its motto is set in Archivo Expanded, a font the repository does not
+// hold. The motto (content/en.yml, `header.subtitle`) is therefore frozen in it: change the text, and
+// the image has to be made again (test/social-card.test.mjs fails until it is).
 // The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs; it mirrors the paths
 // below — change both together, or never.
 // The pixels go through Astro's own configured image service (sharp), the one the pages use.
@@ -72,6 +82,7 @@ export const BRAND_PANEL_PATH = 'brand/low-tech-diy.webp';
 export const brandPosterPath = (slug: string) => `brand/posters/${slug}.webp`;
 export const brandSocialPath = (slug: string) => `brand/social/${slug}.jpg`;
 export const BRAND_PLATE_PATH = 'brand/zurp-plate.webp';
+export const SITE_CARD_PATH = 'brand/site-card.jpg';
 
 /** README sizes: posters ~600 px (a README column), the panel a header-wide 800 px. */
 export const BRAND_POSTER_WIDTH = 600;

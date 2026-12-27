@@ -26,7 +26,7 @@
 # signature drawn on the social preview cards (/brand/social/<slug>.jpg), the title of the org README.
 name: zUrp Astronomics
 
-# The tagline: home page (exhibition label), default meta description of every page, org README.
+# The tagline: home page (exhibition label), org README.
 tagline: Matériel astro sorti de l'atelier.
 
 # Who owns us, written ONCE: the signature just below takes it through its `{{affiliation}}` marker.
@@ -42,8 +42,9 @@ org:
   url: https://github.com/zUrp-Astronomics
   handle: '@zUrp-Astronomics'
 
-# The header of every page: the zUrp plate (a link to the home page) and the subtitle under it (also
-# on the signature image of the product READMEs' footer, /brand/signature.png).
+# The header of every page: the zUrp plate (a link to the home page) and the subtitle under it, the
+# site's motto (also on the signature image of the product READMEs' footer, /brand/signature.png; its
+# English, en.yml, is the description of the home page's link preview, and of any page without its own).
 header:
   plateAlt: zUrp Astronomics
   homeLabel: zUrp Astronomics — accueil

@@ -32,7 +32,7 @@
 // Tilted on purpose, and nothing else on the page but the last line of the common footer: the poster,
 // its tape, its label, the two title bands and the rocket's sheet (scripts/lib/check-style.mjs,
 // TILTED_HOME).
-import { Image, getImage } from 'astro:assets';
+import { Image } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
@@ -50,9 +50,6 @@ const texts = siteTexts();
 const site = texts.fr.site;
 const t = (fn: (x: ReturnType<typeof siteTexts>['fr']) => unknown) => inSiteLangs(texts, fn);
 const { sections } = catalogContent();
-
-// Social card: the poster itself, as a JPEG (widest support among link unfurlers), 1200 × 800.
-const ogPoster = await getImage({ src: lowTechPoster, width: 1200, format: 'jpg', quality: 78 });
 
 const catalog = await getCatalog();
 // The sections of content/catalog.yml in their order, then those the products write out of them, by
@@ -96,7 +93,7 @@ const rocketWords = {
 const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) => [tile.tagline, tile.posterAlt])));
 ---
 
-<V2Layout title={site.name} ogImage={ogPoster.src} home themeColor="#1c2f41" langs={langs}>
+<V2Layout title={site.name} home themeColor="#1c2f41" langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
     <!-- The title (plate h1, subtitle, hairline): the site's big header. -->

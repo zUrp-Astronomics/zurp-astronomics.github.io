@@ -32,18 +32,19 @@
 // is in the site's default language (fixedOf). The button is in the header (SiteHeader.astro).
 import Footer from '../components/v2/Footer.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
+import { SITE_CARD_PATH } from '../lib/brand-images';
 import { siteContent } from '../lib/content.mjs';
 import { SITE_LANG, fixedOf, headOf, inSiteLangs, pageLangsOf, siteTexts, valueIn } from '../lib/languages.mjs';
 
 interface Props {
   /** The page's title, written once or by language (a table of languages). */
   title: unknown;
-  /** Meta description, written once or by language; default: the site's tagline (content/site.yml, en.yml). */
+  /** Meta description, written once or by language; default: the site's motto (`header.subtitle` of content/site.yml, en.yml). */
   description?: unknown;
   /**
-   * Social card image. Every page passes its own JPEG (home: the Low-Tech & DIY poster, product
-   * page: its poster). The default is only a fallback for a future page that forgets: the worn
-   * Low-Tech & DIY panel at its stable URL (src/lib/brand-images.ts), always in dist/.
+   * Social card image. A product page passes its own (its poster, or its card without one). The
+   * default is the site's card, at its stable URL (src/lib/brand-images.ts): the enamel plate and
+   * the motto under it. The home page takes both defaults, the card and the motto.
    */
   ogImage?: string;
   /** Home page: the compact bar is fixed and faded in by the scroll (the page draws its big header); the root has the class `home`. */
@@ -58,8 +59,8 @@ const site = siteContent();
 const texts = siteTexts();
 const {
   title,
-  description = inSiteLangs(texts, (t) => t.site.tagline),
-  ogImage = '/brand/low-tech-diy.webp',
+  description = inSiteLangs(texts, (t) => t.site.header.subtitle),
+  ogImage = `/${SITE_CARD_PATH}`,
   home = false,
   themeColor = '#1a1917',
   langs = pageLangsOf(),

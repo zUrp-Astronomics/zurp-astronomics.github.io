@@ -24,9 +24,13 @@
 # Who owns us, for the signature in the footer (site.yml `affiliation`).
 affiliation: a subsidiary of zUrp Industries
 
-# The tagline: the home page's exhibition label, the default meta description.
+# The tagline: the home page's exhibition label.
 tagline: Astronomy hardware out of the workshop.
 
+# The header (site.yml `header`). `subtitle`, the motto, is also the description of the home page's link
+# preview (and of any page without its own), and it is written in the image of that preview,
+# public/brand/site-card.jpg: change it, and the image has to be made again
+# (test/social-card.test.mjs fails until it is).
 header:
   plateAlt: zUrp Astronomics
   homeLabel: zUrp Astronomics — home

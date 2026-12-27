@@ -6,9 +6,10 @@
 // (src/lib/languages.mjs): the page only places it, and the reader sees one language (English without
 // JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
-// Of the home page alone: its wall (the global style below, under `html.z2.home`) and its layout. The
-// plate, the title bands, the signature rules, the button of the languages and the footer are the
-// product pages' too, taken from V2Layout.astro and its components, never copied here.
+// Of the home page alone: its wall (the global style below, under `html.z2.home`), its layout, and the
+// colour and the tilt of its two title bands (`.home-band`). The bands themselves (their torn edge,
+// their face, their padding), the plate, the signature rules, the button of the languages and the
+// footer are the product pages' too, taken from V2Layout.astro and its components, never copied here.
 //
 // From top to bottom:
 //   - the hero: the big header (SiteHeader.astro, part="full": the photographed enamel plate, the
@@ -25,8 +26,8 @@
 //     product is not drawn. Tiles are left-aligned on 3, 2 or 1 columns; a short shelf leaves the rest
 //     of its row empty, by design.
 //
-// Tilted on purpose, and nothing else on the site: the poster, its tape and its label
-// (scripts/lib/check-style.mjs, TILTED).
+// Tilted on purpose, and nothing else on the site: the poster, its tape, its label and the two title
+// bands (scripts/lib/check-style.mjs, TILTED).
 import { Image, getImage } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
@@ -73,7 +74,7 @@ const shelves = catalogSections(sections, catalog)
 const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) => [tile.tagline, tile.posterAlt])));
 ---
 
-<V2Layout title={site.name} ogImage={ogPoster.src} home themeColor="#1f3346" langs={langs}>
+<V2Layout title={site.name} ogImage={ogPoster.src} home themeColor="#1c2f41" langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
     <!-- The title (plate h1, subtitle, hairline): the site's big header. -->
@@ -121,7 +122,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   <main class="z2-container">
     <section class="manifesto z2-plate" aria-labelledby="manifesto-title">
-      <h2 id="manifesto-title" class="z2-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)} /></h2>
+      <h2 id="manifesto-title" class="z2-band home-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)} /></h2>
       {/* Paragraphs separated by a space, as they were when written in this template. */}
       <Lang value={t((x) => x.prose.manifesto)} as="div" version="div">
         {(paragraphs: string[]) => paragraphs.map((paragraph, i) => <Fragment>{i > 0 && ' '}<p set:html={paragraph} /></Fragment>)}
@@ -129,7 +130,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     </section>
 
     <section class="catalog" aria-labelledby="catalog-title">
-      <h2 id="catalog-title" class="z2-band section-title"><Lang value={t((x) => x.site.home.catalogTitle)} /></h2>
+      <h2 id="catalog-title" class="z2-band home-band section-title"><Lang value={t((x) => x.site.home.catalogTitle)} /></h2>
       <div class="shelves">
         {
           shelves.map((shelf) => (
@@ -157,9 +158,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
    * styled below, or by the styles common to every page (V2Layout.astro).
    */
   html.z2.home {
-    --home-ground: #1f3346;
-    --home-line: rgba(214, 228, 240, 0.05);
-    --home-line-major: rgba(214, 228, 240, 0.115);
+    --home-ground: #1c2f41;
+    --home-line: rgba(214, 228, 240, 0.085);
+    --home-line-major: rgba(214, 228, 240, 0.2);
     /* A blueprint's grid: a line every 24 px, a stronger one every 120 px. */
     --home-grid:
       linear-gradient(var(--home-line-major) 1px, transparent 1px) 0 0 / 120px 120px,
@@ -170,8 +171,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   }
 
   /* From the top: the edges of the wall, dirtier; a fine dark grain; the trails of soot; the grid.
-     The trails are a small transparent image (12 KB, 275 px, seamless) stretched four times: a smoke
-     has no detail to lose, and the browser computes no large SVG turbulence. */
+     The trails are a small transparent image (13 KB, 275 px, seamless) stretched four times: a smoke
+     has no detail to lose, and the browser computes no large SVG turbulence. They are faint in the
+     image itself, so that the grid reads through them. */
   html.z2.home body {
     background:
       linear-gradient(90deg, rgba(10, 10, 9, 0.5), transparent 16%, transparent 84%, rgba(10, 10, 9, 0.5)),
@@ -369,6 +371,18 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     margin: 0 0 2.5rem -0.2rem;
   }
 
+  /* The two title bands of this page: the common band (.z2-band, V2Layout.astro) in a worn red, plain
+     — its dots would draw little squares on the red —, its letters cream, rising slightly to the
+     right. Only that: the torn edge, the face and the padding stay the common band's. It turns on its
+     bottom left corner, so that it only ever moves away from what is under it. */
+  .z2-band.home-band {
+    background: linear-gradient(#b92a1c, #ad2418);
+    color: var(--z2-cream);
+    text-shadow: 2px 1px 0 rgba(40, 8, 4, 0.45);
+    transform: rotate(-1.3deg);
+    transform-origin: left bottom;
+  }
+
   /* The catalog is a stack of shelves, one per row (ticket #25). Every shelf lays its tiles on the
      same grid of --cols columns (1 on phones, 2 in between, 3 on desktop: the breakpoints keep a
      column at 300 px or more, as the old auto-fill grid did), left-aligned; a shelf with fewer tiles
@@ -457,11 +471,20 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     margin-top: calc(-2.75rem - 0.8em);
   }
 
+  /* The text, a block of 720 px at most, in the middle of the plate; its lines start on the left. */
   .manifesto p {
     max-width: 720px;
-    margin-bottom: 1.2rem;
+    margin: 0 auto 1.2rem;
     font-size: 1.07rem;
     color: var(--z2-ink);
+  }
+
+  /* Just above the phones' layout, the stamp hangs right over the raised end of the band: the plate
+     hangs lower, and they do not touch. */
+  @media (min-width: 761px) and (max-width: 900px) {
+    .manifesto {
+      margin-top: 7rem;
+    }
   }
 
   /* Phones: the poster hangs straight across the full width, the label goes under it. Tape is

@@ -1,13 +1,15 @@
-// What the built styles of dist/ must hold: nothing tilted but the home page's poster, its tape and
-// its label; nothing moving under the pointer; every link opening a new tab marked ↗, no other.
+// What the built styles of dist/ must hold: nothing tilted but the home page's poster, its tape, its
+// label and its title bands; nothing moving under the pointer; every link opening a new tab marked
+// ↗, no other.
 //
 // Pure checks, called by scripts/check-dist.mjs on the CSS and the pages of dist/ and tested by
 // test/style.test.mjs. Each returns the list of its problems, empty when the build keeps the rules.
 //
 // THE RULES (ticket #117, the human's, 2026-10-21 — « on est punk mais on est rigoureux »):
 //   - STRAIGHT: no rule tilts anything (a `rotate()`, `skew()` or `matrix()` transform, a `rotate`
-//     property) other than the home page's poster, tilted on purpose: the poster (`.affiche`), the
-//     tape at its corners (`.tape`) and its label (`.cartel`);
+//     property) other than, on the home page and on purpose, the poster (`.affiche`), the tape at its
+//     corners (`.tape`), its label (`.cartel`) and the two title bands (`.home-band`, the human's
+//     choice for these two). The common band (`.z2-band`), the product pages', stands straight;
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,
 //     scale). A state is not a hover: the selected tab stays raised;
 //   - ↗ FOR A NEW TAB: every link of a page opening a new tab (`target="_blank"`) shows
@@ -17,7 +19,7 @@
 // styles name them by.
 
 /** The classes allowed to tilt. */
-export const TILTED = ['affiche', 'tape', 'cartel'];
+export const TILTED = ['affiche', 'tape', 'cartel', 'home-band'];
 
 const MOVES = new Set(['transform', 'translate', 'rotate', 'scale']);
 

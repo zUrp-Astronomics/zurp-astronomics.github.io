@@ -1,6 +1,6 @@
 // The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but the
-// home page's poster, its tape and its label; nothing moving under the pointer; ↗ on every link
-// opening a new tab, on no other.
+// home page's poster, its tape, its label and its title bands; nothing moving under the
+// pointer; ↗ on every link opening a new tab, on no other.
 //
 // Run with `npm test`. The CSS below is written as Astro minifies it (scope attributes, no spaces),
 // one case per rule of scripts/lib/check-style.mjs; scripts/check-dist.mjs runs the same checks on
@@ -23,16 +23,20 @@ test('1. the rules of a stylesheet: through @media and @supports, not @keyframes
   assert.equal(rules[0].declarations.length, 2);
 });
 
-test('2. straight: no rule tilts anything but .affiche, .tape and .cartel; rotate(0) is straight', () => {
+test('2. straight: no rule tilts anything but .affiche, .tape, .cartel and .home-band (the home page\'s title bands); rotate(0) is straight', () => {
   // The exceptions, as the home page writes them, phone layout included.
   const exceptions =
     '.affiche[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
     '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
+    '.z2-band.home-band[data-astro-cid-j7pv25f6]{transform:rotate(-1.3deg)}' +
     '.stamp[data-astro-cid-j7pv25f6]{transform:rotate(0deg)}';
   assert.deepEqual(check(exceptions), []);
-  // A title band, a tab, a stamp, a matrix and the `rotate` property: all tilted, all refused.
+  // The common title band (a product page's, whatever class that page adds to it), a tab, a stamp, a
+  // matrix and the `rotate` property: all tilted, all refused.
   assert.match(check('html.z2 .z2-band{transform:rotate(-2.2deg)}').join('\n'), /`html\.z2 \.z2-band` tilts/);
+  assert.match(check('.z2-band.product-band[data-astro-cid-p]{transform:rotate(-1.3deg)}').join('\n'), /tilts/);
+  assert.equal(check('html.z2 .z2-band,.z2-band.home-band{transform:rotate(-1.3deg)}').length, 1, 'the common band is refused beside the exception');
   assert.match(check('.manual-tab[data-astro-cid-a]:nth-child(2n){transform:rotate(.5deg)}').join('\n'), /tilts/);
   assert.match(check('.badge[data-astro-cid-b]{rotate:1deg}').join('\n'), /tilts \(rotate: 1deg\)/);
   assert.match(check('.x{transform:matrix(.99,.02,-.02,.99,0,0)}').join('\n'), /tilts/);

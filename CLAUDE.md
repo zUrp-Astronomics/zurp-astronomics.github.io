@@ -260,13 +260,16 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   une copie du site chez un autre propriétaire ne déploie rien. `test/publish.test.mjs` la vérifie ;
   elle reste.
 - L'accueil a son mur à lui, bleu suie ; les pages produit gardent le mur noir suie de
-  `V2Layout.astro`. C'est la seule différence d'aspect, et elle est exprès : le mur est écrit dans
-  `src/pages/index.astro`, sous la classe `home` de `<html>`, jamais dans le layout ; la plaque usée,
-  les bandeaux de titre, le bouton des langues et le pied de page sont les styles communs, sans copie
-  pour l'accueil. Les fichiers d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile
-  la rogne (`.frame`, `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque
-  sans couvrir sa signature. Seuls penchent l'affiche de l'accueil, son scotch et son étiquette
-  (`TILTED`, `scripts/lib/check-style.mjs`). `test/home.test.mjs` le vérifie.
+  `V2Layout.astro`. Ses deux bandeaux de titre sont rouge usé uni, à lettres crème, et penchent de
+  -1,3 degré (`.home-band`) ; ceux des pages produit sont noirs, tramés, à lettres rouges, et droits.
+  Ce sont les seules différences d'aspect, et elles sont exprès : elles sont écrites dans
+  `src/pages/index.astro` (le mur sous la classe `home` de `<html>`), jamais dans le layout ; la
+  découpe, la police et les marges intérieures des bandeaux (`.z2-band`), la plaque usée, le bouton
+  des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
+  d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile la rogne (`.frame`,
+  `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque sans couvrir sa
+  signature. Seuls penchent l'affiche de l'accueil, son scotch, son étiquette et ses deux bandeaux de
+  titre (`TILTED`, `scripts/lib/check-style.mjs`). `test/home.test.mjs` le vérifie.
 - Un seul mécanisme de langue, celui du moteur : aucun code du site ne lit la langue du navigateur
   (`navigator.language(s)`) ni n'écrit son stockage (`localStorage`, `sessionStorage`) —
   `test/languages.test.mjs` et `scripts/lib/check-languages.mjs` échouent sinon. Un texte ajouté à

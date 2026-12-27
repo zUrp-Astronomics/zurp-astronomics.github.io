@@ -26,7 +26,8 @@
 # signature drawn on the social preview cards (/brand/social/<slug>.jpg), the title of the org README.
 name: zUrp Astronomics
 
-# The tagline: home page (exhibition label), org README.
+# The tagline, in one piece: the org README. The home page's label shows it on two lines, written in
+# `home.taglineLines`: change the words here, and there too (test/home.test.mjs fails until both say the same).
 tagline: Matériel astro sorti de l'atelier.
 
 # Who owns us, written ONCE: the signature just below takes it through its `{{affiliation}}` marker.
@@ -66,6 +67,12 @@ home:
   posterAlt: >-
     Affiche usée Low-Tech & DIY : un Nyan Cat riveté devant la Lune, sur fond de plans et de rayons
     rouges.
+  # The tagline above as the paper pinned beside the poster shows it, in bold: its lines are those of
+  # the paper, a line break here is one there. To move the break, move the words
+  # (test/home.test.mjs, test 10b, holds the break the human chose: its `LINES` follow).
+  taglineLines: |-
+    Matériel astro
+    sorti de l'atelier.
   stampArrow: '=>'
   stampLabel: GitHub
   catalogTitle: Les machines

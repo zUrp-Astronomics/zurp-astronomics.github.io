@@ -35,8 +35,9 @@ import { builtCommit } from '../zurp-o-matic/build-stamp.mjs';
 import { stampView } from '../src/lib/build-stamp.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { fill } from '../src/lib/content.mjs';
-import { SITE_LANG, SITE_TEXT_LANGS, fixedOf, headOf, sheetValue, siteTexts } from '../src/lib/languages.mjs';
+import { SITE_LANG, SITE_TEXT_LANGS, fixedOf, headOf, pageLangsOf, productLangs, sheetValue, siteTexts } from '../src/lib/languages.mjs';
 import { LANGUAGE_READER, langAttributeProblems, langTextProblems, pageLanguageProblems, scriptLanguageProblems, textIn } from '../scripts/lib/check-languages.mjs';
+import { cssRules } from '../scripts/lib/check-style.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
@@ -127,7 +128,7 @@ const PAGES = [HOME, ...Object.keys(PRODUCTS)];
 
 // --- Criterion 2: the button on every page -------------------------------------------------------------
 
-test('1. the button of the languages is on every page of dist/ — the home page and each product page, whatever its sheet —, one choice per language of the page (`[data-lang-choice]`): in the compact bar, and on the home page in the big header too', { skip: noDist }, () => {
+test('1. the button of the languages is on every page of dist/ — the home page and each product page, whatever its sheet —, one choice per language of the page (`[data-lang-choice]`), EN then FR, on the screen as on the keyboard: in the compact bar, and on the home page in the big header too; a language a sheet adds comes after them', { skip: noDist }, () => {
   // The pages of dist/ are the home page and one per product; a bench (a member's page, served as it is) is not the site's,
   // nor is 404.html, without text nor language (public/404.html, test/not-found.test.mjs).
   const pages = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === '_astro' ? [] : pages(join(dir, e.name))) : e.name.endsWith('.html') ? [relative(DIST, join(dir, e.name)).split(sep).join('/')] : []));
@@ -142,9 +143,19 @@ test('1. the button of the languages is on every page of dist/ — the home page
     assert.ok(bar.querySelector('[data-lang-switch]'), `${where}: in the compact bar`);
     if (page === HOME) assert.ok(doc.querySelector('.site-head-full [data-lang-switch]'), `${where}: in the big header`);
     for (const s of switches) {
-      assert.deepEqual([...s.querySelectorAll('[data-lang-choice]')].map((b) => [b.localName, b.type, b.getAttribute('data-lang-choice')]), SITE_TEXT_LANGS.map((l) => ['button', 'button', l]), `${where}: French and English, native buttons`);
+      assert.deepEqual([...s.querySelectorAll('[data-lang-choice]')].map((b) => [b.localName, b.type, b.getAttribute('data-lang-choice')]), [['button', 'button', 'en'], ['button', 'button', 'fr']], `${where}: English then French, native buttons`);
+      assert.deepEqual([...s.querySelectorAll('[data-lang-choice]')].map((b) => b.textContent), ['EN', 'FR'], `${where}: their names`);
+      assert.equal(s.querySelector('[tabindex]'), null, `${where}: the keyboard goes through them in the order written`);
     }
   }
+  // Nor does a style of the site put them in another order on the screen: a row, as written.
+  const css = [...filesOf(DIST).filter((f) => f.endsWith('.css')).map((f) => readFileSync(f, 'utf8')), ...PAGES.flatMap((p) => [...open(p, { js: false }).doc.querySelectorAll('style')].map((s) => s.textContent))].join('\n');
+  const rules = cssRules(css.replace(/\[data-astro-cid-[\w-]+\]/g, '')).filter((r) => r.selectors.some((s) => /\.lang-(switch|option)/.test(s))).flatMap((r) => r.declarations);
+  assert.ok(rules.some((d) => d.property === 'display' && d.value === 'flex'), 'the rules of the button, read');
+  assert.deepEqual(rules.filter((d) => /^(order|flex-direction|flex-flow|direction|float)$/.test(d.property)), []);
+  // A language the site does not write, brought by a sheet, whatever the order the sheet writes them in.
+  assert.deepEqual(productLangs({ tagline: { de: 'x', fr: 'x', en: 'x' }, description: { es: 'x' } }), ['en', 'fr', 'de', 'es']);
+  assert.deepEqual(pageLangsOf([{ de: 'x', fr: 'x' }]), ['en', 'fr', 'de']);
 });
 
 test('2. the home page, in the browser: at the top, a button of the big header is reachable — no ancestor `inert` nor `hidden` — and a click shows the page in its language; after a scroll beyond the fade, the compact bar is no longer inert and its button does the same', { skip: noDist }, async () => {
@@ -168,7 +179,7 @@ test('2. the home page, in the browser: at the top, a button of the big header i
   assert.equal(en.closest('[inert], [hidden]'), null, 'the bar\'s button: reachable');
   en.click();
   assert.equal(doc.documentElement.lang, 'en', 'a click on EN in the compact bar: the page in English');
-  assert.deepEqual([...doc.querySelectorAll('[data-lang-choice]')].map((b) => [b.getAttribute('data-lang-choice'), b.getAttribute('aria-pressed')]), [['fr', 'false'], ['en', 'true'], ['fr', 'false'], ['en', 'true']], 'every button says the language shown');
+  assert.deepEqual([...doc.querySelectorAll('[data-lang-choice]')].map((b) => [b.getAttribute('data-lang-choice'), b.getAttribute('aria-pressed')]), [['en', 'true'], ['fr', 'false'], ['en', 'true'], ['fr', 'false']], 'every button says the language shown');
   assert.deepEqual(page.errors.map((e) => e.message), [], 'no script error');
 });
 
@@ -307,7 +318,7 @@ test('6. the home page in English shows no French text of the site, and the Engl
   // Removed, the English of a text of the page — the group back to its French alone — shows French in English: caught.
   const html = readFileSync(fileOf(HOME), 'utf8');
   const title = T.en.site.home.catalogTitle;
-  const mutated = html.replace(new RegExp(`<span[^>]*\\bdata-lang-group="fr en"[^>]*><span lang="fr" data-lang-off>([^<]*)</span><span lang="en">${title}</span></span>`), '$1');
+  const mutated = html.replace(new RegExp(`<span[^>]*\\bdata-lang-group="en fr"[^>]*><span lang="en">${title}</span><span lang="fr" data-lang-off>([^<]*)</span></span>`), '$1');
   assert.notEqual(mutated, html, 'the catalog\'s title, a group of the mechanism in the page');
   assert.deepEqual(foreign(open(HOME, { html: mutated }).doc, 'en'), [T.fr.site.home.catalogTitle], 'a translation removed: its French shown in English, named');
 });
@@ -358,7 +369,7 @@ test('8. <html lang> and document.title follow the language shown — the title 
     window.XMLHttpRequest = function () {
       requests.push('xhr');
     };
-    const title = page === HOME ? { fr: T.fr.site.name, en: T.en.site.name } : { fr: fill(T.fr.site.product.title, { product: PRODUCTS[page].name }), en: fill(T.en.site.product.title, { product: PRODUCTS[page].name }) };
+    const title = page === HOME ? { en: T.en.site.name, fr: T.fr.site.name } : { en: fill(T.en.site.product.title, { product: PRODUCTS[page].name }), fr: fill(T.fr.site.product.title, { product: PRODUCTS[page].name }) };
     const address = window.location.href;
     window.loaded = true;
     assert.equal(doc.documentElement.lang, 'en');
@@ -374,7 +385,7 @@ test('8. <html lang> and document.title follow the language shown — the title 
     assert.deepEqual(requests, [], 'no request');
     // The head the page holds: the mechanism given the page's title in each of its languages.
     const script = [...doc.querySelectorAll('head script:not([src])')].find((s) => s.textContent.startsWith(`(${LANG_BOOT})`));
-    assert.equal(script.textContent, headOf(['fr', 'en'], title).script, `${page || 'home'}: the mechanism, as langHead gives it`);
+    assert.equal(script.textContent, headOf(SITE_TEXT_LANGS, title).script, `${page || 'home'}: the mechanism, as langHead gives it`);
     assert.deepEqual(p.errors.map((e) => e.message), []);
   }
 });

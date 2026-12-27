@@ -36,8 +36,8 @@ import { catalogContent, englishContent, inlineMarkdown, licenseContent, manualC
 /** The site's default language: without JavaScript, and for a reader whose browser reads none of the page's. */
 export const SITE_LANG = 'en';
 
-/** The languages the site writes its own texts in, in the order of the button: French, then English. */
-export const SITE_TEXT_LANGS = Object.freeze(['fr', 'en']);
+/** The languages the site writes its own texts in, in the order of the button: English, then French. */
+export const SITE_TEXT_LANGS = Object.freeze(['en', 'fr']);
 
 /** A content written by language as the page places it (its group and versions), or null for a value written once. */
 export const versionsOf = (value) => langVersions(value, SITE_LANG);
@@ -185,7 +185,7 @@ export function siteTexts(root) {
 
 /**
  * One text of the page from the site's own texts, in each of SITE_TEXT_LANGS: `fn` given the texts
- * of a language (siteTexts) and that language. A table of languages (`{ fr, en }`), or the text
+ * of a language (siteTexts) and that language. A table of languages (`{ en, fr }`), or the text
  * written once when both say the same (oneIfSame).
  * @template T
  * @param {ReturnType<typeof siteTexts>} texts

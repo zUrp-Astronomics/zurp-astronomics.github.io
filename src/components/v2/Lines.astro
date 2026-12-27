@@ -1,0 +1,12 @@
+---
+// A short text whose line breaks, written in content/, are those of the page (the home page's label and
+// the title of its manifesto): one `<br>` per break, and before it a space, which keeps the words apart
+// where the text is read without its lines.
+interface Props {
+  text: string;
+}
+
+const lines = Astro.props.text.trim().split(/\s*\n\s*/);
+---
+
+{lines.map((line, i) => <Fragment>{i > 0 && <Fragment>{' '}<br /></Fragment>}{line}</Fragment>)}

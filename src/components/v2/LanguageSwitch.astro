@@ -1,6 +1,7 @@
 ---
-// The button of the languages: one native button per language of the page, in a group, the one of
-// the language shown pressed (`aria-pressed`). Drawn on every page by the site's header
+// The button of the languages: one native button per language of the page, in the page's order (the
+// site's own, SITE_TEXT_LANGS, then those its contents add), in a group, the one of the language
+// shown pressed (`aria-pressed`). Drawn on every page by the site's header
 // (src/components/v2/SiteHeader.astro): in its compact bar, and on the home page in its big header
 // too. Its place, its look and its texts are the site's; its behaviour is the engine's mechanism
 // (zurp-o-matic/lang/page.mjs, inlined in the <head> by src/layouts/V2Layout.astro), which wires every

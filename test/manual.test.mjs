@@ -728,14 +728,14 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr an
 /** The site's texts in each of its languages (src/lib/languages.mjs): what the guard of the pages compares. */
 const TEXTS = siteTexts(ROOT);
 const attr = (v) => v.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-/** A text of the site as Lang.astro writes it: the group of the mechanism, French then English, the English shown without JavaScript. */
-const versions = (fr, en) => (fr === en ? fr : `<span data-lang-group="fr en"><span lang="fr" data-lang-off>${fr}</span><span lang="en">${en}</span></span>`);
+/** A text of the site as Lang.astro writes it: the group of the mechanism, English then French, the English shown without JavaScript. */
+const versions = (fr, en) => (fr === en ? fr : `<span data-lang-group="en fr"><span lang="en">${en}</span><span lang="fr" data-lang-off>${fr}</span></span>`);
 /** The title of tab `id`, in both languages. */
 const titleOf = (id) => versions(TEXTS.fr.tabs[id], TEXTS.en.tabs[id]);
 /** The tab list's name, as attributesOf writes it (`aria-label` in English, its languages in `data-lang-attrs`). */
 const labelOf = (product) => {
   const [fr, en] = ['fr', 'en'].map((l) => fill(TEXTS[l].site.product.manual.label, { product }));
-  return `aria-label="${attr(en)}" data-lang-attrs="${attr(JSON.stringify({ 'aria-label': { fr, en } }))}"`;
+  return `aria-label="${attr(en)}" data-lang-attrs="${attr(JSON.stringify({ 'aria-label': { en, fr } }))}"`;
 };
 /** The texts of a panel: one group of the mechanism, one text per file, all but the one shown without JavaScript `data-lang-off`. */
 const textsOf = (...files) => {
@@ -828,7 +828,7 @@ test('8c. scripts/check-dist.mjs on the dist/ the build wrote: it passes as buil
     const run = () => spawnSync(process.execPath, [join(ROOT, 'scripts', 'check-dist.mjs'), copy], { cwd: ROOT, encoding: 'utf8' });
     const whole = run();
     assert.equal(whole.status, 0, `the copy of dist/ passes as it is:\n${whole.stderr}`);
-    assert.match(whole.stdout, /Languages: the mechanism on the home page \(fr, en\) and on 11 product page\(s\), each with its button of the languages/);
+    assert.match(whole.stdout, /Languages: the mechanism on the home page \(en, fr\) and on 11 product page\(s\), each with its button of the languages/);
     const basilisk = join(copy, 'basilisk', 'index.html');
     const kaiju = join(copy, 'kaiju', 'index.html');
     const home = join(copy, 'index.html');

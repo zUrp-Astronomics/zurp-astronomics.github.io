@@ -297,6 +297,29 @@ test('10. the text of the manifesto: a block of 720 px at most in the middle of 
   for (const sheet of [outOfMedia(css), inMedia(css, /max-width:640px|width<=640px/)]) assert.equal(declared(sheet, '.manifesto').padding.split(' ').length, 3);
 });
 
+test('10b. the first sentence of the pinned label, in bold, on the two lines content/ writes (`home.taglineLines`), in each language: cut after « hardware », after « astro », a space kept between the lines for who reads the text alone; the rest of the label as it was; the same words as `tagline`, which stays in one piece everywhere else, the organisation\'s README first', { skip }, () => {
+  const { doc, styleOf } = home;
+  const tagline = doc.querySelector('.cartel .tagline');
+  const LINES = { en: ['Astronomy hardware', 'out of the workshop.'], fr: ['Matériel astro', "sorti de l'atelier."] };
+  for (const [lang, lines] of Object.entries(LINES)) {
+    const { site } = T[lang];
+    const shown = tagline.querySelector(`[lang="${lang}"]`).cloneNode(true);
+    assert.equal(shown.textContent, lines.join(' '), `${lang}: one space between the lines, in the text`);
+    assert.deepEqual([...shown.querySelectorAll('*')].map((el) => el.localName), ['br'], `${lang}: one line break, and no other element`);
+    shown.querySelector('br').replaceWith('\n');
+    assert.deepEqual(shown.textContent.split('\n').map((line) => line.trim()), lines, `${lang}: its lines`);
+    // The two keys of content/ say the same, and `tagline` has neither line break nor markup.
+    assert.equal(site.home.taglineLines.trim().split(/\s*\n\s*/).join(' '), site.tagline, `${lang}: \`home.taglineLines\` and \`tagline\`, the same words`);
+    assert.doesNotMatch(site.tagline, /[\n<>]/, `${lang}: \`tagline\` in one piece`);
+  }
+  assert.equal(styleOf(tagline).fontWeight, '700');
+  assert.notEqual(styleOf(doc.querySelector('.cartel .pitch')).fontWeight, '700', 'the pitch: not in bold');
+  // The README the kit wrote from this build (`## Test` writes it before the tests).
+  const readme = join(ROOT, '.zurp-catalog', 'readme-kit', 'profile', 'README.md');
+  assert.ok(existsSync(readme), 'the README kit: node zurp-o-matic/readme-kit.mjs after the build');
+  assert.ok(readFileSync(readme, 'utf8').split('\n').includes("*Matériel astro sorti de l'atelier.*"), 'the organisation\'s README: the sentence on one line, in its italics');
+});
+
 test('11. the title of the manifesto has the lines its text is written with (content/site.yml, content/en.yml), in each language: a line break written there is one on the page, at the same place, at every width, and nowhere else; read without its lines, its words stay apart; the band is as wide as its longest line', { skip }, () => {
   const { doc, css } = home;
   const title = doc.querySelector('#manifesto-title').cloneNode(true);
@@ -366,7 +389,7 @@ test('13. the sketches on the page: each after the last product of its shelf, as
   assert.match(declared(css, 'html.z2.home .home-chalk text')['font-family'], /var\(--z2-font-hand\)/);
 });
 
-test('14. one footer on the whole site: the home page\'s, to the letter, on every product page, under the same rules; its last line hand-written, small, pale, centred, slightly crooked, without a frame, « zurp-o-matic » alone underlined, thinly, in the colour of the text', { skip }, () => {
+test('14. one footer on the whole site: the home page\'s, to the letter, on every product page, under the same rules; its last line hand-written, pale, centred, slightly crooked, without a frame, « zurp-o-matic » alone underlined, thinly, in the colour of the text', { skip }, () => {
   const footer = (file) => read(file).match(/<footer[\s\S]*?<\/footer>/g);
   const [ours, ...more] = footer('index.html');
   assert.equal(more.length, 0);
@@ -384,7 +407,7 @@ test('14. one footer on the whole site: the home page\'s, to the letter, on ever
   const line = declared(css, '.foot .foot-line');
   assert.match(declared(css, 'html.z2')['--z2-font-hand'], /^['"]?Covered By Your Grace/);
   assert.equal(line['font-family'], 'var(--z2-font-hand)');
-  assert.equal(line['font-size'], '1.15rem');
+  assert.equal(line['font-size'], '1.45rem');
   assert.deepEqual(colours(line.color), [[0xea, 0xf2, 0xff, 0.75]]);
   assert.equal(line.transform, 'rotate(-1.5deg)');
   assert.equal(line.width, 'fit-content');

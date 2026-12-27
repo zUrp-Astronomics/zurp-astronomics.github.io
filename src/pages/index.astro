@@ -16,10 +16,10 @@
 //   - the hero: the big header (SiteHeader.astro, part="full": the photographed enamel plate, the
 //     page's h1, the subtitle, the hairline, the button of the languages), which scrolls away and fades
 //     out as the compact bar (V2Layout, `home`) fades in; then the poster, a real one taped to the wall
-//     (crooked, tape, drop shadow), and beside it, centred on its height, the exhibition label: motto
-//     and pitch, typewritten. Under the label hangs a rubber stamp, « => GitHub », a link to the
-//     organisation drawn like the licence stamps of the product pages (.badge-license in
-//     src/pages/[slug]/index.astro; copied here, in sync by hand);
+//     (crooked, tape, drop shadow), and beside it, centred on its height, the exhibition label,
+//     typewritten: the tagline, in bold, on the lines content/ writes, and the pitch. Under the label
+//     hangs a rubber stamp, « => GitHub », a link to the organisation drawn like the licence stamps of
+//     the product pages (.badge-license in src/pages/[slug]/index.astro; copied here, in sync by hand);
 //   - the manifesto;
 //   - the catalog: one titled shelf per section, stacked, sections and their order read from
 //     content/catalog.yml, never listed here. Inside a shelf, the catalog's order (the engine's:
@@ -37,6 +37,7 @@ import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
 import Lang from '../components/v2/Lang.astro';
+import Lines from '../components/v2/Lines.astro';
 import MoonSketch from '../components/v2/home/MoonSketch.astro';
 import RocketSheet from '../components/v2/home/RocketSheet.astro';
 import { getCatalog } from '../data/catalog';
@@ -128,7 +129,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
         <div class="aside">
           <div class="cartel">
             <span class="pin" aria-hidden="true"></span>
-            <p class="tagline"><Lang value={t((x) => x.site.tagline)} /></p>
+            <p class="tagline"><Lang value={t((x) => x.site.home.taglineLines)}>
+              {(tagline: string) => <Lines text={tagline} />}
+            </Lang></p>
             <p class="pitch"><Lang value={t((x) => x.prose.pitch)} html /></p>
           </div>
           <p class="stamp-hook">
@@ -141,9 +144,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   <main class="z2-container">
     <section class="manifesto z2-plate" aria-labelledby="manifesto-title">
-      {/* A line break written in the title is one on the page; the space before it keeps its words apart where the text is read without its lines. */}
       <h2 id="manifesto-title" class="z2-band home-band section-title"><Lang value={t((x) => x.site.home.manifestoTitle)}>
-        {(title: string) => title.trim().split(/\s*\n\s*/).map((line, i) => <Fragment>{i > 0 && <Fragment>{' '}<br /></Fragment>}{line}</Fragment>)}
+        {(title: string) => <Lines text={title} />}
       </Lang></h2>
       {/* Paragraphs separated by a space, as they were when written in this template. */}
       <Lang value={t((x) => x.prose.manifesto)} as="div" version="div">
@@ -356,6 +358,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     margin-bottom: 0.75rem;
     border-bottom: 1px dashed rgba(74, 64, 51, 0.6);
     font-size: 1.02rem;
+    font-weight: 700;
     line-height: 1.35;
     letter-spacing: 0.02em;
   }

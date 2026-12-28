@@ -1,6 +1,7 @@
-// The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but the
-// last line of the footer and, on the home page alone, its poster, its tape, the line chalked under it,
-// its label, its title bands and its rocket's sheet; nothing moving under the pointer; ↗ on every link opening a new tab, on no other.
+// The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but,
+// on the home page alone, the line chalked in its header, its poster, its tape, its label, its title
+// bands and its rocket's sheet; nothing moving under the pointer; ↗ on every link opening a new tab, on
+// no other.
 //
 // Run with `npm test`. The CSS below is written as Astro minifies it (scope attributes, no spaces),
 // one case per rule of scripts/lib/check-style.mjs; scripts/check-dist.mjs runs the same checks on
@@ -23,23 +24,25 @@ test('1. the rules of a stylesheet: through @media and @supports, not @keyframes
   assert.equal(rules[0].declarations.length, 2);
 });
 
-test('2. straight: no rule tilts anything but .foot-line (the last line of the footer, on every page) and, on the home page, .affiche, .tape, .chalk-line, .cartel, .home-band and .home-plan; on a product page, .foot-line alone; rotate(0) is straight', () => {
+test('2. straight: no rule tilts anything but, on the home page, .chalk-line, .affiche, .tape, .cartel, .home-band and .home-plan; on a product page, nothing; the footer is straight everywhere; rotate(0) is straight', () => {
   // The exceptions, as the home page writes them, phone layout included.
   const exceptions =
     '.affiche[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
-    '.chalk-line[data-astro-cid-j7pv25f6]{transform:rotate(-2.7deg)}' +
+    '.chalk-line[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
     '.z2-band.home-band[data-astro-cid-j7pv25f6]{transform:rotate(-1.3deg)}' +
     '.home-plan[data-astro-cid-r]{transform:rotate(-2deg)}' +
     '.stamp[data-astro-cid-j7pv25f6]{transform:rotate(0deg)}';
   const footer = '.foot[data-astro-cid-f] .foot-line[data-astro-cid-f]{transform:rotate(-1.5deg)}';
-  assert.deepEqual(check(exceptions + footer), []);
-  // What a product page loads: the footer's line, and none of the home page's exceptions.
-  assert.deepEqual(TILTED_EVERYWHERE, ['foot-line']);
+  assert.deepEqual(check(exceptions), []);
+  // The last line of the footer, on the home page and on a product page; what a product page loads: none
+  // of the home page's exceptions.
+  assert.deepEqual(TILTED_EVERYWHERE, []);
   assert.deepEqual([...TILTED].sort(), [...TILTED_EVERYWHERE, ...TILTED_HOME].sort());
-  assert.deepEqual(styleProblems(footer, 'x.css', TILTED_EVERYWHERE), []);
-  for (const name of TILTED_HOME) assert.match(styleProblems(`.${name}{transform:rotate(1deg)}`, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* only \.foot-line may/, name);
+  assert.match(check(footer).join('\n'), /tilts .* only \.chalk-line, .* may/);
+  assert.match(styleProblems(footer, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* nothing may there/);
+  for (const name of TILTED_HOME) assert.match(styleProblems(`.${name}{transform:rotate(1deg)}`, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* nothing may there/, name);
   assert.match(check('.foot[data-astro-cid-f]{transform:rotate(-1deg)}').join('\n'), /tilts/, 'the footer itself stands straight');
   // The common title band (a product page's, whatever class that page adds to it), a tab, a stamp, a
   // matrix and the `rotate` property: all tilted, all refused.

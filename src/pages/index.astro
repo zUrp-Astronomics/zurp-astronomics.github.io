@@ -7,7 +7,7 @@
 // JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
 // Of the home page alone: its layout, the colour and the tilt of its two title bands (`.home-band`),
-// the line chalked under its poster (`.chalk-line`), and its two chalk sketches
+// the line chalked in its big header (`.chalk-line`), and its two chalk sketches
 // (src/components/v2/home/; their chalk is the global style below, under `html.z2.home`). The wall,
 // the compact bar, the bands themselves (their torn edge, their face, their padding), the plate, the
 // signature rules, the button of the languages and the footer are the product pages' too, taken from
@@ -15,12 +15,13 @@
 //
 // From top to bottom:
 //   - the hero: the big header (SiteHeader.astro, part="full": the photographed enamel plate, the
-//     page's h1, the subtitle, the button of the languages), which scrolls away and fades
-//     out as the compact bar (V2Layout, `home`) fades in; then the poster, a real one taped to the wall
-//     (crooked, tape, drop shadow), under it a line chalked on the wall, and beside it, centred on
-//     its height, the exhibition label, typewritten: the tagline, in bold, on the lines content/ writes, and the pitch. Under the label
-//     hangs a rubber stamp, « => GitHub », a link to the organisation drawn like the licence stamps of
-//     the product pages (.badge-license in src/pages/[slug]/index.astro; copied here, in sync by hand);
+//     page's h1, the subtitle, under it a line chalked on the wall, the button of the languages),
+//     which scrolls away and fades out as the compact bar (V2Layout, `home`) fades in; then the
+//     poster, a real one taped to the wall (crooked, tape, drop shadow), and beside it, centred on its
+//     height, the exhibition label, typewritten: the tagline, in bold, on the lines content/ writes,
+//     and the pitch. Under the label hangs a rubber stamp, « => GitHub », a link to the organisation
+//     drawn like the licence stamps of the product pages (.badge-license in
+//     src/pages/[slug]/index.astro; copied here, in sync by hand);
 //   - the manifesto;
 //   - the catalog: one titled shelf per section, stacked, sections and their order read from
 //     content/catalog.yml, never listed here. Inside a shelf, the catalog's order (the engine's:
@@ -31,11 +32,11 @@
 //     mounts, a rocket's blueprint beside what is to come. Decorations, hidden from screen readers.
 //
 // One breakpoint, the site's (V2Layout.astro): from 720 px of window on, the composition above, which
-// only shrinks; under it, the phones': the poster, its line, the label and the stamp in one column.
+// only shrinks; under it, the phones': the poster, the label and the stamp in one column.
 //
-// Tilted on purpose, and nothing else on the page but the last line of the common footer: the poster,
-// its tape, the line chalked under it, its label, the two title bands and the rocket's sheet
-// (scripts/lib/check-style.mjs, TILTED_HOME).
+// Tilted on purpose, and nothing else on the page: the line chalked in the header, the poster, its
+// tape, its label, the two title bands and the rocket's sheet (scripts/lib/check-style.mjs,
+// TILTED_HOME).
 import { Image } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
@@ -101,39 +102,38 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 <V2Layout title={site.name} home langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
-    <!-- The title (plate h1, subtitle): the site's big header. -->
-    <SiteHeader part="full" langs={langs} />
+    <!-- The title (plate h1, subtitle): the site's big header. Under the subtitle, in its slot, a line
+         written on the wall by hand: a text, not a decoration. In parts, each in one piece: where it
+         does not hold on one line, it is cut after its comma. -->
+    <SiteHeader part="full" langs={langs}>
+      <p class="chalk-line"><Lang value={t((x) => x.site.home.chalkLine)}>
+        {(line: string) => line.split(/(?<=,)\s+/).map((part, i) => <Fragment>{i > 0 && ' '}<span class="chalk-part">{part}</span></Fragment>)}
+      </Lang></p>
+    </SiteHeader>
 
     <div class="z2-container hero-body">
       <div class="display">
-        <div class="poster-spot">
-          <!-- The creases are in the image; the tape and the cast shadow make it read as paper.
-               Not a catalog tile (no data-catalog-tile): it spans the container, so it gets variants
-               wider than 600 px. Widest variant 1200 px (≈ 300 KB): the grainy print is heavy. -->
-          <figure class="affiche">
-            <Image
-              src={lowTechPoster}
-              {...attributesOf({ alt: t((x) => x.site.home.posterAlt) })}
-              width={1200}
-              widths={[480, 800, 1200]}
-              sizes="(min-width: 720px) min(95.5vw - 264px, 71.5vw - 36px, 774px), min(100vw - 2rem, 480px)"
-              format="webp"
-              quality={72}
-              loading="eager"
-              fetchpriority="high"
-              class="affiche-img"
-            />
-            <span class="tape tl" aria-hidden="true"></span>
-            <span class="tape tr" aria-hidden="true"></span>
-            <span class="tape bl" aria-hidden="true"></span>
-            <span class="tape br" aria-hidden="true"></span>
-          </figure>
-          <!-- Written on the wall by whoever taped the poster: a text, not a decoration. In parts,
-               each in one piece: where it does not hold on one line, it is cut after its comma. -->
-          <p class="chalk-line"><Lang value={t((x) => x.site.home.posterLine)}>
-            {(line: string) => line.split(/(?<=,)\s+/).map((part, i) => <Fragment>{i > 0 && ' '}<span class="chalk-part">{part}</span></Fragment>)}
-          </Lang></p>
-        </div>
+        <!-- The creases are in the image; the tape and the cast shadow make it read as paper.
+             Not a catalog tile (no data-catalog-tile): it spans the container, so it gets variants
+             wider than 600 px. Widest variant 1200 px (≈ 300 KB): the grainy print is heavy. -->
+        <figure class="affiche">
+          <Image
+            src={lowTechPoster}
+            {...attributesOf({ alt: t((x) => x.site.home.posterAlt) })}
+            width={1200}
+            widths={[480, 800, 1200]}
+            sizes="(min-width: 720px) min(95.5vw - 264px, 71.5vw - 36px, 774px), min(100vw - 2rem, 480px)"
+            format="webp"
+            quality={72}
+            loading="eager"
+            fetchpriority="high"
+            class="affiche-img"
+          />
+          <span class="tape tl" aria-hidden="true"></span>
+          <span class="tape tr" aria-hidden="true"></span>
+          <span class="tape bl" aria-hidden="true"></span>
+          <span class="tape br" aria-hidden="true"></span>
+        </figure>
 
         <!-- The label is centred on the poster; the stamp hangs under it without moving it (on
              desktop it is taken out of the flow, see .stamp-hook). -->
@@ -226,9 +226,34 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 <style>
   /* --- The hero ------------------------------------------------------------------------------ */
 
-  /* The bottom padding holds the line chalked under the poster, which is out of the flow. */
+  /* The bottom padding keeps the red band of the manifesto, 24 px at least, under the stamp, which
+     hangs out of the flow: in a narrow window the label is about as high as the poster, and the stamp
+     hangs under both. The poster grows with the window, and the room under it shrinks, down to what
+     keeps its lower tape clear of the band. */
   .hero {
-    padding: 0 0 7rem;
+    padding: 0 0 max(2.5rem, 300px - 30vw);
+  }
+
+  /* The line chalked on the wall under the subtitle, in the hand and the white of the sketches
+     (.home-chalk), at the same size at every width: on one line where it holds, always from 720 px
+     on, else on two. Written by hand: a slight angle, on purpose. Its margin and its line are counted
+     in the height of the big header (SiteHeader.astro, `.site-head-full`). */
+  .chalk-line {
+    margin: 11px 0 0;
+    /* The trailing tracking, balanced on the left. */
+    padding-left: 0.05em;
+    color: #eaf2ff;
+    font-family: var(--z2-font-hand);
+    font-size: 22px;
+    line-height: 1.05;
+    letter-spacing: 0.05em;
+    text-align: center;
+    transform: rotate(-1.5deg);
+  }
+
+  /* Cut between its parts, and nowhere else. */
+  .chalk-part:not(:only-child) {
+    white-space: nowrap;
   }
 
   /* The top padding is the wide gap under the header (ticket #20). */
@@ -251,13 +276,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
      what gets centred. */
   .aside {
     position: relative;
-  }
-
-  /* The poster and the line under it. What is centred with the label is the poster alone. The line's
-     size follows this width (cqi). */
-  .poster-spot {
-    position: relative;
-    container-type: inline-size;
   }
 
   .affiche {
@@ -305,28 +323,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   .tape.tr { top: 0; right: 0; transform: translate(40%, -42%) rotate(46deg); }
   .tape.bl { bottom: 0; left: 0; transform: translate(-40%, 40%) rotate(40deg); }
   .tape.br { bottom: 0; right: 0; transform: translate(42%, 36%) rotate(-44deg); }
-
-  /* The line chalked on the wall under the poster, in the hand and the white of the sketches
-     (.home-chalk). 36 px under the poster of a wide screen, smaller with it: one line, about nine
-     tenths of its width, down to 720 px, where the poster is 424 px wide and the line 20 px high.
-     Its angle is not the poster's, on purpose: written by hand, not printed. */
-  .chalk-line {
-    position: absolute;
-    top: calc(100% + 2.3rem);
-    left: 0;
-    width: 100%;
-    color: #eaf2ff;
-    font-family: var(--z2-font-hand);
-    font-size: clamp(20px, 4.65cqi, 36px);
-    line-height: 1.1;
-    text-align: center;
-    transform: rotate(-2.7deg);
-  }
-
-  /* Cut between its parts, and nowhere else. */
-  .chalk-part:not(:only-child) {
-    white-space: nowrap;
-  }
 
   /* The exhibition label: a cream card, typewritten, pinned to the wall. */
   .cartel {
@@ -531,7 +527,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     color: var(--z2-ink);
   }
 
-  /* Phones: the poster, its line, the label and the stamp in one column, 480 px wide at most, in the
+  /* Phones: the poster, the label and the stamp in one column, 480 px wide at most, in the
      middle. Tape is smaller and sits further in, so nothing pokes past the container's side padding. */
   @media (width < 720px) {
     .hero {
@@ -559,17 +555,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     .tape.tr { transform: translate(22%, -32%) rotate(46deg); }
     .tape.bl { transform: translate(-22%, 30%) rotate(40deg); }
     .tape.br { transform: translate(22%, 28%) rotate(-44deg); }
-    /* In the flow: poster, line, label. */
-    .chalk-line {
-      position: static;
-      margin: 2.3rem 0 0.5rem;
-    }
-    /* A phone's poster, too narrow for the line in one piece at a readable size: two lines, larger. */
-    @container (max-width: 430px) {
-      .chalk-line {
-        font-size: 24px;
-      }
-    }
     .cartel {
       margin: 0 0.25rem;
       transform: rotate(0.6deg);

@@ -1,18 +1,17 @@
-// What the built styles of dist/ must hold: nothing tilted but the last line of the footer and, on the
-// home page, its poster, its tape, the line chalked under it, its label, its title bands and its
-// rocket's sheet; nothing moving under the pointer; every link opening a new tab marked ↗, no other.
+// What the built styles of dist/ must hold: nothing tilted but, on the home page, the line chalked in
+// its header, its poster, its tape, its label, its title bands and its rocket's sheet; nothing moving
+// under the pointer; every link opening a new tab marked ↗, no other.
 //
 // Pure checks, called by scripts/check-dist.mjs on the CSS and the pages of dist/ and tested by
 // test/style.test.mjs. Each returns the list of its problems, empty when the build keeps the rules.
 //
 // THE RULES (ticket #117, the human's, 2026-10-21 — « on est punk mais on est rigoureux »):
 //   - STRAIGHT: no rule tilts anything (a `rotate()`, `skew()` or `matrix()` transform, a `rotate`
-//     property) other than, on purpose: on every page, the hand-written line closing the footer
-//     (`.foot-line`), the human's one exception for the product pages; on the home page alone, the
-//     poster (`.affiche`), the tape at its corners (`.tape`), the line chalked under it
-//     (`.chalk-line`), its label (`.cartel`), the two title bands (`.home-band`) and the rocket's
-//     sheet (`.home-plan`). The common band (`.z2-band`), the product pages', stands straight. What a product page loads is read with the
-//     first exception alone (`allowed`, scripts/check-dist.mjs);
+//     property) other than, on purpose, on the home page alone: the line chalked in its header
+//     (`.chalk-line`), the poster (`.affiche`), the tape at its corners (`.tape`), its label
+//     (`.cartel`), the two title bands (`.home-band`) and the rocket's sheet (`.home-plan`). The
+//     common band (`.z2-band`), the product pages', stands straight, and so does the footer. What a
+//     product page loads is read without any exception (`allowed`, scripts/check-dist.mjs);
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,
 //     scale). A state is not a hover: the selected tab stays raised;
 //   - ↗ FOR A NEW TAB: every link of a page opening a new tab (`target="_blank"`) shows
@@ -21,10 +20,10 @@
 // scope attribute on each selector): the exceptions are found by their class, the one thing the
 // styles name them by.
 
-/** The classes allowed to tilt on every page, the product pages included. */
-export const TILTED_EVERYWHERE = ['foot-line'];
+/** The classes allowed to tilt on every page, the product pages included: none. */
+export const TILTED_EVERYWHERE = [];
 /** The classes allowed to tilt on the home page alone. */
-export const TILTED_HOME = ['affiche', 'tape', 'chalk-line', 'cartel', 'home-band', 'home-plan'];
+export const TILTED_HOME = ['chalk-line', 'affiche', 'tape', 'cartel', 'home-band', 'home-plan'];
 /** Every class allowed to tilt somewhere on the site. */
 export const TILTED = [...TILTED_EVERYWHERE, ...TILTED_HOME];
 
@@ -126,11 +125,12 @@ const moves = ({ property, value }) => MOVES.has(property) && !/^(none|initial|u
  */
 export function styleProblems(css, where, allowed = TILTED) {
   const problems = [];
+  const may = allowed.length ? `only ${allowed.map((c) => `.${c}`).join(', ')} may` : 'nothing may there';
   for (const { selectors, declarations } of cssRules(css)) {
     for (const d of declarations) {
       const tilted = (d.property === 'transform' && tilts(d.value)) || (d.property === 'rotate' && tilts(`rotate(${d.value.split(/\s+/).pop()})`));
       for (const s of selectors) {
-        if (tilted && !hasClass(s, allowed)) problems.push(`${where}: \`${s}\` tilts (${d.property}: ${d.value}) — only ${allowed.map((c) => `.${c}`).join(', ')} may`);
+        if (tilted && !hasClass(s, allowed)) problems.push(`${where}: \`${s}\` tilts (${d.property}: ${d.value}) — ${may}`);
         if (/:hover\b/.test(s) && moves(d)) problems.push(`${where}: \`${s}\` moves under the pointer (${d.property}: ${d.value}) — nothing may`);
       }
     }

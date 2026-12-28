@@ -277,19 +277,21 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   après les produits à venir. Ils ne prennent jamais la place d'un produit (`sketchOf`,
   `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
   case libre des trois colonnes, la feuille passe sur sa propre rangée faute de case ; sous 720 px, la
-  Lune n'est pas dessinée et la feuille a toujours sa rangée. Sous l'affiche, une phrase est écrite à la
-  craie sur le mur (`.chalk-line`, `home.posterLine` de `content/`), coupée après sa virgule quand elle
-  prend deux lignes : un vrai texte, penché exprès de -2,7 degrés et non comme l'affiche
-  (-1,5). Ce sont les seules différences d'aspect, et elles sont exprès : elles
-  sont écrites dans `src/pages/index.astro` (la craie sous la classe `home` de `<html>`) et ces deux
+  Lune n'est pas dessinée et la feuille a toujours sa rangée. Dans le grand en-tête, sous la
+  devise, une phrase est écrite à la craie sur le mur (`.chalk-line`, `home.chalkLine` de `content/`),
+  coupée après sa virgule quand elle prend deux lignes, sur téléphone : un vrai texte, penché exprès de
+  -1,5 degré ; `SiteHeader.astro` lui laisse sa place (un `slot`), l'accueil l'écrit et le penche,
+  parce que les styles de l'en-tête sont aussi chargés par les pages produit. Ce sont les seules
+  différences d'aspect, et elles sont exprès : elles sont écrites dans `src/pages/index.astro` (la craie sous la classe `home` de `<html>`) et ces deux
   composants, jamais dans le layout ; la découpe, la police et les marges intérieures des bandeaux
   (`.z2-band`), la plaque usée, le bouton
   des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
   d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile la rogne (`.frame`,
   `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque sans couvrir sa
-  signature. Seuls penchent, sur l'accueil, l'affiche, son scotch, la phrase à la craie, son étiquette,
-  les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`, `scripts/lib/check-style.mjs`)
-  et, sur toutes les pages, la ligne manuscrite du pied de page (`TILTED_EVERYWHERE`). `test/home.test.mjs` le vérifie.
+  signature. Seuls penchent, sur l'accueil, la phrase à la craie, l'affiche, son scotch, son étiquette,
+  les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`, `scripts/lib/check-style.mjs`) ;
+  sur les pages produit, rien (`TILTED_EVERYWHERE` est vide), et le pied de page est droit partout.
+  `test/home.test.mjs` le vérifie.
 - Les mesures des deux en-têtes (`src/components/v2/SiteHeader.astro`) et la taille et la place du
   bouton des langues (`src/components/v2/LanguageSwitch.astro`) sont un accord entre les trois sites de
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
@@ -299,8 +301,10 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   n'est pas centré dans la barre. `--site-bar-h` est la seule
   source de la hauteur de la barre, galon compris. Un galon ferme la barre réduite sur toute la largeur
   de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
-  (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès :
-  sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite part de son haut
+  (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès.
+  À 720 px et plus il fait 275 px dans les deux langues : la plaque, la devise à 22 px sur une ligne
+  (la taille de celle de la barre en grande fenêtre, exprès), la phrase à la craie, et la marge basse
+  (`padding-bottom`) qui complète. La grille de la barre réduite part de son haut
   (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. À 720 px et
   plus, la plaque, la devise et le bouton de la barre ont le même milieu, à 46 px du haut, et la devise
   est centrée entre la plaque et le bouton, exprès : pas dans la fenêtre. Sa taille est la même dans
@@ -310,7 +314,7 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   lisent aussi. `test/header.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
-  manuscrite nue, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et
+  manuscrite nue et droite, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et
   sa phrase sont à zUrp Embedded. `test/home.test.mjs` et `test/languages.test.mjs` le vérifient.
 - La page 404 (`public/404.html`, un seul fichier, son image comprise, en base64 sur sa longue ligne
   de la fin ; servi tel quel à la racine) est la même, à l'octet près, sur les trois sites (zUrp

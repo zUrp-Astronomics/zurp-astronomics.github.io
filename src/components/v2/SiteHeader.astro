@@ -11,8 +11,11 @@
 //
 //   - part="full" — the big header, HOME PAGE ONLY, drawn by src/pages/index.astro as the first
 //     thing inside its `.hero`, straight on the page's wall. Plate 450 × 150 px (300 × 100 on
-//     phones, less under 390 px of width); 275 px high in English, whose subtitle holds on one line,
-//     a line more in French; 225 px at 390 px, in both. The plate is the page's h1. It is in the
+//     phones, less under 390 px of width). Under it, on one line in both languages, the subtitle, 22 px
+//     (on phones 13.6 px, on two lines), then what the page puts in its slot: the line in chalk
+//     (`.chalk-line`), written and styled by src/pages/index.astro, because it tilts and this
+//     component's styles are loaded by the product pages, where nothing does. 275 px high with that
+//     line, in both languages; 263 px at most on phones. The plate is the page's h1. It is in the
 //     flow and simply scrolls up with the page: no fixed position, no reserved height, no resizing.
 //     No line closes it, on purpose: one as wide as the content reads as a stray pixel.
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
@@ -111,6 +114,8 @@ const Bar = home ? 'div' : 'header';
         </h1>
         <!-- The subtitle: part of the title block, not of the h1 (the plate stays alone in it). -->
         <p class="site-head-subtitle"><Lang value={header.subtitle} /></p>
+        <!-- The line in chalk: the home page's (src/pages/index.astro). -->
+        <slot />
       </div>
       <LanguageSwitch choices={language.choices} label={language.label} place="full" />
     </header>
@@ -257,9 +262,8 @@ const Bar = home ? 'div' : 'header';
   }
 
   /* The subtitle: the posters' slogan type (Archivo 800, 125 % wide, cream capitals, wide
-     tracking) without its black band. `--tracking`, its letter-spacing, is set again by the bar. */
+     tracking) without its black band. `--tracking`, its letter-spacing, is set by each part. */
   html.z2 .site-head-subtitle {
-    --tracking: 0.24em;
     /* The trailing tracking would push the line off-centre: balance it on the left. */
     padding-left: var(--tracking);
     color: var(--z2-cream);
@@ -278,13 +282,15 @@ const Bar = home ? 'div' : 'header';
      Fades out while the compact bar fades in (`--head-p`, set by the script; 0 without it).
      `--head-top`, what is over the plate, and `--head-plate-w`, the plate's width (its height is a
      third of it): on phones, the button of the languages takes its place from both
-     (LanguageSwitch.astro). */
+     (LanguageSwitch.astro).
+     The bottom padding is what the agreed 275 px leave: 48 over the plate, its 150, the subtitle's
+     12 + 26.4, and the 11 + 23.1 of the line in chalk (`.chalk-line`, src/pages/index.astro). */
   html.z2 .site-head-full {
     --head-top: 3rem;
     --head-plate-w: 450px;
     position: relative;
     padding-top: var(--head-top);
-    padding-bottom: calc(2.55rem + 1px);
+    padding-bottom: 4.5px;
     opacity: calc(1 - var(--head-p, 0));
   }
 
@@ -294,12 +300,14 @@ const Bar = home ? 'div' : 'header';
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(5px 8px 7px rgba(0, 0, 0, 0.55));
   }
 
-  /* Never wider than the plate. */
+  /* On one line, wider than the plate: the longest, the French, takes 626 px of the 655 that a window
+     of 720 px leaves beside a classic scroll bar. In a wide window, the size of the bar's, on purpose. */
   html.z2 .site-head-full .site-head-subtitle {
-    width: var(--head-plate-w);
-    margin: 0.85rem auto 0;
-    font-size: 0.9rem;
-    line-height: 1.5;
+    --tracking: 0.12em;
+    margin: 12px auto 0;
+    font-size: 22px;
+    line-height: 1.2;
+    white-space: nowrap;
   }
 
   /* --- The compact bar ------------------------------------------------------------------------ */
@@ -436,7 +444,6 @@ const Bar = home ? 'div' : 'header';
       --site-bar-h: calc(0.45rem + 120px / 3 + 0.25rem + 0.56rem * 1.35 + 0.45rem + 1px);
       scroll-padding-top: 5.5rem;
     }
-    html.z2 .site-head-subtitle,
     html.z2 .site-bar .site-head-subtitle {
       --tracking: 0.14em;
     }
@@ -447,15 +454,20 @@ const Bar = home ? 'div' : 'header';
     html.z2 .site-head-full {
       --head-top: 2rem;
       --head-plate-w: min(300px, 100vw - 90px);
-      padding-bottom: calc(2.45rem + 1px);
+      padding-bottom: 1.3rem;
     }
     /* Without JavaScript there is no button: the plate alone is centred. */
     html.z2[data-lang-shown] .site-head-full .site-head-home {
       margin-left: calc((100% - var(--head-plate-w) - 50px) / 2);
     }
+    /* On two lines, never wider than the plate. */
     html.z2 .site-head-full .site-head-subtitle {
+      --tracking: 0.14em;
+      width: var(--head-plate-w);
       margin-top: 0.75rem;
       font-size: 0.85rem;
+      line-height: 1.5;
+      white-space: normal;
     }
 
     /* The plate over the subtitle; the braid, 8 px, its red line of 2 px in the middle, lies in the

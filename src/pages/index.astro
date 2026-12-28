@@ -7,8 +7,9 @@
 // JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
 // Of the home page alone: its layout, the colour and the tilt of its two title bands (`.home-band`),
-// the line chalked in its big header (`.chalk-line`), and its two chalk sketches
-// (src/components/v2/home/; their chalk is the global style below, under `html.z2.home`). The wall,
+// the line chalked in its big header (`.chalk-line`), its two notes chalked beside the poster and its
+// two chalk sketches (src/components/v2/home/; their chalk is the global style below, under
+// `html.z2.home`). The wall,
 // the compact bar, the bands themselves (their torn edge, their face, their padding), the plate, the
 // signature rules, the button of the languages and the footer are the product pages' too, taken from
 // V2Layout.astro and its components, never copied here.
@@ -21,7 +22,9 @@
 //     height, the exhibition label, typewritten: the tagline, in bold, on the lines content/ writes,
 //     and the pitch. Under the label hangs a rubber stamp, « => GitHub », a link to the organisation
 //     drawn like the licence stamps of the product pages (.badge-license in
-//     src/pages/[slug]/index.astro; copied here, in sync by hand);
+//     src/pages/[slug]/index.astro; copied here, in sync by hand). From 720 px of window on, two notes
+//     in chalk, each with its arrow (PosterNote.astro): over the label, at the poster's tape; under
+//     the stamp, at the poster's cat. Decorations, hidden from screen readers;
 //   - the manifesto;
 //   - the catalog: one titled shelf per section, stacked, sections and their order read from
 //     content/catalog.yml, never listed here. Inside a shelf, the catalog's order (the engine's:
@@ -35,14 +38,15 @@
 // only shrinks; under it, the phones': the poster, the label and the stamp in one column.
 //
 // Tilted on purpose, and nothing else on the page: the line chalked in the header, the poster, its
-// tape, its label, the two title bands and the rocket's sheet (scripts/lib/check-style.mjs,
-// TILTED_HOME).
+// tape, its label, the words of the notes beside it, the two title bands and the rocket's sheet
+// (scripts/lib/check-style.mjs, TILTED_HOME).
 import { Image } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
 import PosterTile from '../components/v2/PosterTile.astro';
 import Lang from '../components/v2/Lang.astro';
 import Lines from '../components/v2/Lines.astro';
+import PosterNote from '../components/v2/home/PosterNote.astro';
 import MoonSketch from '../components/v2/home/MoonSketch.astro';
 import RocketSheet from '../components/v2/home/RocketSheet.astro';
 import { getCatalog } from '../data/catalog';
@@ -82,7 +86,11 @@ const shelves = catalogSections(sections, catalog)
   }))
   .filter((shelf) => shelf.tiles.length > 0)
   .map((shelf) => ({ ...shelf, sketch: sketchOf(shelf.id, shelf.tiles.length) }));
-// The words of the sketches, each in the site's languages.
+// The words of the notes beside the poster and of the sketches, each in the site's languages.
+const noteWords = {
+  tape: t((x) => x.site.home.sketches.poster.tape),
+  cat: t((x) => x.site.home.sketches.poster.cat),
+};
 const moonWords = {
   first: t((x) => x.site.home.sketches.moon.first),
   second: t((x) => x.site.home.sketches.moon.second),
@@ -133,6 +141,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
           <span class="tape tr" aria-hidden="true"></span>
           <span class="tape bl" aria-hidden="true"></span>
           <span class="tape br" aria-hidden="true"></span>
+          <PosterNote kind="tape" words={noteWords.tape} />
         </figure>
 
         <!-- The label is centred on the poster; the stamp hangs under it without moving it (on
@@ -148,6 +157,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
           <p class="stamp-hook">
             <a class="stamp" href={site.org.url}><span aria-hidden="true">{site.home.stampArrow}</span> <Lang value={t((x) => x.site.home.stampLabel)} /></a>
           </p>
+          <PosterNote kind="cat" words={noteWords.cat} />
         </div>
       </div>
     </div>
@@ -190,7 +200,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
 <style is:global>
   /*
-   * The chalk the page's two sketches are drawn with. Global, under `html.z2.home`: the root's class,
+   * The chalk the page's sketches and notes are drawn with. Global, under `html.z2.home`: the root's class,
    * which no other page has, and this stylesheet is loaded by the home page alone. The wall they are
    * drawn on is every page's (V2Layout.astro).
    */
@@ -213,6 +223,17 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     stroke: none;
     font-family: var(--z2-font-hand);
     font-size: 27px;
+  }
+
+  /* The notes beside the poster (PosterNote.astro): their drawing fills its box, and is at its own size
+     at every width. */
+  html.z2.home .chalk-note .home-chalk {
+    height: 100%;
+  }
+
+  html.z2.home .chalk-note .home-chalk text {
+    font-size: 20px;
+    letter-spacing: 0.05em;
   }
 
   /* Phones: the sheet is small, its words a little larger. */
@@ -264,11 +285,14 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   /* --- The poster and its label --------------------------------------------------------------- */
 
   /* The label is centred on the poster's height (ticket #23; it used to sit on its bottom). Its
-     narrowest, with its own padding at that width, still holds each line of its title. */
+     narrowest, with its own padding at that width, still holds each line of its title. A container, for
+     the arrow that follows the poster from beside it (PosterNote.astro). */
   .display {
+    --gap: clamp(1.5rem, 4.5vw, 3.5rem);
+    container-type: inline-size;
     display: grid;
     grid-template-columns: minmax(0, 1fr) clamp(216px, 24%, 270px);
-    gap: clamp(1.5rem, 4.5vw, 3.5rem);
+    gap: var(--gap);
     align-items: center;
   }
 
@@ -279,6 +303,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   }
 
   .affiche {
+    /* The length of a piece of tape, a part of the poster's width. */
+    --tape-w: clamp(64px, 10%, 104px);
     position: relative;
     margin: 0;
     transform: rotate(-1.5deg);
@@ -307,7 +333,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   /* Masking tape across each corner: translucent, a few fibres, torn ends. */
   .tape {
-    --tape-w: clamp(64px, 10%, 104px);
     position: absolute;
     z-index: 1;
     width: var(--tape-w);
@@ -543,13 +568,11 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
       margin-inline: auto;
     }
     .affiche {
+      --tape-w: 52px;
       box-shadow:
         0 1px 2px rgba(0, 0, 0, 0.6),
         0 10px 14px -6px rgba(0, 0, 0, 0.7),
         8px 14px 22px -8px rgba(0, 0, 0, 0.55);
-    }
-    .tape {
-      --tape-w: 52px;
     }
     .tape.tl { transform: translate(-22%, -30%) rotate(-42deg); }
     .tape.tr { transform: translate(22%, -32%) rotate(46deg); }

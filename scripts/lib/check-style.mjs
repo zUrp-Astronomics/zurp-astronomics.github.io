@@ -1,6 +1,6 @@
 // What the built styles of dist/ must hold: nothing tilted but, on the home page, the line chalked in
-// its header, its poster, its tape, its label, its title bands and its rocket's sheet; nothing moving
-// under the pointer; every link opening a new tab marked ↗, no other.
+// its header, its poster, its tape, its label, the words of the notes beside it, its title bands and its
+// rocket's sheet; nothing moving under the pointer; every link opening a new tab marked ↗, no other.
 //
 // Pure checks, called by scripts/check-dist.mjs on the CSS and the pages of dist/ and tested by
 // test/style.test.mjs. Each returns the list of its problems, empty when the build keeps the rules.
@@ -9,9 +9,10 @@
 //   - STRAIGHT: no rule tilts anything (a `rotate()`, `skew()` or `matrix()` transform, a `rotate`
 //     property) other than, on purpose, on the home page alone: the line chalked in its header
 //     (`.chalk-line`), the poster (`.affiche`), the tape at its corners (`.tape`), its label
-//     (`.cartel`), the two title bands (`.home-band`) and the rocket's sheet (`.home-plan`). The
-//     common band (`.z2-band`), the product pages', stands straight, and so does the footer. What a
-//     product page loads is read without any exception (`allowed`, scripts/check-dist.mjs);
+//     (`.cartel`), the words chalked under its stamp (`.note-words`), the two title bands
+//     (`.home-band`) and the rocket's sheet (`.home-plan`). The common band (`.z2-band`), the product
+//     pages', stands straight, and so does the footer. What a product page loads is read without any
+//     exception (`allowed`, scripts/check-dist.mjs);
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,
 //     scale). A state is not a hover: the selected tab stays raised;
 //   - ↗ FOR A NEW TAB: every link of a page opening a new tab (`target="_blank"`) shows
@@ -23,7 +24,7 @@
 /** The classes allowed to tilt on every page, the product pages included: none. */
 export const TILTED_EVERYWHERE = [];
 /** The classes allowed to tilt on the home page alone. */
-export const TILTED_HOME = ['chalk-line', 'affiche', 'tape', 'cartel', 'home-band', 'home-plan'];
+export const TILTED_HOME = ['chalk-line', 'affiche', 'tape', 'cartel', 'note-words', 'home-band', 'home-plan'];
 /** Every class allowed to tilt somewhere on the site. */
 export const TILTED = [...TILTED_EVERYWHERE, ...TILTED_HOME];
 

@@ -60,8 +60,9 @@ language:
     fr: FR
     en: EN
 
-# Home page. `sketches`: the words chalked on the two sketches of the catalog, the shots at the Moon
-# and the rocket's sheet (its arrow points down under `up` on purpose). They are a joke, and must never
+# Home page. `sketches`: the words of what is chalked on its wall, the two notes beside the poster
+# (`poster`: an arrow at its tape, another at its cat) and the two sketches of the catalog, the shots at
+# the Moon and the rocket's sheet (its arrow points down under `up` on purpose). They are a joke, and must never
 # read as a dimension or an instruction of a product: readers build this hardware.
 home:
   posterAlt: >-
@@ -81,6 +82,11 @@ home:
   catalogTitle: Les machines
   manifestoTitle: Sortie d’atelier
   sketches:
+    # Each on one line beside the poster, where the room is counted (src/components/v2/home/PosterNote.astro):
+    # longer words are to be looked at from 720 px of window on.
+    poster:
+      tape: scotch porteur
+      cat: 'fig. 1 : moteur (chat)'
     moon:
       first: essai 1
       second: essai 2

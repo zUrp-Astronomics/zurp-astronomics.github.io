@@ -57,7 +57,7 @@ export const BORDER_WIDTHS = { thin: '1px', medium: '3px', thick: '5px' };
 export const SIDES = ['top', 'right', 'bottom', 'left'];
 const BORDER_STYLES = /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/;
 
-/** A declaration as longhands: the shorthands this test reads (margin, padding, border, outline, overflow, flex) expanded. */
+/** A declaration as longhands: the shorthands this test reads (margin, padding, inset, border, outline, overflow, flex) expanded. */
 function longhands(property, value) {
   const parts = splitTop(value, ' ');
   const four = (p) => {
@@ -65,6 +65,7 @@ function longhands(property, value) {
     return [t, r, b, l].map((v, i) => [`${p}-${SIDES[i]}`, v]);
   };
   if (property === 'margin' || property === 'padding') return four(property);
+  if (property === 'inset') return four(property).map(([p, v]) => [p.replace('inset-', ''), v]);
   if (property === 'margin-inline' || property === 'padding-inline') {
     const p = property.split('-')[0];
     return [[`${p}-left`, parts[0]], [`${p}-right`, parts[1] ?? parts[0]]];

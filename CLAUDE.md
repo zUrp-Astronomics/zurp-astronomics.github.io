@@ -281,15 +281,22 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   devise, une phrase est écrite à la craie sur le mur (`.chalk-line`, `home.chalkLine` de `content/`),
   coupée après sa virgule quand elle prend deux lignes, sur téléphone : un vrai texte, penché exprès de
   -1,5 degré ; `SiteHeader.astro` lui laisse sa place (un `slot`), l'accueil l'écrit et le penche,
-  parce que les styles de l'en-tête sont aussi chargés par les pages produit. Ce sont les seules
-  différences d'aspect, et elles sont exprès : elles sont écrites dans `src/pages/index.astro` (la craie sous la classe `home` de `<html>`) et ces deux
-  composants, jamais dans le layout ; la découpe, la police et les marges intérieures des bandeaux
-  (`.z2-band`), la plaque usée, le bouton
+  parce que les styles de l'en-tête sont aussi chargés par les pages produit. À 720 px et plus, deux
+  notes à la craie accompagnent l'affiche, chacune avec sa flèche (`PosterNote.astro`, même dossier,
+  mots dans `home.sketches.poster`), décoratives elles aussi : l'une, au-dessus du papier punaisé,
+  désigne le scotch du coin haut droit ; l'autre, sous le tampon, désigne le chat, et sa flèche
+  traverse exprès le cadre de l'affiche. Cette flèche s'étire entre le chat et le tampon : sa pointe
+  suit l'affiche (`100cqw`, la largeur de `.display`), ses mots suivent le tampon ; la place est
+  comptée au pixel entre le tampon et le bandeau rouge, vers 866 px de fenêtre. Ce sont les seules
+  différences d'aspect, et elles sont exprès : elles sont écrites dans `src/pages/index.astro` (la
+  craie sous la classe `home` de `<html>`) et ces trois composants, jamais dans le layout ;
+  la découpe, la police et les marges intérieures des bandeaux (`.z2-band`), la plaque usée, le bouton
   des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
   d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile la rogne (`.frame`,
   `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque sans couvrir sa
   signature. Seuls penchent, sur l'accueil, la phrase à la craie, l'affiche, son scotch, son étiquette,
-  les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`, `scripts/lib/check-style.mjs`) ;
+  les mots des notes à la craie, les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`,
+  `scripts/lib/check-style.mjs`) ;
   sur les pages produit, rien (`TILTED_EVERYWHERE` est vide), et le pied de page est droit partout.
   `test/home.test.mjs` le vérifie.
 - Les mesures des deux en-têtes (`src/components/v2/SiteHeader.astro`) et la taille et la place du

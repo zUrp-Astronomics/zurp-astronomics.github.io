@@ -1,4 +1,5 @@
-// Where the home page's two chalk sketches fit on the catalog's shelves. Pure functions, read by
+// Where the home page's two chalk sketches of the catalog fit on its shelves (the notes beside the
+// poster are placed by their styles, src/components/v2/home/PosterNote.astro). Pure functions, read by
 // src/pages/index.astro and tested by test/home.test.mjs.
 
 /** The cells the last row of a shelf leaves free: `count` products on `columns` columns. */

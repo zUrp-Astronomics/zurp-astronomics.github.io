@@ -281,6 +281,7 @@ const ENGLISH_KEYS = [
   'affiliation', 'tagline',
   'header.plateAlt', 'header.homeLabel', 'header.subtitle', 'language.label',
   'home.posterAlt', 'home.chalkLine', 'home.taglineLines', 'home.stampLabel', 'home.catalogTitle', 'home.manifestoTitle',
+  'home.sketches.poster.tape', 'home.sketches.poster.cat',
   ...['first', 'second', 'third', 'almost'].map((k) => `home.sketches.moon.${k}`),
   ...['number', 'thrust', 'brakes', 'up', 'author'].map((k) => `home.sketches.rocket.${k}`),
   'product.basedOn', 'product.aboutTitle', 'product.repoLink', 'product.manual.label',

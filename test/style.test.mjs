@@ -24,13 +24,14 @@ test('1. the rules of a stylesheet: through @media and @supports, not @keyframes
   assert.equal(rules[0].declarations.length, 2);
 });
 
-test('2. straight: no rule tilts anything but, on the home page, .chalk-line, .affiche, .tape, .cartel, .home-band and .home-plan; on a product page, nothing; the footer is straight everywhere; rotate(0) is straight', () => {
+test('2. straight: no rule tilts anything but, on the home page, .chalk-line, .affiche, .tape, .cartel, .note-words, .home-band and .home-plan; on a product page, nothing; the footer is straight everywhere; rotate(0) is straight', () => {
   // The exceptions, as the home page writes them, phone layout included.
   const exceptions =
     '.affiche[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
     '.chalk-line[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
+    '.note-words[data-astro-cid-n]{transform:rotate(-1.3deg)}' +
     '.z2-band.home-band[data-astro-cid-j7pv25f6]{transform:rotate(-1.3deg)}' +
     '.home-plan[data-astro-cid-r]{transform:rotate(-2deg)}' +
     '.stamp[data-astro-cid-j7pv25f6]{transform:rotate(0deg)}';

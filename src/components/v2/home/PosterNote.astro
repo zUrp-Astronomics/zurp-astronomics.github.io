@@ -1,0 +1,100 @@
+---
+// A note chalked beside the home page's poster, with an arrow drawn by hand: a very serious plan,
+// annotating nonsense. Two of them, each placed by what holds it (src/pages/index.astro):
+//   - `tape`, in the poster (`.affiche`): on the wall over the pinned paper, its arrow points at the
+//     tape of the poster's top right corner. It tilts with the poster;
+//   - `cat`, in what holds the paper and the stamp (`.aside`): under the stamp, its arrow crosses the
+//     poster's frame, on purpose, up to the belly of the cat. The arrow is stretched between the two,
+//     whatever the window: one end follows the poster, the other the stamp.
+// Not drawn on phones. A decoration, hidden from screen readers, out of the flow, and which the pointer
+// goes through; its words are content/site.yml `home.sketches.poster`, its chalk the sketches'
+// (`.home-chalk`, src/pages/index.astro).
+import Lang from '../Lang.astro';
+
+interface Props {
+  kind: 'tape' | 'cat';
+  /** Its words, written once or by language. */
+  words: unknown;
+}
+
+const { kind, words } = Astro.props;
+---
+
+<div class:list={['chalk-note', `note-${kind}`]} aria-hidden="true" data-sketch={`note-${kind}`}>
+  {/* No viewBox: a unit is a pixel, and 0 0 is the tip of the arrow. The chalk is as rough, for the size of
+      the letters, as the sketches': 2 for 20 px, theirs 2.6 for 27. */}
+  <svg class="home-chalk">
+    <filter id={`chalk-note-${kind}`} x="-20%" y="-20%" width="140%" height="140%">
+      <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="g"></feTurbulence>
+      <feDisplacementMap in="SourceGraphic" in2="g" scale="2"></feDisplacementMap>
+    </filter>
+    <g filter={`url(#chalk-note-${kind})`}>
+      {
+        kind === 'tape' ? (
+          <Fragment>
+            <path class="arrow" d="M28 -5C19 -8 9 -5 0 0M9 -8C6 -4 3 -2 0 0C4 1 8 2 12 2" />
+            <text x="36" y="0"><Lang value={words} as="tspan" version="tspan" /></text>
+          </Fragment>
+        ) : (
+          <Fragment>
+            <svg width="100%" height="100%" viewBox="0 0 100 100" preserveAspectRatio="none" overflow="visible">
+              <path class="arrow" d="M100 100C48 98 20 55 0 0" vector-effect="non-scaling-stroke" />
+            </svg>
+            <path class="arrow-head" d="M13 3C8 3 4 1 0 0C2 4 3 8 3 13" />
+            <svg x="100%" y="100%" overflow="visible">
+              <g class="note-words"><text x="8" y="5"><Lang value={words} as="tspan" version="tspan" /></text></g>
+            </svg>
+          </Fragment>
+        )
+      }
+    </g>
+  </svg>
+</div>
+
+<style>
+  .chalk-note {
+    position: absolute;
+    pointer-events: none;
+    -webkit-user-select: none;
+    user-select: none;
+  }
+
+  /* The tip, 6 px off the upper edge of the tape: the tape is centred 0.1 of its width inside the
+     poster's right side, 0.024 under its top, and turned by 46 degrees (`.tape.tr`). In margins, whose
+     percentages, those of --tape-w, are of the poster's width on both axes. */
+  .note-tape {
+    top: 0;
+    left: 100%;
+    width: 28px;
+    height: 1px;
+    margin: calc(-0.25 * var(--tape-w)) 0 0 calc(8px - 0.156 * var(--tape-w));
+  }
+
+  /* From the belly of the cat to the first word.
+     The tip: the poster is centred on the paper's height (`.display`), one --gap at its left, and as
+     wide as the row less the gap and the paper (100%, here). From the poster's centre, its tilt
+     counted, the belly is at 0.3 of its width to the right, 0.1634 down (0.796 and 0.757 of the file).
+     The other end: the words are centred under the stamp, whose bottom is 3.61rem + 8px under the paper
+     (`.stamp-hook`, `.stamp`). Counted to the pixel: around 866 px of window, a scroll bar in it, the
+     red band of the manifesto is 35 px under the stamp, and the words 6 px at least from both. */
+  .note-cat {
+    --poster-w: (100cqw - var(--gap) - 100%);
+    top: 50%;
+    right: calc(50% + 68px);
+    bottom: calc(-3.61rem - 27.6px);
+    left: 0;
+    margin: calc(0.1634 * var(--poster-w)) 0 0 calc(-1 * var(--gap) - 0.2 * var(--poster-w));
+  }
+
+  /* By hand, at the angle of the red band under them (`.home-band`): they take no more height than they
+     must between it and the stamp. */
+  .note-words {
+    transform: rotate(-1.3deg);
+  }
+
+  @media (width < 720px) {
+    .chalk-note {
+      display: none;
+    }
+  }
+</style>

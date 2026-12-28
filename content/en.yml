@@ -59,8 +59,11 @@ home:
   manifestoTitle: |-
     Out of the
     workshop
-  # The words of the chalk sketches.
+  # The words of the notes beside the poster and of the chalk sketches.
   sketches:
+    poster:
+      tape: load-bearing tape
+      cat: 'fig. 1: engine (cat)'
     moon:
       first: test 1
       second: test 2

@@ -1,16 +1,16 @@
 ---
-// The home page: a blue wall covered in soot, and on it the big header, the "Low-Tech & DIY" poster
-// taped up, the manifesto on its worn plate, the catalog.
+// The home page: on the site's sooty blue wall (V2Layout.astro), the big header, the
+// "Low-Tech & DIY" poster taped up, the manifesto on its worn plate, the catalog.
 //
 // Every text comes from content/ (src/lib/content.mjs), in French and in English
 // (src/lib/languages.mjs): the page only places it, and the reader sees one language (English without
 // JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
-// Of the home page alone: its wall (the global style below, under `html.z2.home`), its layout, the
-// colour and the tilt of its two title bands (`.home-band`), and its two chalk sketches
-// (src/components/v2/home/). The bands themselves (their torn edge,
-// their face, their padding), the plate, the signature rules, the button of the languages and the
-// footer are the product pages' too, taken from V2Layout.astro and its components, never copied here.
+// Of the home page alone: its layout, the colour and the tilt of its two title bands (`.home-band`),
+// and its two chalk sketches (src/components/v2/home/; their chalk is the global style below, under
+// `html.z2.home`). The wall, the compact bar, the bands themselves (their torn edge, their face, their
+// padding), the plate, the signature rules, the button of the languages and the footer are the product
+// pages' too, taken from V2Layout.astro and its components, never copied here.
 //
 // From top to bottom:
 //   - the hero: the big header (SiteHeader.astro, part="full": the photographed enamel plate, the
@@ -94,7 +94,7 @@ const rocketWords = {
 const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) => [tile.tagline, tile.posterAlt])));
 ---
 
-<V2Layout title={site.name} home themeColor="#1c2f41" langs={langs}>
+<V2Layout title={site.name} home langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
     <!-- The title (plate h1, subtitle): the site's big header. -->
@@ -179,49 +179,10 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
 <style is:global>
   /*
-   * The home page's wall. Global, under `html.z2.home`: the root's class, which no other page has, and
-   * this stylesheet is loaded by the home page alone. The wall, and the chalk its two sketches are
-   * drawn with; what else hangs on it is styled below, or by the styles common to every page
-   * (V2Layout.astro).
+   * The chalk the page's two sketches are drawn with. Global, under `html.z2.home`: the root's class,
+   * which no other page has, and this stylesheet is loaded by the home page alone. The wall they are
+   * drawn on is every page's (V2Layout.astro).
    */
-  html.z2.home {
-    --home-ground: #1c2f41;
-    --home-line: rgba(214, 228, 240, 0.085);
-    --home-line-major: rgba(214, 228, 240, 0.2);
-    /* A blueprint's grid: a line every 24 px, a stronger one every 120 px. */
-    --home-grid:
-      linear-gradient(var(--home-line-major) 1px, transparent 1px) 0 0 / 120px 120px,
-      linear-gradient(90deg, var(--home-line-major) 1px, transparent 1px) 0 0 / 120px 120px,
-      linear-gradient(var(--home-line) 1px, transparent 1px) 0 0 / 24px 24px,
-      linear-gradient(90deg, var(--home-line) 1px, transparent 1px) 0 0 / 24px 24px;
-    background-color: var(--home-ground);
-  }
-
-  /* From the top: the edges of the wall, dirtier; a fine dark grain; the trails of soot; the grid.
-     The trails are a small transparent image (13 KB, 275 px, seamless) stretched four times: a smoke
-     has no detail to lose, and the browser computes no large SVG turbulence. They are faint in the
-     image itself, so that the grid reads through them. */
-  html.z2.home body {
-    background:
-      linear-gradient(90deg, rgba(10, 10, 9, 0.5), transparent 16%, transparent 84%, rgba(10, 10, 9, 0.5)),
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cfilter id='n' x='0' y='0' width='100%25' height='100%25' color-interpolation-filters='sRGB'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='2' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .04 0 0 0 0 .04 0 0 0 0 .04 0 0 1.5 0 -.62'/%3E%3C/filter%3E%3Crect width='260' height='260' filter='url(%23n)'/%3E%3C/svg%3E"),
-      url('../assets/home/soot.webp') 0 0 / 1100px 1100px,
-      var(--home-grid),
-      var(--home-ground);
-  }
-
-  /* The compact bar: a darker band of this wall. Its height is not a multiple of the grid's 24 px, so
-     its grid hangs from its bottom: a line lies on the bar's last row, at any height of the bar, and
-     never a few px over its edge. 23 px: the grid's step less the line. */
-  html.z2.home .site-bar {
-    background: var(--home-grid), var(--home-ground);
-    background-position: 0 calc(100% + 23px);
-  }
-
-  html.z2.home .site-bar::before {
-    background: rgba(10, 10, 9, 0.32);
-  }
-
   /* Chalk on the wall and on the sheet (src/components/v2/home/); the displacement filter that
      roughens it is in each drawing. */
   html.z2.home .home-chalk {

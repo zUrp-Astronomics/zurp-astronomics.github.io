@@ -259,8 +259,11 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
   une copie du site chez un autre propriétaire ne déploie rien. `test/publish.test.mjs` la vérifie ;
   elle reste.
-- L'accueil a son mur à lui, bleu suie ; les pages produit gardent le mur noir suie de
-  `V2Layout.astro`. Ses deux bandeaux de titre sont rouge usé uni, à lettres crème, et penchent de
+- Il n'y a qu'un mur, bleu suie quadrillé, le même sur l'accueil et les pages produit, écrit une seule
+  fois dans `V2Layout.astro` (`--z2-wall-*`, le fond de `body`) ; la barre réduite en est une bande plus
+  sombre (`SiteHeader.astro`), et `theme-color` en a la couleur. `--z2-soot`, le noir des coins des
+  fichiers d'affiche, n'est pas le mur : c'est le cadre de l'affiche d'une page produit, qui reste noir.
+  Les deux bandeaux de titre de l'accueil sont rouge usé uni, à lettres crème, et penchent de
   -1,3 degré (`.home-band`) ; ceux des pages produit sont noirs, tramés, à lettres rouges, et droits.
   L'accueil a aussi deux dessins à la craie, décoratifs, qu'aucune page produit ne porte
   (`src/components/v2/home/`, mots dans `home.sketches` de `content/`) : la Lune après les montures,
@@ -269,7 +272,7 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
   case libre, la feuille passe sur sa propre rangée faute de case, aux largeurs de bascule des
   étagères (680 et 1012 px). Ce sont les seules différences d'aspect, et elles sont exprès : elles
-  sont écrites dans `src/pages/index.astro` (le mur sous la classe `home` de `<html>`) et ces deux
+  sont écrites dans `src/pages/index.astro` (la craie sous la classe `home` de `<html>`) et ces deux
   composants, jamais dans le layout ; la découpe, la police et les marges intérieures des bandeaux
   (`.z2-band`), la plaque usée, le bouton
   des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
@@ -284,8 +287,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du contenu et du papier
   punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur. `--site-bar-h` est la seule
   source de la hauteur de la barre. Aucun filet ne ferme l'en-tête, exprès, dans aucune des deux
-  tailles : sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre de l'accueil
-  part exprès de son bas, pas de son haut (`src/pages/index.astro`) : une de ses lignes est ainsi sur la
+  tailles : sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite
+  part exprès de son bas, pas de son haut (`SiteHeader.astro`) : une de ses lignes est ainsi sur la
   dernière rangée de la barre, jamais quelques pixels au-dessus de son bord. La photo de
   la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
   lisent aussi. `test/header.test.mjs` le vérifie.

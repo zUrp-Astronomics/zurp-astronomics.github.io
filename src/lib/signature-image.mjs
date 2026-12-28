@@ -19,10 +19,10 @@
 // of src/layouts/V2Layout.astro), from the font file vendored in src/assets/fonts/ — as the social
 // cards do (src/lib/social-card.ts) — and baked into pixels: the same on every screen.
 //
-// BOTH GITHUB THEMES. The signature is a small OPAQUE plate on the site's soot wall (the --z2-* tokens
-// of src/layouts/V2Layout.astro): cream text, a cream enamel edge, the subtitle in wide-tracked
-// capitals between two red rules, as on the posters. Its own background carries the contrast, so it
-// reads the same on GitHub's light and dark backgrounds. 800 px wide: a ~400 px display, at double
+// BOTH GITHUB THEMES. The signature is a small OPAQUE plate on a soot ground of its own (--z2-soot, of
+// src/layouts/V2Layout.astro; the pages' wall is blue): cream text, a cream enamel edge, the subtitle
+// in wide-tracked capitals between two red rules, as on the posters. Its own background carries the
+// contrast, so it reads the same on GitHub's light and dark backgrounds. 800 px wide: a ~400 px display, at double
 // density. Drawn without network and deterministically (same texts → same bytes).
 //
 // Plain JavaScript, so that the site (src/pages/brand/signature.png.ts) and the tests share it.

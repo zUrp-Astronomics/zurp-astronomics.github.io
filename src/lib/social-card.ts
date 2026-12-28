@@ -9,12 +9,12 @@
 // and uploads it in the repository's Settings → Social preview (readme-kit/README.md says which).
 //
 // LAYOUT (1280 × 640, GitHub's recommended size). Left: the whole series 2 poster, never cropped,
-// 576 px square — its near-black corners are the wall's own colour (--z2-soot), so the worn plate
-// sits on the wall with no visible edge. Right: the name in a red block (the posters' and the
+// 576 px square — its near-black corners are the card's own ground (--z2-soot), so the worn plate
+// sits on it with no visible edge. Right: the name in a red block (the posters' and the
 // site's red name band), the poster's slogan in wide-tracked capitals, and the site's name as a
 // signature between two red rules, as on the posters ("zUrp Astronomics": `name` in
 // content/site.yml, passed in by the endpoint). Wall: soot, faint blueprint grid, two water
-// stains, grain — the site's wall (src/layouts/V2Layout.astro), drawn as SVG.
+// stains, grain, drawn as SVG — the card's own wall, black; the pages' is blue (src/layouts/V2Layout.astro).
 //
 // TEXT. Rendered with Black Ops One, the face of the generated images (the pages' display face is
 // another, --z2-font-display of src/layouts/V2Layout.astro), from the font file vendored in

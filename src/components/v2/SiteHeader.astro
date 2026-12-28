@@ -266,7 +266,7 @@ const Bar = home ? 'div' : 'header';
 
   /* --- The big header (home page, in the flow) ------------------------------------------------ */
 
-  /* No background of its own: it hangs on the home page's wall (index.astro).
+  /* No background of its own: it hangs on the page's wall (V2Layout.astro).
      Fades out while the compact bar fades in (`--head-p`, set by the script; 0 without it).
      `--head-top`, what is over the plate, and `--head-plate-w`, the plate's width (its height is a
      third of it): on phones, the button of the languages takes its place from both
@@ -306,27 +306,24 @@ const Bar = home ? 'div' : 'header';
 
   /* --- The compact bar ------------------------------------------------------------------------ */
 
-  /* A band of the soot wall with its own texture — gallery light, concrete mottling, dot screen,
-     blueprint grid (the wall's layers as ticket #29 drew them, kept here for the bar alone) — a
-     dark wash over it (::before) for a slightly darker band, and a soft shadow cast under it:
-     relief, not a halo. Under the grain overlay (body::after, z-index 50), so it is printed on the
-     same paper as the rest, under the build stamp (100). Product pages: sticky, in the flow (it is
-     a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so no ancestor
+  /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
+     (::before) for a slightly darker band, and a soft shadow cast under it: relief, not a halo. Its
+     height is not a multiple of the grid's 24 px, so its grid hangs from its bottom: a line lies on
+     the bar's last row, at any height of the bar, and never a few px over its edge. 23 px: the
+     grid's step less the line. Under the grain overlay (body::after, z-index 50), so it is printed
+     on the same paper as the rest, under the build stamp (100). Product pages: sticky, in the flow
+     (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so no ancestor
      clips it). */
   html.z2 .site-bar {
     position: sticky;
     top: 0;
     z-index: 40;
     isolation: isolate;
+    --site-bar-wash: rgba(10, 10, 9, 0.32);
     padding-top: 0.75rem;
     padding-bottom: calc(0.67rem + 1px);
-    background:
-      radial-gradient(ellipse 55% 60% at 50% 0%, rgba(255, 236, 200, 0.045), transparent 75%) 0 0 / 100% 1100px no-repeat,
-      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='480' height='480'%3E%3Cfilter id='c'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.035' numOctaves='4' seed='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .55 0 0 0 0 .52 0 0 0 0 .47 0 0 0 -.315 .144'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23c)'/%3E%3C/svg%3E") 0 0 / 480px 480px,
-      radial-gradient(circle, rgba(255, 255, 255, 0.016) 0 1px, transparent 1.5px) 0 0 / 7px 7px,
-      linear-gradient(rgba(140, 170, 230, 0.05) 1px, transparent 1px) 0 0 / 120px 120px,
-      linear-gradient(90deg, rgba(140, 170, 230, 0.05) 1px, transparent 1px) 0 0 / 120px 120px,
-      var(--z2-soot);
+    background: var(--z2-wall-grid), var(--z2-wall-ground);
+    background-position: 0 calc(100% + 23px);
     box-shadow:
       0 1px 0 rgba(0, 0, 0, 0.35),
       0 6px 12px -4px rgba(0, 0, 0, 0.55);
@@ -337,7 +334,7 @@ const Bar = home ? 'div' : 'header';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: rgba(16, 15, 14, 0.5);
+    background: var(--site-bar-wash);
     pointer-events: none;
   }
 
@@ -357,8 +354,8 @@ const Bar = home ? 'div' : 'header';
     bottom: 100%;
     height: 8px;
     background:
-      linear-gradient(rgba(16, 15, 14, 0.5), rgba(16, 15, 14, 0.5)),
-      var(--z2-soot);
+      linear-gradient(var(--site-bar-wash), var(--site-bar-wash)),
+      var(--z2-wall-ground);
     pointer-events: none;
   }
 

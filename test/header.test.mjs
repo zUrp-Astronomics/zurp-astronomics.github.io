@@ -1,7 +1,7 @@
 // The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: the
 // plate and the height of the home page's big header, the height of the compact bar, the size and the
 // place of the button of the languages in both, at every width from 320 to 1440 px. They are written
-// here as agreed, in CSS px. And what those sizes leave to this site: the grid of the home page's
+// here as agreed, in CSS px. And what those sizes leave to this site: the grid of the compact
 // bar against its lower edge, no line under the subtitle, and the plate cut along its own edge in the
 // photo.
 //
@@ -231,8 +231,8 @@ const rowsToGrid = (lines, y) => Math.min(...lines.map(({ start, step }) => {
   return Math.abs(Math.round(nearest) - Math.round(y));
 }));
 
-test('9. the home page\'s bar: no line of its grid is less than 4 px over its lower edge, but on its very last row, at every width from 320 to 1440 px, in every language', { skip }, () => {
-  const page = open('index.html');
+for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`9. the compact bar, ${file === 'index.html' ? 'home page' : 'product page'}: no line of its grid is less than 4 px over its lower edge, but on its very last row, at every width from 320 to 1440 px, in every language`, { skip }, () => {
+  const page = open(file);
   const bar = page.doc.querySelector('.site-bar');
   // The subtitle holds on one line in each language (barHeight asserts it): the bar has one height.
   for (let width = 320; width <= 1440; width++) {

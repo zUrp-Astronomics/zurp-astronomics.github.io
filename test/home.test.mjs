@@ -1,9 +1,9 @@
-// The home page: what hangs on its wall and in which order, its own wall — sooty blueprint blue — and
-// the compact bar cut in it, the styles it shares with the product pages and does not copy, its two
-// title bands — the common band in a worn red —, its text in the middle of the plate, the titles
-// of its shelves on one line, its tiles without the dark margin of the poster files, its two chalk
-// sketches where the products leave room and nowhere else, what tilts, and nothing of its own on a
-// product page; and the footer, the same on every page. The arithmetic of the sketches
+// The home page: what hangs on its wall and in which order, the wall — sooty blueprint blue, the same
+// on every page — and the compact bar cut in it, the styles it shares with the product pages and does
+// not copy, its two title bands — the common band in a worn red —, its text in the middle of the
+// plate, the titles of its shelves on one line, its tiles without the dark margin of the poster files,
+// its two chalk sketches where the products leave room and nowhere else, what tilts, and nothing of its
+// own on a product page; and the footer, the same on every page. The arithmetic of the sketches
 // (src/lib/home.mjs) is tested on every count of products, the built page on the simulator's catalog.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. jsdom
@@ -55,6 +55,10 @@ const outOfMedia = (css) => css.replace(/@media[^{]+\{(?:[^{}]*\{[^{}]*\})*\}/g,
 /** The declarations of the rules of `css` one of whose selectors is `selector`, the last one of each property. */
 const declared = (css, selector) =>
   Object.fromEntries(cssRules(css).filter((r) => r.selectors.includes(selector)).flatMap((r) => r.declarations).map((d) => [d.property, d.value]));
+/** What paints the wall in `css`, media queries included: of each rule on the root, the body, the compact bar or one of their pseudo-elements, [its selector, its backgrounds and what they are made of]. */
+const wallRules = (css) =>
+  cssRules(css).flatMap((r) => r.selectors.map((s) => [s.replace('::', ':'), r.declarations.filter((d) => /^(background(-\w+)*|--z2-wall-.*|--z2-grain|--site-bar-wash|opacity|mix-blend-mode)$/.test(d.property)).map((d) => `${d.property}: ${d.value}`)]))
+    .filter(([s, painted]) => painted.length > 0 && /(^|\s)(html[^\s]*|body[^\s]*|[^\s]*\.site-bar(?![-\w])[^\s]*)$/.test(s));
 /** The strokes of an SVG path of `M`, `C`, `c` and `l` commands: of each, the points it goes through, control points left out. */
 const strokes = (d) => {
   const out = [];
@@ -112,13 +116,13 @@ test('2. its faces: the label typewritten; the common title band red on black, w
   assert.match(band['clip-path'], /^polygon\(/, 'torn');
 });
 
-test('3. its wall: sooty blueprint blue, #1c2f41, on the root and the whole page, with its faint soot, its grain, its darker edges and its clear grid, nothing pale over it; the compact bar a darker band of the same wall; the browser\'s bars the same blue', { skip }, async () => {
+test('3. the wall: sooty blueprint blue, #1c2f41, on the root and the whole page, with its faint soot, its grain, its darker edges and its clear grid, nothing pale over it; the compact bar a darker band of the same wall; the browser\'s bars the same blue', { skip }, async () => {
   const { doc, css } = home;
   assert.equal(doc.documentElement.className, 'z2 home');
-  const root = declared(css, 'html.z2.home');
-  assert.equal(root['--home-ground'], '#1c2f41');
-  assert.equal(root['background-color'], 'var(--home-ground)');
-  const wall = declared(css, 'html.z2.home body').background;
+  const root = declared(css, 'html.z2');
+  assert.equal(root['--z2-wall-ground'], '#1c2f41');
+  assert.equal(root['background-color'], 'var(--z2-wall-ground)');
+  const wall = declared(css, 'html.z2 body').background;
   const soot = wall.match(/url\(["']?(\/_astro\/soot\.[^)"']+)/);
   assert.ok(soot && existsSync(join(DIST, soot[1])), 'the trails of soot, a file of dist/');
   // The trails themselves, in the image: 55 % of the opacity they had at first (mean SOOT_BEFORE).
@@ -128,22 +132,58 @@ test('3. its wall: sooty blueprint blue, #1c2f41, on the root and the whole page
   assert.match(wall, /^linear-gradient\(90deg,[^;]*transparent 16%,\s*transparent 84%/, 'the edges darker');
   assert.equal([...wall.matchAll(/feTurbulence/g)].length, 1, 'one turbulence, the fine grain');
   assert.match(wall, /width='260' height='260'/, 'a small tile');
-  assert.match(wall, /var\(--home-grid\)/);
-  assert.deepEqual(colours(root['--home-line']), [[214, 228, 240, 0.085]]);
-  assert.deepEqual(colours(root['--home-line-major']), [[214, 228, 240, 0.2]]);
-  const grid = root['--home-grid'];
-  assert.equal([...grid.matchAll(/var\(--home-line-major\) 1px,\s*transparent 1px\) 0 0\s*\/\s*120px 120px/g)].length, 2, 'a strong line every 120 px, both ways');
-  assert.equal([...grid.matchAll(/var\(--home-line\) 1px,\s*transparent 1px\) 0 0\s*\/\s*24px 24px/g)].length, 2, 'a fine one every 24 px');
+  assert.match(wall, /var\(--z2-wall-grid\)/);
+  assert.deepEqual(colours(root['--z2-wall-line']), [[214, 228, 240, 0.085]]);
+  assert.deepEqual(colours(root['--z2-wall-line-major']), [[214, 228, 240, 0.2]]);
+  const grid = root['--z2-wall-grid'];
+  assert.equal([...grid.matchAll(/var\(--z2-wall-line-major\) 1px,\s*transparent 1px\) 0 0\s*\/\s*120px 120px/g)].length, 2, 'a strong line every 120 px, both ways');
+  assert.equal([...grid.matchAll(/var\(--z2-wall-line\) 1px,\s*transparent 1px\) 0 0\s*\/\s*24px 24px/g)].length, 2, 'a fine one every 24 px');
   assert.deepEqual(cssRules(css).flatMap((r) => r.selectors).filter((s) => /\.hero:{1,2}(before|after)/.test(s)), [], 'no concrete over the top of the wall');
-  assert.match(wall, /var\(--home-ground\)$/, 'on the blue');
-  assert.match(declared(css, 'html.z2.home .site-bar').background, /^var\(--home-grid\),\s*var\(--home-ground\)$/);
-  assert.match(declared(css, 'html.z2.home .site-bar:before').background ?? declared(css, 'html.z2.home .site-bar::before').background, /^(rgba\(10,\s*10,\s*9,\s*0?\.32\)|#0a0a0952)$/, 'darker');
-  assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#1c2f41');
+  assert.match(wall, /var\(--z2-wall-ground\)$/, 'on the blue');
+  const bar = declared(css, 'html.z2 .site-bar');
+  assert.match(bar.background, /^var\(--z2-wall-grid\),\s*var\(--z2-wall-ground\)$/, 'opaque');
+  assert.deepEqual(colours(bar['--site-bar-wash']), [[10, 10, 9, 0.32]], 'darker');
+  assert.equal((declared(css, 'html.z2 .site-bar:before').background ?? declared(css, 'html.z2 .site-bar::before').background), 'var(--site-bar-wash)');
+  assert.equal(doc.querySelector('meta[name="theme-color"]').content, root['--z2-wall-ground']);
 });
 
-test('4. the wall, the chalk of the sketches, and the colour and the tilt of the title bands, are all the page has of its own: the plate, the bands\' tear, face and padding, the signature rules, the button of the languages and the footer are the common styles', { skip }, () => {
+test('3b. one wall on the whole site: every product page has the home page\'s, to the letter — the root, the page, the grain over it, the compact bar and its wash —, and the browser\'s bars its colour; nothing covers it but what hangs on it; a poster\'s frame stays the black of the posters\' corners', { skip }, () => {
+  assert.ok(productPages.length > 5);
+  const ours = wallRules(home.css);
+  for (const part of ['html.z2', 'html.z2 body', 'html.z2 body:after', 'html.z2 .site-bar', 'html.z2 .site-bar:before']) assert.equal(ours.filter(([selector]) => selector === part).length, 1, `${part}: painted by one rule`);
+  let frames = 0;
+  for (const file of productPages) {
+    const { doc, css, styleOf } = open(file);
+    assert.deepEqual(wallRules(css), ours, `${file}: the home page's wall`);
+    assert.equal(doc.querySelector('meta[name="theme-color"]').content, declared(css, 'html.z2')['--z2-wall-ground'], file);
+    for (const el of [doc.documentElement, doc.body]) assert.equal(el.getAttribute('style'), null, `${file}: <${el.localName}>, no style of its own`);
+    // What spans the page between the bar and the footer lets the wall show.
+    for (const el of doc.querySelectorAll('.page, .page > *')) for (const property of ['background', 'background-color', 'background-image']) {
+      assert.ok(['', 'none', 'transparent', 'rgba(0, 0, 0, 0)'].includes(styleOf(el).getPropertyValue(property)), `${file}: .${el.className}, ${property}`);
+    }
+    if (!doc.querySelector('.mount')) continue;
+    frames++;
+    assert.equal(declared(css, '.mount').background, 'var(--z2-soot)', `${file}: the frame`);
+    assert.equal(declared(css, 'html.z2')['--z2-soot'], '#1b1a18', `${file}: black`);
+  }
+  assert.ok(frames > 5);
+});
+
+test('3c. the cream of the text on the wall: 4.5:1 at least, on its ground and on a strong line of its grid (a fine one lies under it)', { skip }, () => {
+  const root = declared(home.css, 'html.z2');
+  const [[ground], [cream], [fine], [strong]] = ['--z2-wall-ground', '--z2-cream', '--z2-wall-line', '--z2-wall-line-major'].map((name) => colours(root[name]));
+  const over = (under, [r, g, b, a]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+  const luminance = (rgb) => rgb.slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  for (const [what, under] of [['the ground', ground], ['a strong line', over(over(ground, fine), strong)]]) {
+    const contrast = (luminance(cream) + 0.05) / (luminance(under) + 0.05);
+    assert.ok(contrast >= 4.5, `${what}: ${contrast.toFixed(2)}`);
+  }
+  assert.equal(declared(open(productPages.find((file) => read(file).includes('class="category"'))).css, '.category').color, 'var(--z2-cream)', 'the category');
+});
+
+test('4. the chalk of the sketches, and the colour and the tilt of the title bands, are all the page has of its own: the wall, the bar, the plate, the bands\' tear, face and padding, the signature rules, the button of the languages and the footer are the common styles', { skip }, () => {
   const own = cssRules(home.css).flatMap((r) => r.selectors).filter((s) => /\.home(?![-\w])/.test(s));
-  const allowed = ['html.z2.home', 'html.z2.home body', 'html.z2.home .site-bar', 'html.z2.home .site-bar:before', 'html.z2.home .home-chalk', 'html.z2.home .home-chalk text'];
+  const allowed = ['html.z2.home .home-chalk', 'html.z2.home .home-chalk text'];
   assert.deepEqual([...new Set(own.map((s) => s.replace('::', ':')))].sort(), allowed.sort());
   // The same rules, to the letter, as a product page's.
   const common = /\.(z2-plate|z2-band|z2-signature|lang-switch|lang-option|foot)(?![\w])/;
@@ -178,7 +218,8 @@ test('6. on the blue wall, a tile shows no dark margin of its poster file and cu
   assert.equal(declared(css, '.frame+.label')['margin-top'], '-1px');
   assert.match(declared(css, '.label').background, /var\(--z2-soot-deep\)/);
   const ring = declared(css, '.tile:hover .frame')['box-shadow'];
-  assert.match(ring, /var\(--home-ground\).*var\(--tile-accent\)/);
+  assert.match(ring, /var\(--z2-wall-ground\).*var\(--tile-accent\)/);
+  assert.ok(declared(css, 'html.z2')['--z2-wall-ground'], 'the name it reads is defined');
   assert.doesNotMatch(ring, /--z2-soot/);
 
   // The window of the frame on a poster file, from the rules: fractions of the file.
@@ -238,17 +279,15 @@ test('7. what tilts is the poster, its tape, its label, the two title bands and 
   assert.equal(declared(home.css, 'html.z2 .z2-band').transform, undefined);
 });
 
-test('8. nothing of the home page on a product page: not the root\'s class, not its wall, not its rules, not an element of its own, no sketch; nothing tilted there but the last line of the footer', { skip }, () => {
+test('8. nothing of the home page alone on a product page: not the root\'s class, not its rules, not an element of its own, no sketch; nothing tilted there but the last line of the footer', { skip }, () => {
   assert.ok(productPages.length > 5);
   for (const file of productPages) {
     const { doc, css, styleOf } = open(file);
     assert.equal(doc.documentElement.className, 'z2', file);
-    assert.equal(doc.querySelector('meta[name="theme-color"]').content, '#1a1917', file);
     assert.equal(doc.querySelectorAll([...TILTED_HOME.map((c) => `.${c}`), '[data-sketch]', '.home-chalk'].join()).length, 0, file);
     const tilted = [...doc.querySelectorAll('body *')].filter((el) => /rotate|skew|matrix/.test(styleOf(el).transform));
     assert.deepEqual(tilted.map((el) => el.className), ['foot-line'], `${file}: what tilts`);
-    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|#1c2f41|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
-    assert.match(declared(css, 'html.z2 body').background, /var\(--z2-soot\)$/, `${file}: the soot wall`);
+    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
     const bands = [...doc.querySelectorAll('.z2-band')];
     assert.ok(bands.length > 0, file);
     for (const band of bands) assert.ok(['', 'none'].includes(styleOf(band).transform), `${file}: « ${band.textContent} » stands straight`);

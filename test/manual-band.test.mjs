@@ -879,6 +879,11 @@ test('16. the stuck bar leaves no row of the page above it: an opaque strip of i
       const color = ground(paint);
       assert.ok(opaque(color), `${where}: the strip's ground is an opaque color (${color})`);
       assert.equal(color, ground(css.value(bar, 'background', width)), `${where}: the strip's ground is the bar's`);
+      // Under the same wash as the bar (its ::before): the strip is no paler than the bar it carries on.
+      const plain = (raw) => css.substitute(bar, raw, width).replace(/\s+/g, '');
+      const wash = plain(pseudoDeclared(css, bar, 'before', width).get('background'));
+      assert.match(wash, /^(rgba\(|#)/, `${where}: the bar's wash is one colour (${wash})`);
+      assert.ok(plain(paint).startsWith(`linear-gradient(${wash},${wash})`), `${where}: the strip wears the bar's wash (${paint})`);
     }
   }
 });

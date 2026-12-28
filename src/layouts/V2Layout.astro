@@ -44,8 +44,9 @@ interface Props {
   description?: unknown;
   /**
    * Social card image. A product page passes its own (its poster, or its card without one). The
-   * default is the site's card, at its stable URL (src/lib/brand-images.ts): the enamel plate and
-   * the motto under it. The home page takes both defaults, the card and the motto.
+   * default is the site's card, at its stable URL (src/lib/brand-images.ts): the enamel plate, the
+   * motto under it, a black band with a red stripe along the bottom. The home page takes both
+   * defaults, the card and the motto.
    */
   ogImage?: string;
   /** Home page: the compact bar is fixed and faded in by the scroll (the page draws its big header); the root has the class `home`. */

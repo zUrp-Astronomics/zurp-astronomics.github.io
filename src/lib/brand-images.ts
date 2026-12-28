@@ -46,7 +46,8 @@
 //   https://zurp-astronomics.github.io/brand/site-card.jpg            the site's social card (og:image of the
 //                                                                     home page and of any page without its
 //                                                                     own, V2Layout.astro): the enamel plate,
-//                                                                     the English motto under it,
+//                                                                     the English motto under it, a black band
+//                                                                     with a red stripe along the bottom,
 //                                                                     1200 × 630 px JPEG
 //
 // Panel and posters are WebP; the social cards are JPEG (GitHub's upload form takes PNG, JPG or

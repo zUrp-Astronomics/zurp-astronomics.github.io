@@ -423,7 +423,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
   }
 
-  @media (max-width: 640px) {
+  @media (width < 720px) {
     .manual {
       --manual-band-h: calc(0.6rem + (2 * 2px + 0.6rem + 0.45rem + 0.95rem * 1.2) + 0.9rem + 4px);
       --manual-plate-inline: 1.25rem;

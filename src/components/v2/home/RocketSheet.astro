@@ -2,12 +2,12 @@
 // The home page's sheet of blueprint paper, a rocket drawn on it in chalk, pinned slightly crooked.
 // Its arrow points DOWN under the word « UP » on purpose: the wink is never explained on the page.
 // After the last product of its shelf, in the free cells of the last row (`span`) or on a row of its
-// own (src/lib/home.mjs, sketchOf). A decoration, hidden from screen readers; its words are
-// content/site.yml `home.sketches.rocket`.
+// own (src/lib/home.mjs, sketchOf), always on a row of its own on phones. A decoration, hidden from
+// screen readers; its words are content/site.yml `home.sketches.rocket`.
 import Lang from '../Lang.astro';
 
 interface Props {
-  /** The free cells it takes on a wide screen; 0, a row of its own. */
+  /** The free cells it takes on three columns; 0, a row of its own. */
   span: number;
   /** Its words, each written once or by language. */
   words: { number: unknown; thrust: unknown; brakes: unknown; up: unknown; author: unknown };
@@ -56,13 +56,20 @@ const { span, words } = Astro.props;
     transform: rotate(-2deg);
   }
 
-  /* The breakpoint of the shelves' three columns (src/pages/index.astro, `.shelves`). */
-  @media (min-width: 1012px) {
-    .plan-span-1 {
-      grid-column: span 1;
-    }
-    .plan-span-2 {
-      grid-column: span 2;
+  .plan-span-1 {
+    grid-column: span 1;
+  }
+
+  .plan-span-2 {
+    grid-column: span 2;
+  }
+
+  /* Phones: one or two columns, a row of its own; no wider than the poster's column, so that its raised
+     corner and its shadow stay in the page. */
+  @media (width < 720px) {
+    .home-plan {
+      grid-column: 1 / -1;
+      width: min(100%, 480px);
     }
   }
 

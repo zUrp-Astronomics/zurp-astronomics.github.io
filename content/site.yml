@@ -67,7 +67,7 @@ home:
   posterAlt: >-
     Affiche usée Low-Tech & DIY : un Nyan Cat riveté devant la Lune, sur fond de plans et de rayons
     rouges.
-  # Chalked on the wall under the poster, on one line (two on a phone). Singular: it speaks of the hardware.
+  # Chalked on the wall under the poster, on one line (two on a phone, cut after the comma). Singular: it speaks of the hardware.
   posterLine: Low-tech par conviction, surdimensionné par principe.
   # The tagline above as the paper pinned beside the poster shows it, in bold: its lines are those of
   # the paper, a line break here is one there. To move the break, move the words

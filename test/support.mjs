@@ -149,6 +149,8 @@ export function mediaHolds(media, width) {
       if (m) return width <= Number(m[1]);
       m = c.match(/^\(min-width:(\d+\.?\d*)px\)$/) ?? c.match(/^\(width>=(\d+\.?\d*)px\)$/);
       if (m) return width >= Number(m[1]);
+      m = c.match(/^\(width<(\d+\.?\d*)px\)$/);
+      if (m) return width < Number(m[1]);
       return false;
     }),
   );
@@ -293,7 +295,7 @@ export function styled(doc) {
 
 /**
  * The compact bar's height at `width`: its `height` (SiteHeader.astro, `--site-bar-h`), once held
- * against what the bar contains — over 640 px the plate and the subtitle side by side in what the
+ * against what the bar contains — from 720 px on the plate and the subtitle side by side in what the
  * paddings leave, on phones one under the other, their sum with the paddings the height exactly.
  */
 export function barHeight({ doc, css }, width) {
@@ -319,7 +321,7 @@ export function barHeight({ doc, css }, width) {
   const paddings = css.px(bar, 'padding-top', width) + css.px(bar, 'padding-bottom', width);
   const [w, h = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
   const plateHeight = css.px(home, 'width', width) * (h / w);
-  const subtitleHeight = css.value(subtitle, 'display', width) === 'none' ? 0 : css.px(subtitle, 'margin-top', width) + css.line(subtitle, width) + css.px(subtitle, 'margin-bottom', width);
+  const subtitleHeight = css.px(subtitle, 'margin-top', width) + css.line(subtitle, width) + css.px(subtitle, 'margin-bottom', width);
   if (css.value(inner, 'display', width) === 'grid') {
     assert.equal(css.value(inner, 'height', width), '100%', 'the container as high as what the paddings leave');
     assert.ok(Math.max(plateHeight, subtitleHeight) <= height - paddings, `${width} px: the bar, ${height} px high, holds the plate (${plateHeight} px) and the subtitle (${subtitleHeight} px) over its paddings (${paddings} px)`);

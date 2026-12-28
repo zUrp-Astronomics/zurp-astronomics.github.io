@@ -259,6 +259,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
   une copie du site chez un autre propriétaire ne déploie rien. `test/publish.test.mjs` la vérifie ;
   elle reste.
+- Une seule largeur de fenêtre change la mise en page, sur tout le site : 720 px. À 720 px et plus, la
+  page d'ordinateur, qui rétrécit sans saut (`clamp()`, `min()`, `vw`) : ses règles sont hors de toute
+  media query. En dessous, la version téléphone, toute sous `@media (width < 720px)`. Aucune autre
+  largeur, dans une media query ni dans un attribut `sizes` ; ce qui dépend de la place laissée passe
+  par `auto-fill` ou les unités et requêtes de conteneur. `test/breakpoint.test.mjs` le vérifie sur
+  `dist/`.
 - Il n'y a qu'un mur, bleu suie quadrillé, le même sur l'accueil et les pages produit, écrit une seule
   fois dans `V2Layout.astro` (`--z2-wall-*`, le fond de `body`) ; la barre réduite en est une bande plus
   sombre (`SiteHeader.astro`), et `theme-color` en a la couleur. `--z2-soot`, le noir des coins des
@@ -270,9 +276,10 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   la feuille de la fusée, dont la flèche pointe exprès vers le bas sous le mot « UP » / « HAUT »,
   après les produits à venir. Ils ne prennent jamais la place d'un produit (`sketchOf`,
   `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
-  case libre, la feuille passe sur sa propre rangée faute de case, aux largeurs de bascule des
-  étagères (680 et 1012 px). Sous l'affiche, une phrase est écrite à la craie sur le mur (`.chalk-line`,
-  `home.posterLine` de `content/`) : un vrai texte, penché exprès de -2,7 degrés et non comme l'affiche
+  case libre des trois colonnes, la feuille passe sur sa propre rangée faute de case ; sous 720 px, la
+  Lune n'est pas dessinée et la feuille a toujours sa rangée. Sous l'affiche, une phrase est écrite à la
+  craie sur le mur (`.chalk-line`, `home.posterLine` de `content/`), coupée après sa virgule quand elle
+  prend deux lignes : un vrai texte, penché exprès de -2,7 degrés et non comme l'affiche
   (-1,5). Ce sont les seules différences d'aspect, et elles sont exprès : elles
   sont écrites dans `src/pages/index.astro` (la craie sous la classe `home` de `<html>`) et ces deux
   composants, jamais dans le layout ; la découpe, la police et les marges intérieures des bandeaux
@@ -288,15 +295,15 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
   grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du contenu et du papier
   punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur.
-  Au-dessus de 640 px, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : il
+  À 720 px et plus, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : il
   n'est pas centré dans la barre. `--site-bar-h` est la seule
   source de la hauteur de la barre, galon compris. Un galon ferme la barre réduite sur toute la largeur
   de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
   (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès :
   sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite part de son haut
   (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. La devise de la
-  barre rétrécit avec la fenêtre, et n'est pas montrée de 641 à 699 px, exprès : elle n'y tient pas en
-  français. La photo de
+  barre rétrécit avec la fenêtre, puis ses lettres se resserrent sous 739 px : la française tient
+  ainsi sur une ligne, entre la plaque et le bouton, dès 720 px. La photo de
   la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
   lisent aussi. `test/header.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
@@ -333,5 +340,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/catalog.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

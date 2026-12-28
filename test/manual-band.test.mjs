@@ -272,11 +272,11 @@ for (const slug of WITH) {
     const tabs = [...manual.querySelectorAll('[role="tab"]')];
     const link = doc.querySelector('[data-repo-link]');
 
-    await t.test('1. the band sticks right under the bar, at both widths; its containing block is the manual; under the bar', () => {
+    await t.test('1. the band sticks right under the bar, at both widths and on both sides of the breakpoint; its containing block is the manual; under the bar', () => {
       assert.ok(band, 'a band [data-manual-band]');
       assert.ok(band.classList.contains('z2-tabrow'), 'the band is the row of the tabs (.z2-tabrow)');
       assert.equal(band.parentElement, manual, 'its parent, the sticky\'s containing block, is the manual: it comes unstuck at the end of the shown panel');
-      for (const [w, width] of Object.entries(WIDTHS)) {
+      for (const [w, width] of Object.entries({ ...WIDTHS, '719 px': 719, '720 px': 720 })) {
         const barH = barHeight(page, width);
         near(css.length(html_, 'var(--site-bar-h)', width), barH, `${w}: --site-bar-h is the bar's height`);
         assert.equal(css.value(bar, 'position', width), 'sticky', `${w}: the bar is sticky`);
@@ -388,7 +388,7 @@ for (const slug of WITH) {
       const names = [...CATALOGUE, name.textContent.trim()];
       for (const stuck of ['true', null]) {
         inState(doc, stuck, (css) => {
-          for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+          for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
             const w = `${width} px${stuck ? '' : ', without JavaScript'}`;
             assert.notEqual(css.value(name, 'display', width), 'none', `${w}: shown`);
             assert.equal(css.value(name, 'flex-shrink', width), '0', `${w}: the name never shrinks under its text`);
@@ -502,7 +502,7 @@ for (const slug of WITH) {
         return out;
       };
       const states = { 'not stuck': 'false', stuck: 'true', 'without JavaScript': null };
-      for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+      for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
         const seen = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => geometry(c, width))]);
         const [first, firstGeometry] = seen[0];
         for (const [what, g] of seen.slice(1)) {
@@ -544,11 +544,11 @@ for (const slug of WITH) {
       const flat = (v) => (v ?? '').replace(/\s+/g, '');
       const ground = (c, width) => pseudoDeclared(c, band, 'before', width);
       const wear = (c, width) => pseudoDeclared(c, band, 'after', width);
-      for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+      for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
         const w = `${width} px`;
         // The plate, as it is: its padding-inline, its rim (the inset rings of its box-shadow: no
         // offset, no blur), its enamel and its wear.
-        const pad = width <= 640 ? 1.25 * ROOT_FONT : 2.25 * ROOT_FONT;
+        const pad = width < 720 ? 1.25 * ROOT_FONT : 2.25 * ROOT_FONT;
         for (const side of ['left', 'right']) {
           near(css.px(sheet, `padding-${side}`, width), pad, `${w}: the plate's padding-${side}`);
           near(css.px(sheet, `border-${side}-width`, width), 0, `${w}: the plate has no ${side} border: its padding box is its outer edge`);
@@ -660,7 +660,7 @@ for (const slug of WITH) {
       const sheet = manual.parentElement;
       const name = band.querySelector('.manual-name');
       const flat = (v) => (v ?? '').replace(/\s+/g, '').toLowerCase();
-      for (const width of [375, 390, 640, 641, 768, 1024, 1440]) {
+      for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
         for (const stuck of ['true', null, 'false']) {
           inState(doc, stuck, (c) => {
             const where = `${width} px${STATE_LABEL[stuck]}`;
@@ -749,7 +749,7 @@ test('14. the widths read here are the browsers\': the band\'s width from the CS
     }
   }
   // #180's row on the site, Basilisk in French, four tabs; its CSS then: the tabs 1.05rem (0.95rem
-  // under 640 px), letter-spacing 0.08em, a 2px border, padding-inline 1.2rem (0.9rem); the link, the
+  // under 720 px), letter-spacing 0.08em, a 2px border, padding-inline 1.2rem (0.9rem); the link, the
   // same size, letter-spacing 0.04em, padding-inline 0.1rem; the gaps 0.6rem; the scroll box's
   // padding-inline 8px.
   const run = (text, size, spacing) => [...text].reduce((sum, c) => sum + (c === ARROW ? ARROW_MEASURED : SPECIAL_ELITE(c)) * size + spacing * size, 0);

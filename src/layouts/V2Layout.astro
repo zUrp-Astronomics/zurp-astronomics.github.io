@@ -392,7 +392,14 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
     border: 0;
   }
 
-  @media (max-width: 640px) {
+  /*
+   * The site's one breakpoint: 720 px of window. From there on, the desktop's page, which shrinks
+   * without a jump (clamp(), min(), vw); under it, the phones'. The desktop's rules stand out of any
+   * media query and the phones' are all under `(width < 720px)`, here as in every page and component:
+   * no width gets both or neither. What must follow the room left, not the window, does so without a
+   * width of window (`auto-fill`, container units). test/breakpoint.test.mjs holds it on dist/.
+   */
+  @media (width < 720px) {
     html.z2 .z2-container {
       padding-inline: 1rem;
     }

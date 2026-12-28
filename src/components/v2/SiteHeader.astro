@@ -100,7 +100,7 @@ const Bar = home ? 'div' : 'header';
               {...attributesOf({ alt: header.plateAlt })}
               width={880}
               widths={[300, 440, 600, 880]}
-              sizes="(max-width: 640px) min(100vw - 90px, 300px), 450px"
+              sizes="(min-width: 720px) 450px, min(100vw - 90px, 300px)"
               format="webp"
               quality={80}
               loading="eager"
@@ -128,7 +128,7 @@ const Bar = home ? 'div' : 'header';
               {...attributesOf({ alt: header.plateAlt })}
               width={880}
               widths={[300, 440, 600, 880]}
-              sizes="(max-width: 640px) 120px, 168px"
+              sizes="(min-width: 720px) 168px, 120px"
               format="webp"
               quality={80}
               loading="eager"
@@ -301,16 +301,6 @@ const Bar = home ? 'div' : 'header';
     line-height: 1.5;
   }
 
-  /* Under 678 px the button of the languages, 30 to 62 px from the top, is over the right end of the
-     plate: the plate hangs lower, 2 px clear of it, in a header as high. 720 px: the room of a classic
-     scroll bar, and some air. */
-  @media (max-width: 720px) {
-    html.z2 .site-head-full {
-      --head-top: 4rem;
-      padding-bottom: calc(1.55rem + 1px);
-    }
-  }
-
   /* --- The compact bar ------------------------------------------------------------------------ */
 
   /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
@@ -422,31 +412,19 @@ const Bar = home ? 'div' : 'header';
   /* On one line between the plate and the button. Its size follows the room the plate leaves on both
      sides of the middle — the window less 2 × (24 + 168) px, a classic scroll bar (17) and 12 px of
      air at each end: 425 px —, over the width in em of the longest one, the French (28.5), up to
-     22 px, reached at 1052 px. Under 741 px it stays at 11 px, its smallest, and its letters close up;
-     under 700 px it no longer fits and is not shown. test/header.test.mjs (test 13) holds it, from
-     the advances of its font. */
+     22 px, reached at 1052 px. Under 739 px it stays at 11 px, its smallest, and its letters close up
+     with the window, down to 0.64 px apart at 720. test/header.test.mjs (test 13) holds it, from the
+     advances of its font. */
   html.z2 .site-bar .site-head-subtitle {
-    --tracking: 0.12em;
+    --tracking: min(0.12em, (100vw - 704px) / 25);
     font-size: clamp(11px, (100vw - 425px) / 28.5, 22px);
     line-height: 1.2;
     white-space: nowrap;
   }
 
-  @media (max-width: 740px) {
-    html.z2 .site-bar .site-head-subtitle {
-      --tracking: 0.05em;
-    }
-  }
+  /* --- Phones: under 720 px, the site's one breakpoint (V2Layout.astro) ------------------------- */
 
-  @media (max-width: 699px) {
-    html.z2 .site-bar .site-head-subtitle {
-      display: none;
-    }
-  }
-
-  /* --- Phones --------------------------------------------------------------------------------- */
-
-  @media (max-width: 640px) {
+  @media (width < 720px) {
     html.z2 {
       --site-bar-h: calc(0.45rem + 120px / 3 + 0.25rem + 0.56rem * 1.35 + 0.45rem + 1px);
       scroll-padding-top: 5.5rem;
@@ -494,7 +472,6 @@ const Bar = home ? 'div' : 'header';
       margin-right: max(104px, calc((100% - 120px) / 2));
     }
     html.z2 .site-bar .site-head-subtitle {
-      display: block;
       margin-top: 0.25rem;
       font-size: 0.56rem;
       line-height: 1.35;

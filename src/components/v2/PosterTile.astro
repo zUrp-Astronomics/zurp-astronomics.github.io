@@ -3,7 +3,7 @@
 // The whole tile is the link. It never moves under the pointer: the accent ring around its poster
 // (hover, focus) and the dashed focus outline say it.
 //
-// `data-catalog-tile` on the <Image> is what scripts/check-dist.mjs keys its 600 px tile rule on.
+// `data-catalog-tile` on the <Image> marks the posters of the catalog (test/home.test.mjs reads it).
 // A product the engine publishes without a poster (`poster` null, zurp-o-matic/catalog/read.mjs):
 // its tile has no image, its name and tagline alone — the minimal rendering, the site's to dress.
 // A product without a tagline (the engine publishes it without a field of its sheet absent): its
@@ -30,13 +30,15 @@ const { name, tagline, href, poster, posterAlt, accent } = Astro.props;
   <!-- The poster files carry an opaque near-black margin around their rounded plate, which would show
        on the blue wall: the frame crops it, and nothing of the plate (`.frame` below); it draws the
        ring too, which is never cropped.
-       Weight budget: no variant wider than 600 px, `width` pins the fallback src at 600 too. -->
+       Weight budget: no variant wider than 600 px, `width` pins the fallback src at 600 too (no check
+       holds that width; scripts/check-dist.mjs weighs every image). `sizes`: a column of the home page's
+       grid, 104.7 % of it; under 720 px, the widest of one or two columns. -->
   {poster && <span class="frame"><Image
     src={poster}
     {...attributesOf({ alt: posterAlt ?? name })}
     width={600}
     widths={[320, 480, 600]}
-    sizes="(max-width: 640px) min(calc(105vw - 2rem), 628px), (max-width: 1100px) 47vw, 360px"
+    sizes="(min-width: 720px) min(33.2vw - 1rem, 360px), min(105vw - 2rem, 445px)"
     format="webp"
     quality={78}
     class="poster"

@@ -81,7 +81,7 @@ const { choices, label, place = 'bar' } = Astro.props;
   /* Phones. In the bar, 10 px from the top. In the big header, one above the other, in the order
      written, at the right of the plate and centred on its height (`--head-top`, `--head-plate-w`:
      SiteHeader.astro): the plate, 6 px and these 44 px are one centred group. */
-  @media (max-width: 640px) {
+  @media (width < 720px) {
     .lang-switch-bar {
       top: 10px;
     }

@@ -25,10 +25,13 @@
 //   - the catalog: one titled shelf per section, stacked, sections and their order read from
 //     content/catalog.yml, never listed here. Inside a shelf, the catalog's order (the engine's:
 //     latest GitHub release first, then the products without a release by name). A section with no
-//     product is not drawn. Tiles are left-aligned on 3, 2 or 1 columns; a short shelf leaves the rest
-//     of its row empty, by design. Two shelves carry a chalk sketch after their last product, only
+//     product is not drawn. Tiles are left-aligned on 3 columns, 2 or 1 on phones; a short shelf leaves
+//     the rest of its row empty, by design. Two shelves carry a chalk sketch after their last product, only
 //     where the products leave room (sketchOf, src/lib/home.mjs): three shots at the Moon beside the
 //     mounts, a rocket's blueprint beside what is to come. Decorations, hidden from screen readers.
+//
+// One breakpoint, the site's (V2Layout.astro): from 720 px of window on, the composition above, which
+// only shrinks; under it, the phones': the poster, its line, the label and the stamp in one column.
 //
 // Tilted on purpose, and nothing else on the page but the last line of the common footer: the poster,
 // its tape, the line chalked under it, its label, the two title bands and the rocket's sheet
@@ -113,7 +116,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
               {...attributesOf({ alt: t((x) => x.site.home.posterAlt) })}
               width={1200}
               widths={[480, 800, 1200]}
-              sizes="(max-width: 760px) calc(100vw - 2rem), (max-width: 1140px) calc(76vw - 4rem), 770px"
+              sizes="(min-width: 720px) min(95.5vw - 264px, 71.5vw - 36px, 774px), min(100vw - 2rem, 480px)"
               format="webp"
               quality={72}
               loading="eager"
@@ -125,8 +128,11 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
             <span class="tape bl" aria-hidden="true"></span>
             <span class="tape br" aria-hidden="true"></span>
           </figure>
-          <!-- Written on the wall by whoever taped the poster: a text, not a decoration. -->
-          <p class="chalk-line"><Lang value={t((x) => x.site.home.posterLine)} /></p>
+          <!-- Written on the wall by whoever taped the poster: a text, not a decoration. In parts,
+               each in one piece: where it does not hold on one line, it is cut after its comma. -->
+          <p class="chalk-line"><Lang value={t((x) => x.site.home.posterLine)}>
+            {(line: string) => line.split(/(?<=,)\s+/).map((part, i) => <Fragment>{i > 0 && ' '}<span class="chalk-part">{part}</span></Fragment>)}
+          </Lang></p>
         </div>
 
         <!-- The label is centred on the poster; the stamp hangs under it without moving it (on
@@ -171,7 +177,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
                 {shelf.tiles.map((tile) => (
                   <PosterTile {...tile} />
                 ))}
-                {shelf.sketch?.kind === 'moon' && <MoonSketch columns={shelf.sketch.columns} words={moonWords} />}
+                {shelf.sketch?.kind === 'moon' && <MoonSketch words={moonWords} />}
                 {shelf.sketch?.kind === 'rocket' && <RocketSheet span={shelf.sketch.span} words={rocketWords} />}
               </div>
             </section>
@@ -209,8 +215,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     font-size: 27px;
   }
 
-  /* One column: the sheet is small, its words a little larger. */
-  @media (max-width: 679.98px) {
+  /* Phones: the sheet is small, its words a little larger. */
+  @media (width < 720px) {
     html.z2.home .home-chalk text {
       font-size: 30px;
     }
@@ -232,11 +238,12 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   /* --- The poster and its label --------------------------------------------------------------- */
 
-  /* The label is centred on the poster's height (ticket #23; it used to sit on its bottom). */
+  /* The label is centred on the poster's height (ticket #23; it used to sit on its bottom). Its
+     narrowest, with its own padding at that width, still holds each line of its title. */
   .display {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(200px, 24%, 270px);
-    gap: clamp(2rem, 4.5vw, 3.5rem);
+    grid-template-columns: minmax(0, 1fr) clamp(216px, 24%, 270px);
+    gap: clamp(1.5rem, 4.5vw, 3.5rem);
     align-items: center;
   }
 
@@ -301,7 +308,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 
   /* The line chalked on the wall under the poster, in the hand and the white of the sketches
      (.home-chalk). 36 px under the poster of a wide screen, smaller with it: one line, about nine
-     tenths of its width. Its angle is not the poster's, on purpose: written by hand, not printed. */
+     tenths of its width, down to 720 px, where the poster is 424 px wide and the line 20 px high.
+     Its angle is not the poster's, on purpose: written by hand, not printed. */
   .chalk-line {
     position: absolute;
     top: calc(100% + 2.3rem);
@@ -312,21 +320,18 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     font-size: clamp(20px, 4.65cqi, 36px);
     line-height: 1.1;
     text-align: center;
-    text-wrap: balance;
     transform: rotate(-2.7deg);
   }
 
-  /* A phone's poster, too narrow for one line at a readable size: two lines, larger. */
-  @container (max-width: 430px) {
-    .chalk-line {
-      font-size: 24px;
-    }
+  /* Cut between its parts, and nowhere else. */
+  .chalk-part:not(:only-child) {
+    white-space: nowrap;
   }
 
   /* The exhibition label: a cream card, typewritten, pinned to the wall. */
   .cartel {
     position: relative;
-    padding: 1.6rem 1.25rem 1.3rem;
+    padding: 1.6rem clamp(0.95rem, 1.8vw, 1.25rem) 1.3rem;
     background:
       var(--z2-stains),
       linear-gradient(var(--z2-cream-light), var(--z2-cream));
@@ -423,8 +428,10 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     padding: 4.5rem 0 0;
   }
 
+  /* 7.2vw: at 720 px, a classic scroll bar in the window, the longer title of the manifesto, the French,
+     still holds on its line inside the plate. */
   .section-title {
-    font-size: clamp(1.5rem, 7.5vw, 4.75rem);
+    font-size: clamp(1.5rem, 7.2vw, 4.75rem);
     margin: 0 0 2.5rem -0.2rem;
   }
 
@@ -441,13 +448,12 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   }
 
   /* The catalog is a stack of shelves, one per row (ticket #25). Every shelf lays its tiles on the
-     same grid of --cols columns (1 on phones, 2 in between, 3 on desktop: the breakpoints keep a
-     column at 300 px or more, as the old auto-fill grid did), left-aligned; a shelf with fewer tiles
-     than columns leaves the rest of its row empty (or to its sketch), one with more wraps. The
-     sketches change at the same two breakpoints (src/components/v2/home/). */
+     same grid of --cols columns, three from 720 px on, down to 210 px wide each, left-aligned; a
+     shelf with fewer tiles than columns leaves the rest of its row empty (or to its sketch), one with
+     more wraps. Phones: `.grid`, at the end. */
   .shelves {
-    --cols: 1;
-    --col-gap: 2rem;
+    --cols: 3;
+    --col-gap: clamp(1rem, 2.5vw, 2rem);
     display: flex;
     flex-direction: column;
     row-gap: 4rem;
@@ -458,22 +464,10 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     padding: 0;
   }
 
-  @media (min-width: 680px) {
-    .shelves {
-      --cols: 2;
-    }
-  }
-
-  @media (min-width: 1012px) {
-    .shelves {
-      --cols: 3;
-    }
-  }
-
   /* A shelf's title: on the left edge of its tiles, a short red tab, the name in wide-tracked
      capitals, then a red rule — the posters' signature rules, re-cut. The line is one tile column
      wide: the min-width below is the .grid track width, from the same --cols and --col-gap, so it
-     follows the real column at every screen width (full width on phones), and the rule stretches to
+     follows the real column at every screen width (the shelf's width on phones), and the rule stretches to
      the first tile's right edge. The name holds on one line at every width: one longer than the
      column (a section out of the vocabulary) makes the line longer, up to the shelf's width, where it
      is cut short, never broken. */
@@ -537,26 +531,22 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     color: var(--z2-ink);
   }
 
-  /* Just above the phones' layout, the stamp hangs right over the raised end of the band: the plate
-     hangs lower, and they do not touch. */
-  @media (min-width: 761px) and (max-width: 900px) {
-    .manifesto {
-      margin-top: 7rem;
-    }
-  }
-
-  /* Phones: the poster hangs straight across the full width, the label goes under it. Tape is
-     smaller and sits further in, so nothing pokes past the container's side padding. */
-  @media (max-width: 760px) {
+  /* Phones: the poster, its line, the label and the stamp in one column, 480 px wide at most, in the
+     middle. Tape is smaller and sits further in, so nothing pokes past the container's side padding. */
+  @media (width < 720px) {
     .hero {
       padding-bottom: 1.5rem;
+    }
+    .hero-body {
+      padding-top: 2.75rem;
     }
     .display {
       grid-template-columns: minmax(0, 1fr);
       gap: 2rem;
+      max-width: 480px;
+      margin-inline: auto;
     }
     .affiche {
-      transform: none;
       box-shadow:
         0 1px 2px rgba(0, 0, 0, 0.6),
         0 10px 14px -6px rgba(0, 0, 0, 0.7),
@@ -574,6 +564,12 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
       position: static;
       margin: 2.3rem 0 0.5rem;
     }
+    /* A phone's poster, too narrow for the line in one piece at a readable size: two lines, larger. */
+    @container (max-width: 430px) {
+      .chalk-line {
+        font-size: 24px;
+      }
+    }
     .cartel {
       margin: 0 0.25rem;
       transform: rotate(0.6deg);
@@ -583,12 +579,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
       position: static;
       padding-top: 1.5rem;
     }
-  }
-
-  @media (max-width: 640px) {
-    .hero-body {
-      padding-top: 2.75rem;
-    }
     section {
       padding-top: 3.5rem;
     }
@@ -596,7 +586,14 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
       padding-top: 0;
     }
     .shelves {
+      --cols: 1;
+      --col-gap: 1.5rem;
       row-gap: 3rem;
+    }
+    /* As many posters in a row as hold at 200 px or more, two at most: a column takes half the shelf,
+       less a gap, or more. Two from a 480 px window on, a classic scroll bar in it. */
+    .grid {
+      grid-template-columns: repeat(auto-fill, minmax(min(100%, max(200px, 50% - var(--col-gap))), 1fr));
     }
     .manifesto {
       padding: 2.25rem 1.25rem 1.25rem;

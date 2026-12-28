@@ -23,7 +23,7 @@ import { TILTED_EVERYWHERE, TILTED_HOME, cssRules } from '../scripts/lib/check-s
 import { catalogContent } from '../src/lib/content.mjs';
 import { MOON_SECTION, ROCKET_SECTION, freeCells, sketchOf } from '../src/lib/home.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
-import { styled } from './support.mjs';
+import { splitTop, styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
@@ -50,9 +50,11 @@ const home = skip ? null : open('index.html');
 const productPages = skip ? [] : readdirSync(DIST, { withFileTypes: true }).filter((e) => e.isDirectory() && existsSync(join(DIST, e.name, 'index.html'))).map((e) => `${e.name}/index.html`);
 
 /** The bodies of the media queries of `css` whose condition matches `query`, joined. */
-const inMedia = (css, query) => [...css.matchAll(/@media\s*([^{]+)\{((?:[^{}]*\{[^{}]*\})*)\}/g)].filter(([, q]) => query.test(q.replace(/\s/g, ''))).map(([, , body]) => body).join('\n');
+const inMedia = (css, query) => [...css.matchAll(/@media\s*([^{]+)\{((?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*)\}/g)].filter(([, q]) => query.test(q.replace(/\s/g, ''))).map(([, , body]) => body).join('\n');
 /** `css` without its media queries. */
-const outOfMedia = (css) => css.replace(/@media[^{]+\{(?:[^{}]*\{[^{}]*\})*\}/g, '');
+const outOfMedia = (css) => css.replace(/@media[^{]+\{(?:[^{}]|\{(?:[^{}]|\{[^{}]*\})*\})*\}/g, '');
+/** The query of the phones' rules, the site's one breakpoint (test/breakpoint.test.mjs). */
+const PHONE = /^\(width<720px\)$/;
 /** The declarations of the rules of `css` one of whose selectors is `selector`, the last one of each property. */
 const declared = (css, selector) =>
   Object.fromEntries(cssRules(css).filter((r) => r.selectors.includes(selector)).flatMap((r) => r.declarations).map((d) => [d.property, d.value]));
@@ -315,7 +317,7 @@ test('9. the two title bands of the page, and they alone: a plain worn red, no d
   }
 });
 
-test('10. the text of the manifesto: a block of 720 px at most in the middle of the plate, at every width, its lines from the left; the plate hangs lower where the stamp hangs over the band', { skip }, () => {
+test('10. the text of the manifesto: a block of 720 px at most in the middle of the plate, at every width, its lines from the left; the plate as far from the poster at every width', { skip }, () => {
   const { doc, css, styleOf } = home;
   const text = declared(css, '.manifesto p');
   assert.equal(text['max-width'], '720px');
@@ -327,11 +329,10 @@ test('10. the text of the manifesto: a block of 720 px at most in the middle of 
     assert.deepEqual([styleOf(p).marginLeft, styleOf(p).marginRight], ['auto', 'auto']);
     assert.ok(['', 'start', 'left'].includes(styleOf(p).textAlign));
   }
-  // Where the stamp hangs right over the raised end of the band, the plate hangs lower.
-  assert.equal(declared(outOfMedia(css), '.manifesto')['margin-top'], '5.5rem');
-  assert.equal(declared(inMedia(css, /761px.*900px/), '.manifesto')['margin-top'], '7rem');
+  assert.equal(declared(css, '.manifesto')['margin-top'], '5.5rem');
+  assert.equal(declared(inMedia(css, /./), '.manifesto')['margin-top'], undefined);
   // The plate's own margins are the same on both sides: `<top> <sides> <bottom>`.
-  for (const sheet of [outOfMedia(css), inMedia(css, /max-width:640px|width<=640px/)]) assert.equal(declared(sheet, '.manifesto').padding.split(' ').length, 3);
+  for (const sheet of [outOfMedia(css), inMedia(css, PHONE)]) assert.equal(declared(sheet, '.manifesto').padding.split(' ').length, 3);
 });
 
 test('10b. the first sentence of the pinned label, in bold, on the two lines content/ writes (`home.taglineLines`), in each language: cut after « hardware », after « astro », a space kept between the lines for who reads the text alone; the rest of the label as it was; the same words as `tagline`, which stays in one piece everywhere else, the organisation\'s README first', { skip }, () => {
@@ -376,18 +377,17 @@ test('11. the title of the manifesto has the lines its text is written with (con
   assert.equal(band['max-width'], '100%');
 });
 
-test('12. where the sketches fit, for every count of products: the moon only at the numbers of columns whose last row has a free cell, none on a shelf full at both; the rocket\'s sheet in the free cells of three columns, on a row of its own when there is none; no sketch on another shelf, none on an empty one', () => {
+test('12. where the sketches fit, for every count of products: the moon only where the last row of three columns has a free cell; the rocket\'s sheet in the free cells of three columns, on a row of its own when there is none; no sketch on another shelf, none on an empty one', () => {
   //                      products:   1  2  3  4  5  6
   assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => freeCells(n, 3)), [2, 1, 0, 2, 1, 0]);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => freeCells(n, 2)), [1, 0, 1, 0, 1, 0]);
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => sketchOf(MOON_SECTION, n)?.columns ?? null), [[2, 3], [3], [2], [3], [2, 3], null]);
+  assert.deepEqual([1, 2, 3, 4, 5, 6].map((n) => sketchOf(MOON_SECTION, n)?.kind ?? null), ['moon', 'moon', null, 'moon', 'moon', null]);
   assert.deepEqual([1, 2, 3, 4].map((n) => sketchOf(ROCKET_SECTION, n)), [2, 1, 0, 2].map((span) => ({ kind: 'rocket', span })));
   for (const [section, count] of [[MOON_SECTION, 0], [ROCKET_SECTION, 0], ['cameras', 1]]) assert.equal(sketchOf(section, count), null, section);
   const ids = catalogContent(ROOT).sections.map((s) => s.id);
   for (const id of [MOON_SECTION, ROCKET_SECTION]) assert.ok(ids.includes(id), `${id}: a section of content/catalog.yml`);
 });
 
-test('13. the sketches on the page: each after the last product of its shelf, as sketchOf says of its products, with its words (content/) in French and in English, hidden from screen readers; their widths are those of the shelves, 680 and 1012 px', { skip }, async () => {
+test('13. the sketches on the page: each after the last product of its shelf, as sketchOf says of its products, with its words (content/) in French and in English, hidden from screen readers; from 720 px on, beside the products of three columns; under it, no moon, and the rocket\'s sheet on a row of its own', { skip }, async () => {
   const { doc, css } = home;
   const { products } = await loadBuiltCatalog({ root: ROOT });
   const drawn = [];
@@ -402,27 +402,27 @@ test('13. the sketches on the page: each after the last product of its shelf, as
     drawn.push(sketch.kind);
     const el = cells.at(-1);
     assert.equal(el.getAttribute('aria-hidden'), 'true');
-    if (sketch.kind === 'moon') assert.deepEqual([...el.classList].filter((c) => c.startsWith('moon-at-')), sketch.columns.map((n) => `moon-at-${n}`));
-    else {
+    if (sketch.kind === 'rocket') {
       assert.deepEqual([...el.classList].filter((c) => c.startsWith('plan-span-')), sketch.span ? [`plan-span-${sketch.span}`] : []);
       assert.equal(el.querySelectorAll('.sheet-pin').length, 2, 'two pins');
     }
     for (const lang of ['fr', 'en']) assert.deepEqual([...el.querySelectorAll(`text [lang="${lang}"]`)].map((x) => x.textContent).sort(), Object.values(T[lang].site.home.sketches[sketch.kind]).sort(), `${sketch.kind}: its words in ${lang}`);
   }
   assert.deepEqual(drawn, ['moon', 'rocket'], 'the simulator draws both');
-  // The rules, width by width: the columns and the sketches change together.
-  const [two, three] = [/^\((min-width:680px|width>=680px)\)$/, /^\((min-width:1012px|width>=1012px)\)$/].map((q) => inMedia(css, q));
-  assert.equal(declared(outOfMedia(css), '.shelves')['--cols'], '1');
-  assert.equal(declared(two, '.shelves')['--cols'], '2');
-  assert.equal(declared(three, '.shelves')['--cols'], '3');
-  assert.equal(declared(outOfMedia(css), '.moon').display, 'none', 'one column: no moon');
-  assert.equal(declared(two, '.moon-at-2').display, 'block');
-  assert.equal(declared(two, '.moon-at-3').display, undefined, 'a moon of three columns alone is not drawn on two');
-  assert.equal(declared(three, '.moon-at-2').display, 'none', 'nor one of two columns on three');
-  assert.equal(declared(three, '.moon-at-3').display, 'block');
-  assert.match(declared(outOfMedia(css), '.home-plan')['grid-column'], /^1\s*\/\s*-1$/, 'the sheet: a row of its own, but');
-  for (const n of [1, 2]) assert.equal(declared(three, `.plan-span-${n}`)['grid-column'], `span ${n}`, 'in the free cells, on three columns');
-  assert.deepEqual(cssRules(two).flatMap((r) => r.selectors).filter((s) => /plan-span/.test(s)), []);
+  // The rules, on both sides of the breakpoint: the columns and the sketches change together.
+  const phone = inMedia(css, PHONE);
+  const [wide, narrow] = [outOfMedia(css), `${outOfMedia(css)}\n${phone}`];
+  assert.equal(declared(wide, '.shelves')['--cols'], '3');
+  assert.equal(declared(wide, '.grid')['grid-template-columns'].replace(/\s/g, ''), 'repeat(var(--cols),minmax(0,1fr))');
+  assert.notEqual(declared(wide, '.moon').display, 'none');
+  assert.equal(declared(phone, '.moon').display, 'none');
+  /** The `grid-column` the sheet gets from `sheet`, the last of the rules on its classes, of equal weight. */
+  const column = (sheet, n) => cssRules(sheet).filter((r) => r.selectors.some((x) => ['.home-plan', `.plan-span-${n}`].includes(x))).flatMap((r) => r.declarations).filter((d) => d.property === 'grid-column').at(-1).value;
+  assert.match(column(wide, 0), /^1\s*\/\s*-1$/, 'a full row: a row of its own');
+  for (const n of [1, 2]) {
+    assert.equal(column(wide, n), `span ${n}`, 'in the free cells');
+    assert.match(column(narrow, n), /^1\s*\/\s*-1$/, 'on a phone, a row of its own');
+  }
   assert.match(declared(css, 'html.z2.home .home-chalk text')['font-family'], /var\(--z2-font-hand\)/);
 });
 
@@ -512,7 +512,7 @@ test('15. the rocket\'s sheet hangs the right way up, and its arrow points down 
   assert.match(declared(css, '.home-plan:before').transform ?? declared(css, '.home-plan::before').transform, /^translate\(\d+px,\s*\d+px\)$/);
 });
 
-test('16. the line chalked on the wall under the poster: its words, in each language, once on the page, a text every reader gets; in the hand and the white of the sketches, 36 px on a wide screen and smaller with the poster, never under 20 px; at -2.7 degrees, not the poster\'s -1.5, on purpose; still under the pointer; in the flow on a phone', { skip }, () => {
+test('16. the line chalked on the wall under the poster: its words, in each language, once on the page, a text every reader gets; in the hand and the white of the sketches, 36 px on a wide screen and smaller with the poster, never under 20 px; cut after its comma and nowhere else where it takes two lines; at -2.7 degrees, not the poster\'s -1.5, on purpose; still under the pointer; in the flow on a phone', { skip }, () => {
   const { doc, css, styleOf } = home;
   const LINE = { en: 'Low-tech by conviction, over-engineered by principle.', fr: 'Low-tech par conviction, surdimensionné par principe.' };
   const line = doc.querySelector('.affiche + .chalk-line');
@@ -520,7 +520,13 @@ test('16. the line chalked on the wall under the poster: its words, in each lang
   assert.deepEqual([...line.querySelectorAll('[lang]')].map((el) => [el.lang, el.textContent]).sort(), Object.entries(LINE).sort());
   for (const [lang, words] of Object.entries(LINE)) {
     assert.equal(T[lang].site.home.posterLine, words, `${lang}: written in content/`);
-    assert.equal(read('index.html').split(words).length - 1, 1, `${lang}: once on the page`);
+    assert.equal(doc.body.textContent.split(words).length - 1, 1, `${lang}: once on the page`);
+    // Its two parts, each in one piece, a space between them: the one place a line can end.
+    const parts = [...line.querySelectorAll(`[lang="${lang}"] > .chalk-part`)];
+    assert.deepEqual(parts.map((el) => el.textContent), words.split(/(?<=,) /), `${lang}: cut after the comma`);
+    assert.equal(parts.length, 2);
+    assert.equal(parts[0].nextSibling.textContent, ' ');
+    for (const el of parts) assert.equal(styleOf(el).whiteSpace, 'nowrap', el.textContent);
   }
   assert.equal(line.closest('[aria-hidden], [hidden], [role]'), null, 'read by screen readers');
 
@@ -530,19 +536,97 @@ test('16. the line chalked on the wall under the poster: its words, in each lang
   assert.equal(rule.transform, 'rotate(-2.7deg)');
   assert.equal(rule['text-align'], 'center');
   assert.deepEqual([rule.position, rule.left, rule.width], ['absolute', '0', '100%'], 'centred under the poster, out of the flow: the label stays centred on the poster alone');
-  // Its size follows the poster's width (the container's), 774 px at 1440 px, 479 px at its narrowest beside the label.
+  // Its size follows the poster's width (the container's), 774 px at 1440 px; from 430 px down, its smallest, still on one line at 407 px (test 17).
   assert.equal(declared(css, '.poster-spot')['container-type'], 'inline-size');
   const size = declared(outOfMedia(css).replace(/@container[^{]+\{(?:[^{}]*\{[^{}]*\})*\}/g, ''), '.chalk-line')['font-size'];
   const share = parseFloat(size.match(/^clamp\(20px,\s*([\d.]+)cqi,\s*36px\)$/)?.[1]);
-  assert.ok((774 * share) / 100 > 35.9 && (479 * share) / 100 > 20, size);
+  assert.ok((774 * share) / 100 > 35.9 && (431 * share) / 100 > 20, size);
   for (const { selectors, declarations } of cssRules(css).filter((r) => r.selectors.some((s) => /\.chalk-line(?![-\w])/.test(s)))) {
     assert.ok(!selectors.some((s) => /:hover/.test(s)), `${selectors}: nothing under the pointer`);
     for (const d of declarations.filter((x) => x.property === 'font-size' && /^[\d.]+px$/.test(x.value))) assert.ok(parseFloat(d.value) >= 20, `${selectors}: ${d.value}`);
   }
   // The room it takes: the hero's bottom padding or, on a phone, its own place in the flow.
   assert.equal(declared(outOfMedia(css), '.hero').padding, '0 0 7rem');
-  const phone = inMedia(css, /^\((max-width:760px|width<=760px)\)$/);
+  const phone = inMedia(css, PHONE);
   assert.equal(declared(phone, '.chalk-line').position, 'static');
   assert.equal(declared(phone, '.hero')['padding-bottom'], '1.5rem');
   assert.equal(styleOf(line).transform, 'rotate(-2.7deg)');
+});
+
+/**
+ * As Chromium draws them: the longer line of the title of the label, « Astronomy hardware », in px, and
+ * the chalked line in one piece, in em of its size (the French and the English are within 1 %).
+ */
+const LABEL_TITLE = 174;
+const CHALK_LINE = 19.4;
+/** The width a classic scroll bar takes from the page: the media queries and `vw` still count it. */
+const SCROLL_BAR = 17;
+/**
+ * The sizes the rules give the home page in a window `width` px wide, `room` px of them for the page:
+ * the poster and the label, the gap between them, the label's inside, the chalked line's size, and the
+ * columns of the catalog, their number and their width.
+ */
+function layout(css, doc, width, room) {
+  const [container, display, spot, label, line, shelves, grid] = ['.hero-body', '.display', '.poster-spot', '.cartel', '.chalk-line', '.shelves', '.shelf .grid'].map((s) => doc.querySelector(s));
+  const len = (el, p, of) => css.length(el, css.value(el, p, width), width, of);
+  const content = Math.min(room, len(container, 'max-width')) - len(container, 'padding-left') - len(container, 'padding-right');
+  const own = css.value(display, 'max-width', width);
+  const wide = own === undefined ? content : Math.min(content, len(display, 'max-width'));
+  const tracks = splitTop(css.value(display, 'grid-template-columns', width), ' ');
+  assert.match(tracks[0], /^minmax\(0,\s*1fr\)$/);
+  const between = tracks.length > 1 ? len(display, 'column-gap') : 0;
+  const aside = tracks.length > 1 ? css.length(display, tracks[1], width, wide) : wide;
+  const poster = tracks.length > 1 ? wide - between - aside : wide;
+  assert.equal(css.value(spot, 'container-type', width), 'inline-size');
+  // Of the grid: a number of columns, or as many as hold at the smallest width it says.
+  const gap = css.length(grid, css.substitute(grid, css.value(grid, 'column-gap', width), width), width);
+  const [, count, track] = css.value(grid, 'grid-template-columns', width).replace(/\s+/g, ' ').match(/^repeat\((auto-fill|var\(--cols\)), ?minmax\((.*), ?1fr\)\)$/);
+  const columns = count === 'auto-fill' ? Math.max(1, Math.floor((content + gap) / (css.length(grid, track, width, content) + gap))) : Number(css.value(shelves, '--cols', width));
+  return {
+    side: tracks.length, poster, aside, between, columns, gap,
+    label: aside - len(label, 'padding-left') - len(label, 'padding-right'),
+    chalk: css.length(line, css.value(line, 'font-size', width).replace(/([\d.]+)cqi/g, (_, n) => `${(n * poster) / 100}px`), width),
+    column: (content - (columns - 1) * gap) / columns,
+  };
+}
+
+test('17. from 720 to 1440 px, the poster and the label side by side, three columns of products: each shrinks with the window, never by more than 4 px for one of window; the title of the label keeps the room of its two lines, the chalked line is 20 px high at least and holds on one line', { skip }, () => {
+  const { doc } = home;
+  const css = styled(doc);
+  for (const bar of [0, SCROLL_BAR]) {
+    let before = null;
+    for (let width = 720; width <= 1440; width++) {
+      const now = layout(css, doc, width, width - bar);
+      const where = `a window of ${width} px, ${width - bar} for the page`;
+      assert.deepEqual([now.side, now.columns], [2, 3], where);
+      assert.ok(now.label >= LABEL_TITLE, `${where}: ${now.label.toFixed(1)} px inside the label`);
+      assert.ok(now.chalk >= 20 && now.chalk * CHALK_LINE <= now.poster, `${where}: a line of ${(now.chalk * CHALK_LINE).toFixed(1)} px, ${now.chalk} px high, under a poster of ${now.poster.toFixed(1)}`);
+      for (const [what, size] of Object.entries(before ?? {})) assert.ok(Math.abs(now[what] - size) <= 4, `${where}: ${what} from ${size} to ${now[what]} px`);
+      before = now;
+    }
+  }
+  // As it was on a wide screen, before it held down to 720 px.
+  for (const [width, poster] of [[1280, 773.92], [1440, 773.92]]) {
+    const at = layout(css, doc, width, width);
+    for (const [what, size] of Object.entries({ poster, aside: 262.08, between: 56, label: 222.08, gap: 32, chalk: (773.92 * 4.65) / 100, column: 1028 / 3 })) assert.ok(Math.abs(at[what] - size) < 0.02, `${width} px: ${what}, ${at[what]} px for ${size}`);
+  }
+});
+
+test('18. under 720 px, one column of 480 px at most, in the middle, the poster still at its angle; two products in a row from a 480 px window on, a classic scroll bar in it or not, one on a phone, never three, none wider than 480 px', { skip }, () => {
+  const { doc, css: sheet } = home;
+  const css = styled(doc);
+  for (const bar of [0, SCROLL_BAR]) {
+    for (let width = 320; width < 720; width++) {
+      const now = layout(css, doc, width, width - bar);
+      const where = `a window of ${width} px, ${width - bar} for the page`;
+      assert.equal(now.side, 1, where);
+      assert.equal(now.poster, Math.min(480, width - bar - 32), `${where}: the column`);
+      if (width >= 480) assert.equal(now.columns, 2, where);
+      if (width <= 440) assert.equal(now.columns, 1, where);
+      assert.ok(now.columns <= 2 && now.column <= 480 && (now.columns === 1 || now.column >= 200), `${where}: ${now.columns} columns of ${now.column} px`);
+    }
+  }
+  const phone = inMedia(sheet, PHONE);
+  assert.equal(declared(phone, '.affiche').transform, undefined);
+  assert.match(declared(phone, '.display')['margin-inline'] ?? '', /^auto$/);
 });

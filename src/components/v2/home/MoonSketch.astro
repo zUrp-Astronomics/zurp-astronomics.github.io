@@ -1,20 +1,18 @@
 ---
-// The home page's chalk sketch of three shots at the Moon, in a cell the last row of a shelf leaves
-// free (src/lib/home.mjs, sketchOf): drawn only on the screens whose row has one (`columns`). A
-// decoration, hidden from screen readers; its words are content/site.yml `home.sketches.moon`.
+// The home page's chalk sketch of three shots at the Moon, in a cell the last row of a shelf of three
+// columns leaves free (src/lib/home.mjs, sketchOf); not drawn on phones. A decoration, hidden from
+// screen readers; its words are content/site.yml `home.sketches.moon`.
 import Lang from '../Lang.astro';
 
 interface Props {
-  /** The numbers of columns at which the shelf's last row has a free cell. */
-  columns: number[];
   /** Its words, each written once or by language. */
   words: { first: unknown; second: unknown; third: unknown; almost: unknown };
 }
 
-const { columns, words } = Astro.props;
+const { words } = Astro.props;
 ---
 
-<div class:list={['moon', ...columns.map((n) => `moon-at-${n}`)]} aria-hidden="true" data-sketch="moon">
+<div class="moon" aria-hidden="true" data-sketch="moon">
   <svg class="home-chalk" viewBox="0 0 340 380">
     <filter id="chalk-moon" x="-5%" y="-5%" width="110%" height="110%">
       <feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="4" result="g"></feTurbulence>
@@ -40,23 +38,13 @@ const { columns, words } = Astro.props;
 
 <style>
   .moon {
-    display: none;
     align-self: center;
   }
 
-  /* The breakpoints of the shelves (src/pages/index.astro, `.shelves`): two columns, then three. */
-  @media (min-width: 680px) {
-    .moon-at-2 {
-      display: block;
-    }
-  }
-
-  @media (min-width: 1012px) {
-    .moon-at-2 {
+  /* Phones: one or two columns, no cell kept for it. */
+  @media (width < 720px) {
+    .moon {
       display: none;
-    }
-    .moon-at-3 {
-      display: block;
     }
   }
 </style>

@@ -217,7 +217,7 @@ const tint = [
             src={product.poster}
             {...attributesOf({ alt: posterAlt })}
             widths={[400, 640, 960, 1254]}
-            sizes="(max-width: 720px) calc(100vw - 4rem), 660px"
+            sizes="(min-width: 720px) 660px, min(100vw - 3.5rem, 676px)"
             format="webp"
             quality={76}
             loading="eager"
@@ -830,7 +830,7 @@ const tint = [
     outline-color: var(--z2-ink);
   }
 
-  @media (max-width: 640px) {
+  @media (width < 720px) {
     .hero {
       padding: 1.75rem 0 2rem;
     }

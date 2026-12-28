@@ -789,7 +789,7 @@ test('17. every French text of the site has its English (ticket #166): each text
   assert.deepEqual(gaps.prose, [...ENGLISH_MARKDOWN].sort(), 'the French prose of content/: the files englishContent requires the English of');
   // What criterion 1 names is among what the rules ask for (not left out by a rule that says « none »).
   const en = englishContent(ROOT);
-  for (const key of ['tagline', 'home.taglineLines', 'home.posterAlt', 'home.catalogTitle', 'home.manifestoTitle', 'header.plateAlt']) {
+  for (const key of ['tagline', 'home.taglineLines', 'home.posterAlt', 'home.posterLine', 'home.catalogTitle', 'home.manifestoTitle', 'header.plateAlt']) {
     assert.ok(key.split('.').reduce((v, k) => v[k], en), key);
   }
   const site = siteContent(ROOT);

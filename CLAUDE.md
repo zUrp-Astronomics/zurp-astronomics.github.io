@@ -271,16 +271,18 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   après les produits à venir. Ils ne prennent jamais la place d'un produit (`sketchOf`,
   `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
   case libre, la feuille passe sur sa propre rangée faute de case, aux largeurs de bascule des
-  étagères (680 et 1012 px). Ce sont les seules différences d'aspect, et elles sont exprès : elles
+  étagères (680 et 1012 px). Sous l'affiche, une phrase est écrite à la craie sur le mur (`.chalk-line`,
+  `home.posterLine` de `content/`) : un vrai texte, penché exprès de -2,7 degrés et non comme l'affiche
+  (-1,5). Ce sont les seules différences d'aspect, et elles sont exprès : elles
   sont écrites dans `src/pages/index.astro` (la craie sous la classe `home` de `<html>`) et ces deux
   composants, jamais dans le layout ; la découpe, la police et les marges intérieures des bandeaux
   (`.z2-band`), la plaque usée, le bouton
   des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
   d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile la rogne (`.frame`,
   `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque sans couvrir sa
-  signature. Seuls penchent, sur l'accueil, l'affiche, son scotch, son étiquette, les deux bandeaux de
-  titre et la feuille de la fusée (`TILTED_HOME`, `scripts/lib/check-style.mjs`) et, sur toutes les
-  pages, la ligne manuscrite du pied de page (`TILTED_EVERYWHERE`). `test/home.test.mjs` le vérifie.
+  signature. Seuls penchent, sur l'accueil, l'affiche, son scotch, la phrase à la craie, son étiquette,
+  les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`, `scripts/lib/check-style.mjs`)
+  et, sur toutes les pages, la ligne manuscrite du pied de page (`TILTED_EVERYWHERE`). `test/home.test.mjs` le vérifie.
 - Les mesures des deux en-têtes (`src/components/v2/SiteHeader.astro`) et la taille et la place du
   bouton des langues (`src/components/v2/LanguageSwitch.astro`) sont un accord entre les trois sites de
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la

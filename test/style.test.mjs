@@ -1,6 +1,6 @@
 // The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but the
-// last line of the footer and, on the home page alone, its poster, its tape, its label, its title bands
-// and its rocket's sheet; nothing moving under the pointer; ↗ on every link opening a new tab, on no other.
+// last line of the footer and, on the home page alone, its poster, its tape, the line chalked under it,
+// its label, its title bands and its rocket's sheet; nothing moving under the pointer; ↗ on every link opening a new tab, on no other.
 //
 // Run with `npm test`. The CSS below is written as Astro minifies it (scope attributes, no spaces),
 // one case per rule of scripts/lib/check-style.mjs; scripts/check-dist.mjs runs the same checks on
@@ -23,11 +23,12 @@ test('1. the rules of a stylesheet: through @media and @supports, not @keyframes
   assert.equal(rules[0].declarations.length, 2);
 });
 
-test('2. straight: no rule tilts anything but .foot-line (the last line of the footer, on every page) and, on the home page, .affiche, .tape, .cartel, .home-band and .home-plan; on a product page, .foot-line alone; rotate(0) is straight', () => {
+test('2. straight: no rule tilts anything but .foot-line (the last line of the footer, on every page) and, on the home page, .affiche, .tape, .chalk-line, .cartel, .home-band and .home-plan; on a product page, .foot-line alone; rotate(0) is straight', () => {
   // The exceptions, as the home page writes them, phone layout included.
   const exceptions =
     '.affiche[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
+    '.chalk-line[data-astro-cid-j7pv25f6]{transform:rotate(-2.7deg)}' +
     '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
     '.z2-band.home-band[data-astro-cid-j7pv25f6]{transform:rotate(-1.3deg)}' +
     '.home-plan[data-astro-cid-r]{transform:rotate(-2deg)}' +

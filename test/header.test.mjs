@@ -1,8 +1,9 @@
 // The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: the
 // plate and the height of the home page's big header, the height of the compact bar, the size and the
 // place of the button of the languages in both, at every width from 320 to 1440 px. They are written
-// here as agreed, in CSS px. And what those sizes leave to this site: the hairline against the grid of
-// the home page's wall, and the plate cut along its own edge in the photo.
+// here as agreed, in CSS px. And what those sizes leave to this site: the grid of the home page's
+// bar against its lower edge, no line under the subtitle, and the plate cut along its own edge in the
+// photo.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Nothing
 // here lays a page out: the boxes are recomputed from the rules of the built pages
@@ -46,7 +47,7 @@ const near = (a, b, what, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${what
  */
 function boxes({ doc, css }, root, width, { room = width, lines = 1 } = {}) {
   const head = doc.querySelector(root);
-  const [inner, home, plate, subtitle, rule, group] = ['.site-head-inner', '.site-head-home', '.site-head-plate', '.site-head-subtitle', '.site-head-rule', '.lang-switch'].map((s) => head.querySelector(s));
+  const [inner, home, plate, subtitle, group] = ['.site-head-inner', '.site-head-home', '.site-head-plate', '.site-head-subtitle', '.lang-switch'].map((s) => head.querySelector(s));
   const len = (el, p, of) => {
     const v = css.value(el, p, width);
     return v === undefined || v === 'auto' ? null : css.length(el, v, width, of);
@@ -63,7 +64,7 @@ function boxes({ doc, css }, root, width, { room = width, lines = 1 } = {}) {
   const [rw, rh = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
   const top = px(head, 'padding-top');
   const plateBox = { left, right: left + w, top, bottom: top + (w * rh) / rw, width: w, height: (w * rh) / rw };
-  const height = root === '.site-bar' ? barHeight({ doc, css }, width) : plateBox.bottom + px(subtitle, 'margin-top') + lines * css.line(subtitle, width) + px(rule, 'margin-top') + px(rule, 'border-top-width');
+  const height = root === '.site-bar' ? barHeight({ doc, css }, width) : plateBox.bottom + px(subtitle, 'margin-top') + lines * css.line(subtitle, width) + px(subtitle, 'margin-bottom') + px(head, 'padding-bottom');
 
   // The button: positioned on the header; its keys in a row (flex) or one under the other (grid), as written.
   assert.ok(['relative', 'sticky', 'fixed'].includes(css.value(head, 'position', width)) && css.value(group, 'position', width) === 'absolute', `${root}: the button is positioned on it`);
@@ -151,13 +152,13 @@ test('4. the button never touches the plate, in either header, at any width from
   }
 });
 
-test('5. the compact bar, on every page: 100 px high over 640 px, 72 on phones, where the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
+test('5. the compact bar, on every page: 100 px high over 640 px, 71.5 on phones, where the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     for (const width of WIDTHS) {
       const where = `${file}, ${width} px`;
       const bar = boxes(page, '.site-bar', width);
-      near(bar.height, width > 640 ? 100 : 72, `${where}: the bar`, width > 640 ? 0.05 : 1);
+      near(bar.height, width > 640 ? 100 : 71.5, `${where}: the bar`, width > 640 ? 0.05 : 1);
       near(page.css.length(page.doc.documentElement, 'var(--site-bar-h)', width), bar.height, `${where}: --site-bar-h`);
       if (width > 640) continue;
       assert.equal(bar.display, 'flex', `${where}: side by side`);
@@ -230,39 +231,46 @@ const rowsToGrid = (lines, y) => Math.min(...lines.map(({ start, step }) => {
   return Math.abs(Math.round(nearest) - Math.round(y));
 }));
 
-test('9. the home page\'s bar: its hairline is on the very row of a line of its grid, 1 px thick as it is, at every width from 320 to 1440 px, in every language', { skip }, () => {
+test('9. the home page\'s bar: no line of its grid is less than 4 px over its lower edge, but on its very last row, at every width from 320 to 1440 px, in every language', { skip }, () => {
   const page = open('index.html');
   const bar = page.doc.querySelector('.site-bar');
-  const rule = bar.querySelector('.site-head-rule');
-  // The subtitle holds on one line in each language (barHeight asserts it): the hairline has one place.
+  // The subtitle holds on one line in each language (barHeight asserts it): the bar has one height.
   for (let width = 320; width <= 1440; width++) {
     const { height } = boxes(page, '.site-bar', width);
-    const thick = page.css.px(rule, 'border-top-width', width);
     const lines = gridLines(page, bar, width, height);
-    assert.deepEqual(lines.map((l) => [l.thick, l.step]), [[thick, 120], [thick, 24]], `${width} px: a strong line every 120 px, a fine one every 24 px`);
-    // The bar ends with the hairline: nothing under it.
-    assert.equal(page.css.px(rule, 'margin-bottom', width) + page.css.px(bar, 'padding-bottom', width), 0);
-    assert.equal(rowsToGrid(lines, height - thick), 0, `${width} px: the hairline at ${height - thick} px, the grid from ${lines.map((l) => l.start)} px`);
+    assert.deepEqual(lines.map((l) => [l.thick, l.step]), [[1, 120], [1, 24]], `${width} px: a strong line every 120 px, a fine one every 24 px`);
+    const rows = rowsToGrid(lines, height - 1);
+    assert.ok(rows === 0 || rows >= 4, `${width} px: a line ${rows} px from the last row of the bar, ${height} px high, the grid from ${lines.map((l) => l.start)} px`);
   }
 });
 
-test('10. the home page\'s big header, over 640 px: its hairline is on a line of the wall\'s grid or 4 px from it at least, on one line of subtitle (English) and on two (French)', { skip }, () => {
-  const page = open('index.html');
-  const { doc, css } = page;
-  const head = doc.querySelector('.site-head-full');
-  for (const width of DESKTOP) {
-    // The header starts where the wall does: nothing over it but the bar, out of the flow.
-    for (let el = head; el !== doc.body; el = el.parentElement) {
-      for (const p of ['margin-top', 'padding-top']) if (el !== head || p === 'margin-top') assert.equal(css.px(el, p, width), 0, `${el.className || el.tagName}: ${p}`);
-      if (el !== head) assert.equal(el.firstElementChild.contains(head), true, `${el.className || el.tagName}: the header first`);
-    }
-    assert.equal(css.px(doc.body, 'margin-top', width) + css.px(doc.body, 'padding-top', width), 0);
-    const lines = gridLines(page, doc.body, width, 5000);
-    assert.deepEqual(lines, [{ start: 0, thick: 1, step: 120 }, { start: 0, thick: 1, step: 24 }], `${width} px: the wall's grid`);
-    for (const [lang, count] of [['en', 1], ['fr', 2]]) {
-      const y = boxes(page, '.site-head-full', width, { lines: count }).height - 1;
-      const rows = rowsToGrid(lines, y);
-      assert.ok(rows === 0 || rows >= 4, `${width} px, ${lang}: the hairline at ${y} px, ${rows} px from the grid`);
+test('10. no line closes the header, on any page, in either size: nothing in it but the plate, the subtitle and the button, none of its boxes has a border, an outline, an inset shadow or a pseudo-element that would draw one; the bar keeps the shadow it casts', { skip }, () => {
+  const built = readdirSync(DIST, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
+  assert.ok(built.filter((f) => f.endsWith('.html')).length >= pages.length && built.some((f) => f.endsWith('.css')));
+  for (const file of built) assert.ok(!readFileSync(join(DIST, file), 'utf8').includes('site-head-rule'), `${file}: the line under the subtitle`);
+  for (const file of pages) {
+    const { doc, css } = open(file);
+    const heads = [...doc.querySelectorAll('.site-head')];
+    assert.equal(heads.length, file === 'index.html' ? 2 : 1, file);
+    // Nothing drawn by the styles alone, but the bar's wash and the strip over it (SiteHeader.astro).
+    const drawn = css.rules.flatMap((r) => r.selectors).filter((sel) => /\.site-(head|bar)[^\s]*::?(before|after)$/.test(sel));
+    assert.deepEqual(drawn.filter((sel) => !/\.site-bar(::?before|:not\(\[data-fade\]\)::?after)$/.test(sel)), [], `${file}: a pseudo-element of the header`);
+    for (const head of heads) {
+      const inner = head.querySelector('.site-head-inner');
+      assert.deepEqual([...head.children].map((el) => el.classList[0]), ['z2-container', 'lang-switch'], file);
+      assert.deepEqual([...inner.children].map((el) => el.className), ['site-head-title', 'site-head-subtitle'], file);
+      for (const width of [390, 700, 1440]) {
+        const where = `${file}, ${head.className}, ${width} px`;
+        for (const el of [head, inner, ...inner.children]) {
+          for (const side of ['top', 'bottom']) assert.equal(css.px(el, `border-${side}-width`, width), 0, `${where}: ${el.className}, border-${side}`);
+          assert.equal(css.value(el, 'outline', width), undefined, `${where}: ${el.className}, outline`);
+          assert.doesNotMatch(css.value(el, 'box-shadow', width) ?? '', /inset/, `${where}: ${el.className}, box-shadow`);
+        }
+        if (!head.matches('.site-bar')) continue;
+        // `<x> <y> <blur> <spread>` of each shadow: the soft one falls under the bar.
+        const shadows = splitTop(css.value(head, 'box-shadow', width) ?? '', ',').map((s) => s.replace(/#[0-9a-f]+|rgba?\([^)]*\)/gi, '').trim().split(/\s+/).map(parseFloat));
+        assert.ok(shadows.some(([, y, blur]) => y > 0 && blur > 0), `${where}: the shadow the bar casts`);
+      }
     }
   }
 });

@@ -14,7 +14,7 @@
 //
 // From top to bottom:
 //   - the hero: the big header (SiteHeader.astro, part="full": the photographed enamel plate, the
-//     page's h1, the subtitle, the hairline, the button of the languages), which scrolls away and fades
+//     page's h1, the subtitle, the button of the languages), which scrolls away and fades
 //     out as the compact bar (V2Layout, `home`) fades in; then the poster, a real one taped to the wall
 //     (crooked, tape, drop shadow), and beside it, centred on its height, the exhibition label,
 //     typewritten: the tagline, in bold, on the lines content/ writes, and the pitch. Under the label
@@ -97,7 +97,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 <V2Layout title={site.name} home themeColor="#1c2f41" langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
-    <!-- The title (plate h1, subtitle, hairline): the site's big header. -->
+    <!-- The title (plate h1, subtitle): the site's big header. -->
     <SiteHeader part="full" langs={langs} />
 
     <div class="z2-container hero-body">
@@ -211,8 +211,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   }
 
   /* The compact bar: a darker band of this wall. Its height is not a multiple of the grid's 24 px, so
-     its grid hangs from its bottom, where the header's hairline is: a line lies on the hairline's own
-     row, at any height of the bar, and never beside it. 23 px: the grid's step less the line. */
+     its grid hangs from its bottom: a line lies on the bar's last row, at any height of the bar, and
+     never a few px over its edge. 23 px: the grid's step less the line. */
   html.z2.home .site-bar {
     background: var(--home-grid), var(--home-ground);
     background-position: 0 calc(100% + 23px);
@@ -258,7 +258,7 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     padding: 0 0 1.5rem;
   }
 
-  /* The top padding is the wide gap under the header's hairline (ticket #20). */
+  /* The top padding is the wide gap under the header (ticket #20). */
   .hero-body {
     padding-top: 4rem;
   }

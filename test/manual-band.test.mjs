@@ -13,8 +13,8 @@
 // no layout engine here (jsdom computes none): the geometry is read from the CSS that the build wrote
 // — every stylesheet of a page, inline or in dist/_astro/, cascaded on the page's elements by the
 // small reader of test/support.mjs, at a desktop and a phone width — and the heights that matter are
-// recomputed from the rules of what makes them: the bar's (its padding, its plate, its subtitle, its
-// hairline) and the band's (its scroll box's padding, a tab's borders, padding and line). The
+// recomputed from the rules of what makes them: the bar's (its padding, its plate, its
+// subtitle) and the band's (its scroll box's padding, a tab's borders, padding and line). The
 // behaviour — the band's `data-stuck`, the selected tab brought into the row's view, the panel
 // brought under the band — is the page's script run in jsdom, the positions it reads given to it.
 // The widths are summed the same way: the boxes' from the CSS, the texts' from their faces' advances

@@ -281,10 +281,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Les mesures des deux en-têtes (`src/components/v2/SiteHeader.astro`) et la taille et la place du
   bouton des langues (`src/components/v2/LanguageSwitch.astro`) sont un accord entre les trois sites de
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
-  grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du filet et du papier
+  grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du contenu et du papier
   punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur. `--site-bar-h` est la seule
-  source de la hauteur de la barre. La grille de la barre de l'accueil part exprès de son bas, pas de
-  son haut (`src/pages/index.astro`) : une de ses lignes est ainsi sur la rangée du filet. La photo de
+  source de la hauteur de la barre. Aucun filet ne ferme l'en-tête, exprès, dans aucune des deux
+  tailles : sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre de l'accueil
+  part exprès de son bas, pas de son haut (`src/pages/index.astro`) : une de ses lignes est ainsi sur la
+  dernière rangée de la barre, jamais quelques pixels au-dessus de son bord. La photo de
   la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
   lisent aussi. `test/header.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :

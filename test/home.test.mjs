@@ -76,10 +76,10 @@ const colours = (value) =>
     return [r, g, b, Math.round(a * 200) / 200];
   });
 
-test('1. the page, from top to bottom — the reading order, which is the phone\'s: the big header (plate in the h1, subtitle, hairline, button of the languages), the poster and its four pieces of tape, the pinned label, the « => GitHub » stamp, the manifesto\'s worn plate, the catalog, the common footer', { skip }, () => {
+test('1. the page, from top to bottom — the reading order, which is the phone\'s: the big header (plate in the h1, subtitle, button of the languages), the poster and its four pieces of tape, the pinned label, the « => GitHub » stamp, the manifesto\'s worn plate, the catalog, the common footer', { skip }, () => {
   const { doc } = home;
   const inOrder = [
-    '.site-head-full h1 img.site-head-plate', '.site-head-full p.site-head-subtitle', '.site-head-full hr.site-head-rule', '.site-head-full .lang-switch',
+    '.site-head-full h1 img.site-head-plate', '.site-head-full p.site-head-subtitle', '.site-head-full .lang-switch',
     '.affiche img.affiche-img', '.cartel .pin', '.cartel .tagline', '.cartel .pitch', 'a.stamp',
     'section.manifesto.z2-plate h2.z2-band', 'section.catalog h2.z2-band', 'footer.foot .foot-line',
   ].map((selector) => {

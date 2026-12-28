@@ -298,15 +298,16 @@ export function barHeight({ doc, css }, width) {
   const home = bar.querySelector('.site-head-home');
   const plate = bar.querySelector('.site-head-plate');
   const subtitle = bar.querySelector('.site-head-subtitle');
-  const rule = bar.querySelector('.site-head-rule');
   // What the sum below takes for granted: the plate is the title's only content, block in a
-  // line-height 0 title; the container has no vertical padding; the subtitle holds on one line;
-  // nothing but the container is in the bar's flow (the button of the languages is positioned).
+  // line-height 0 title; the container has no vertical padding and holds the title and the subtitle,
+  // nothing else; the subtitle holds on one line; nothing but the container is in the bar's flow (the
+  // button of the languages is positioned).
   assert.equal(css.value(title, 'line-height', width), '0', 'the title has line-height 0');
   assert.equal(css.value(home, 'display', width), 'block');
   assert.equal(css.value(plate, 'display', width), 'block');
   assert.equal(css.px(inner, 'padding-top', width) + css.px(inner, 'padding-bottom', width), 0, 'the container has no vertical padding');
   assert.equal(css.value(subtitle, 'white-space', width), 'nowrap', 'the subtitle on one line');
+  assert.deepEqual([...inner.children], [title, subtitle], 'the title and the subtitle, nothing else in the container');
   for (const child of bar.children) if (child !== inner) assert.ok(['absolute', 'fixed'].includes(css.value(child, 'position', width)), `${child.className}: out of the bar's flow`);
   const [w, h = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
   return (
@@ -315,10 +316,6 @@ export function barHeight({ doc, css }, width) {
     css.px(home, 'width', width) * (h / w) +
     css.px(subtitle, 'margin-top', width) +
     css.line(subtitle, width) +
-    css.px(subtitle, 'margin-bottom', width) +
-    css.px(rule, 'margin-top', width) +
-    css.px(rule, 'border-top-width', width) +
-    css.px(rule, 'height', width) +
-    css.px(rule, 'border-bottom-width', width)
+    css.px(subtitle, 'margin-bottom', width)
   );
 }

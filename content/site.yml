@@ -43,8 +43,8 @@ org:
   url: https://github.com/zUrp-Astronomics
   handle: '@zUrp-Astronomics'
 
-# The header of every page: the zUrp plate (a link to the home page) and the subtitle under it, the
-# site's motto (also on the signature image of the product READMEs' footer, /brand/signature.png; its
+# The header of every page: the zUrp plate (a link to the home page) and the subtitle, under it or
+# beside it: the site's motto (also on the signature image of the product READMEs' footer, /brand/signature.png; its
 # English, en.yml, is the description of the home page's link preview, and of any page without its own).
 header:
   plateAlt: zUrp Astronomics

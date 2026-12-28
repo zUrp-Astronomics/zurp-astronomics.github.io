@@ -1,8 +1,8 @@
 // What the tests of the site's geometry share: a small reader of the CSS the build wrote, and the
 // height of the compact bar computed with it. jsdom lays nothing out: every stylesheet of a page of
 // dist/, inline or in dist/_astro/, is cascaded on the page's elements (media queries at a width,
-// specificity, source order, the inheritance of what inherits, custom properties, calc(), min() and
-// max()), and the tests recompute the sizes from the rules.
+// specificity, source order, the inheritance of what inherits, custom properties, calc(), min(),
+// max() and clamp()), and the tests recompute the sizes from the rules.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -272,8 +272,8 @@ export function styled(doc) {
         assert.ok(!Number.isNaN(by), `a percentage of ${el.className || el.tagName}, of nothing known: ${raw}`);
         return `(${n}*${by})`;
       });
-    assert.match(expr.replace(/\b(min|max)\(/g, '('), /^[\d.\s+\-*/(),e]+$/, `a length of ${el.className || el.tagName}: ${raw}`);
-    return Function('min', 'max', `return ${expr}`)(Math.min, Math.max);
+    assert.match(expr.replace(/\b(min|max|clamp)\(/g, '('), /^[\d.\s+\-*/(),e]+$/, `a length of ${el.className || el.tagName}: ${raw}`);
+    return Function('min', 'max', 'clamp', `return ${expr}`)(Math.min, Math.max, (lo, v, hi) => Math.max(lo, Math.min(v, hi)));
   };
   const px = (el, property, width) => length(el, value(el, property, width), width);
   /** The height of the line of `el` (font-size × a unitless line-height, or a length). */
@@ -291,7 +291,11 @@ export function styled(doc) {
   return { rules, declared, value, resolved, substitute, length, px, line };
 }
 
-/** The compact bar's height at `width`, from the rules of its parts (SiteHeader.astro). */
+/**
+ * The compact bar's height at `width`: its `height` (SiteHeader.astro, `--site-bar-h`), once held
+ * against what the bar contains — over 640 px the plate and the subtitle side by side in what the
+ * paddings leave, on phones one under the other, their sum with the paddings the height exactly.
+ */
 export function barHeight({ doc, css }, width) {
   const bar = doc.querySelector('.site-bar');
   const inner = bar.querySelector('.site-head-inner');
@@ -299,10 +303,10 @@ export function barHeight({ doc, css }, width) {
   const home = bar.querySelector('.site-head-home');
   const plate = bar.querySelector('.site-head-plate');
   const subtitle = bar.querySelector('.site-head-subtitle');
-  // What the sum below takes for granted: the plate is the title's only content, block in a
+  // What the sizes below take for granted: the plate is the title's only content, block in a
   // line-height 0 title; the container has no vertical padding and holds the title and the subtitle,
   // nothing else; the subtitle holds on one line; nothing but the container is in the bar's flow (the
-  // button of the languages is positioned).
+  // button of the languages and the braid are positioned).
   assert.equal(css.value(title, 'line-height', width), '0', 'the title has line-height 0');
   assert.equal(css.value(home, 'display', width), 'block');
   assert.equal(css.value(plate, 'display', width), 'block');
@@ -310,13 +314,18 @@ export function barHeight({ doc, css }, width) {
   assert.equal(css.value(subtitle, 'white-space', width), 'nowrap', 'the subtitle on one line');
   assert.deepEqual([...inner.children], [title, subtitle], 'the title and the subtitle, nothing else in the container');
   for (const child of bar.children) if (child !== inner) assert.ok(['absolute', 'fixed'].includes(css.value(child, 'position', width)), `${child.className}: out of the bar's flow`);
+  assert.equal(css.value(bar, 'box-sizing', width), 'border-box', 'its paddings in its height');
+  const height = css.px(bar, 'height', width);
+  const paddings = css.px(bar, 'padding-top', width) + css.px(bar, 'padding-bottom', width);
   const [w, h = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
-  return (
-    css.px(bar, 'padding-top', width) +
-    css.px(bar, 'padding-bottom', width) +
-    css.px(home, 'width', width) * (h / w) +
-    css.px(subtitle, 'margin-top', width) +
-    css.line(subtitle, width) +
-    css.px(subtitle, 'margin-bottom', width)
-  );
+  const plateHeight = css.px(home, 'width', width) * (h / w);
+  const subtitleHeight = css.value(subtitle, 'display', width) === 'none' ? 0 : css.px(subtitle, 'margin-top', width) + css.line(subtitle, width) + css.px(subtitle, 'margin-bottom', width);
+  if (css.value(inner, 'display', width) === 'grid') {
+    assert.equal(css.value(inner, 'height', width), '100%', 'the container as high as what the paddings leave');
+    assert.ok(Math.max(plateHeight, subtitleHeight) <= height - paddings, `${width} px: the bar, ${height} px high, holds the plate (${plateHeight} px) and the subtitle (${subtitleHeight} px) over its paddings (${paddings} px)`);
+  } else {
+    const sum = paddings + plateHeight + subtitleHeight;
+    assert.ok(Math.abs(sum - height) < 0.01, `${width} px: the bar is ${height} px high, its parts ${sum} px`);
+  }
+  return height;
 }

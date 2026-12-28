@@ -1,14 +1,16 @@
 // The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: the
 // plate and the height of the home page's big header, the height of the compact bar, the size and the
 // place of the button of the languages in both, at every width from 320 to 1440 px. They are written
-// here as agreed, in CSS px. And what those sizes leave to this site: the grid of the compact
-// bar against its lower edge, no line under the subtitle, the plate cut along its own edge in the
-// photo, and the colours of the button, none of them red.
+// here as agreed, in CSS px. And what those sizes leave to this site: what the compact bar holds — the
+// plate at the left, the subtitle in the middle, the braid that closes it —, its grid against that
+// braid, no line under the big header, the plate cut along its own edge in the photo, and the colours
+// of the button, none of them red.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Nothing
 // here lays a page out: the boxes are recomputed from the rules of the built pages
-// (test/support.mjs). What the rules cannot say is how many lines the subtitle takes, which depends on
-// its font: one in English over 640 px, two in French and on phones, as Chromium draws it.
+// (test/support.mjs). What the rules cannot say is how many lines the subtitle of the big header takes,
+// which depends on its font: one in English over 640 px, two in French and on phones, as Chromium
+// draws it. In the bar it holds on one line, as wide as the advances of its font say (ADVANCES).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -18,6 +20,7 @@ import { JSDOM } from 'jsdom';
 import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
+import { siteTexts } from '../src/lib/languages.mjs';
 import { barHeight, matches, mediaHolds, specificity, splitTop, styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -29,6 +32,18 @@ const PHONE = [320, 347, 348, 359, 360, 375, 389, 390, 430, 500, 640];
 const WIDTHS = [...PHONE, ...DESKTOP];
 /** The width a classic scroll bar takes from the page: the media queries and `vw` still count it. */
 const SCROLL_BAR = 17;
+
+/** The subtitle, by language. */
+const MOTTO = Object.fromEntries(Object.entries(siteTexts(ROOT)).map(([lang, t]) => [lang, t.site.header.subtitle]));
+/**
+ * The advances of the subtitle's characters in its font, Archivo 800 at 125 % of width, in thousandths
+ * of an em: the hmtx table of the file https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@125,800
+ * names (v25). Kerning, which only tightens the line, is left out.
+ */
+const ADVANCES = {
+  A: 933, B: 914, C: 942, E: 863, G: 1012, H: 989, I: 373, N: 988, P: 861, Q: 1013, R: 932, S: 867, T: 848, U: 968, Y: 918,
+  ' ': 304, '’': 305, ',': 349, '.': 349,
+};
 
 /** A page of dist/ as a browser with JavaScript shows it (the mechanism of languages marks the root), or without. */
 function open(file, { js = true } = {}) {
@@ -43,7 +58,8 @@ const near = (a, b, what, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${what
 /**
  * The boxes of a header (`.site-head-full` or `.site-bar`) in a window `width` px wide, `room` px of
  * them for the page: the plate, the button and its keys, from the header's top left corner; its height,
- * the subtitle on `lines` lines.
+ * the subtitle on `lines` lines. Of the bar: its braid too, and over 640 px its subtitle in each
+ * language, null where it is not shown.
  */
 function boxes({ doc, css }, root, width, { room = width, lines = 1 } = {}) {
   const head = doc.querySelector(root);
@@ -62,14 +78,47 @@ function boxes({ doc, css }, root, width, { room = width, lines = 1 } = {}) {
   const [ml, mr] = ['margin-left', 'margin-right'].map((p) => len(home, p, content));
   const left = start + (ml ?? (mr === null ? (content - w) / 2 : content - w - mr));
   const [rw, rh = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
-  const top = px(head, 'padding-top');
-  const plateBox = { left, right: left + w, top, bottom: top + (w * rh) / rw, width: w, height: (w * rh) / rw };
-  const height = root === '.site-bar' ? barHeight({ doc, css }, width) : plateBox.bottom + px(subtitle, 'margin-top') + lines * css.line(subtitle, width) + px(subtitle, 'margin-bottom') + px(head, 'padding-bottom');
+  const h = (w * rh) / rw;
+  const bar = root === '.site-bar';
+  // Side by side, both are in the middle of what the paddings leave; else the plate is under the padding.
+  const row = css.value(inner, 'display', width) === 'grid';
+  assert.equal(row, bar && width > 640, `${root}, ${width} px: side by side`);
+  if (row) assert.equal(css.value(inner, 'align-items', width), 'center');
+  const barH = bar ? barHeight({ doc, css }, width) : null;
+  const axis = row ? (px(head, 'padding-top') + barH - px(head, 'padding-bottom')) / 2 : null;
+  const top = row ? axis - h / 2 : px(head, 'padding-top');
+  const plateBox = { left, right: left + w, top, bottom: top + h, width: w, height: h };
+  const more = {};
+  if (bar) {
+    const el = head.querySelector('.site-bar-braid');
+    const [l, r, b, high] = ['left', 'right', 'bottom', 'height'].map((p) => len(el, p));
+    more.braid = { left: l, right: room - r, top: barH - b - high, bottom: barH - b, height: high };
+  }
+  if (row) {
+    assert.match(css.value(inner, 'grid-template-columns', width), /^1fr auto 1fr$/);
+    const size = px(subtitle, 'font-size');
+    const [tracking, before] = ['letter-spacing', 'padding-left'].map((p) => css.resolved(subtitle, p, width).match(/^([\d.]+)em$/)[1] * size);
+    assert.equal(before, tracking, 'the last letter\'s spacing balanced on the left');
+    assert.equal(css.value(subtitle, 'text-transform', width), 'uppercase');
+    const mottoOf = (text) => {
+      const wide = before + [...text.toLocaleUpperCase('fr')].reduce((sum, c) => {
+        assert.ok(c in ADVANCES, `« ${c} »: its advance is known`);
+        return sum + (ADVANCES[c] / 1000) * size + tracking;
+      }, 0);
+      // The outer columns share what it leaves, if the plate holds in one: it is in the middle.
+      assert.ok((content - wide) / 2 >= w, `${width} px, ${room} for the page: « ${text} », ${wide.toFixed(1)} px wide, leaves the plate its ${w} px on ${content}`);
+      const x = start + (content - wide) / 2;
+      const high = css.line(subtitle, width);
+      return { left: x, right: x + wide, top: axis - high / 2, bottom: axis + high / 2, size };
+    };
+    more.mottos = css.value(subtitle, 'display', width) === 'none' ? null : Object.fromEntries(Object.entries(MOTTO).map(([lang, text]) => [lang, mottoOf(text)]));
+  }
+  const height = bar ? barH : plateBox.bottom + px(subtitle, 'margin-top') + lines * css.line(subtitle, width) + px(subtitle, 'margin-bottom') + px(head, 'padding-bottom');
 
   // The button: positioned on the header; its keys in a row (flex) or one under the other (grid), as written.
   assert.ok(['relative', 'sticky', 'fixed'].includes(css.value(head, 'position', width)) && css.value(group, 'position', width) === 'absolute', `${root}: the button is positioned on it`);
   const display = css.value(group, 'display', width);
-  if (display === 'none') return { plate: plateBox, height, display };
+  if (display === 'none') return { plate: plateBox, height, display, ...more };
   assert.ok(['flex', 'grid'].includes(display), display);
   const keys = [...group.children].map((el) => ({ lang: el.lang, width: len(el, 'width'), height: len(el, 'height') }));
   // A key without a size of its own is as wide as its text: nothing here could say where the button ends.
@@ -83,7 +132,7 @@ function boxes({ doc, css }, root, width, { room = width, lines = 1 } = {}) {
   const transform = css.value(group, 'transform', width) ?? 'none';
   assert.match(transform, /^(none|translateY\(-50%\))$/);
   const y = len(group, 'top', height) - (transform === 'none' ? 0 : size.height / 2);
-  return { plate: plateBox, height, display, gap, keys, button: { left: x, right: x + size.width, top: y, bottom: y + size.height, ...size } };
+  return { plate: plateBox, height, display, ...more, gap, keys, button: { left: x, right: x + size.width, top: y, bottom: y + size.height, ...size } };
 }
 /** Whether two boxes touch. */
 const touch = (a, b) => a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
@@ -193,13 +242,14 @@ test('6. the big header on phones: a plate of 300 × 100 px from 390 px on, narr
   }
 });
 
-test('7. without JavaScript there is no button, and the plate alone is centred, in both headers, but in the bar under 360 px', { skip }, () => {
+test('7. without JavaScript there is no button, and the plate is centred, in the big header and, from 360 px on, in the bar of phones; over 640 px the bar\'s plate stays at the left', { skip }, () => {
   const page = open('index.html', { js: false });
   for (const width of WIDTHS) {
     for (const root of ['.site-head-full', '.site-bar']) {
       const { plate, display } = boxes(page, root, width);
       assert.equal(display, 'none', `${root}, ${width} px`);
-      if (root === '.site-head-full' || width >= 360) near(plate.left, width - plate.right, `${root}, ${width} px: the plate centred`);
+      if (root === '.site-bar' && width > 640) near(plate.left, Math.max(0, (width - 1140) / 2) + 24, `${root}, ${width} px: the plate at the left`);
+      else if (root === '.site-head-full' || width >= 360) near(plate.left, width - plate.right, `${root}, ${width} px: the plate centred`);
     }
   }
 });
@@ -232,27 +282,23 @@ function gridLines({ css }, el, width, height) {
     return [{ start: css.length(el, y, width, height - step), thick: Number(m[1]), step }];
   });
 }
-/** How far the closest line of `lines` is from the row of pixels at `y`, in rows. */
-const rowsToGrid = (lines, y) => Math.min(...lines.map(({ start, step }) => {
-  const apart = (((y - start) % step) + step) % step;
-  const nearest = apart > step / 2 ? y - apart + step : y - apart;
-  return Math.abs(Math.round(nearest) - Math.round(y));
-}));
+/** Of each layer of `lines`, how far its last line that starts over `y` ends from it, in px. */
+const overBraid = (lines, y) => lines.map(({ start, thick, step }) => y - (start + step * (Math.ceil((y - start) / step) - 1) + thick));
 
-for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`9. the compact bar, ${file === 'index.html' ? 'home page' : 'product page'}: no line of its grid is less than 4 px over its lower edge, but on its very last row, at every width from 320 to 1440 px, in every language`, { skip }, () => {
+for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`9. the compact bar, ${file === 'index.html' ? 'home page' : 'product page'}: no line of its grid is less than 4 px over its braid, at every width from 320 to 1440 px`, { skip }, () => {
+  assert.deepEqual(overBraid([{ start: 0, thick: 1, step: 24 }, { start: 5, thick: 1, step: 24 }], 80), [7, 2], 'the reader sees the line at 77 px');
   const page = open(file);
   const bar = page.doc.querySelector('.site-bar');
-  // The subtitle holds on one line in each language (barHeight asserts it): the bar has one height.
   for (let width = 320; width <= 1440; width++) {
-    const { height } = boxes(page, '.site-bar', width);
+    const { height, braid } = boxes(page, '.site-bar', width);
     const lines = gridLines(page, bar, width, height);
     assert.deepEqual(lines.map((l) => [l.thick, l.step]), [[1, 120], [1, 24]], `${width} px: a strong line every 120 px, a fine one every 24 px`);
-    const rows = rowsToGrid(lines, height - 1);
-    assert.ok(rows === 0 || rows >= 4, `${width} px: a line ${rows} px from the last row of the bar, ${height} px high, the grid from ${lines.map((l) => l.start)} px`);
+    const over = overBraid(lines, braid.top);
+    assert.ok(Math.min(...over) >= 4, `${width} px: lines end ${over} px over the braid, ${braid.top} px down`);
   }
 });
 
-test('10. no line closes the header, on any page, in either size: nothing in it but the plate, the subtitle and the button, none of its boxes has a border, an outline, an inset shadow or a pseudo-element that would draw one; the bar keeps the shadow it casts', { skip }, () => {
+test('10. no line closes the big header, and the braid alone closes the bar, on any page: nothing in them but the plate, the subtitle, the button and that braid, none of their boxes has a border, an outline, an inset shadow or a pseudo-element that would draw one; the bar keeps the shadow it casts', { skip }, () => {
   const built = readdirSync(DIST, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
   assert.ok(built.filter((f) => f.endsWith('.html')).length >= pages.length && built.some((f) => f.endsWith('.css')));
   for (const file of built) assert.ok(!readFileSync(join(DIST, file), 'utf8').includes('site-head-rule'), `${file}: the line under the subtitle`);
@@ -265,11 +311,12 @@ test('10. no line closes the header, on any page, in either size: nothing in it 
     assert.deepEqual(drawn.filter((sel) => !/\.site-bar(::?before|:not\(\[data-fade\]\)::?after)$/.test(sel)), [], `${file}: a pseudo-element of the header`);
     for (const head of heads) {
       const inner = head.querySelector('.site-head-inner');
-      assert.deepEqual([...head.children].map((el) => el.classList[0]), ['z2-container', 'lang-switch'], file);
+      assert.deepEqual([...head.children].map((el) => el.classList[0]), ['z2-container', 'lang-switch', ...(head.matches('.site-bar') ? ['site-bar-braid'] : [])], file);
       assert.deepEqual([...inner.children].map((el) => el.className), ['site-head-title', 'site-head-subtitle'], file);
       for (const width of [390, 700, 1440]) {
         const where = `${file}, ${head.className}, ${width} px`;
-        for (const el of [head, inner, ...inner.children]) {
+        for (const el of [...head.children, head, ...inner.children]) {
+          if (el.matches('.lang-switch')) continue;
           for (const side of ['top', 'bottom']) assert.equal(css.px(el, `border-${side}-width`, width), 0, `${where}: ${el.className}, border-${side}`);
           assert.equal(css.value(el, 'outline', width), undefined, `${where}: ${el.className}, outline`);
           assert.doesNotMatch(css.value(el, 'box-shadow', width) ?? '', /inset/, `${where}: ${el.className}, box-shadow`);
@@ -365,6 +412,68 @@ test('12. no red on the button of the languages, on any page, in any state, at a
           for (const side of ['top', 'right', 'bottom', 'left']) assert.equal(css.resolved(el, `border-${side}-color`, width), pressed ? ground : '#c9bb98', `${where}, ${width} px: its ${side} border`);
         }
       }
+    }
+  }
+});
+
+test('13. the compact bar over 640 px, on every page: the plate, 168 px wide, at the left edge of the content and in the middle of the blue; the subtitle on one line in the middle of the window, 22 px from 1100 px on, 11 px at least under, not shown under 700; it touches neither the plate nor the button, nor any of them the braid, in every language, with a classic scroll bar or without', { skip }, () => {
+  assert.deepEqual(Object.keys(MOTTO).sort(), ['en', 'fr']);
+  for (const file of pages) {
+    const page = open(file);
+    for (let width = 641; width <= 1440; width += file === 'index.html' ? 1 : 47) {
+      for (const room of [width, width - SCROLL_BAR]) {
+        const { plate, button, braid, mottos } = boxes(page, '.site-bar', width, { room });
+        const where = `${file}, a window of ${width} px, ${room} for the page`;
+        near(plate.width, 168, `${where}: the plate's width`);
+        near(plate.left, Math.max(0, (room - 1140) / 2) + 24, `${where}: the plate at the left edge of the content`);
+        near(middle(plate), braid.top / 2, `${where}: the plate in the middle of the blue`, 2);
+        for (const [name, b] of Object.entries({ plate, button })) assert.ok(b.top > 0 && b.bottom < braid.top, `${where}: the ${name} ends ${b.bottom} px down, the braid starts at ${braid.top}`);
+        assert.equal(mottos === null, width < 700, `${where}: the subtitle shown`);
+        for (const [lang, motto] of Object.entries(mottos ?? {})) {
+          near((motto.left + motto.right) / 2, room / 2, `${where}, ${lang}: the subtitle in the middle of the window`, 1);
+          if (width >= 1100) near(motto.size, 22, `${where}: its size`);
+          else assert.ok(motto.size >= 11 && motto.size <= 22, `${where}: its size, ${motto.size} px`);
+          assert.ok(motto.left - plate.right >= 4 && button.left - motto.right >= 4, `${where}, ${lang}: from ${motto.left} to ${motto.right} px, the plate ends at ${plate.right}, the button starts at ${button.left}`);
+          assert.ok(motto.top > 0 && motto.bottom < braid.top, `${where}: the subtitle over the braid`);
+        }
+      }
+    }
+    for (const width of PHONE) assert.equal(page.css.value(page.doc.querySelector('.site-bar .site-head-subtitle'), 'display', width), 'block', `${file}, ${width} px: the subtitle under the plate`);
+  }
+});
+
+test('14. the braid closes the compact bar of every page, across the window: 20 px over 640 px, its red line of 3 px under 8 px of black; 8 px at most on phones, under all the bar holds; the ground of the footer and the red of its rules, shared and opaque; none in the big header', { skip }, () => {
+  for (const file of pages) {
+    const page = open(file);
+    const { doc, css } = page;
+    assert.equal(doc.querySelectorAll('.site-bar-braid').length, 1, file);
+    const braid = doc.querySelector('.site-bar > .site-bar-braid');
+    assert.equal(braid.getAttribute('aria-hidden'), 'true');
+    const rules = css.rules.filter((r) => r.selectors.some((s) => /\.z2-signature::?(before|after)$/.test(s))).flatMap((r) => r.declarations);
+    assert.equal(rules.find((d) => d.property === 'background').value, 'var(--z2-red)', 'the footer\'s rules');
+    for (const width of WIDTHS) {
+      const where = `${file}, ${width} px`;
+      const { braid: box, height, plate, button } = boxes(page, '.site-bar', width);
+      near(box.left, 0, `${where}: from the left edge`);
+      near(box.right, width, `${where}: to the right one`);
+      near(box.bottom, height, `${where}: on the bar's lower edge`);
+      if (width > 640) near(box.height, 20, `${where}: its height`);
+      else {
+        assert.ok(box.height > 0 && box.height <= 8, `${where}: ${box.height} px`);
+        // Under the plate and the subtitle: in the bar's bottom padding.
+        assert.ok(box.height <= css.px(doc.querySelector('.site-bar'), 'padding-bottom', width), `${where}: over nothing`);
+        assert.ok(plate.bottom < box.top && button.bottom < box.top, where);
+      }
+      // Its ground, the footer's, the same shared value; its line over it, the shared red.
+      const [line, ground, ...others] = splitTop(css.value(braid, 'background', width), ',');
+      assert.deepEqual([ground, others], ['var(--z2-soot-dots)', []], where);
+      assert.equal(css.value(doc.querySelector('footer.foot'), 'background', width), ground, `${where}: the footer's ground`);
+      assert.match(line, /^linear-gradient\(var\(--z2-red\),\s*var\(--z2-red\)\)/, where);
+      const [, over, thick] = css.substitute(braid, line, width).match(/\) 0 (\d+)px\s*\/\s*100% (\d+)px no-repeat$/).map(Number);
+      if (width > 640) assert.deepEqual([over, thick, box.height - over - thick], [8, 3, 9], `${where}: black, red, black`);
+      else assert.ok(over > 0 && thick > 0 && over + thick < box.height, `${where}: black, red, black`);
+      assert.match(splitTop(css.substitute(braid, ground, width), ',').pop(), /^#[0-9a-f]{6}$/i, `${where}: opaque`);
+      for (const p of ['opacity', 'mix-blend-mode', 'display', 'visibility']) assert.equal(css.declared(braid, width).get(p), undefined, `${where}: ${p}`);
     }
   }
 });

@@ -35,11 +35,10 @@ const stamp = stampView(buildStamp(), texts);
   .foot {
     position: relative;
     margin-top: 5rem;
-    padding: 3.25rem 0 2.5rem;
+    padding: 1.7rem 0 1.4rem;
     text-align: center;
-    background:
-      radial-gradient(circle, rgba(255, 255, 255, 0.05) 0 1px, transparent 1.6px) 0 0 / 5px 5px,
-      var(--z2-soot-deep);
+    /* The black the compact bar's braid wears too (V2Layout.astro). */
+    background: var(--z2-soot-dots);
     /* One thin, quiet rule between the page and the footer, in the site's cream,
        dimmed. The red belongs to the signature's two rules just below. */
     border-top: 1px solid rgba(201, 187, 152, 0.35); /* --z2-cream-dim at 35 % */
@@ -53,17 +52,17 @@ const stamp = stampView(buildStamp(), texts);
     justify-content: center;
     color: var(--z2-cream);
     font-size: 0.95rem;
-    margin-bottom: 1.75rem;
   }
 
   .foot p {
     color: var(--z2-cream-dim);
     font-size: 0.92rem;
-    margin-bottom: 0.75rem;
+    margin-bottom: 0.25rem;
   }
 
   .foot .foot-sig {
     color: var(--z2-cream);
+    margin-bottom: 0.8rem;
   }
 
   .org-link {
@@ -80,7 +79,7 @@ const stamp = stampView(buildStamp(), texts);
      #eaf2ff at 75 %. */
   .foot .foot-line {
     width: fit-content;
-    margin: 1.75rem auto 0;
+    margin: 0.9rem auto 0;
     font-family: var(--z2-font-hand);
     font-size: 1.45rem;
     line-height: 1.2;

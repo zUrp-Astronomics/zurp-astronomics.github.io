@@ -6,20 +6,23 @@
 // REVISED: 2026-10-06 (ticket #49) — the subtitle, the plate's alt and the link's label come from content/site.yml (`header`)
 //
 // Tickets #27, #29, #31. The header is the plate (src/assets/header/zurp-astronomics-plate.webp, a
-// link to `/`) and the subtitle "Because buying is cheating." under it; no line closes it, on purpose:
-// one as wide as the content reads, under the bar, as a stray pixel. It exists in two parts, both
-// drawn by this component, so the two sets of proportions live in one place:
+// link to `/`) and the subtitle "Because buying is cheating.". It exists in two parts, both drawn by
+// this component, so the two sets of proportions live in one place:
 //
 //   - part="full" — the big header, HOME PAGE ONLY, drawn by src/pages/index.astro as the first
 //     thing inside its `.hero`, straight on the page's wall. Plate 450 × 150 px (300 × 100 on
 //     phones, less under 390 px of width); 275 px high in English, whose subtitle holds on one line,
 //     a line more in French; 225 px at 390 px, in both. The plate is the page's h1. It is in the
 //     flow and simply scrolls up with the page: no fixed position, no reserved height, no resizing.
+//     No line closes it, on purpose: one as wide as the content reads as a stray pixel.
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
-//   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. Plate
-//     168 px (120 px on phones), small subtitle; 100 px high on desktop, ≈ 71.5 px on
-//     phones; a slightly darker band of the wall with a soft drop shadow. Its plate is a link to
-//     `/` (on the home page, the way back to the top) and NEVER a heading.
+//   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. 100 px
+//     high: a slightly darker band of the wall — the plate, 168 px, at the left of the content, the
+//     subtitle in large type in the middle of the window — closed by a braid of 20 px across the
+//     whole window, the footer's dotted black with a red line in it, and a soft drop shadow. On
+//     phones, ≈ 71.5 px high: the plate, 120 px, over a small subtitle, and a braid of 8 px in the
+//     bar's bottom margin. Its plate is a link to `/` (on the home page, the way back to the top) and
+//     NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
 //         load), always visible, no script involved; the page's h1 is the product name;
 //       · home page (`home`): fixed at the top of the screen and invisible at first. Between
@@ -40,7 +43,7 @@
 // These sizes, and the place and the size of the button of the languages (LanguageSwitch.astro), are
 // an agreement between the three sites of the house — Astronomics, Embedded, SoftWorks —, so that
 // nothing jumps from one to the other: they are not rounded nor aligned on this site's grid (the 1px
-// of each `padding-bottom` below is part of the agreed height). The
+// that ends a `padding-bottom` below is part of the agreed height). The
 // button's right edge is that of a centred column of 1140 px, 24 px past the content: on purpose.
 // test/header.test.mjs holds them.
 //
@@ -135,7 +138,9 @@ const Bar = home ? 'div' : 'header';
         </div>
         <p class="site-head-subtitle"><Lang value={header.subtitle} /></p>
       </div>
-      <LanguageSwitch choices={language.choices} label={language.label} /></Bar>
+      <LanguageSwitch choices={language.choices} label={language.label} />
+      <div class="site-bar-braid" aria-hidden="true"></div>
+    </Bar>
   )
 }
 
@@ -197,18 +202,19 @@ const Bar = home ? 'div' : 'header';
    * time; everything stays under html.z2.
    */
 
-  /* The compact bar's height, `--site-bar-h`, written from its parts (the rules of `.site-bar`
-     below): padding-top + the plate (its width / 3, aspect-ratio 3 / 1) + the subtitle's margin-top
-     and line (font-size × line-height) + padding-bottom. What sticks under the bar on a product page
-     (the manual's band of tabs, ManualTabs.astro) is offset by it; test/manual-band.test.mjs
-     recomputes it from these rules, at both widths.
+  /* The compact bar's height, `--site-bar-h`, its braid included: the bar takes it from here. On
+     phones it is written from the bar's parts (the rules of `.site-bar` below): padding-top + the
+     plate (its width / 3, aspect-ratio 3 / 1) + the subtitle's margin-top and line (font-size ×
+     line-height) + padding-bottom. What sticks under the bar on a product page (the manual's band of
+     tabs, ManualTabs.astro) is offset by it; test/support.mjs (barHeight) holds it against what the
+     bar contains, at both widths.
      Anchor jumps and focus scrolling land below the compact bar, never under it: 7rem, the bar and
      some air. On a product page (its bar sticky, no `data-fade`), exactly the bar: what lands under
      it brings its own air (`scroll-margin-top`, the manual's targets also the band's height), and
      the tabs of a band stuck right under the bar stay out of the padding, so that focusing one
      never scrolls the page. */
   html.z2 {
-    --site-bar-h: calc(0.75rem + 168px / 3 + 0.4rem + 0.62rem * 1.4 + 0.67rem + 1px);
+    --site-bar-h: 100px;
     scroll-padding-top: 7rem;
   }
 
@@ -250,15 +256,16 @@ const Bar = home ? 'div' : 'header';
   }
 
   /* The subtitle: the posters' slogan type (Archivo 800, 125 % wide, cream capitals, wide
-     tracking) without its black band. */
+     tracking) without its black band. `--tracking`, its letter-spacing, is set again by the bar. */
   html.z2 .site-head-subtitle {
+    --tracking: 0.24em;
     /* The trailing tracking would push the line off-centre: balance it on the left. */
-    padding-left: 0.24em;
+    padding-left: var(--tracking);
     color: var(--z2-cream);
     font-family: var(--z2-font-body);
     font-weight: 800;
     font-stretch: 125%;
-    letter-spacing: 0.24em;
+    letter-spacing: var(--tracking);
     text-align: center;
     text-transform: uppercase;
     text-wrap: balance;
@@ -308,22 +315,24 @@ const Bar = home ? 'div' : 'header';
 
   /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
      (::before) for a slightly darker band, and a soft shadow cast under it: relief, not a halo. Its
-     height is not a multiple of the grid's 24 px, so its grid hangs from its bottom: a line lies on
-     the bar's last row, at any height of the bar, and never a few px over its edge. 23 px: the
-     grid's step less the line. Under the grain overlay (body::after, z-index 50), so it is printed
-     on the same paper as the rest, under the build stamp (100). Product pages: sticky, in the flow
-     (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so no ancestor
-     clips it). */
+     grid starts from its top, like the wall's: the last line shown is 7 px over the braid, 14 on
+     phones, and the braid hides the next one. Under the grain overlay (body::after, z-index 50), so
+     it is printed on the same paper as the rest, under the build stamp (100). Product pages: sticky,
+     in the flow (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so
+     no ancestor clips it). Its bottom padding is the braid's place (`--site-braid-h`): what it holds
+     stays in the blue. */
   html.z2 .site-bar {
     position: sticky;
     top: 0;
     z-index: 40;
     isolation: isolate;
     --site-bar-wash: rgba(10, 10, 9, 0.32);
-    padding-top: 0.75rem;
-    padding-bottom: calc(0.67rem + 1px);
+    --site-braid-h: 20px;
+    --site-braid-line: 3px;
+    --site-braid-over: 8px;
+    height: var(--site-bar-h);
+    padding-bottom: var(--site-braid-h);
     background: var(--z2-wall-grid), var(--z2-wall-ground);
-    background-position: 0 calc(100% + 23px);
     box-shadow:
       0 1px 0 rgba(0, 0, 0, 0.35),
       0 6px 12px -4px rgba(0, 0, 0, 0.55);
@@ -335,6 +344,21 @@ const Bar = home ? 'div' : 'header';
     inset: 0;
     z-index: -1;
     background: var(--site-bar-wash);
+    pointer-events: none;
+  }
+
+  /* The braid that closes the bar, across the window: the footer's dotted black and the red of its
+     rules (V2Layout.astro), one line of it in the middle, on whole pixels: 8 px of black over it
+     (`--site-braid-over`) and 9 under. Opaque, over the bar's wash. */
+  html.z2 .site-bar-braid {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: var(--site-braid-h);
+    background:
+      linear-gradient(var(--z2-red), var(--z2-red)) 0 var(--site-braid-over) / 100% var(--site-braid-line) no-repeat,
+      var(--z2-soot-dots);
     pointer-events: none;
   }
 
@@ -379,16 +403,45 @@ const Bar = home ? 'div' : 'header';
     pointer-events: none;
   }
 
+  /* Three columns, the outer two equal: the plate at the left edge of the content, the subtitle in
+     the middle of the window, both in the middle of the blue. The button of the languages is
+     positioned on the bar (LanguageSwitch.astro). */
+  html.z2 .site-bar .site-head-inner {
+    display: grid;
+    grid-template-columns: 1fr auto 1fr;
+    align-items: center;
+    height: 100%;
+  }
+
   html.z2 .site-bar .site-head-home {
     width: 168px;
+    margin: 0;
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(2px 3px 3px rgba(0, 0, 0, 0.5));
   }
 
+  /* On one line between the plate and the button. Its size follows the room the plate leaves on both
+     sides of the middle — the window less 2 × (24 + 168) px, a classic scroll bar (17) and 12 px of
+     air at each end: 425 px —, over the width in em of the longest one, the French (28.5), up to
+     22 px, reached at 1052 px. Under 741 px it stays at 11 px, its smallest, and its letters close up;
+     under 700 px it no longer fits and is not shown. test/header.test.mjs (test 13) holds it, from
+     the advances of its font. */
   html.z2 .site-bar .site-head-subtitle {
-    margin: 0.4rem auto 0;
-    font-size: 0.62rem;
-    line-height: 1.4;
+    --tracking: 0.12em;
+    font-size: clamp(11px, (100vw - 425px) / 28.5, 22px);
+    line-height: 1.2;
     white-space: nowrap;
+  }
+
+  @media (max-width: 740px) {
+    html.z2 .site-bar .site-head-subtitle {
+      --tracking: 0.05em;
+    }
+  }
+
+  @media (max-width: 699px) {
+    html.z2 .site-bar .site-head-subtitle {
+      display: none;
+    }
   }
 
   /* --- Phones --------------------------------------------------------------------------------- */
@@ -398,9 +451,9 @@ const Bar = home ? 'div' : 'header';
       --site-bar-h: calc(0.45rem + 120px / 3 + 0.25rem + 0.56rem * 1.35 + 0.45rem + 1px);
       scroll-padding-top: 5.5rem;
     }
-    html.z2 .site-head-subtitle {
-      padding-left: 0.14em;
-      letter-spacing: 0.14em;
+    html.z2 .site-head-subtitle,
+    html.z2 .site-bar .site-head-subtitle {
+      --tracking: 0.14em;
     }
 
     /* The plate and, 6 px at its right, the button of the languages, 44 px wide, are one centred
@@ -420,17 +473,28 @@ const Bar = home ? 'div' : 'header';
       font-size: 0.85rem;
     }
 
+    /* The plate over the subtitle; the braid, 8 px, its red line of 2 px in the middle, lies in the
+       bottom padding, 8.2 px. */
     html.z2 .site-bar {
+      --site-braid-h: 8px;
+      --site-braid-line: 2px;
+      --site-braid-over: 3px;
       padding-top: 0.45rem;
       padding-bottom: calc(0.45rem + 1px);
+    }
+    html.z2 .site-bar .site-head-inner {
+      display: block;
+      height: auto;
     }
     /* Centred from a 360 px width on; narrower, the plate moves left, to stay 6 px from the button
        of the languages (its 94 px and the 20 at its right, less the container's 16). */
     html.z2 .site-bar .site-head-home {
       width: 120px;
+      margin-left: auto;
       margin-right: max(104px, calc((100% - 120px) / 2));
     }
     html.z2 .site-bar .site-head-subtitle {
+      display: block;
       margin-top: 0.25rem;
       font-size: 0.56rem;
       line-height: 1.35;

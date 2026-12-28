@@ -290,10 +290,13 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur.
   Au-dessus de 640 px, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : il
   n'est pas centré dans la barre. `--site-bar-h` est la seule
-  source de la hauteur de la barre. Aucun filet ne ferme l'en-tête, exprès, dans aucune des deux
-  tailles : sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite
-  part exprès de son bas, pas de son haut (`SiteHeader.astro`) : une de ses lignes est ainsi sur la
-  dernière rangée de la barre, jamais quelques pixels au-dessus de son bord. La photo de
+  source de la hauteur de la barre, galon compris. Un galon ferme la barre réduite sur toute la largeur
+  de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
+  (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès :
+  sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite part de son haut
+  (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. La devise de la
+  barre rétrécit avec la fenêtre, et n'est pas montrée de 641 à 699 px, exprès : elle n'y tient pas en
+  français. La photo de
   la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
   lisent aussi. `test/header.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :

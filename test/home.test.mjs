@@ -23,6 +23,7 @@ import { TILTED_EVERYWHERE, TILTED_HOME, cssRules } from '../scripts/lib/check-s
 import { catalogContent } from '../src/lib/content.mjs';
 import { MOON_SECTION, ROCKET_SECTION, freeCells, sketchOf } from '../src/lib/home.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
+import { styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
@@ -452,6 +453,27 @@ test('14. one footer on the whole site: the home page\'s, to the letter, on ever
   const link = declared(css, '.foot .foot-line a');
   assert.deepEqual(link, { 'text-decoration-color': 'currentColor', 'text-decoration-thickness': '1px' });
   assert.deepEqual(declared(css, '.foot .foot-line a:hover'), { color: '#eaf2ff' }, 'under the pointer, it only brightens');
+});
+
+test('14b. the footer is 180 px high at 1440 px, within 5, on every page: its four lines, their sizes as they were, none touching the next nor the edges', { skip }, () => {
+  for (const file of ['index.html', ...productPages]) {
+    const { doc } = open(file);
+    const css = styled(doc);
+    const foot = doc.querySelector('footer.foot');
+    const px = (el, p) => css.px(el, p, 1440);
+    const [inner, ...rest] = foot.children;
+    assert.equal(rest.length, 0);
+    const lines = [...inner.children];
+    assert.deepEqual(lines.map((el) => el.className.split(' ').filter((c) => c && c !== 'z2-signature')[0]), ['foot-sig', 'org-link', undefined, 'foot-line'], file);
+    assert.deepEqual(lines.map((el) => css.value(el, 'font-size', 1440)), ['.92rem', '.92rem', '.92rem', '1.45rem'], `${file}: the sizes`);
+    assert.equal(px(inner, 'padding-top') + px(inner, 'padding-bottom'), 0);
+    // Between two lines, their margins collapse: the larger one.
+    const gaps = lines.slice(1).map((el, i) => Math.max(px(lines[i], 'margin-bottom'), px(el, 'margin-top')));
+    const [top, bottom] = ['top', 'bottom'].map((side) => px(foot, `padding-${side}`));
+    for (const gap of [top, ...gaps, bottom]) assert.ok(gap >= 4, `${file}: ${[top, ...gaps, bottom]} px between the lines`);
+    const height = px(foot, 'border-top-width') + top + lines.reduce((sum, el) => sum + css.line(el, 1440), 0) + gaps.reduce((a, b) => a + b, 0) + bottom;
+    assert.ok(Math.abs(height - 180) <= 5, `${file}: ${height} px`);
+  }
 });
 
 test('15. the rocket\'s sheet hangs the right way up, and its arrow points down under « UP » (« HAUT »), on purpose: the word, its two underlines, then the arrow, its head at its lower end; the two pins at the top of the sheet, its shadow down and to the right', { skip }, () => {

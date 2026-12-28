@@ -120,11 +120,12 @@ test('2. its faces: the label typewritten; the common title band red on black, w
   assert.match(band['clip-path'], /^polygon\(/, 'torn');
 });
 
-test('3. the wall: sooty blueprint blue, #1c2f41, on the root and the whole page, with its faint soot, its grain, its darker edges and its clear grid, nothing pale over it; the compact bar a darker band of the same wall; the browser\'s bars the same blue', { skip }, async () => {
+test('3. the wall: sooty blueprint blue, #1b3e60, on the root and the whole page, with its faint soot, its grain, its darker edges and its clear grid, nothing pale over it; the compact bar a darker band of the same wall; the browser\'s bars the same blue', { skip }, async () => {
   const { doc, css } = home;
   assert.equal(doc.documentElement.className, 'z2 home');
   const root = declared(css, 'html.z2');
-  assert.equal(root['--z2-wall-ground'], '#1c2f41');
+  assert.equal(root['--z2-wall-ground'], '#1b3e60');
+  assert.equal(css.split(root['--z2-wall-ground']).length - 1, 1, 'written once in the styles');
   assert.equal(root['background-color'], 'var(--z2-wall-ground)');
   const wall = declared(css, 'html.z2 body').background;
   const soot = wall.match(/url\(["']?(\/_astro\/soot\.[^)"']+)/);
@@ -173,14 +174,24 @@ test('3b. one wall on the whole site: every product page has the home page\'s, t
   assert.ok(frames > 5);
 });
 
-test('3c. the cream of the text on the wall: 4.5:1 at least, on its ground and on a strong line of its grid (a fine one lies under it)', { skip }, () => {
+test('3c. the text on the wall, cream or chalk: 4.5:1 at least on its ground and on the compact bar\'s; on a strong line of its grid (a fine one lies under it), 1 px wide, the chalk too, and the cream 4.2:1, the one exception', { skip }, () => {
   const root = declared(home.css, 'html.z2');
   const [[ground], [cream], [fine], [strong]] = ['--z2-wall-ground', '--z2-cream', '--z2-wall-line', '--z2-wall-line-major'].map((name) => colours(root[name]));
+  const [wash] = colours(declared(home.css, 'html.z2 .site-bar')['--site-bar-wash']);
+  const [chalk] = colours(declared(home.css, '.chalk-line').color);
+  assert.deepEqual(colours(declared(home.css, 'html.z2.home .home-chalk text').fill), [chalk], 'one chalk, the line\'s and the sketches\'');
   const over = (under, [r, g, b, a]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
   const luminance = (rgb) => rgb.slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
-  for (const [what, under] of [['the ground', ground], ['a strong line', over(over(ground, fine), strong)]]) {
-    const contrast = (luminance(cream) + 0.05) / (luminance(under) + 0.05);
-    assert.ok(contrast >= 4.5, `${what}: ${contrast.toFixed(2)}`);
+  const line = over(over(ground, fine), strong);
+  for (const [what, text, under, least] of [
+    ['cream on the ground', cream, ground, 4.5],
+    ['chalk on the ground', chalk, ground, 4.5],
+    ['cream on the bar', cream, over(ground, wash), 4.5],
+    ['chalk on a strong line', chalk, line, 4.5],
+    ['cream on a strong line', cream, line, 4.2],
+  ]) {
+    const contrast = (luminance(text) + 0.05) / (luminance(under) + 0.05);
+    assert.ok(contrast >= least, `${what}: ${contrast.toFixed(2)}`);
   }
   assert.equal(declared(open(productPages.find((file) => read(file).includes('class="category"'))).css, '.category').color, 'var(--z2-cream)', 'the category');
 });

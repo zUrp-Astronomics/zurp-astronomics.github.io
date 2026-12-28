@@ -56,7 +56,7 @@ interface Props {
 }
 
 /** The colour of the browser's own bars: the wall's (`--z2-wall-ground` below; test/home.test.mjs holds the two together). */
-const THEME_COLOR = '#1c2f41';
+const THEME_COLOR = '#1b3e60';
 
 const site = siteContent();
 const texts = siteTexts();
@@ -134,7 +134,7 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
    * tile of the home page crops them.
    *
    * Readability rule: an accent is a FILL, a BORDER, a RULE or a GLOW — never running
-   * text. Running text is cream on the wall (≈ 10:1, ≈ 5:1 on a strong line of its grid), cream on
+   * text. Running text is cream on the wall (≈ 8:1, ≈ 4.2:1 on a strong line of its grid), cream on
    * soot (≈ 13:1) or ink on cream (≈ 13:1). Every grime layer sits UNDER the text or is a few percent
    * of opacity over it.
    */
@@ -158,7 +158,7 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
     --z2-font-type: 'Special Elite', 'Courier New', ui-monospace, monospace;
     --z2-font-hand: 'Covered By Your Grace', 'Segoe Print', 'Bradley Hand', cursive;
     /* The wall: its ground, and a blueprint's grid, a line every 24 px, a stronger one every 120 px. */
-    --z2-wall-ground: #1c2f41;
+    --z2-wall-ground: #1b3e60;
     --z2-wall-line: rgba(214, 228, 240, 0.085);
     --z2-wall-line-major: rgba(214, 228, 240, 0.2);
     --z2-wall-grid:

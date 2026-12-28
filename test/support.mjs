@@ -91,7 +91,8 @@ function longhands(property, value) {
   const side = property.match(/^border-(top|right|bottom|left)$/);
   if (side) return sideOf(side[1]);
   if (property === 'border-width') return four('border').map(([p, v]) => [`${p}-width`, BORDER_WIDTHS[v] ?? v]);
-  if (property === 'outline') return [['outline-width', widthOf()]];
+  if (property === 'border-color') return four('border').map(([p, v]) => [`${p}-color`, v]);
+  if (property === 'outline') return sideOf('top').map(([p, v]) => [p.replace('border-top', 'outline'), v]);
   if (property === 'overflow') return [['overflow-x', parts[0]], ['overflow-y', parts[1] ?? parts[0]]];
   if (property === 'flex') {
     if (value === 'none') return [['flex-grow', '0'], ['flex-shrink', '0']];

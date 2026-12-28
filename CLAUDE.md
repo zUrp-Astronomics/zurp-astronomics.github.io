@@ -285,7 +285,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   bouton des langues (`src/components/v2/LanguageSwitch.astro`) sont un accord entre les trois sites de
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
   grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du contenu et du papier
-  punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur. `--site-bar-h` est la seule
+  punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur.
+  Au-dessus de 640 px, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : il
+  n'est pas centré dans la barre. `--site-bar-h` est la seule
   source de la hauteur de la barre. Aucun filet ne ferme l'en-tête, exprès, dans aucune des deux
   tailles : sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite
   part exprès de son bas, pas de son haut (`SiteHeader.astro`) : une de ses lignes est ainsi sur la

@@ -35,21 +35,16 @@ const { choices, label, place = 'bar' } = Astro.props;
   /* Two small stamps, 44 × 32 px, 6 px apart, at the right end of the header: the size and the place
      the three sites of the house agreed on (SiteHeader.astro). The right edge is that of a centred
      column of 1140 px, 24 px past the content, and 20 px at least from the window's. The bar is
-     sticky (or fixed), the big header positioned: the group sits on it, in the middle of the bar's
-     height, 24 px from the top of the big header. */
+     sticky (or fixed), the big header positioned: the group sits on it, its top 30 px from the
+     window's in both, so that it does not move from one to the other: not the middle of the bar's
+     height, on purpose. */
   .lang-switch {
     position: absolute;
-    top: 50%;
+    top: 30px;
     right: max(20px, calc((100% - 1140px) / 2));
     z-index: 1;
     display: flex;
     gap: 6px;
-    transform: translateY(-50%);
-  }
-
-  .lang-switch-full {
-    top: 24px;
-    transform: none;
   }
 
   /* Without JavaScript: nothing to press. */
@@ -71,9 +66,9 @@ const { choices, label, place = 'bar' } = Astro.props;
     letter-spacing: 0.08em;
   }
 
-  /* Ink on cream (≈ 13:1), rimmed in the site's red: the red is a border, never under running text. */
+  /* Ink on cream (≈ 13:1), its border in the same cream: a plain block. */
   .lang-option[aria-pressed='true'] {
-    border-color: var(--z2-red);
+    border-color: var(--z2-cream);
     background: var(--z2-cream);
     color: var(--z2-ink);
   }
@@ -89,7 +84,6 @@ const { choices, label, place = 'bar' } = Astro.props;
   @media (max-width: 640px) {
     .lang-switch-bar {
       top: 10px;
-      transform: none;
     }
     .lang-switch-full {
       top: calc(var(--head-top) + var(--head-plate-w) / 6);

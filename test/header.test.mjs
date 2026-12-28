@@ -2,8 +2,8 @@
 // plate and the height of the home page's big header, the height of the compact bar, the size and the
 // place of the button of the languages in both, at every width from 320 to 1440 px. They are written
 // here as agreed, in CSS px. And what those sizes leave to this site: the grid of the compact
-// bar against its lower edge, no line under the subtitle, and the plate cut along its own edge in the
-// photo.
+// bar against its lower edge, no line under the subtitle, the plate cut along its own edge in the
+// photo, and the colours of the button, none of them red.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Nothing
 // here lays a page out: the boxes are recomputed from the rules of the built pages
@@ -122,7 +122,7 @@ test('2. the button of the languages, on every page, in both headers, at every w
   }
 });
 
-test('3. the place of the button over 640 px: its right edge on that of a centred column of 1140 px, 20 px at least from the window\'s, the same in both headers; 24 px from the top of the big one, in the middle of the bar\'s height', { skip }, () => {
+test('3. the place of the button over 640 px: its right edge on that of a centred column of 1140 px, 20 px at least from the window\'s, the same in both headers; its top 30 px from the window\'s, in the big header and in the bar of every page', { skip }, () => {
   const page = open('index.html');
   for (const width of DESKTOP) {
     const right = Math.max(20, (width - 1140) / 2);
@@ -131,8 +131,16 @@ test('3. the place of the button over 640 px: its right edge on that of a centre
       assert.equal(b.display, 'flex', `${name}, ${width} px: side by side`);
       near(width - b.button.right, right, `${name}, ${width} px: from the right edge`);
     }
-    near(full.button.top, 24, `${width} px: from the top of the big header`);
-    near(middle(bar.button), bar.height / 2, `${width} px: the middle of the bar`);
+    near(full.button.top, 30, `${width} px: from the top of the big header`);
+  }
+  // The big header starts the page, the bar is stuck or fixed at the window's top: a header's top is the window's.
+  for (const file of pages) {
+    const each = open(file);
+    const bar = each.doc.querySelector('.site-bar');
+    for (const width of DESKTOP) {
+      assert.equal(each.css.px(bar, 'top', width), 0, `${file}, ${width} px: the bar at the window's top`);
+      near(boxes(each, '.site-bar', width).button.top, 30, `${file}, ${width} px: from the top of the bar`);
+    }
   }
   for (const [width, right] of [[1280, 70], [1440, 150]]) near(width - boxes(page, '.site-bar', width).button.right, right, `${width} px`);
 });
@@ -315,4 +323,48 @@ test('11. the plate is cut along its edge, on every page: nothing of the photo\'
   }
   assert.ok(enamel > 1e6, 'the enamel, cream');
   assert.equal(lost, 0, 'pixels of enamel cut away');
+});
+
+/** The colours written in `value`, its var() replaced: `[r, g, b]`, 0 to 255. */
+const coloursIn = (value) => [
+  ...[...value.matchAll(/#([0-9a-f]{3,8})\b/gi)].map(([, h]) => (h.length < 6 ? [...h].map((c) => c + c) : h.match(/../g)).slice(0, 3).map((c) => parseInt(c, 16))),
+  ...[...value.matchAll(/rgba?\(([^)]*)\)/gi)].map(([, c]) => c.split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number)),
+];
+const RED_NAMES = /\b(red|darkred|indianred|orangered|crimson|firebrick|maroon|tomato|brown)\b/i;
+const isRed = (value) => RED_NAMES.test(value) || coloursIn(value).some(([r, g, b]) => r - Math.max(g, b) > 40);
+
+test('12. no red on the button of the languages, on any page, in any state, at any width: the key of the language shown is a plain cream block, its border the colour of its ground, the other one black; the focus ring is cream, on both', { skip }, () => {
+  for (const value of ['#dc2a1c', 'rgb(220, 42, 28)', '2px solid red']) assert.ok(isRed(value), `${value} is red`);
+  for (const value of ['#ecdfbf', '#c9bb98', '#1d1a16', '#100f0e']) assert.ok(!isRed(value), `${value} is not`);
+  // What a selector says of a state or of a pseudo-element, taken as always true.
+  const STATE = /::?(hover|active|focus-visible|focus-within|focus|visited|enabled|before|after|first-line|first-letter)(?![-\w])/g;
+  for (const file of pages) {
+    for (const shown of ['en', 'fr']) {
+      const { doc, css } = open(file);
+      for (const key of doc.querySelectorAll('.lang-option')) key.setAttribute('aria-pressed', String(key.lang === shown));
+      const groups = [...doc.querySelectorAll('.lang-switch')];
+      assert.equal(groups.length, file === 'index.html' ? 2 : 1, file);
+      for (const el of groups.flatMap((g) => [g, ...g.children])) {
+        const where = `${file}, ${shown} shown, ${el.className} ${el.lang}`;
+        // Every rule that can apply to it, whatever the width, the state and the pseudo-element.
+        const rules = css.rules.filter((r) => r.selectors.some((s) => matches(el, s.replace(STATE, ':not(_)'))));
+        for (const rule of rules) {
+          for (const { property, value } of rule.declarations) {
+            if (property.startsWith('--')) continue;
+            const said = css.substitute(el, value, 1440);
+            assert.ok(!isRed(said), `${where}: ${rule.selectors} { ${property}: ${said} }`);
+          }
+        }
+        if (!el.matches('.lang-option')) continue;
+        const ring = rules.filter((r) => r.selectors.some((s) => s.includes(':focus-visible'))).flatMap((r) => r.declarations.map((d) => [d.property, css.substitute(el, d.value, 1440)]));
+        assert.deepEqual(ring, [['outline-width', '3px'], ['outline-style', 'dashed'], ['outline-color', '#ecdfbf'], ['outline-offset', '2px']], `${where}: the focus ring`);
+        const pressed = el.lang === shown;
+        for (const width of [390, 1440]) {
+          const [ground, text] = ['background', 'color'].map((p) => css.resolved(el, p, width));
+          assert.deepEqual([ground, text], pressed ? ['#ecdfbf', '#1d1a16'] : ['#100f0e', '#ecdfbf'], `${where}, ${width} px: its ground and its text`);
+          for (const side of ['top', 'right', 'bottom', 'left']) assert.equal(css.resolved(el, `border-${side}-color`, width), pressed ? ground : '#c9bb98', `${where}, ${width} px: its ${side} border`);
+        }
+      }
+    }
+  }
 });

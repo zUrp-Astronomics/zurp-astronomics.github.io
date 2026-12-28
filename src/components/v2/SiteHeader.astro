@@ -18,11 +18,12 @@
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
 //   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. 100 px
 //     high: a slightly darker band of the wall — the plate, 168 px, at the left of the content, the
-//     subtitle in large type in the middle of the window — closed by a braid of 20 px across the
-//     whole window, the footer's dotted black with a red line in it, and a soft drop shadow. On
-//     phones, ≈ 71.5 px high: the plate, 120 px, over a small subtitle, and a braid of 8 px in the
-//     bar's bottom margin. Its plate is a link to `/` (on the home page, the way back to the top) and
-//     NEVER a heading.
+//     button of the languages at the right, the subtitle in large type in the middle of what they
+//     leave (not of the window, on purpose), all three on one axis, 46 px from the top — closed by a
+//     braid of 20 px across the whole window, the footer's dotted black with a red line in it, and a
+//     soft drop shadow. On phones, ≈ 71.5 px high: the plate, 120 px, over a small subtitle, and a
+//     braid of 8 px in the bar's bottom margin. Its plate is a link to `/` (on the home page, the way
+//     back to the top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
 //         load), always visible, no script involved; the page's h1 is the product name;
 //       · home page (`home`): fixed at the top of the screen and invisible at first. Between
@@ -310,7 +311,9 @@ const Bar = home ? 'div' : 'header';
      it is printed on the same paper as the rest, under the build stamp (100). Product pages: sticky,
      in the flow (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so
      no ancestor clips it). Its bottom padding is the braid's place (`--site-braid-h`): what it holds
-     stays in the blue. */
+     stays in the blue. Its top padding puts the middle of the plate and of the subtitle, which is
+     that of the 68 px between the two paddings, on the middle of the button of the languages, 46 px
+     from the top (LanguageSwitch.astro: 30 px, and half of its 32). */
   html.z2 .site-bar {
     position: sticky;
     top: 0;
@@ -321,6 +324,7 @@ const Bar = home ? 'div' : 'header';
     --site-braid-line: 3px;
     --site-braid-over: 8px;
     height: var(--site-bar-h);
+    padding-top: 12px;
     padding-bottom: var(--site-braid-h);
     background: var(--z2-wall-grid), var(--z2-wall-ground);
     box-shadow:
@@ -393,14 +397,17 @@ const Bar = home ? 'div' : 'header';
     pointer-events: none;
   }
 
-  /* Three columns, the outer two equal: the plate at the left edge of the content, the subtitle in
-     the middle of the window, both in the middle of the blue. The button of the languages is
-     positioned on the bar (LanguageSwitch.astro). */
+  /* Two columns: the plate at the left edge of the content, and all that is left up to the button of
+     the languages, the subtitle in its middle. The button is positioned on the bar
+     (LanguageSwitch.astro), so the right padding keeps its place: its width, 94 px, and what is at
+     its right in the container — 20 px in a page of 1140 px or less, nothing from 1180 on, where both
+     end on the same column (the percentage is of the bar's width). */
   html.z2 .site-bar .site-head-inner {
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: auto 1fr;
     align-items: center;
     height: 100%;
+    padding-right: calc(94px + clamp(0px, 590px - 50%, 20px));
   }
 
   html.z2 .site-bar .site-head-home {
@@ -409,15 +416,15 @@ const Bar = home ? 'div' : 'header';
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(2px 3px 3px rgba(0, 0, 0, 0.5));
   }
 
-  /* On one line between the plate and the button. Its size follows the room the plate leaves on both
-     sides of the middle — the window less 2 × (24 + 168) px, a classic scroll bar (17) and 12 px of
-     air at each end: 425 px —, over the width in em of the longest one, the French (28.5), up to
-     22 px, reached at 1052 px. Under 739 px it stays at 11 px, its smallest, and its letters close up
-     with the window, down to 0.64 px apart at 720. test/header.test.mjs (test 13) holds it, from the
-     advances of its font. */
+  /* On one line between the plate and the button, the same size in every language: the longest one,
+     the French, sets it (24.5em wide, and 33 times its tracking). Its size and its tracking grow
+     together with the window, from 14.7 px and 0.024em at 720 px to 22 px at 982 and 0.12em at 988,
+     slower than the room does (the window less 306 px, and a classic scroll bar): the air at its ends
+     stays over 16 px, 10 with that scroll bar, letters rounded to the pixel (Linux) included.
+     test/header.test.mjs (test 13) holds it, from the advances of its font. */
   html.z2 .site-bar .site-head-subtitle {
-    --tracking: min(0.12em, (100vw - 704px) / 25);
-    font-size: clamp(11px, (100vw - 425px) / 28.5, 22px);
+    --tracking: min(0.12em, (100vw - 678px) / 117.6);
+    font-size: min(22px, (100vw - 190px) / 36);
     line-height: 1.2;
     white-space: nowrap;
   }
@@ -463,6 +470,7 @@ const Bar = home ? 'div' : 'header';
     html.z2 .site-bar .site-head-inner {
       display: block;
       height: auto;
+      padding-right: 1rem;
     }
     /* Centred from a 360 px width on; narrower, the plate moves left, to stay 6 px from the button
        of the languages (its 94 px and the 20 at its right, less the container's 16). */

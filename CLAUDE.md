@@ -301,9 +301,11 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
   (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès :
   sa marge basse (`padding-bottom`) en tient la hauteur. La grille de la barre réduite part de son haut
-  (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. La devise de la
-  barre rétrécit avec la fenêtre, puis ses lettres se resserrent sous 739 px : la française tient
-  ainsi sur une ligne, entre la plaque et le bouton, dès 720 px. La photo de
+  (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. À 720 px et
+  plus, la plaque, la devise et le bouton de la barre ont le même milieu, à 46 px du haut, et la devise
+  est centrée entre la plaque et le bouton, exprès : pas dans la fenêtre. Sa taille est la même dans
+  les deux langues, réglée sur la française, la plus longue ; sous 990 px environ, taille et espacement des
+  lettres diminuent ensemble avec la fenêtre, et elle tient ainsi sur une ligne dès 720 px. La photo de
   la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
   lisent aussi. `test/header.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :

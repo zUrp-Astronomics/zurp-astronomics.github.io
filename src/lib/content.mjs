@@ -160,8 +160,8 @@ const MANUAL_RESERVED_IDS = new Set(['install', 'fab']);
  * (src/lib/manual.mjs) come from it; the titles and what each tab holds, for the table of § 7 of the
  * README kit guide, too. The schema of the catalog does not: it is the engine's, and takes a file of
  * the manual under any name (src/content.config.ts). The same ids, in the same order, are in
- * zurp-o-matic.yml (`vocabulary.manualTabs`, which the README kit reads — the engine delivers every file of 9_Assets/manual/, whatever its name): test/engine.test.mjs keeps
- * them equal.
+ * zurp-o-matic.yml (`vocabulary.manualTabs`, which the README kit reads — the engine delivers every
+ * file of 9_Assets/manual/, whatever its name): test/engine.test.mjs keeps them equal.
  * A malformed vocabulary is the site's fault, not a project's: it fails, with the key named.
  * @param {unknown} site content/site.yml, parsed
  * @returns {{ label: string, tabs: Array<{ id: string, title: string, holds: string }>, aboutTab: string | null }}

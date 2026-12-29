@@ -3,59 +3,52 @@
 // the home page (scrolls away), compact fixed bar faded in by the scroll. The subtitle, the plate's alt
 // and the link's label are texts of content/site.yml (`header`).
 //
-// Tickets #27, #29, #31. The header is the plate (src/assets/header/zurp-astronomics-plate.webp, a
-// link to `/`), the subtitle "Because buying is cheating." and, under it, a line written in chalk
-// (`.chalk-line`, content/site.yml `home.chalkLine`), the one thing that tilts on every page, on purpose
-// (scripts/lib/check-style.mjs, TILTED_EVERYWHERE). It exists in two parts, both drawn by this
-// component, so the two sets of proportions live in one place:
+// The header is the plate (src/assets/header/zurp-astronomics-plate.webp, a link to `/`), the subtitle
+// and, under it, a line written in chalk (`.chalk-line`, content/site.yml `home.chalkLine`), the one
+// thing that tilts on every page, on purpose (scripts/lib/check-style.mjs, TILTED_EVERYWHERE). It
+// exists in two parts, both drawn by this component, so the two sets of proportions live in one place:
 //
 //   - part="full" — the big header, HOME PAGE ONLY, drawn by src/pages/index.astro as the first
-//     thing inside its `.hero`, straight on the page's wall. The plate shows 450 px of width, 50 px
-//     from the top. Under it, on one line in both languages, the subtitle, 22 px, its middle at 225 px,
-//     then the line in chalk, its middle at 270 px. The poster under it starts at 365 px, in both
-//     languages. On phones: 300 px of plate, 30 px from the top, the subtitle at 150 px, the line in
-//     chalk at 185, the poster at 265; in a page narrower than 374 px the plate shrinks around its
-//     middle, and a text that no longer holds on its line takes a second one, which moves down what is
-//     under it and nothing else. The plate is the page's h1. It is in the
-//     flow and simply scrolls up with the page: no fixed position, no reserved height, no resizing.
+//     thing inside its `.hero`, straight on the page's wall: the plate, the page's h1; under it the
+//     subtitle, then the line in chalk, each on one line but on the smallest phones, where a text that
+//     no longer holds takes a second one, which moves down what is under it and nothing else. It is in
+//     the flow and simply scrolls up with the page: no fixed position, no reserved height, no resizing.
 //     No line closes it, on purpose: one as wide as the content reads as a stray pixel.
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
-//   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. 112 px
-//     high, 92 of them blue: a slightly darker band of the wall — the plate, 170 px of it shown, at the
-//     left of the content, the button of the languages at the right, both on one axis, 46 px from the top; in the
-//     middle of what they leave (not of the window, on purpose), the subtitle in large type, 13 px over
-//     that axis, and the line in chalk, 13 px under it — closed by a braid of 20 px across the whole
-//     window, the footer's dotted black with a red line in it, and a soft drop shadow. On phones, 89 px
-//     high: the plate, 120 px, over the subtitle alone, 10 px, its middle 64 px from the top, and a
-//     braid of 8 px, from 81 px on. Its plate is a link to `/` (on the home page, the way back to the
+//   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page: a slightly
+//     darker band of the wall — the plate at the left of the content, the button of the languages at
+//     the right, both on one axis; in the middle of what they leave (not of the window, on purpose), the
+//     subtitle over that axis and the line in chalk under it — closed by a braid across the whole
+//     window, the footer's dotted black with a red line in it, and a soft drop shadow. On phones, the
+//     plate over the subtitle alone. Its plate is a link to `/` (on the home page, the way back to the
 //     top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
 //         load), always visible, no script involved; the page's h1 is the product name;
-//       · home page (`home`): fixed at the top of the screen and invisible at first. Between
-//         FADE_START and FADE_END px of scroll (constants at the top of the script below) a
-//         progress p goes from 0 to 1, proportional to the scroll position — no timer, no CSS
-//         transition: stop scrolling and the fade stops, scroll back and it runs backwards. The
-//         bar fades in (opacity p, with a short slide down from above) while the big header fades
-//         out (opacity 1 − p). The script writes p as `--head-p` on the two parts.
+//       · home page (`home`): fixed at the top of the screen and invisible at first. A progress p
+//         goes from 0 to 1 over the 100 px of scroll (FADE_LENGTH, in the script below) that end where
+//         the bottom of the bar meets that of the big header, a point the three sites of the house
+//         agreed on: a scroll of the big header's height less the bar's, both read on the page, so
+//         that it follows them when the language or the window changes. p is proportional to the
+//         scroll position — no timer, no CSS transition: stop scrolling and the fade stops, scroll
+//         back and it runs backwards. The bar fades in (opacity p, with a short slide down from
+//         above) while the big header fades out (opacity 1 − p). The script writes p as `--head-p`
+//         on the two parts.
 //         While p < 0.5 the bar is `inert` (neither clickable nor reachable by keyboard or screen
 //         reader) and, at p = 0, `visibility: hidden`. Under prefers-reduced-motion there is no
-//         gradual fade: p jumps 0 → 1 at the middle of the range, and back.
+//         gradual fade: p jumps 0 → 1 at that same point, and back.
+//         When the bar turns inert with the focus in it, the focus goes to its twin in the big
+//         header (the plate, or the button of the same language), without scrolling the page: the
+//         browser would drop it, and the next Tab start from the top.
 //         Without JavaScript the bar stays hidden and inert (markup default) and the big header
-//         just scrolls away: accepted (ticket #31).
-//         `inert={home}`, a boolean: Astro 7 renders `inert` as a boolean attribute, so the former
-//         `inert={home ? '' : undefined}` (an empty string, falsy) dropped it from the markup
-//         (measured in ticket #43, Astro 4 → 7).
+//         just scrolls away: accepted.
+//         `inert` takes a boolean: Astro drops an empty string from the markup.
 //
-// These sizes, and the place and the size of the button of the languages (LanguageSwitch.astro), are
-// an agreement between the three sites of the house — Astronomics, Embedded, SoftWorks —, so that
-// nothing jumps from one to the other: they are not rounded nor aligned on this site's grid (the 1px
-// that ends a `padding-bottom` below is part of the agreed height). A plate is measured on what is
-// shown of it: its image less what its `clip-path` cuts, its shadow left out. The
-// button's right edge is that of a centred column of 1140 px, 24 px past the content: on purpose.
-// test/header.test.mjs holds them.
-//
-// Ticket #31 removed the #27 / #29 machinery (outer box locking the full height, sentinel,
-// hysteresis thresholds, 0.8 s transition on the plate's size): the header no longer changes size.
+// The sizes and the places are written once, beside the rules that make them (the styles below; for the
+// button, LanguageSwitch.astro). They are an agreement between the three sites of the house —
+// Astronomics, Embedded, SoftWorks —, so that nothing jumps from one to the other: they are not rounded
+// nor aligned on this site's grid. A plate is measured on what is shown of it: its image less what its
+// `clip-path` cuts, its shadow left out. test/header.test.mjs holds that agreement, in figures, and what
+// fits at every width.
 //
 // h1 semantics (deliberate): one h1 per page. Home: the big header's plate. Product pages: the
 // product name (visually hidden, in src/pages/[slug]/index.astro); the bar's plate is a plain link.
@@ -165,25 +158,40 @@ const Bar = home ? 'div' : 'header';
 <script>
   // Home page only: fade the compact bar in, and the big header out, in proportion to the scroll.
   //
-  // FADE_START / FADE_END: the scroll range (px from the top of the page) over which the fade runs.
-  // Up to FADE_START: big header only (p = 0). From FADE_END on: compact bar only (p = 1), fixed at
-  // the top. In between, p is linear in the scroll position; at mid-range both are half visible.
-  // Tune these two numbers freely (FADE_END > FADE_START); nothing else depends on them.
-  const FADE_START = 100; // px
-  const FADE_END = 200; // px
+  // The fade is over when the bottom of the bar, at the top of the window, meets that of the big header,
+  // which starts the page and scrolls with it: at a scroll of the big header's height less the bar's.
+  // It runs over the FADE_LENGTH px before that point, fewer where the page has not as many over it.
+  // Before: big header only (p = 0). From that point on: compact bar only (p = 1). In between, p is
+  // linear in the scroll position. The heights are read on the page, never written here: they change
+  // with the width of the window, the language and the lines the texts take.
+  const FADE_LENGTH = 100; // px
   // From this progress on the bar can be clicked and tabbed to; below it, it is inert.
   const LIVE_FROM = 0.5;
 
   const bar = document.querySelector<HTMLElement>('.site-bar[data-fade]');
-  if (bar) {
-    const full = document.querySelector<HTMLElement>('.site-head-full');
+  const full = document.querySelector<HTMLElement>('.site-head-full');
+  if (bar && full) {
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)');
     let shown = -1;
 
     const progress = (y: number) => {
-      // Reduced motion: all or nothing, switched at the middle of the range.
-      if (reduce.matches) return y >= (FADE_START + FADE_END) / 2 ? 1 : 0;
-      return Math.min(1, Math.max(0, (y - FADE_START) / (FADE_END - FADE_START)));
+      const end = Math.max(0, full.offsetHeight - bar.offsetHeight);
+      const start = Math.max(0, end - FADE_LENGTH);
+      if (y >= end) return 1;
+      // Reduced motion: all or nothing, switched where the fade is over.
+      if (reduce.matches || y <= start) return 0;
+      return (y - start) / (end - start);
+    };
+
+    // What holds the focus in a bar about to be inert, which would lose it: its twin in the big header
+    // takes it, the plate for the plate, the button of the same language for a button. The page stays
+    // where the reader scrolled it.
+    const handOver = () => {
+      const held = document.activeElement;
+      if (!held || !bar.contains(held)) return;
+      const lang = held.getAttribute('data-lang-choice');
+      const twin = full.querySelector<HTMLElement>(lang ? `[data-lang-choice="${lang}"]` : '.site-head-home');
+      twin?.focus({ preventScroll: true });
     };
 
     const update = () => {
@@ -191,10 +199,12 @@ const Bar = home ? 'div' : 'header';
       if (p === shown) return;
       shown = p;
       bar.style.setProperty('--head-p', String(p));
-      full?.style.setProperty('--head-p', String(p));
+      full.style.setProperty('--head-p', String(p));
       bar.classList.toggle('is-on', p > 0);
+      const inert = p < LIVE_FROM;
+      if (inert) handOver();
       // The attribute, not the property: browsers without `inert` still get pointer-events: none.
-      bar.toggleAttribute('inert', p < LIVE_FROM);
+      bar.toggleAttribute('inert', inert);
     };
 
     let queued = false;
@@ -209,6 +219,10 @@ const Bar = home ? 'div' : 'header';
 
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onScroll, { passive: true });
+    // A height that changes without the window: the language changed in place, a font that arrives.
+    const heights = new ResizeObserver(onScroll);
+    heights.observe(full);
+    heights.observe(bar);
     reduce.addEventListener?.('change', update);
     update();
   }
@@ -220,8 +234,8 @@ const Bar = home ? 'div' : 'header';
    * time; everything stays under html.z2.
    */
 
-  /* The compact bar's height, `--site-bar-h`, its braid included: the bar takes it from here, and
-     what the bar holds is placed in it (the rules of `.site-bar` below). What sticks under the bar on a
+  /* The compact bar's height, `--site-bar-h`, its braid included: the one source of it. The bar takes it
+     from here, and what the bar holds is placed in it (the rules of `.site-bar` below). What sticks under the bar on a
      product page (the manual's band of tabs, ManualTabs.astro) is offset by it; test/support.mjs
      (barHeight) holds it against what the bar contains, at both widths.
      Anchor jumps and focus scrolling land below the compact bar, never under it: 13 px more than the
@@ -312,8 +326,8 @@ const Bar = home ? 'div' : 'header';
      From the top of the page, in px: the image starts at 47.9 and is 455.2 wide, 151.7 high; less its
      cut (`.site-head-plate`), 450 of it are shown, from 50 on. The subtitle's line, 26.4 high, starts
      12.2 under it: its middle is at 225. That of the line in chalk, 23.1 high, 20.2 under: 270. It ends
-     at 281.5; the bottom padding and the 64 of `.hero-body` (src/pages/index.astro) lead to the top of
-     the poster, 365. */
+     at 281.5; the bottom padding and that of `.hero-body` (src/pages/index.astro) lead to the top of
+     the poster, 365, in both languages. */
   html.z2 .site-head-full {
     --head-top: 47.9px;
     --head-plate-w: 455.2px;
@@ -330,8 +344,8 @@ const Bar = home ? 'div' : 'header';
     filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.6)) drop-shadow(5px 8px 7px rgba(0, 0, 0, 0.55));
   }
 
-  /* On one line, wider than the plate: the longest, the French, takes 626 px of the 655 that a window
-     of 720 px leaves beside a classic scroll bar. In a wide window, the size of the bar's, on purpose. */
+  /* On one line, wider than the plate: the longest, the French, holds beside a classic scroll bar from the
+     breakpoint on. In a wide window, the size of the bar's, on purpose. */
   html.z2 .site-head-full .site-head-subtitle {
     --tracking: 0.12em;
     margin: 12.2px auto 0;
@@ -355,15 +369,15 @@ const Bar = home ? 'div' : 'header';
 
   /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
      (::before) for a slightly darker band, and a soft shadow cast under it: relief, not a halo. Its
-     grid starts from its top, like the wall's: the last line shown is 19 px over the braid, 8 on
-     phones, and the braid hides the next one. Under the grain overlay (body::after, z-index 50), so
+     grid starts from its top, like the wall's: the last line shown stays well over the braid, at both
+     heights, and the braid hides the next one. Under the grain overlay (body::after, z-index 50), so
      it is printed on the same paper as the rest, under the build stamp (100). Product pages: sticky,
      in the flow (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so
-     no ancestor clips it). Its bottom padding is the braid's place (`--site-braid-h`): what it holds
-     stays in the blue, which ends 92 px from the top, where the three sites of the house end theirs.
-     No top padding: the middle of the plate is that of the blue, 46 px from the top, and so is the
-     middle of the button of the languages (LanguageSwitch.astro: 30 px, and half of its 32); the two
-     lines are on both sides of it. */
+     no ancestor clips it). 112 px high. Its bottom padding is the braid's place (`--site-braid-h`), 20 px:
+     what it holds stays in the blue, which ends 92 px from the top, where the three sites of the house
+     end theirs. No top padding: the middle of the plate is that of the blue, 46 px from the top, and so
+     is the middle of the button of the languages (LanguageSwitch.astro); the two lines are on both
+     sides of it. */
   html.z2 .site-bar {
     position: sticky;
     top: 0;
@@ -409,10 +423,10 @@ const Bar = home ? 'div' : 'header';
      nothing is laid out), so that no row of what scrolls under the bar shows above it. Firefox
      snaps a sticky box to the pixel grid apart from the content it scrolls over: at a fractional
      scroll position (`scrollY` of .5 or more past the pixel, an anchor jump), it paints the whole
-     bar 1 px below the window's top, and the row above showed the page (#186). This strip fills
-     that row with the bar's ground, its wash included; it lies wholly above the bar's box, so the
-     bar's height, its look and `--site-bar-h` are what they were. 8 px: a device pixel even at a
-     12.5 % zoom. test/manual-band.test.mjs (test 16) holds it. */
+     bar 1 px below the window's top, and the row above would show the page. This strip fills
+     that row with the bar's ground, its wash included; it lies wholly above the bar's box, and changes
+     neither its height nor its look. 8 px: a device pixel even at a 12.5 % zoom.
+     test/manual-band.test.mjs (test 16) holds it. */
   html.z2 .site-bar:not([data-fade])::after {
     content: '';
     position: absolute;
@@ -426,9 +440,9 @@ const Bar = home ? 'div' : 'header';
     pointer-events: none;
   }
 
-  /* Home page: fixed over the page, out of the flow, invisible until the scroll reaches FADE_START;
-     then opacity = p, with a short slide down from above. Hidden outright at p = 0 (and without
-     JavaScript); clicks pass through while it is inert. No transition: it follows the scroll. */
+  /* Home page: fixed over the page, out of the flow, invisible until the fade starts (the
+     script above); then opacity = p, with a short slide down from above. Hidden outright at p = 0 (and
+     without JavaScript); clicks pass through while it is inert. No transition: it follows the scroll. */
   html.z2 .site-bar[data-fade] {
     position: fixed;
     left: 0;
@@ -448,9 +462,9 @@ const Bar = home ? 'div' : 'header';
 
   /* Two columns: the plate at the left edge of the content, and all that is left up to the button of
      the languages, the subtitle and the line in chalk in its middle. The button is positioned on the bar
-     (LanguageSwitch.astro), so the right padding keeps its place: its width, 94 px, and what is at
-     its right in the container — 20 px in a page of 1140 px or less, nothing from 1180 on, where both
-     end on the same column (the percentage is of the bar's width). */
+     (LanguageSwitch.astro), so the right padding keeps its place: its width, and what is at its right in
+     the container — its distance from the edge of a narrow page, nothing once both end on the same column
+     (the percentage is of the bar's width). */
   html.z2 .site-bar .site-head-inner {
     display: grid;
     grid-template-columns: auto 1fr;
@@ -459,6 +473,7 @@ const Bar = home ? 'div' : 'header';
     padding-right: calc(94px + clamp(0px, 590px - 50%, 20px));
   }
 
+  /* 170 px of the plate are shown. */
   html.z2 .site-bar .site-head-home {
     width: 172px;
     margin: 0;
@@ -471,7 +486,7 @@ const Bar = home ? 'div' : 'header';
      slower than the room does (the window less 310 px, and a classic scroll bar): the air at its ends
      stays over 16 px, 10 with that scroll bar, letters rounded to the pixel (Linux) included, which
      widens the line the most at 723 px: hence the tracking at its least up to there.
-     test/header.test.mjs (test 13) holds it, from the advances of its font.
+     test/header.test.mjs (test 13) holds those 10 px, from the advances of its font.
      Its margin and that of the line in chalk, in the same cell, put them on both sides of the axis of
      the plate, each at half of it: their middles are 33 and 59 px from the top, whatever their sizes. */
   html.z2 .site-bar .site-head-subtitle {
@@ -504,13 +519,14 @@ const Bar = home ? 'div' : 'header';
     /* A container: 100cqw is the width of the page, a classic scroll bar taken off, which `vw` counts.
        From the top of the page, in px: the image starts at 28.6 and is 303.5 wide, 101.2 high; less
        its cut, 300 of it are shown, from 30 on, their middle at 78.8. In a page narrower than 374 px it
-       leaves what is at its right, the 6 px and the 44 of the button of the languages, and 12 px at both
+       leaves room for the button of the languages at its right (LanguageSwitch.astro) and 12 px at both
        ends; `.site-head-title` keeps its height, and the plate its middle. The box of the subtitle ends
        17.5 under the middle of its last line, that of the line in chalk starts 17.5 over its own,
        whatever their sizes. Those lines are at 150.5 and 185.5: a browser rounds the parts of a line to
        the pixel, and draws these letters up to 1 px higher, around 150 and 185. The poster starts 79.5
-       under the middle of the last line in chalk: its margin ends 11.5 under it,
-       then the 24 here and the 44 of `.hero-body`: 265.
+       under the middle of the last line in chalk: its margin ends 11.5 under it, then the bottom padding
+       here and that of `.hero-body`: 265, on purpose, where the two other sites have 240: here its tape is
+       what starts around 240.
        `--head-shift`: how far at the left of the middle of the page the plate is, nothing where unset. */
     html.z2 .site-head-full {
       container-type: inline-size;
@@ -520,8 +536,8 @@ const Bar = home ? 'div' : 'header';
       padding-bottom: 24px;
     }
     /* From a page of 425 px on, the button holds at the right of the plate centred. Narrower, the two
-       are one centred group: the plate is half of 6 + 44 px at the left, and 0.1 for its cut, wider at the
-       left. Without JavaScript there is no button: the plate alone is centred. */
+       are one centred group: the plate moves left by half of what the button and its gap take, and 0.1 for
+       its cut, wider at the left. Without JavaScript there is no button: the plate alone is centred. */
     @container (width < 425px) {
       html.z2[data-lang-shown] .site-head-full > * {
         --head-shift: 25.1px;
@@ -558,10 +574,11 @@ const Bar = home ? 'div' : 'header';
       font-size: clamp(15px, (100cqw - 24px) / 21.8, 18px);
     }
 
-    /* The plate over the subtitle. From the top of the bar, in px: the image from 11.2 to 51.2, the
-       middle of the subtitle's line at 64, whatever its size (0.675em is half of it), the braid from 81
-       to 89, in the bottom padding, its red line of 2 px in the middle. The plate is not in the middle of
-       the blue, on purpose. A container, as the big header is: 100cqw is the width of the page. */
+    /* 89 px high, the plate over the subtitle. From the top of the bar, in px: the image, 120 wide, from
+       11.2 to 51.2; the middle of the subtitle's line at 64, whatever its size (0.675em is half of it); the
+       braid, 8 high, from 81 on, in the bottom padding, its red line of 2 px in the middle. The plate is
+       not in the middle of the blue, on purpose. A container, as the big header is: 100cqw is the width
+       of the page. */
     html.z2 .site-bar {
       container-type: inline-size;
       --site-braid-h: 8px;
@@ -574,8 +591,8 @@ const Bar = home ? 'div' : 'header';
       height: auto;
       padding-right: 1rem;
     }
-    /* Centred from a 360 px width on; narrower, the plate moves left, to stay 6 px from the button
-       of the languages (its 94 px and the 20 at its right, less the container's 16). */
+    /* Centred from a 360 px width on; narrower, the plate moves left, to stay clear of the button of the
+       languages. */
     html.z2 .site-bar .site-head-home {
       width: 120px;
       margin-left: auto;

@@ -139,7 +139,9 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
     --z2-ink-muted: #4a4033;
     --z2-ink-rule: rgba(74, 64, 51, 0.55); /* the dashed rules on the plate, the cells of a manual's table: --z2-ink-muted at 55 % */
     --z2-red: #dc2a1c; /* RED of src/lib/palette.mjs: the same red, for what no style sheet reaches */
-    --z2-chalk: #eaf2ff; /* the chalk on the wall; the footer's last line writes it at 75 % (Footer.astro) */
+    /* The chalk on the wall. Two copies of it, fainter, are written out: the footer's last line, at 75 %
+       (Footer.astro), and the grid of the rocket's sheet, at 10 % (RocketSheet.astro). */
+    --z2-chalk: #eaf2ff;
     --z2-accent: var(--z2-red);
     --z2-on-accent: var(--z2-cream-light);
     --z2-font-display: 'Russo One', 'Arial Black', Impact, sans-serif;

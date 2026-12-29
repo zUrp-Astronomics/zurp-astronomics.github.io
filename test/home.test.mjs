@@ -1,16 +1,15 @@
-// The home page: what hangs on its wall and in which order, the wall — sooty blueprint blue, the same
-// on every page — and the compact bar cut in it, the styles it shares with the product pages and does
-// not copy, its two title bands — the common band in a worn red —, its text in the middle of the
-// plate, the titles of its shelves on one line, its tiles without the dark margin of the poster files,
-// the line chalked in the header of every page, its two notes chalked beside the poster, their arrows on what they
-// point at, its two chalk sketches where the products leave room and nowhere else, what tilts, the stamp clear of the red band under it, and nothing of its own on a product page;
-// the titles of its shelves naming them whatever a member writes for a section;
-// and the footer, the same on every page. The arithmetic of the sketches
+// The home page, in what opening it does not show: the reading order, the texts in both languages and
+// where their lines are cut, what screen readers and the pointer get, the contrast of what is written on
+// the wall, the layout at every width, a classic scroll bar in the window or not (columns, the label and
+// the stamp beside the poster, the notes and their arrows), where the chalk sketches fit and never take a
+// product's place, the titles of the shelves whatever a member writes for a section. And what the pages
+// share: one wall, one footer, nothing of the home page alone on a product page. The colours, the
+// shadows, the angles and the sizes are not tested: they are seen. The arithmetic of the sketches
 // (src/lib/home.mjs) is tested on every count of products, the built page on the simulator's catalog.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. jsdom
 // applies the stylesheets of dist/ but lays nothing out and reads no media query: what depends on a
-// width is read in the rules, and the crop of a poster is computed from them on the poster files.
+// width is computed from the rules (test/support.mjs).
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,12 +18,11 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
-import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { catalogSections } from '../zurp-o-matic/catalog/assemble.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
-import { TILTED_EVERYWHERE, TILTED_HOME, cssRules } from '../scripts/lib/check-style.mjs';
+import { TILTED_HOME, cssRules } from '../scripts/lib/check-style.mjs';
 import { catalogContent } from '../src/lib/content.mjs';
 import { MOON_SECTION, ROCKET_SECTION, freeCells, shelfId, sketchOf } from '../src/lib/home.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
@@ -34,10 +32,6 @@ const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
 const skip = !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first';
 const T = siteTexts(ROOT);
-/** The rule of the home page's two title bands. */
-const BAND = '.z2-band.home-band';
-/** The mean opacity (0 to 255) of the trails of soot as they were first drawn, before the human had them lightened. */
-const SOOT_BEFORE = 60.2;
 
 const read = (file) => readFileSync(join(DIST, file), 'utf8');
 /** A page of dist/ with the stylesheets of dist/ it links put inline; their text, scope attributes and quotes out. */
@@ -67,28 +61,28 @@ const declared = (css, selector) =>
 const wallRules = (css) =>
   cssRules(css).flatMap((r) => r.selectors.map((s) => [s.replace('::', ':'), r.declarations.filter((d) => /^(background(-\w+)*|--z2-wall-.*|--z2-grain|--site-bar-wash|opacity|mix-blend-mode)$/.test(d.property)).map((d) => `${d.property}: ${d.value}`)]))
     .filter(([s, painted]) => painted.length > 0 && /(^|\s)(html[^\s]*|body[^\s]*|[^\s]*\.site-bar(?![-\w])[^\s]*)$/.test(s));
-/** The strokes of an SVG path of `M`, `C`, `c` and `l` commands: of each, the points it goes through, control points left out. */
-const strokes = (d) => {
-  const out = [];
-  for (const [, command, args] of d.matchAll(/([a-z])([^a-z]*)/gi)) {
-    assert.match(command, /[MCcl]/, `${d}: a command this reader knows`);
-    const n = args.match(/-?(?:\d+\.?\d*|\.\d+)/g).map(Number);
-    if (command === 'M') out.push([n]);
-    else for (let i = command === 'l' ? 0 : 4; i < n.length; i += command === 'l' ? 2 : 6) {
-      const [x, y] = command === 'C' ? [0, 0] : out.at(-1).at(-1);
-      out.at(-1).push([x + n[i], y + n[i + 1]]);
-    }
-  }
-  return out;
-};
 /** The colours of a CSS value in their order, `#rrggbb(aa)` or `rgb()`: [r, g, b, opacity to the nearest 0.005]. */
 const colours = (value) =>
   [...value.matchAll(/#([0-9a-f]{8}|[0-9a-f]{6})\b|rgba?\(([^)]*)\)/gi)].map(([, hex, rgb]) => {
     const [r, g, b, a = 1] = hex ? hex.match(/../g).map((x, i) => (i < 3 ? parseInt(x, 16) : parseInt(x, 16) / 255)) : rgb.split(/[\s,/]+/).filter(Boolean).map(Number);
     return [r, g, b, Math.round(a * 200) / 200];
   });
+/** The colour `[r, g, b, a]` laid on an opaque one. */
+const over = (under, [r, g, b, a]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
+/** The contrast of two opaque colours (WCAG). */
+const contrast = (...pair) => {
+  const luminance = (rgb) => rgb.slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+  const [light, dark] = pair.map(luminance).sort((a, b) => b - a);
+  return (light + 0.05) / (dark + 0.05);
+};
+/** The angle an element is turned by at `width`, in degrees, and a point turned by one around the origin. */
+const angleOf = (css, el, width) => Number(css.value(el, 'transform', width).match(/rotate\((-?[\d.]+)deg\)/)[1]);
+const turn = ([x, y], degrees) => {
+  const a = (degrees * Math.PI) / 180;
+  return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+};
 
-test('1. the page, from top to bottom — the reading order, which is the phone\'s: the big header (plate in the h1, subtitle, the line chalked under it, button of the languages), the poster and its four pieces of tape, the pinned label, the « => GitHub » stamp, the manifesto\'s worn plate, the catalog, the common footer', { skip }, () => {
+test('1. the page, from top to bottom — the reading order, which is the phone\'s: the big header (plate in the h1, subtitle, the line chalked under it, button of the languages), the poster, the pinned label, the « => GitHub » stamp, the manifesto\'s worn plate, the catalog, the common footer', { skip }, () => {
   const { doc } = home;
   const inOrder = [
     '.site-head-full h1 img.site-head-plate', '.site-head-full p.site-head-subtitle', '.site-head-full .site-head-subtitle + p.chalk-line', '.site-head-full .lang-switch',
@@ -104,7 +98,6 @@ test('1. the page, from top to bottom — the reading order, which is the phone\
     assert.ok(a.compareDocumentPosition(b) & 4, `${before}, then ${after}`);
   }
   assert.equal(doc.querySelectorAll('h1').length, 1);
-  assert.deepEqual([...doc.querySelectorAll('.affiche .tape')].map((t) => t.classList[1]), ['tl', 'tr', 'bl', 'br'], 'a piece of tape at each corner');
   const stamp = doc.querySelector('a.stamp');
   assert.equal(stamp.getAttribute('href'), T.fr.site.org.url);
   assert.equal(stamp.getAttribute('target'), null, 'in the same tab');
@@ -112,197 +105,71 @@ test('1. the page, from top to bottom — the reading order, which is the phone\
   for (const lang of ['fr', 'en']) assert.equal(doc.querySelector(`.site-head-full .site-head-subtitle [lang="${lang}"]`).textContent, T[lang].site.header.subtitle);
   const cells = [...doc.querySelectorAll('.shelf .grid > *')];
   assert.ok(cells.filter((c) => c.matches('a.tile')).length > 5 && cells.every((c) => c.matches('a.tile, [data-sketch]')), 'on the shelves, the products, the sketches and nothing else');
-  assert.equal(doc.querySelectorAll('[class*="slogan"], .home-poster, .home-slab, .home-foot').length, 0, 'nothing else of the look of ticket #200');
 });
 
-test('2. its faces: the label typewritten; the common title band red on black, with its screen of dots (the sizes of its header: test/header.test.mjs)', { skip }, () => {
-  const { doc, css, styleOf } = home;
-  assert.match(styleOf(doc.querySelector('.cartel')).fontFamily, /^['"]?Special Elite/);
-  const band = declared(css, 'html.z2 .z2-band');
-  assert.equal(band.color, 'var(--z2-red)');
-  assert.match(band.background, /^var\(--z2-halftone\).*var\(--z2-soot-deep\)/);
-  assert.match(band['clip-path'], /^polygon\(/, 'torn');
+test('3. the browser\'s own bars have the blue of the wall, on every page: `theme-color`, and `--z2-wall-ground` of the styles, are written apart and change together', { skip }, () => {
+  for (const file of ['index.html', ...productPages]) {
+    const { doc, css } = open(file);
+    assert.equal(doc.querySelector('meta[name="theme-color"]').content, declared(css, 'html.z2')['--z2-wall-ground'], file);
+  }
 });
 
-test('3. the wall: sooty blueprint blue, #1b3e60, on the root and the whole page, with its faint soot, its grain, its darker edges and its clear grid, nothing pale over it; the compact bar a darker band of the same wall; the browser\'s bars the same blue', { skip }, async () => {
-  const { doc, css } = home;
-  assert.equal(doc.documentElement.className, 'z2 home');
-  const root = declared(css, 'html.z2');
-  assert.equal(root['--z2-wall-ground'], '#1b3e60');
-  assert.equal(css.split(root['--z2-wall-ground']).length - 1, 1, 'written once in the styles');
-  assert.equal(root['background-color'], 'var(--z2-wall-ground)');
-  const wall = declared(css, 'html.z2 body').background;
-  const soot = wall.match(/url\(["']?(\/_astro\/soot\.[^)"']+)/);
-  assert.ok(soot && existsSync(join(DIST, soot[1])), 'the trails of soot, a file of dist/');
-  // The trails themselves, in the image: 55 % of the opacity they had at first (mean SOOT_BEFORE).
-  const { channels } = await sharp(join(DIST, soot[1])).stats();
-  assert.equal(channels.length, 4, 'a transparent image');
-  assert.ok(Math.abs(channels[3].mean / SOOT_BEFORE - 0.55) < 0.01, `the soot at ${(channels[3].mean / SOOT_BEFORE).toFixed(3)} of its first opacity`);
-  assert.match(wall, /^linear-gradient\(90deg,[^;]*transparent 16%,\s*transparent 84%/, 'the edges darker');
-  assert.equal([...wall.matchAll(/feTurbulence/g)].length, 1, 'one turbulence, the fine grain');
-  assert.match(wall, /width='260' height='260'/, 'a small tile');
-  assert.match(wall, /var\(--z2-wall-grid\)/);
-  assert.deepEqual(colours(root['--z2-wall-line']), [[214, 228, 240, 0.085]]);
-  assert.deepEqual(colours(root['--z2-wall-line-major']), [[214, 228, 240, 0.2]]);
-  const grid = root['--z2-wall-grid'];
-  assert.equal([...grid.matchAll(/var\(--z2-wall-line-major\) 1px,\s*transparent 1px\) 0 0\s*\/\s*120px 120px/g)].length, 2, 'a strong line every 120 px, both ways');
-  assert.equal([...grid.matchAll(/var\(--z2-wall-line\) 1px,\s*transparent 1px\) 0 0\s*\/\s*24px 24px/g)].length, 2, 'a fine one every 24 px');
-  assert.deepEqual(cssRules(css).flatMap((r) => r.selectors).filter((s) => /\.hero:{1,2}(before|after)/.test(s)), [], 'no concrete over the top of the wall');
-  assert.match(wall, /var\(--z2-wall-ground\)$/, 'on the blue');
-  const bar = declared(css, 'html.z2 .site-bar');
-  assert.match(bar.background, /^var\(--z2-wall-grid\),\s*var\(--z2-wall-ground\)$/, 'opaque');
-  assert.deepEqual(colours(bar['--site-bar-wash']), [[10, 10, 9, 0.32]], 'darker');
-  assert.equal((declared(css, 'html.z2 .site-bar:before').background ?? declared(css, 'html.z2 .site-bar::before').background), 'var(--site-bar-wash)');
-  assert.equal(doc.querySelector('meta[name="theme-color"]').content, root['--z2-wall-ground']);
-});
-
-test('3b. one wall on the whole site: every product page has the home page\'s, to the letter — the root, the page, the grain over it, the compact bar and its wash —, and the browser\'s bars its colour; nothing covers it but what hangs on it; a poster\'s frame stays the black of the posters\' corners', { skip }, () => {
+test('3b. one wall on the whole site: what paints it — the root, the page, the grain over it, the compact bar and its wash — is the same on every product page as on the home page', { skip }, () => {
   assert.ok(productPages.length > 5);
   const ours = wallRules(home.css);
-  for (const part of ['html.z2', 'html.z2 body', 'html.z2 body:after', 'html.z2 .site-bar', 'html.z2 .site-bar:before']) assert.equal(ours.filter(([selector]) => selector === part).length, 1, `${part}: painted by one rule`);
-  let frames = 0;
-  for (const file of productPages) {
-    const { doc, css, styleOf } = open(file);
-    assert.deepEqual(wallRules(css), ours, `${file}: the home page's wall`);
-    assert.equal(doc.querySelector('meta[name="theme-color"]').content, declared(css, 'html.z2')['--z2-wall-ground'], file);
-    for (const el of [doc.documentElement, doc.body]) assert.equal(el.getAttribute('style'), null, `${file}: <${el.localName}>, no style of its own`);
-    // What spans the page between the bar and the footer lets the wall show.
-    for (const el of doc.querySelectorAll('.page, .page > *')) for (const property of ['background', 'background-color', 'background-image']) {
-      assert.ok(['', 'none', 'transparent', 'rgba(0, 0, 0, 0)'].includes(styleOf(el).getPropertyValue(property)), `${file}: .${el.className}, ${property}`);
-    }
-    if (!doc.querySelector('.mount')) continue;
-    frames++;
-    assert.equal(declared(css, '.mount').background, 'var(--z2-soot)', `${file}: the frame`);
-    assert.equal(declared(css, 'html.z2')['--z2-soot'], '#1b1a18', `${file}: black`);
-  }
-  assert.ok(frames > 5);
+  assert.ok(ours.length > 0);
+  for (const file of productPages) assert.deepEqual(wallRules(open(file).css), ours, file);
 });
 
-test('3c. the text on the wall, cream or chalk: 4.5:1 at least on its ground and on the compact bar\'s; on a strong line of its grid (a fine one lies under it), 1 px wide, the chalk too, and the cream 4.2:1, the one exception', { skip }, () => {
+test('3c. every text written on the wall, on every page, on a phone and on a wide screen: 4.5:1 at least on its ground, the wall\'s or the compact bar\'s; on a strong line of its grid (a fine one lies under it), 1 px wide, the chalk too, and the cream 4.2:1, the one exception', { skip }, () => {
   const root = declared(home.css, 'html.z2');
   const [[ground], [cream], [chalk], [fine], [strong]] = ['--z2-wall-ground', '--z2-cream', '--z2-chalk', '--z2-wall-line', '--z2-wall-line-major'].map((name) => colours(root[name]));
   const [wash] = colours(declared(home.css, 'html.z2 .site-bar')['--site-bar-wash']);
-  for (const [selector, property] of [['html.z2 .chalk-line', 'color'], ['html.z2.home .home-chalk', 'stroke'], ['html.z2.home .home-chalk text', 'fill']]) {
-    assert.equal(declared(home.css, selector)[property], 'var(--z2-chalk)', `one chalk, the line's and the sketches': ${selector}`);
-  }
-  const over = (under, [r, g, b, a]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
-  const luminance = (rgb) => rgb.slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   const line = over(over(ground, fine), strong);
-  for (const [what, text, under, least] of [
-    ['cream on the ground', cream, ground, 4.5],
-    ['chalk on the ground', chalk, ground, 4.5],
-    ['cream on the bar', cream, over(ground, wash), 4.5],
-    ['chalk on the bar', chalk, over(ground, wash), 4.5],
-    ['chalk on a strong line', chalk, line, 4.5],
-    ['cream on a strong line', cream, line, 4.2],
-  ]) {
-    const contrast = (luminance(text) + 0.05) / (luminance(under) + 0.05);
-    assert.ok(contrast >= least, `${what}: ${contrast.toFixed(2)}`);
+  for (const [what, text, least] of [['chalk', chalk, 4.5], ['cream', cream, 4.2]]) {
+    const ratio = contrast(text, line);
+    assert.ok(ratio >= least, `${what} on a strong line: ${ratio.toFixed(2)}`);
   }
-  assert.equal(declared(open(productPages.find((file) => read(file).includes('class="category"'))).css, '.category').color, 'var(--z2-cream)', 'the category');
+  const seen = new Set();
+  for (const file of ['index.html', ...productPages]) {
+    const { doc } = open(file);
+    const css = styled(doc);
+    /** What `el` is written on: the first of its ancestors, itself included, that has a ground. */
+    const under = (el, width) => {
+      let up = el;
+      while (!up.matches('body') && !['background', 'background-color'].some((p) => css.declared(up, width).has(p))) up = up.parentElement;
+      return up;
+    };
+    for (const el of doc.querySelectorAll('body *')) {
+      if (el.closest('script, style, template') || ![...el.childNodes].some((n) => n.nodeType === 3 && n.data.trim())) continue;
+      for (const width of [390, 1440]) {
+        const on = under(el, width);
+        if (!on.matches('body, .site-bar')) continue;
+        // A drawing's letters are filled; what they are in says with what.
+        let from = el;
+        while (el.closest('svg') && !css.declared(from, width).has('fill')) from = from.parentElement;
+        const [text] = colours(css.resolved(from, el.closest('svg') ? 'fill' : 'color', width));
+        const wall = on.matches('.site-bar') ? over(ground, wash) : ground;
+        const ratio = contrast(over(wall, text), wall);
+        assert.ok(ratio >= 4.5, `${file}, ${width} px, « ${el.textContent.trim()} »: ${ratio.toFixed(2)}`);
+        for (const what of ['.site-bar .site-head-subtitle', '.site-bar .chalk-line', '.site-head-full .site-head-subtitle', '.site-head-full .chalk-line', '.shelf-title', '.chalk-note', '.moon', '.category']) if (el.closest(what)) seen.add(what);
+      }
+    }
+  }
+  assert.equal(seen.size, 8, `read on the wall: ${[...seen].join(', ')}`);
 });
 
-test('4. the chalk of the sketches and of the notes beside the poster, and the colour and the tilt of the title bands, are all the page has of its own: the wall, the bar, the plate, the bands\' tear, face and padding, the signature rules, the button of the languages, the line in chalk of the header and the footer are the common styles', { skip }, () => {
-  const own = cssRules(home.css).flatMap((r) => r.selectors).filter((s) => /\.home(?![-\w])/.test(s));
-  const allowed = ['html.z2.home .home-chalk', 'html.z2.home .home-chalk text', 'html.z2.home .chalk-note .home-chalk', 'html.z2.home .chalk-note .home-chalk text'];
-  assert.deepEqual([...new Set(own.map((s) => s.replace('::', ':')))].sort(), allowed.sort());
-  // The same rules, to the letter, as a product page's.
-  const common = /\.(z2-plate|z2-band|z2-signature|lang-switch|lang-option|chalk-line|foot)(?![\w])/;
-  const rulesOf = (css) => cssRules(css).filter((r) => r.selectors.some((s) => common.test(s))).map((r) => JSON.stringify(r));
-  const product = new Set(productPages.flatMap((file) => rulesOf(open(file).css)));
-  assert.ok(rulesOf(home.css).length > 15);
-  const ownRules = rulesOf(home.css).filter((r) => !product.has(r)).map((r) => JSON.parse(r));
-  assert.deepEqual(ownRules.map((r) => r.selectors), [[BAND]]);
-  assert.deepEqual(ownRules[0].declarations.map((d) => d.property).sort(), ['background', 'color', 'text-shadow', 'transform', 'transform-origin']);
-});
-
-test('5. the title of every shelf holds on one line, in each language, at every width: it never wraps, its line is a column wide at least and grows with a longer name, up to the shelf\'s width', { skip }, () => {
+test('5. the title of every shelf holds on one line, in each language, at every width: it never wraps, and is no wider than the shelf', { skip }, () => {
   const titles = [...home.doc.querySelectorAll('h3.shelf-title.z2-signature')];
   assert.equal(titles.length, home.doc.querySelectorAll('.shelf').length);
   const said = titles.map((h) => h.textContent);
   for (const lang of ['fr', 'en']) assert.ok(said.some((t) => t.includes(T[lang].sections.future)), `« ${T[lang].sections.future} » is a title`);
   for (const h of titles) for (const el of [h, ...h.querySelectorAll('span')]) assert.equal(home.styleOf(el).whiteSpace, 'nowrap', `« ${h.textContent} »`);
   const line = declared(home.css, '.shelf-title');
-  assert.equal(line.width, 'fit-content');
   assert.equal(line['max-width'], '100%');
-  assert.match(line['min-width'], /^calc\(\(100% - \(var\(--cols\) - 1\)\s*\*\s*var\(--col-gap\)\)\s*\/\s*var\(--cols\)\)$/);
 });
 
-test('6. on the blue wall, a tile shows no dark margin of its poster file and cuts nothing of its plate; the black label stands against the plate and covers no more than its last pixel; the ring leaves the wall\'s blue around the plate', { skip }, async () => {
-  const { doc, css, styleOf } = home;
-  for (const img of doc.querySelectorAll('img[data-catalog-tile]')) {
-    assert.ok(img.parentElement.matches('.tile > .frame'), 'every poster in its frame');
-    assert.ok(img.parentElement.nextElementSibling.matches('.label'), 'then its label');
-  }
-  const frame = declared(css, '.frame');
-  assert.equal(frame.overflow, 'hidden');
-  assert.equal(declared(css, '.frame+.label')['margin-top'], '-1px');
-  assert.match(declared(css, '.label').background, /var\(--z2-soot-deep\)/);
-  const ring = declared(css, '.tile:hover .frame')['box-shadow'];
-  assert.match(ring, /var\(--z2-wall-ground\).*var\(--tile-accent\)/);
-  assert.ok(declared(css, 'html.z2')['--z2-wall-ground'], 'the name it reads is defined');
-  assert.doesNotMatch(ring, /--z2-soot/);
-
-  // The window of the frame on a poster file, from the rules: fractions of the file.
-  const image = declared(css, '.tile .poster');
-  const size = parseFloat(image.width);
-  assert.equal(image.width, image.height);
-  assert.equal(image['max-width'], 'none');
-  const [left, top, side] = [-parseFloat(image.left) / size, -parseFloat(image.top) / size, 100 / size];
-  const radius = (parseFloat(frame['border-radius']) / 100) * side;
-  /** The contour of a square of the file, `r` its corners' radius: points, as fractions. */
-  const contour = (x, y, w, r) => Array.from({ length: 1200 }, (_, i) => {
-    const a = (i / 1200) * 2 * Math.PI;
-    const [cx, cy] = [Math.cos(a), Math.sin(a)];
-    // From the centre along the angle, the last point still inside the rounded square.
-    let [lo, hi] = [0, w];
-    for (let k = 0; k < 24; k++) {
-      const m = (lo + hi) / 2;
-      const [dx, dy] = [Math.max(0, Math.abs(cx * m) - (w / 2 - r)), Math.max(0, Math.abs(cy * m) - (w / 2 - r))];
-      if (Math.hypot(dx, dy) <= r) lo = m;
-      else hi = m;
-    }
-    return [x + w / 2 + cx * lo, y + w / 2 + cy * lo];
-  });
-  const POSTERS = ['wraith/9_Assets/wraith.webp', 'cyclops/9_Assets/cyclops.webp', 'kraken/9_Assets/kraken.webp', 'kaiju/9_Assets/kaiju.webp', 'maelstrom/9_Assets/maelstrom.webp', 'basilisk/9_Assets/poster.png', 'unicorn/9_Assets/unicorn.png'];
-  for (const file of POSTERS) {
-    const { data, info } = await sharp(join(ROOT, 'catalog-simulator/repos', file)).greyscale().raw().toBuffer({ resolveWithObject: true });
-    const at = (x, y) => data[(Math.min(info.height - 1, Math.max(0, Math.round(y * info.height))) * info.width + Math.min(info.width - 1, Math.max(0, Math.round(x * info.width)))) * info.channels];
-    const dark = (points) => points.filter(([x, y]) => at(x, y) < 48).length / points.length;
-    const inset = 0.002;
-    assert.ok(dark(contour(inset, inset, 1 - 2 * inset, 0.05)) > 0.95, `${file}: a dark margin around the file`);
-    const seen = dark(contour(left + inset, top + inset, side - 2 * inset, radius));
-    assert.ok(seen < 0.1, `${file}: the edge of what a tile shows is the plate's cream (${Math.round(seen * 100)} % dark)`);
-    // The plate's edges, through the middle half of each side: where most of the line is no longer dark.
-    const edge = (point) => {
-      for (let d = 0; d < 0.1; d += 0.0004) if (dark(Array.from({ length: 200 }, (_, i) => point(d, 0.25 + i / 400))) < 0.5) return d;
-      return assert.fail(`${file}: no plate`);
-    };
-    const cut = {
-      left: left - edge((d, t) => [d, t]),
-      top: top - edge((d, t) => [t, d]),
-      right: 1 - left - side - edge((d, t) => [1 - d, t]),
-      bottom: 1 - top - side - edge((d, t) => [t, 1 - d]),
-    };
-    for (const [where, part] of Object.entries(cut)) assert.ok(part < 0.008, `${file}: ${(part * 100).toFixed(2)} % of the plate cut at the ${where}`);
-  }
-  for (const label of doc.querySelectorAll('.tile .label .name')) assert.match(styleOf(label).fontFamily, /^['"]?Russo One/);
-});
-
-test('7. what tilts is the line chalked in the header, the poster, its tape, its label, the words under its stamp, the two title bands and the rocket\'s sheet, and they do; on every page, the line in chalk alone; the common band stands straight', { skip }, () => {
-  assert.deepEqual(TILTED_HOME, ['affiche', 'tape', 'cartel', 'note-words', 'home-band', 'home-plan']);
-  assert.deepEqual(TILTED_EVERYWHERE, ['chalk-line']);
-  assert.equal(declared(home.css, 'html.z2 .chalk-line').transform, 'rotate(-1.5deg)');
-  assert.equal(declared(home.css, '.note-words').transform, 'rotate(-1.3deg)');
-  assert.equal(declared(home.css, '.home-plan').transform, 'rotate(-2deg)');
-  assert.match(declared(outOfMedia(home.css), '.affiche').transform, /^rotate\(-1\.5deg\)$/);
-  assert.match(declared(outOfMedia(home.css), '.cartel').transform, /^rotate\(1\.2deg\)$/);
-  for (const corner of ['tl', 'tr', 'bl', 'br']) assert.match(declared(outOfMedia(home.css), `.tape.${corner}`).transform, /rotate\(-?4\ddeg\)/);
-  assert.equal(declared(home.css, BAND).transform, 'rotate(-1.3deg)');
-  assert.equal(declared(home.css, 'html.z2 .z2-band').transform, undefined);
-});
-
-test('8. nothing of the home page alone on a product page: not the root\'s class, not its rules, not an element of its own, no sketch; nothing tilted there but the line in chalk of the compact bar, at the angle of the home page\'s', { skip }, () => {
+test('8. nothing of the home page alone on a product page: not the root\'s class, not its rules, not an element of its own, no sketch; nothing tilted there but the line in chalk of the compact bar', { skip }, () => {
   assert.ok(productPages.length > 5);
   for (const file of productPages) {
     const { doc, css, styleOf } = open(file);
@@ -311,55 +178,24 @@ test('8. nothing of the home page alone on a product page: not the root\'s class
     const tilted = [...doc.querySelectorAll('body *')].filter((el) => /rotate|skew|matrix/.test(styleOf(el).transform));
     assert.deepEqual(tilted, [doc.querySelector('.site-bar > .site-head-inner > .site-head-subtitle + p.chalk-line')], `${file}: what tilts, ${tilted.map((el) => el.className)}`);
     assert.equal(doc.querySelectorAll('.chalk-line').length, 1, `${file}: the class of the exception, on nothing else`);
-    assert.equal(styleOf(tilted[0]).transform, 'rotate(-1.5deg)', file);
-    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|\.chalk-(?!line(?![-\w])|part(?![-\w]))|\.note-|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
-    const bands = [...doc.querySelectorAll('.z2-band')];
-    assert.ok(bands.length > 0, file);
-    for (const band of bands) assert.ok(['', 'none'].includes(styleOf(band).transform), `${file}: « ${band.textContent} » stands straight`);
+    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|\.chalk-(?!line(?![-\w])|part(?![-\w]))|\.note-/i, `${file}: no rule of the home page in its stylesheets`);
   }
 });
 
-test('9. the two title bands of the page, and they alone: a plain worn red, no dots nor any pattern, cream letters with a slight dark shadow, no hard shadow behind the band', { skip }, () => {
-  const { doc, css, styleOf } = home;
-  const bands = [...doc.querySelectorAll('.home-band')];
-  assert.deepEqual(bands.map((b) => b.id), ['manifesto-title', 'catalog-title']);
-  assert.deepEqual([...doc.querySelectorAll('.z2-band')], bands);
-  const own = declared(css, BAND);
-  assert.match(own.background, /^linear-gradient\([^()]*\)$/, 'one gradient and nothing over it');
-  assert.deepEqual(colours(own.background), [[0xb9, 0x2a, 0x1c, 1], [0xad, 0x24, 0x18, 1]]);
-  assert.equal(own.color, 'var(--z2-cream)');
-  assert.equal(declared(css, 'html.z2')['--z2-cream'], '#ecdfbf');
-  assert.deepEqual(own['text-shadow'].match(/(?<![\w.#(])\d+px/g), ['2px', '1px'], 'no blur');
-  assert.deepEqual(colours(own['text-shadow']), [[40, 8, 4, 0.45]]);
-  // The rule wins over the common band's, on the page.
-  for (const band of bands) assert.equal(styleOf(band).transform, 'rotate(-1.3deg)', band.id);
-  for (const { selectors, declarations } of cssRules(css).filter((r) => r.selectors.some((s) => /\.(z2-band|home-band|section-title)(?![-\w])/.test(s)))) {
-    assert.ok(!selectors.some((s) => /:(before|after)/.test(s)), `${selectors}: nothing drawn behind a band`);
-    assert.ok(!declarations.some((d) => ['box-shadow', 'filter'].includes(d.property)), `${selectors}: no shadow of the band`);
+test('9. the letters of the two title bands, on every colour of their ground: 3:1 at least, what a large title needs', { skip }, () => {
+  const css = styled(home.doc);
+  const bands = [...home.doc.querySelectorAll('.z2-band')];
+  assert.equal(bands.length, 2);
+  for (const band of bands) {
+    const [text] = colours(css.resolved(band, 'color', 1440));
+    const grounds = colours(css.resolved(band, 'background', 1440)).filter(([, , , a]) => a === 1);
+    assert.ok(grounds.length > 0, `${band.id}: an opaque ground`);
+    for (const ground of grounds) assert.ok(contrast(text, ground) >= 3, `${band.id}: ${contrast(text, ground).toFixed(2)}`);
   }
 });
 
-test('10. the text of the manifesto: a block of 720 px at most in the middle of the plate, at every width, its lines from the left; the plate as far from the poster at every width', { skip }, () => {
-  const { doc, css, styleOf } = home;
-  const text = declared(css, '.manifesto p');
-  assert.equal(text['max-width'], '720px');
-  assert.equal(text['font-size'], '1.07rem');
-  assert.equal(declared(inMedia(css, /./), '.manifesto p').margin, undefined);
-  const paragraphs = [...doc.querySelectorAll('.manifesto p')];
-  assert.ok(paragraphs.length >= 2, 'in French and in English');
-  for (const p of paragraphs) {
-    assert.deepEqual([styleOf(p).marginLeft, styleOf(p).marginRight], ['auto', 'auto']);
-    assert.ok(['', 'start', 'left'].includes(styleOf(p).textAlign));
-  }
-  assert.equal(declared(css, '.manifesto')['margin-top'], '5.5rem');
-  assert.equal(declared(inMedia(css, /./), '.manifesto')['margin-top'], undefined);
-  // The plate's own margins are the same on both sides: `<top> <sides> <bottom>`.
-  for (const sheet of [outOfMedia(css), inMedia(css, PHONE)]) assert.equal(declared(sheet, '.manifesto').padding.split(' ').length, 3);
-});
-
-test('10b. the first sentence of the pinned label, in bold, on the two lines content/ writes (`home.taglineLines`), in each language: cut after « hardware », after « astro », a space kept between the lines for who reads the text alone; the rest of the label as it was; the same words as `tagline`, which stays in one piece everywhere else, the organisation\'s README first', { skip }, () => {
-  const { doc, styleOf } = home;
-  const tagline = doc.querySelector('.cartel .tagline');
+test('10b. the first sentence of the pinned label, on the two lines content/ writes (`home.taglineLines`), in each language: cut after « hardware », after « astro », a space kept between the lines for who reads the text alone; the same words as `tagline`, which stays in one piece everywhere else, the organisation\'s README first', { skip }, () => {
+  const tagline = home.doc.querySelector('.cartel .tagline');
   const LINES = { en: ['Astronomy hardware', 'out of the workshop.'], fr: ['Matériel astro', "sorti de l'atelier."] };
   for (const [lang, lines] of Object.entries(LINES)) {
     const { site } = T[lang];
@@ -372,15 +208,13 @@ test('10b. the first sentence of the pinned label, in bold, on the two lines con
     assert.equal(site.home.taglineLines.trim().split(/\s*\n\s*/).join(' '), site.tagline, `${lang}: \`home.taglineLines\` and \`tagline\`, the same words`);
     assert.doesNotMatch(site.tagline, /[\n<>]/, `${lang}: \`tagline\` in one piece`);
   }
-  assert.equal(styleOf(tagline).fontWeight, '700');
-  assert.notEqual(styleOf(doc.querySelector('.cartel .pitch')).fontWeight, '700', 'the pitch: not in bold');
   // The README the kit wrote from this build (`## Test` writes it before the tests).
   const readme = join(ROOT, '.zurp-catalog', 'readme-kit', 'profile', 'README.md');
   assert.ok(existsSync(readme), 'the README kit: node zurp-o-matic/readme-kit.mjs after the build');
   assert.ok(readFileSync(readme, 'utf8').split('\n').includes('*Astronomy hardware out of the workshop.*'), 'the organisation\'s README, in English: the sentence on one line, in its italics');
 });
 
-test('11. the title of the manifesto has the lines its text is written with (content/site.yml, content/en.yml), in each language: a line break written there is one on the page, at the same place, at every width, and nowhere else; read without its lines, its words stay apart; the band is as wide as its longest line', { skip }, () => {
+test('11. the title of the manifesto has the lines its text is written with (content/site.yml, content/en.yml), in each language: a line break written there is one on the page, at the same place, at every width, and nowhere else; read without its lines, its words stay apart', { skip }, () => {
   const { doc, css } = home;
   const title = doc.querySelector('#manifesto-title').cloneNode(true);
   const squash = (text) => text.replace(/\s+/g, ' ').trim();
@@ -394,9 +228,6 @@ test('11. the title of the manifesto has the lines its text is written with (con
     assert.deepEqual(shown.textContent.split('\u2028').map(squash), written, `${lang}: its lines`);
   }
   assert.doesNotMatch(css, /(^|[\s,{}])br[\s,{:]/, 'no rule on a line break: it holds at every width');
-  const band = declared(css, 'html.z2 .z2-band');
-  assert.equal(band.width, 'fit-content');
-  assert.equal(band['max-width'], '100%');
 });
 
 test('12. where the sketches fit, for every count of products: the moon only where the last row of three columns has a free cell; the rocket\'s sheet in the free cells of three columns, on a row of its own when there is none; no sketch on another shelf, none on an empty one', () => {
@@ -426,10 +257,7 @@ test('13. the sketches on the page: each after the last product of its shelf, as
     drawn.push(sketch.kind);
     const el = cells.at(-1);
     assert.equal(el.getAttribute('aria-hidden'), 'true');
-    if (sketch.kind === 'rocket') {
-      assert.deepEqual([...el.classList].filter((c) => c.startsWith('plan-span-')), sketch.span ? [`plan-span-${sketch.span}`] : []);
-      assert.equal(el.querySelectorAll('.sheet-pin').length, 2, 'two pins');
-    }
+    if (sketch.kind === 'rocket') assert.deepEqual([...el.classList].filter((c) => c.startsWith('plan-span-')), sketch.span ? [`plan-span-${sketch.span}`] : []);
     for (const lang of ['fr', 'en']) assert.deepEqual([...el.querySelectorAll(`text [lang="${lang}"]`)].map((x) => x.textContent).sort(), Object.values(T[lang].site.home.sketches[sketch.kind]).sort(), `${sketch.kind}: its words in ${lang}`);
   }
   assert.deepEqual(drawn, ['moon', 'rocket'], 'the simulator draws both');
@@ -447,10 +275,9 @@ test('13. the sketches on the page: each after the last product of its shelf, as
     assert.equal(column(wide, n), `span ${n}`, 'in the free cells');
     assert.match(column(narrow, n), /^1\s*\/\s*-1$/, 'on a phone, a row of its own');
   }
-  assert.match(declared(css, 'html.z2.home .home-chalk text')['font-family'], /var\(--z2-font-hand\)/);
 });
 
-test('14. one footer on the whole site: the home page\'s, to the letter, on every product page, under the same rules; its last line hand-written, pale, centred, straight, without a frame, « zurp-o-matic » alone underlined, thinly, in the colour of the text', { skip }, () => {
+test('14. one footer on the whole site: the home page\'s, to the letter, on every product page, under the same rules', { skip }, () => {
   const footer = (file) => read(file).match(/<footer[\s\S]*?<\/footer>/g);
   const [ours, ...more] = footer('index.html');
   assert.equal(more.length, 0);
@@ -464,81 +291,10 @@ test('14. one footer on the whole site: the home page\'s, to the letter, on ever
     assert.deepEqual(rules(page.css), rules(home.css), `${file}: the same rules`);
     assert.deepEqual(looks(page), look, `${file}: the same look`);
   }
-  const { css } = home;
-  const line = declared(css, '.foot .foot-line');
-  assert.match(declared(css, 'html.z2')['--z2-font-hand'], /^['"]?Covered By Your Grace/);
-  assert.equal(line['font-family'], 'var(--z2-font-hand)');
-  assert.equal(line['font-size'], '1.45rem');
-  assert.deepEqual(colours(line.color), [[0xea, 0xf2, 0xff, 0.75]]);
-  for (const property of ['transform', 'rotate']) assert.equal(line[property], undefined, 'straight');
-  assert.equal(line.width, 'fit-content');
-  assert.match(line.margin, /^\S+ auto 0$/, 'centred');
-  for (const property of Object.keys(line)) assert.doesNotMatch(property, /^(border|outline|background|box-shadow)/, 'no frame');
-  const link = declared(css, '.foot .foot-line a');
-  assert.deepEqual(link, { 'text-decoration-color': 'currentColor', 'text-decoration-thickness': '1px' });
-  assert.deepEqual(declared(css, '.foot .foot-line a:hover'), { color: 'var(--z2-chalk)' }, 'under the pointer, it only brightens');
-  assert.deepEqual(colours(declared(css, 'html.z2')['--z2-chalk']), [[0xea, 0xf2, 0xff, 1]], 'the chalk\'s white, which the line writes at 75 %');
 });
 
-test('14b. the footer is 180 px high at 1440 px, within 1, on every page: its four lines, their sizes as they were, none touching the next nor the edges', { skip }, () => {
-  for (const file of ['index.html', ...productPages]) {
-    const { doc } = open(file);
-    const css = styled(doc);
-    const foot = doc.querySelector('footer.foot');
-    const px = (el, p) => css.px(el, p, 1440);
-    const [inner, ...rest] = foot.children;
-    assert.equal(rest.length, 0);
-    const lines = [...inner.children];
-    assert.deepEqual(lines.map((el) => el.className.split(' ').filter((c) => c && c !== 'z2-signature')[0]), ['foot-sig', 'org-link', undefined, 'foot-line'], file);
-    assert.deepEqual(lines.map((el) => css.value(el, 'font-size', 1440)), ['.92rem', '.92rem', '.92rem', '1.45rem'], `${file}: the sizes`);
-    assert.equal(px(inner, 'padding-top') + px(inner, 'padding-bottom'), 0);
-    // Between two lines, their margins collapse: the larger one.
-    const gaps = lines.slice(1).map((el, i) => Math.max(px(lines[i], 'margin-bottom'), px(el, 'margin-top')));
-    const [top, bottom] = ['top', 'bottom'].map((side) => px(foot, `padding-${side}`));
-    for (const gap of [top, ...gaps, bottom]) assert.ok(gap >= 4, `${file}: ${[top, ...gaps, bottom]} px between the lines`);
-    const height = px(foot, 'border-top-width') + top + lines.reduce((sum, el) => sum + css.line(el, 1440), 0) + gaps.reduce((a, b) => a + b, 0) + bottom;
-    assert.ok(Math.abs(height - 180) <= 1, `${file}: ${height} px`);
-  }
-});
-
-test('15. the rocket\'s sheet hangs the right way up, and its arrow points down under « UP » (« HAUT »), on purpose: the word, its two underlines, then the arrow, its head at its lower end; the two pins at the top of the sheet, its shadow down and to the right', { skip }, () => {
-  const { doc, css, styleOf } = home;
-  const sheet = doc.querySelector('.home-plan');
-  assert.equal(styleOf(sheet).transform, 'rotate(-2deg)');
-  // Nothing in the sheet is turned again: down in the drawing is down on the screen.
-  for (const el of sheet.querySelectorAll('*')) {
-    assert.ok(!el.hasAttribute('transform') && ['', 'none'].includes(styleOf(el).transform) && ['', 'none'].includes(styleOf(el).rotate ?? ''), `<${el.localName} class="${el.getAttribute('class')}"> is not turned`);
-  }
-  const words = [...sheet.querySelectorAll('text')].filter((x) => x.querySelector('[lang="en"]').textContent === T.en.site.home.sketches.rocket.up);
-  assert.equal(words.length, 1);
-  assert.equal(words[0].querySelector('[lang="fr"]').textContent, T.fr.site.home.sketches.rocket.up);
-  const [x, baseline] = ['x', 'y'].map((name) => Number(words[0].getAttribute(name)));
-  const drawn = (name) => strokes(sheet.querySelector(`path.${name}`).getAttribute('d'));
-  const ys = (points) => points.map(([, y]) => y);
-
-  const [shaft, head, ...others] = drawn('arrow');
-  assert.equal(others.length, 0, 'a shaft and a head');
-  const [top, bottom] = [Math.min(...ys(shaft)), Math.max(...ys(shaft))];
-  assert.ok(bottom - top > 100, 'the shaft stands');
-  assert.equal(head.length, 3, 'the head: a side, the tip, the other side');
-  const [left, tip, right] = head;
-  assert.ok(tip[1] > left[1] && tip[1] > right[1] && left[0] < tip[0] && tip[0] < right[0], 'the tip is the lowest point of the head, between its sides');
-  assert.ok(Math.abs(tip[1] - bottom) < 10, 'at the lower end of the shaft');
-  assert.ok(Math.abs(x - tip[0]) < 20, 'the word is over the arrow');
-
-  const lines = drawn('underline');
-  assert.equal(lines.length, 2, 'underlined twice');
-  for (const y of lines.flatMap(ys)) assert.ok(baseline < y && y < top, 'the underlines are between the word and the arrow');
-
-  for (const side of ['left', 'right']) {
-    const pin = declared(css, `.pin-${side}`);
-    assert.ok(parseFloat(pin.top) < 10 && parseFloat(pin[side]) < 10 && pin.bottom === undefined, `a pin at the top ${side}`);
-  }
-  assert.match(declared(css, '.home-plan:before').transform ?? declared(css, '.home-plan::before').transform, /^translate\(\d+px,\s*\d+px\)$/);
-});
-
-test('16. the line in chalk under the subtitle, in the big header and in the compact bar of every page: its words, in each language, written once in content/, once in each header, a text every reader gets; in the hand and the white of the sketches, 22 px, 0.05em between its letters, smaller on phones and in the bar (test/header.test.mjs, tests 6b and 13b), where phones have none; cut after its comma and nowhere else where it takes two lines; at -1.5 degrees, on purpose; still under the pointer; nothing of it beside the poster', { skip }, () => {
-  const { doc, css, styleOf } = home;
+test('16. the line in chalk under the subtitle, in the big header and in the compact bar of every page: its words, in each language, written once in content/, once in each header, a text every reader gets; in the big header, cut after its comma and nowhere else where it takes two lines (test/header.test.mjs, test 6b)', { skip }, () => {
+  const { doc, styleOf } = home;
   const LINE = { en: 'Low-tech by conviction, over-engineered by principle.', fr: 'Low-tech par conviction, surdimensionné par principe.' };
   const line = doc.querySelector('.site-head-full .site-head-subtitle + .chalk-line');
   assert.equal(line.localName, 'p');
@@ -554,31 +310,13 @@ test('16. the line in chalk under the subtitle, in the big header and in the com
     for (const el of parts) assert.equal(styleOf(el).whiteSpace, 'nowrap', el.textContent);
   }
   assert.equal(line.closest('[aria-hidden], [hidden], [role]'), null, 'read by screen readers');
-  // In the compact bar of every page: the same words, the same hand, white and angle, from the same rule.
+  // In the compact bar of every page: the same words.
   for (const page of [home, ...productPages.map(open)]) {
     const inBar = page.doc.querySelector('.site-bar .site-head-subtitle + p.chalk-line');
     const where = page.doc.title;
     assert.deepEqual([...inBar.querySelectorAll('[lang]')].map((el) => [el.lang, el.textContent]).sort(), Object.entries(LINE).sort(), where);
     assert.equal(inBar.closest('[aria-hidden], [hidden], [role]'), null, where);
-    assert.deepEqual(declared(outOfMedia(page.css), 'html.z2 .chalk-line'), declared(outOfMedia(css), 'html.z2 .chalk-line'), where);
-    assert.deepEqual(Object.keys(declared(outOfMedia(page.css), 'html.z2 .site-bar .chalk-line')).sort(), ['font-size', 'grid-area', 'margin-top', 'white-space'], `${where}: its size and its place only`);
-    assert.deepEqual(declared(inMedia(page.css, PHONE), 'html.z2 .site-bar .chalk-line'), { display: 'none' }, `${where}: none on phones`);
   }
-  assert.deepEqual([...doc.querySelector('.display').children].map((el) => el.className), ['affiche', 'aside'], 'the poster and its label, nothing under them');
-
-  const rules = cssRules(css).filter((r) => r.selectors.some((s) => /\.chalk-line(?![-\w])/.test(s)));
-  assert.deepEqual(rules.map((r) => r.selectors.join()).sort(), ['html.z2 .chalk-line', ...['bar', 'bar', 'head-full', 'head-full'].map((part) => `html.z2 .site-${part} .chalk-line`)], 'one rule, and in each header one, and one for phones, in every state');
-  assert.deepEqual(Object.keys(declared(inMedia(css, PHONE), 'html.z2 .site-head-full .chalk-line')).sort(), ['--tracking', 'font-size', 'margin-bottom', 'margin-inline'], 'on phones, its size and its place only');
-  const rule = { ...declared(outOfMedia(css), 'html.z2 .chalk-line'), ...declared(outOfMedia(css), 'html.z2 .site-head-full .chalk-line') };
-  assert.equal(rule['font-family'], 'var(--z2-font-hand)');
-  assert.equal(rule.color, 'var(--z2-chalk)', 'the white of the sketches (test 3c)');
-  assert.equal(rule['font-size'], '22px');
-  assert.match(rule['--tracking'], /^0?\.05em$/);
-  for (const property of ['letter-spacing', 'padding-left']) assert.equal(rule[property], 'var(--tracking)', 'the last letter\'s spacing balanced on the left');
-  assert.equal(rule['text-align'], 'center');
-  assert.equal(rule.margin, 'var(--head-chalk-gap) 0 0', 'in the flow, as wide as the content, where the big header puts it');
-  for (const property of ['position', 'width', 'left', 'top']) assert.equal(rule[property], undefined, property);
-  assert.equal(styleOf(line).transform, 'rotate(-1.5deg)');
 });
 
 /**
@@ -628,30 +366,21 @@ test('17. from 720 to 1440 px, the poster and the label side by side, three colu
       before = now;
     }
   }
-  // As it was on a wide screen, before it held down to 720 px.
-  for (const [width, poster] of [[1280, 773.92], [1440, 773.92]]) {
-    const at = layout(css, doc, width, width);
-    for (const [what, size] of Object.entries({ poster, aside: 262.08, between: 56, label: 222.08, gap: 32, column: 1028 / 3 })) assert.ok(Math.abs(at[what] - size) < 0.02, `${width} px: ${what}, ${at[what]} px for ${size}`);
-  }
 });
 
-test('18. under 720 px, one column of 480 px at most, in the middle, the poster still at its angle; two products in a row from a 480 px window on, a classic scroll bar in it or not, one on a phone, never three, none wider than 480 px', { skip }, () => {
-  const { doc, css: sheet } = home;
+test('18. under 720 px, one column; two products in a row from a 480 px window on, a classic scroll bar in it or not, one on a phone, never three, none narrower than 200 px where they are two', { skip }, () => {
+  const { doc } = home;
   const css = styled(doc);
   for (const bar of [0, SCROLL_BAR]) {
     for (let width = 320; width < 720; width++) {
       const now = layout(css, doc, width, width - bar);
       const where = `a window of ${width} px, ${width - bar} for the page`;
       assert.equal(now.side, 1, where);
-      assert.equal(now.poster, Math.min(480, width - bar - 32), `${where}: the column`);
       if (width >= 480) assert.equal(now.columns, 2, where);
       if (width <= 440) assert.equal(now.columns, 1, where);
-      assert.ok(now.columns <= 2 && now.column <= 480 && (now.columns === 1 || now.column >= 200), `${where}: ${now.columns} columns of ${now.column} px`);
+      assert.ok(now.columns <= 2 && (now.columns === 1 || now.column >= 200), `${where}: ${now.columns} columns of ${now.column} px`);
     }
   }
-  const phone = inMedia(sheet, PHONE);
-  assert.equal(declared(phone, '.affiche').transform, undefined);
-  assert.match(declared(phone, '.display')['margin-inline'] ?? '', /^auto$/);
 });
 
 /**
@@ -668,7 +397,7 @@ function labelHeight(css, doc, width, inside) {
   return px(label, 'padding-top') + 2 * css.line(tagline, width) + px(tagline, 'padding-bottom') + px(tagline, 'border-bottom-width') + px(tagline, 'margin-bottom') + lines * css.line(pitch, width) + px(label, 'padding-bottom');
 }
 
-test('19. the « => GitHub » stamp, hung under the label out of the flow, ends 24 px at least over the red band of the manifesto, tilt included, at every width from 720 px on, a classic scroll bar in the window or not; no room is kept under the poster for a line that is no longer there', { skip }, () => {
+test('19. the « => GitHub » stamp, hung under the label out of the flow, ends 24 px at least over the red band of the manifesto, tilt included, at every width from 720 px on, a classic scroll bar in the window or not: what the words of the cat\'s note need between the two (test 21)', { skip }, () => {
   const { doc } = home;
   const css = styled(doc);
   const [hero, display, hook, stamp, manifesto, title] = ['.hero', '.display', '.stamp-hook', '.stamp', '.manifesto', '.manifesto .section-title'].map((s) => doc.querySelector(s));
@@ -688,9 +417,8 @@ test('19. the « => GitHub » stamp, hung under the label out of the flow, ends 
       const size = px(title, 'font-size');
       const pull = css.length(title, css.value(title, 'margin-top', width).replace(/([\d.]+)em\b/g, (_, n) => `${n * size}px`), width);
       const wide = Math.min(width - bar, 1140) - 48 - px(manifesto, 'padding-left') - px(manifesto, 'padding-right');
-      const band = row + px(hero, 'padding-bottom') + px(manifesto, 'margin-top') + px(manifesto, 'padding-top') + pull - wide * Math.sin((1.3 * Math.PI) / 180);
+      const band = row + px(hero, 'padding-bottom') + px(manifesto, 'margin-top') + px(manifesto, 'padding-top') + pull - wide * Math.sin((-angleOf(css, title, width) * Math.PI) / 180);
       assert.ok(band - ends >= 24, `a window of ${width} px, ${width - bar} for the page: ${(band - ends).toFixed(1)} px between the stamp and the band`);
-      if (width >= 1024) assert.equal(px(hero, 'padding-bottom'), 40, `${width} px: under the poster`);
     }
   }
 });
@@ -700,7 +428,7 @@ const BELLY = [0.796, 0.757];
 /** The ink of the words of a note at 20 px, 0.05em between the letters, in the font's outlines: over and under the line, and the longer, the French of the cat's, wide. */
 const INK = { over: 15.4, under: 7.5, wide: 168 };
 
-test('20. two notes chalked beside the poster, each with its arrow, hidden from screen readers, out of the flow, the pointer through them: their words in each language, 20 px, in the hand and the chalk of the sketches; none on phones', { skip }, () => {
+test('20. two notes chalked beside the poster, each with its arrow, hidden from screen readers, out of the flow, the pointer through them: their words in each language; none on phones', { skip }, () => {
   const { doc, css, styleOf } = home;
   const NOTES = {
     tape: { in: '.affiche', en: 'load-bearing tape', fr: 'scotch porteur' },
@@ -721,11 +449,6 @@ test('20. two notes chalked beside the poster, each with its arrow, hidden from 
     const style = styleOf(note);
     assert.deepEqual([style.position, style.pointerEvents], ['absolute', 'none']);
   }
-  const text = declared(css, 'html.z2.home .chalk-note .home-chalk text');
-  assert.equal(text['font-size'], '20px');
-  assert.match(text['letter-spacing'], /^0?\.05em$/);
-  for (const property of ['fill', 'stroke', 'font-family']) assert.equal(text[property], undefined, `${property}: the sketches'`);
-  assert.equal(declared(css, 'html.z2.home .chalk-note .home-chalk').stroke, undefined);
   assert.equal(declared(outOfMedia(css), '.chalk-note').display, undefined);
   assert.equal(declared(inMedia(css, PHONE), '.chalk-note').display, 'none');
 });
@@ -734,11 +457,10 @@ test('21. the notes beside the poster from 720 to 1440 px, a classic scroll bar 
   const { doc } = home;
   const css = styled(doc);
   const [display, aside, affiche, tape, note, cat, stamp, hook] = ['.display', '.aside', '.affiche', '.tape.tr', '.note-tape', '.note-cat', '.stamp', '.stamp-hook'].map((s) => doc.querySelector(s));
-  const turn = ([x, y], degrees) => {
-    const a = (degrees * Math.PI) / 180;
-    return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
-  };
-  const angle = (el, width) => Number(css.value(el, 'transform', width).match(/rotate\((-?[\d.]+)deg\)/)[1]);
+  // INK is that of these letters: in others it says nothing.
+  const letters = cat.querySelector('text');
+  assert.equal(css.px(letters, 'font-size', 1440), 20, 'the words of a note: measure their ink again (INK)');
+  assert.equal(css.px(letters, 'letter-spacing', 1440), 1, 'the words of a note: measure their ink again (INK)');
   assert.equal(css.value(display, 'container-type', 1440), 'inline-size', 'what 100cqw is the width of');
   assert.equal(css.value(aside, 'position', 1440), 'relative');
   for (const bar of [0, SCROLL_BAR]) {
@@ -755,14 +477,14 @@ test('21. the notes beside the poster from 720 to 1440 px, a classic scroll bar 
       const centre = [at.poster - w / 2 + (dx / 100) * w, h / 2 + (dy / 100) * h];
       assert.deepEqual(['top', 'left'].map((p) => css.value(note, p, width)), ['0', '100%']);
       const tip = [at.poster + len(note, 'margin-left', at.poster), len(note, 'margin-top', at.poster)];
-      const [u, v] = turn([tip[0] - centre[0], tip[1] - centre[1]], -angle(tape, width));
+      const [u, v] = turn([tip[0] - centre[0], tip[1] - centre[1]], -angleOf(css, tape, width));
       const off = Math.hypot(Math.max(0, Math.abs(u) - w / 2), Math.max(0, Math.abs(v) - h / 2));
       assert.ok(off >= 3 && off <= 12, `${where}: the tip, ${off.toFixed(1)} px off the tape`);
 
       // The cat's: from the poster's centre, one gap and half the poster at the left of the paper's side.
       assert.deepEqual(['top', 'left'].map((p) => css.value(cat, p, width)), ['50%', '0']);
       const seen = [len(cat, 'margin-left', at.aside) + at.between + at.poster / 2, len(cat, 'margin-top', at.aside)];
-      const [x, y] = turn(seen, -angle(affiche, width));
+      const [x, y] = turn(seen, -angleOf(css, affiche, width));
       const belly = [0.5 + x / at.poster, 0.5 + y / ((at.poster * 2) / 3)];
       for (const i of [0, 1]) assert.ok(Math.abs(belly[i] - BELLY[i]) < 0.004, `${where}: the tip at ${belly.map((n) => n.toFixed(3))} of the poster`);
 
@@ -774,14 +496,14 @@ test('21. the notes beside the poster from 720 to 1440 px, a classic scroll bar 
       const line = -len(cat, 'bottom') + Number(text.getAttribute('y'));
       const under = len(hook, 'padding-top') + ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'].reduce((sum, p) => sum + len(stamp, p), 0) + css.line(stamp, width);
       // Their right end rises: counted up to the stamp's right side, some 60 px right of its middle.
-      const rise = (at.aside / 2 + 60 - start) * Math.sin((-angle(cat.querySelector('.note-words'), width) * Math.PI) / 180);
+      const rise = (at.aside / 2 + 60 - start) * Math.sin((-angleOf(css, cat.querySelector('.note-words'), width) * Math.PI) / 180);
       assert.ok(line - rise - INK.over - under >= 6, `${where}: ${(line - rise - INK.over - under).toFixed(1)} px between the stamp and the words`);
       assert.ok(line + INK.under - under <= 33, `${where}: the words, ${(line + INK.under - under).toFixed(1)} px down to the band, no more`);
     }
   }
 });
 
-test('22. from 720 px on the poster starts at the top of its row, 365 px from the top of the page (test/header.test.mjs, test 1), in both languages, a classic scroll bar in the window or not: where the label is higher than the poster, it stands out of the row by as much on both sides; on phones, nothing of that', { skip }, () => {
+test('22. from 720 px on the poster starts at the top of its row, where the big header puts it (test/header.test.mjs, test 1), in both languages, a classic scroll bar in the window or not: where the label is higher than the poster, it stands out of the row by as much on both sides; on phones, nothing of that', { skip }, () => {
   const { doc } = home;
   const css = styled(doc);
   const [display, affiche, aside] = ['.display', '.affiche', '.aside'].map((s) => doc.querySelector(s));
@@ -804,15 +526,10 @@ test('22. from 720 px on the poster starts at the top of its row, 365 px from th
   for (const width of [320, 390, 719]) for (const p of ['margin-top', 'margin-bottom']) assert.equal(css.px(aside, p, width), 0, `${width} px: ${p}`);
 });
 
-test('23. on phones, from 320 to 719 px, a classic scroll bar in the window or not: the tape of the poster starts 20 to 28 px over the poster\'s top, its tilt not counted, so between 235 and 245 px from the top of the page where the poster is at 265 (test/header.test.mjs, test 6b)', { skip }, () => {
+test('23. on phones, from 320 to 719 px, a classic scroll bar in the window or not: the tape of the poster starts 20 to 28 px over the poster\'s top, its tilt not counted: what the three sites agreed on starts with the tape here (test/header.test.mjs, test 6b, for the poster)', { skip }, () => {
   const { doc } = home;
   const css = styled(doc);
   const affiche = doc.querySelector('.affiche');
-  const turned = ([x, y], degrees) => {
-    const a = (degrees * Math.PI) / 180;
-    return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
-  };
-  const angle = (el, width) => Number(css.value(el, 'transform', width).match(/rotate\((-?[\d.]+)deg\)/)[1]);
   for (const bar of [0, SCROLL_BAR]) {
     for (let width = 320; width < 720; width++) {
       const { poster } = layout(css, doc, width, width - bar);
@@ -825,8 +542,8 @@ test('23. on phones, from 320 to 719 px, a classic scroll bar in the window or n
         // Its centre, from the poster's, then its corners, turned with it, then with the poster.
         const centre = [x * (poster - w) + w / 2 + (dx / 100) * w - poster / 2, h / 2 + (dy / 100) * h - high / 2];
         for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
-          const [u, v] = turned([(sx * w) / 2, (sy * h) / 2], angle(tape, width));
-          top = Math.min(top, high / 2 + turned([centre[0] + u, centre[1] + v], angle(affiche, width))[1]);
+          const [u, v] = turn([(sx * w) / 2, (sy * h) / 2], angleOf(css, tape, width));
+          top = Math.min(top, high / 2 + turn([centre[0] + u, centre[1] + v], angleOf(css, affiche, width))[1]);
         }
       }
       assert.ok(top >= -28 && top <= -20, `a window of ${width} px, ${width - bar} for the page: the tape starts ${(-top).toFixed(1)} px over the poster`);

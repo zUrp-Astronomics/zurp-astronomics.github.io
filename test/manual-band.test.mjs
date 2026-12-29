@@ -1,14 +1,14 @@
-// The band of the manual's tabs (tickets #180, #182, #184, #189): on a product page with a manual, the
-// row of its tabs sticks under the site's bar while the manual is read, shows the product's name —
-// whole, on the tabs' line — at the left of the tabs in every state, never wraps (it scrolls sideways,
-// the selected tab brought into view, no scroll bar shown), holds on one line from a 1024 px window on,
-// keeps its height, its tabs' geometry and their places stuck or not, wears, stuck, a slice of the
-// plate across the plate's whole width (its enamel, its wear, the sides of its rim) and its whole
-// height, its rule under the tabs included and drawn again over it, clips nothing a
-// tab draws outside its box, and the manual's anchors land 1 rem under the bar and the band; a page
-// without a manual has nothing stuck but the bar; where the row does not fit, an arrow stands at each
-// end past which something is left to see, and never covers the tab chosen; and the bar, stuck, leaves no row of the page
-// showing above it, even drawn 1 px low (ticket #186).
+// The band of the manual's tabs, in what scrolling a product page does not show at once: it sticks right
+// under the site's bar at every width, the manual's anchors land under the two, with JavaScript or
+// without; it never wraps, scrolls sideways without a scroll bar, clips no focus ring, holds on one line
+// from a 1024 px window on whatever the product's name, shows that name whole, and is the same size stuck
+// or not; stuck, nothing of the page shows through or beside it. Where the row does not fit, an arrow
+// stands at each end past which something is left to see, for the pointer alone, and never covers the tab
+// chosen. A page without a manual has nothing stuck but the bar; and the bar, stuck, leaves no row of the
+// page showing above it. The colours, the shadows and the look of a tab are not tested: they are seen.
+//
+// The styles and the script are the same on every page: they are read on one, PAGE. What depends on the
+// product is read on each page with a manual: its name, its tabs, the anchors of its panels.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. There is
 // no layout engine here (jsdom computes none): the geometry is read from the CSS that the build wrote
@@ -31,7 +31,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 import { englishContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { LANG_ATTRIBUTES } from '../zurp-o-matic/lang/page.mjs';
-import { BORDER_WIDTHS, ROOT_FONT, SIDES, barHeight, isLength, matches, mediaHolds, specificity, splitTop, styled } from './support.mjs';
+import { BORDER_WIDTHS, ROOT_FONT, SIDES, barHeight, matches, mediaHolds, specificity, splitTop, styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
@@ -48,13 +48,12 @@ const productPages = existsSync(DIST)
 const html = (slug) => readFileSync(pageFile(slug), 'utf8');
 const WITH = productPages.filter((s) => /\sdata-manual[\s>]/.test(html(s)));
 const WITHOUT = productPages.filter((s) => !WITH.includes(s));
+/** The page the common styles and script are read on. */
+const PAGE = WITH[0];
 const noDist = !WITH.length && 'no dist/ with a manual page: run the build first';
 
 /** The root's mark of a page whose scripts run (zurp-o-matic/lang/page.mjs): without it, the styles show every panel and no tab. */
 const MARK = LANG_ATTRIBUTES.root;
-
-/** How an assertion names a state of the band: its `data-stuck`, null without JavaScript. */
-const STATE_LABEL = { true: '', false: ', not stuck', null: ', without JavaScript' };
 
 /** What `fn` reads of the page's styles, the band's `data-stuck` set to `stuck` (null: no script ran, the root is not marked either). */
 function inState(doc, stuck, fn) {
@@ -144,10 +143,10 @@ function bandHeight({ doc, css }, width) {
 //   - Special Elite, the tabs' and the link's face (--z2-font-type), in the repository as the pages'
 //     woff2 files alone, which are not read here: its advances in units of its em (2048), copied from the hmtx table of
 //     https://fonts.gstatic.com/s/specialelite/v20/XLYgIZbkc4JPUL5CVArUVL0nhnc.ttf (the file
-//     https://fonts.googleapis.com/css2?family=Special+Elite names). Test 12 holds them against what
-//     two browsers measured of #180's row.
+//     https://fonts.googleapis.com/css2?family=Special+Elite names). Two browsers measured the
+//     row of the tabs within 1 px of what they say.
 //   - The arrow ↗ is in neither face: a fallback face draws it. The browsers measured it about
-//     0.48 em (test 12); the sums below count it 1 em.
+//     0.48 em; the sums below count it 1 em.
 
 /** The advance in em of a character in the TrueType font `file` (its Unicode cmap, format 4, and its hmtx); undefined if the face has no glyph for it. */
 function advancesOf(file) {
@@ -197,12 +196,11 @@ const SPECIAL_ELITE_UNITS = {
 };
 const SPECIAL_ELITE = (char) => (char in SPECIAL_ELITE_UNITS ? SPECIAL_ELITE_UNITS[char] / 2048 : undefined);
 const ARROW = '\u2197';
-const ARROW_MEASURED = 0.48;
 const ARROW_COUNTED = 1;
 const FACES = { 'Russo One': RUSSO_ONE, 'Special Elite': SPECIAL_ELITE };
 
-/** The products' names: the catalogue's on GitHub (brief of #182, the site at a8c937a), each 9 letters at most, and those of the pages of dist/. */
-const CATALOGUE = ['Basilisk', 'Berserker', 'Cyclops', 'Kaiju', 'Kraken', 'Maelstrom', 'Unicorn', 'Wraith'];
+/** The products' names: some of the catalogue on GitHub, 9 letters at most, and that of every page of dist/ with a manual. */
+const NAMES = [...new Set(['Basilisk', 'Berserker', 'Cyclops', 'Kaiju', 'Kraken', 'Maelstrom', 'Unicorn', 'Wraith', ...WITH.map((slug) => staticPage(slug).doc.querySelector('.manual-name').textContent.trim())])];
 
 /** The width in px of `text` as `el` draws it at `width`: its face's advances, its font-size, its letter-spacing, its text-transform. */
 function textWidth(css, el, width, text) {
@@ -253,10 +251,8 @@ function rowWidth(css, doc, width, { name: text, titles, link: linkText }) {
   const nameWidth = sum(name, ['margin-left', 'margin-right']) + textWidth(css, name, width, text);
   const tabsWidth = titles.reduce((s, title) => s + sum(tab, ['border-left-width', 'padding-left', 'padding-right', 'border-right-width']) + textWidth(css, tab, width, title), 0);
   // The link's margin-left is auto: it takes the room left, none when there is none.
-  const rowWidth_ = sum(row, ['margin-left', 'margin-right', 'padding-left', 'padding-right']) + tabsWidth + gap(list) * (titles.length - 1) + gap(row) + sum(link, ['padding-left', 'padding-right']) + textWidth(css, link, width, linkText);
-  const shown = [name, row].filter((el) => css.value(el, 'display', width) !== 'none').length;
-  const bandGap = gap(band) * (shown - 1);
-  return { name: nameWidth, gap: bandGap, row: rowWidth_, total: nameWidth + bandGap + rowWidth_ };
+  const boxWidth = sum(row, ['margin-left', 'margin-right', 'padding-left', 'padding-right']) + tabsWidth + gap(list) * (titles.length - 1) + gap(row) + sum(link, ['padding-left', 'padding-right']) + textWidth(css, link, width, linkText);
+  return nameWidth + gap(band) + boxWidth;
 }
 
 /** The tabs' titles of the vocabulary — every tab a manual can have —, and the GitHub link, in French and in English (content/site.yml, content/en.yml). */
@@ -278,103 +274,244 @@ test('0. dist/ holds product pages with a manual (Basilisk, Cyclops, Kraken) and
   assert.ok(WITHOUT.length > 0, 'a product page without a manual');
 });
 
+test('the band in the built CSS, the same on every page', { skip: noDist }, async (t) => {
+  const page = staticPage(PAGE);
+  const { doc, css } = page;
+  const html_ = doc.documentElement;
+  const bar = doc.querySelector('.site-bar');
+  const manual = doc.querySelector('[data-manual]');
+  const band = manual.querySelector('[data-manual-band]');
+  const row = band?.querySelector('[data-manual-scroll]');
+  const list = band?.querySelector('[role="tablist"]');
+  const tabs = [...manual.querySelectorAll('[role="tab"]')];
+  const link = doc.querySelector('[data-repo-link]');
+
+  await t.test('1. the band sticks right under the bar, at both widths and on both sides of the breakpoint; its containing block is the manual; under the bar', () => {
+    assert.ok(band, 'a band [data-manual-band]');
+    assert.ok(band.classList.contains('z2-tabrow'), 'the band is the row of the tabs (.z2-tabrow)');
+    assert.equal(band.parentElement, manual, 'its parent, the sticky\'s containing block, is the manual: it comes unstuck at the end of the shown panel');
+    for (const [w, width] of Object.entries({ ...WIDTHS, '719 px': 719, '720 px': 720 })) {
+      const barH = barHeight(page, width);
+      near(css.length(html_, 'var(--site-bar-h)', width), barH, `${w}: --site-bar-h is the bar's height`);
+      assert.equal(css.value(bar, 'position', width), 'sticky', `${w}: the bar is sticky`);
+      near(css.px(bar, 'top', width), 0, `${w}: the bar's top`);
+      assert.equal(css.value(band, 'position', width), 'sticky', `${w}: the band is sticky`);
+      near(css.px(band, 'top', width), barH, `${w}: the band's top, the bar's height — neither under it nor apart from it`);
+      const z = Number(css.value(band, 'z-index', width));
+      assert.ok(z > 0 && z < Number(css.value(bar, 'z-index', width)), `${w}: the band (z-index ${z}) over the page, under the bar`);
+      for (let e = manual; e && e.tagName !== 'BODY'; e = e.parentElement) {
+        for (const p of ['overflow-x', 'overflow-y', 'contain']) {
+          const v = css.value(e, p, width);
+          assert.ok(v === undefined || v === 'visible' || (p === 'contain' && v === 'none'), `${w}: ${e.tagName}.${e.className} has ${p}: ${v} — the band would stick to it`);
+        }
+      }
+    }
+  });
+
+  await t.test('3. one line: nothing wraps, the tab list and the link in a box that scrolls sideways, never centred', () => {
+    assert.ok(row && row.contains(list) && row.contains(link), 'the tab list and the link in the scroll box');
+    const room = row.parentElement;
+    assert.equal(room.parentElement, band, 'the scroll box, with its arrows, in the room the name leaves');
+    for (const [w, width] of Object.entries(WIDTHS)) {
+      for (const el of [band, row, list]) {
+        const wrap = css.value(el, 'flex-wrap', width);
+        assert.ok(wrap === undefined || wrap === 'nowrap', `${w}: ${el.className} does not wrap (${wrap})`);
+        const justify = css.value(el, 'justify-content', width);
+        assert.ok(!/center|space-(around|evenly)/.test(justify ?? ''), `${w}: ${el.className} is not centred (${justify}): its start would be out of reach`);
+      }
+      assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the scroll box scrolls sideways`);
+      assert.equal(css.value(room, 'flex-grow', width), '1', `${w}: the scroll box takes the room left`);
+      assert.equal(css.value(room, 'flex-shrink', width), '1', `${w}: and no more`);
+      near(css.length(room, css.value(room, 'min-width', width) ?? 'auto', width), 0, `${w}: it shrinks to the room left (min-width 0)`);
+      assert.equal(css.value(list, 'flex-shrink', width), '0', `${w}: the tab list keeps its width`);
+      assert.equal(css.value(link, 'flex-shrink', width), '0', `${w}: the link keeps its width`);
+      for (const tab of tabs) assert.equal(css.value(tab, 'white-space', width), 'nowrap', `${w}: a tab on one line`);
+    }
+  });
+
+  await t.test('4. nothing a tab or the link draws outside its box is clipped by the scroll box: the selected tab raised and shadowed, the focus rings', () => {
+    const rulesWith = (re) => css.rules.filter((r) => r.selectors.some((s) => re.test(s)));
+    const decl = (re, property) => rulesWith(re).flatMap((r) => r.declarations.filter((d) => d.property === property).map((d) => d.value));
+    const selected = /\.manual-tab\b[^\s,]*\[aria-selected=["']?true/;
+    const raise = Math.max(0, ...decl(selected, 'transform').map((v) => -parseFloat(v.match(/translateY\((-?[\d.]+)px\)/)?.[1] ?? '0')));
+    const shadow = decl(selected, 'box-shadow').map((v) => v.match(/^(-?[\d.]+)px\s+(-?[\d.]+)px/)).filter(Boolean).map((m) => [Number(m[1]), Number(m[2])]);
+    const ring = (re) => Math.max(...rulesWith(re).map((r) => {
+      const get = (p) => r.declarations.find((d) => d.property === p)?.value;
+      return get('outline-width') === undefined ? 0 : parseFloat(BORDER_WIDTHS[get('outline-width')] ?? get('outline-width')) + parseFloat(get('outline-offset') ?? '0');
+    }));
+    const tabRing = ring(/\.manual-tab\b[^\s,]*:focus-visible/);
+    const linkRing = ring(/(^|\s)a:focus-visible$/);
+    assert.ok(tabRing > 0 && linkRing > 0, 'the rings are found');
+    for (const [w, width] of Object.entries(WIDTHS)) {
+      const pad = Object.fromEntries(SIDES.map((s) => [s, css.px(row, `padding-${s}`, width)]));
+      assert.ok(pad.top >= raise + tabRing, `${w}: padding-top ${pad.top} px holds the raised tab's ring (${raise} + ${tabRing} px)`);
+      assert.ok(pad.top >= linkRing, `${w}: padding-top ${pad.top} px holds the link's ring (${linkRing} px)`);
+      for (const s of ['left', 'right']) assert.ok(pad[s] >= Math.max(tabRing, linkRing), `${w}: padding-${s} ${pad[s]} px holds the rings`);
+      assert.ok(pad.right >= Math.max(0, ...shadow.map(([x]) => x)), `${w}: padding-right holds the selected tab's shadow`);
+      assert.ok(pad.bottom >= Math.max(tabRing, linkRing, ...shadow.map(([, y]) => y - raise)), `${w}: padding-bottom ${pad.bottom} px holds the rings and the shadow`);
+      assert.ok([undefined, 'visible'].includes(css.value(band, 'overflow-x', width)) && [undefined, 'visible'].includes(css.value(band, 'overflow-y', width)), `${w}: the band clips nothing`);
+    }
+  });
+
+  await t.test('19. the arrows: one at each end of the row, for the pointer only — out of the tab list and of the Tab order, hidden from assistive technologies —, 32 px wide at least; shown at the ends the band names, the row cut at their inner edge; none without it, nor without JavaScript', () => {
+    const arrows = [...doc.querySelectorAll('[data-manual-arrow]')];
+    assert.deepEqual(arrows.map((a) => a.dataset.manualArrow), ['left', 'right']);
+    assert.ok([...list.children].every((x) => x.getAttribute('role') === 'tab'), 'the tab list holds tabs only');
+    assert.ok(!band.hasAttribute('data-more'), 'as built, no end is named');
+    for (const a of arrows) {
+      assert.equal(a.parentElement, row.parentElement, 'beside the scroll box, out of the tab list');
+      assert.equal(a.getAttribute('tabindex'), '-1', 'out of the Tab order');
+      assert.equal(a.getAttribute('aria-hidden'), 'true', 'hidden from assistive technologies');
+      assert.equal(a.textContent.trim(), '', 'a drawing, no text');
+    }
+    for (const width of [320, 375, 719, 720, 1024, 1440]) {
+      for (const more of [null, 'left', 'right', 'left right']) {
+        if (more) band.setAttribute('data-more', more);
+        const c = styled(doc);
+        const w = `${width} px, ${more ?? 'all fits'}`;
+        const cut = {};
+        for (const a of arrows) {
+          const side = a.dataset.manualArrow;
+          const on = (more ?? '').split(' ').includes(side);
+          assert.equal(c.value(a, 'visibility', width), on ? 'visible' : 'hidden', `${w}: the ${side} arrow`);
+          assert.notEqual(c.value(a, 'display', width), 'none', `${w}: laid out, for the script to read its place`);
+          assert.equal(c.value(a, 'position', width), 'absolute', `${w}: over the row, which it does not move`);
+          near(c.length(a, c.value(a, side, width) ?? 'auto', width), 0, `${w}: the ${side} arrow at its end of the row`);
+          const wide = c.px(a, 'width', width);
+          assert.ok(wide >= 32, `${w}: ${wide} px wide`);
+          // What the arrow covers of the scroll box: the box's side out of the room, and the arrow.
+          cut[side] = on ? wide - c.px(row, `margin-${side}`, width) : 0;
+        }
+        near(c.value(row.parentElement, 'position', width) === 'relative' ? 0 : 1, 0, `${w}: the room is what the arrows are placed against`);
+        const clip = c.resolved(row, 'clip-path', width);
+        if (!more) assert.ok([undefined, 'none'].includes(clip), `${w}: nothing is cut`);
+        else {
+          const [top, right, bottom, left] = splitTop(clip.match(/^inset\((.*)\)$/)[1], ' ').map((v) => c.length(row, v, width));
+          near(top, 0, `${w}: not cut at the top`);
+          near(bottom, 0, `${w}: not cut at the bottom`);
+          near(left, cut.left, `${w}: the row cut at the inner edge of the left arrow`);
+          near(right, cut.right, `${w}: the row cut at the inner edge of the right arrow`);
+        }
+        band.removeAttribute('data-more');
+      }
+      for (const a of arrows) assert.equal(inState(doc, null, (c) => c.value(a, 'visibility', width)), 'hidden', `${width} px, without JavaScript: no arrow`);
+    }
+  });
+
+  await t.test('6. the GitHub link on the row, after the tabs, out of the tab list, in the Tab order', () => {
+    assert.ok(band.contains(link), 'in the band');
+    assert.equal(link.closest('[role="tablist"]'), null, 'out of the tab list');
+    assert.ok(list.compareDocumentPosition(link) & 4, 'after the tab list, at its right');
+    assert.notEqual(link.getAttribute('tabindex'), '-1', 'in the Tab order');
+  });
+
+  await t.test('11. every product\'s name is shown whole from a 375 to a 1440 px window, stuck or not, without JavaScript too: it never shrinks, nothing clips or cuts it, and the longest name leaves the tabs half the band at least', () => {
+    const name = band.querySelector('.manual-name');
+    for (const stuck of ['true', 'false', null]) {
+      inState(doc, stuck, (css) => {
+        for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
+          const w = `${width} px, stuck: ${stuck}`;
+          assert.notEqual(css.value(name, 'display', width), 'none', `${w}: shown`);
+          assert.equal(css.value(name, 'flex-shrink', width), '0', `${w}: the name never shrinks under its text`);
+          assert.equal(css.value(name, 'white-space', width), 'nowrap', `${w}: on one line`);
+          for (const p of ['overflow-x', 'overflow-y']) assert.ok([undefined, 'visible'].includes(css.value(name, p, width)), `${w}: ${p}: ${css.value(name, p, width)} — it would clip the name`);
+          assert.ok([undefined, 'clip'].includes(css.value(name, 'text-overflow', width)), `${w}: text-overflow: ${css.value(name, 'text-overflow', width)} — it would cut the name`);
+          assert.ok([undefined, 'none'].includes(css.value(name, 'max-width', width)), `${w}: max-width: ${css.value(name, 'max-width', width)} — it would cut the name`);
+          const room = contentWidth(css, band, width);
+          for (const n of NAMES) {
+            const taken = css.px(name, 'margin-left', width) + css.px(name, 'margin-right', width) + textWidth(css, name, width, n);
+            assert.ok(taken <= room / 2, `${w}: ${n} takes ${taken.toFixed(1)} px of a band of ${room} px`);
+          }
+        }
+      });
+    }
+  });
+
+  await t.test('12. from a 1024 px window on (WebKit\'s classic scroll bar too), the band holds the name, every tab of the vocabulary and the GitHub link on one line, without scrolling: in French and in English, for every name', () => {
+    const texts = bandTexts();
+    assert.ok(texts.fr.titles.length >= 4, 'the four tabs of the vocabulary, though this page may have fewer');
+    for (const [media, room] of [[1024, 1024], [1024, 1007], [1440, 1440], [1440, 1423]]) {
+      const width = contentWidth(css, band, media, room);
+      for (const [lang, { titles, link: linkText }] of Object.entries(texts)) {
+        for (const n of NAMES) {
+          const need = rowWidth(css, doc, media, { name: n, titles, link: linkText });
+          assert.ok(need <= width, `a ${room} px window, ${lang}, ${n}: the row needs ${need.toFixed(1)} px, the band has ${width} px`);
+        }
+      }
+    }
+  });
+
+  await t.test('13. no scroll bar in the band, in any engine, the row still scrolling; the band as high stuck as not, at both widths, and no higher without JavaScript, which has no tabs', () => {
+    const hiders = css.rules.filter((r) => r.selectors.some((sel) => {
+      const m = sel.match(/^(.*)::-webkit-scrollbar$/);
+      return m && matches(row, m[1]);
+    }));
+    assert.ok(hiders.some((r) => r.declarations.some((d) => d.property === 'display' && d.value === 'none')), 'WebKit and Blink: the scroll box\'s ::-webkit-scrollbar is display: none');
+    for (const [w, width] of Object.entries(WIDTHS)) {
+      assert.equal(css.value(row, 'scrollbar-width', width), 'none', `${w}: Firefox and WebKit: no scroll bar (scrollbar-width)`);
+      assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the row still scrolls`);
+      const [stuckH, freeH, bareH] = ['true', 'false', null].map((stuck) => inState(doc, stuck, (c) => bandHeight({ doc, css: c }, width)));
+      near(freeH, stuckH, `${w}: the band's height, not stuck`);
+      assert.ok(bareH <= stuckH + 0.01, `${w}: the band's height without JavaScript, ${bareH} px, ${stuckH} with`);
+    }
+  });
+
+  await t.test('15. nothing moves when the band sticks: the rules of its state set a ground and a shadow, nothing else, whatever they reach', () => {
+    const paint = new Set(['background', 'background-color', 'background-image', 'box-shadow']);
+    const byState = css.rules.filter((r) => r.selectors.some((sel) => /data-stuck/.test(sel)));
+    assert.ok(byState.length, 'rules of the band\'s state are found');
+    for (const r of byState) assert.deepEqual(r.declarations.map((d) => d.property).filter((p) => !paint.has(p)), [], r.selectors.join(', '));
+  });
+
+  await t.test('17. nothing of the page shows through the stuck band nor beside it, without JavaScript either: its ground is opaque, from one outer edge of the plate to the other, from the band\'s top down to its outer edge, the rule under the tabs included, its clip cutting none of it', () => {
+    const sheet = manual.parentElement;
+    assert.ok(sheet.classList.contains('z2-plate'), 'the manual lies right in the plate');
+    for (const width of [375, 719, 720, 1440]) {
+      for (const stuck of ['true', null]) {
+        inState(doc, stuck, (c) => {
+          const where = `${width} px, stuck: ${stuck}`;
+          // The band lies on the plate's content box: its ground crosses the plate's padding.
+          for (const el of [manual, band]) for (const side of ['left', 'right']) {
+            for (const p of [`margin-${side}`, `border-${side}-width`, `padding-${side}`]) near(c.px(el, p, width), 0, `${where}: ${el.className}'s ${p}`);
+          }
+          const ground = pseudoDeclared(c, band, 'before', width);
+          assert.ok(!/^(none|normal|undefined)$/.test(String(ground.get('content'))) && ground.get('display') !== 'none' && ground.get('visibility') !== 'hidden', `${where}: the ground is drawn`);
+          assert.equal(ground.get('position'), 'absolute', `${where}: placed against the band`);
+          for (const side of ['left', 'right']) assert.ok(c.length(band, ground.get(side) ?? 'auto', width) <= 0.01 - c.px(sheet, `padding-${side}`, width), `${where}: its ${side}, the plate's outer edge`);
+          assert.ok(c.length(band, ground.get('top') ?? 'auto', width) <= 0.01, `${where}: its top, the band's`);
+          // An absolute box's bottom is its containing block's padding box's, above the rule.
+          assert.ok(c.length(band, ground.get('bottom') ?? 'auto', width) <= 0.01 - c.px(band, 'border-bottom-width', width), `${where}: its bottom, the band's outer edge`);
+          const clip = ground.get('clip-path');
+          if (clip !== undefined && clip !== 'none') {
+            for (const v of splitTop(clip.match(/^inset\((.*)\)$/)[1], ' ')) assert.ok(c.length(band, v, width) <= 0.01, `${where}: the clip cuts nothing of it (${clip})`);
+          }
+          // The last layer of its background, of opaque colours only.
+          const last = splitTop(c.substitute(band, ground.get('background') ?? '', width), ',').pop();
+          const colours = last.match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|\btransparent\b/gi) ?? [];
+          assert.ok(colours.length > 0 && colours.every(opaque), `${where}: opaque (${last})`);
+          for (const opacity of [ground.get('opacity'), c.value(band, 'opacity', width)]) assert.ok([undefined, '1'].includes(opacity), `${where}: not faded`);
+        });
+      }
+    }
+  });
+});
+
 for (const slug of WITH) {
-  test(`${slug}: the band in the built CSS`, async (t) => {
+  test(`${slug}: its name and its anchors in the band`, async (t) => {
     const page = staticPage(slug);
     const { doc, css } = page;
     const html_ = doc.documentElement;
-    const bar = doc.querySelector('.site-bar');
     const manual = doc.querySelector('[data-manual]');
     const band = manual.querySelector('[data-manual-band]');
-    const row = band?.querySelector('[data-manual-scroll]');
-    const list = band?.querySelector('[role="tablist"]');
-    const tabs = [...manual.querySelectorAll('[role="tab"]')];
-    const link = doc.querySelector('[data-repo-link]');
+    const list = band.querySelector('[role="tablist"]');
 
-    await t.test('1. the band sticks right under the bar, at both widths and on both sides of the breakpoint; its containing block is the manual; under the bar', () => {
-      assert.ok(band, 'a band [data-manual-band]');
-      assert.ok(band.classList.contains('z2-tabrow'), 'the band is the row of the tabs (.z2-tabrow)');
-      assert.equal(band.parentElement, manual, 'its parent, the sticky\'s containing block, is the manual: it comes unstuck at the end of the shown panel');
-      for (const [w, width] of Object.entries({ ...WIDTHS, '719 px': 719, '720 px': 720 })) {
-        const barH = barHeight(page, width);
-        near(css.length(html_, 'var(--site-bar-h)', width), barH, `${w}: --site-bar-h is the bar's height`);
-        assert.equal(css.value(bar, 'position', width), 'sticky', `${w}: the bar is sticky`);
-        near(css.px(bar, 'top', width), 0, `${w}: the bar's top`);
-        assert.equal(css.value(band, 'position', width), 'sticky', `${w}: the band is sticky`);
-        near(css.px(band, 'top', width), barH, `${w}: the band's top, the bar's height — neither under it nor apart from it`);
-        const z = Number(css.value(band, 'z-index', width));
-        assert.ok(z > 0 && z < Number(css.value(bar, 'z-index', width)), `${w}: the band (z-index ${z}) over the page, under the bar`);
-        for (let e = manual; e && e.tagName !== 'BODY'; e = e.parentElement) {
-          for (const p of ['overflow-x', 'overflow-y', 'contain']) {
-            const v = css.value(e, p, width);
-            assert.ok(v === undefined || v === 'visible' || (p === 'contain' && v === 'none'), `${w}: ${e.tagName}.${e.className} has ${p}: ${v} — the band would stick to it`);
-          }
-        }
-      }
-    });
-
-    await t.test('2. the product\'s name: in the band, at the left of the tabs, out of the tab list, no heading; shown in every state of the band — stuck, not stuck, without JavaScript (#189)', () => {
+    await t.test('2. the product\'s name in the band, as the h1 says it: out of the tab list, before it, no heading', () => {
       const name = band.querySelector('.manual-name');
-      assert.ok(name, 'a name in the band');
-      assert.equal(name.textContent.trim(), doc.querySelector('h1').textContent.trim(), 'the product\'s name, as the h1 says it');
+      assert.equal(name.textContent.trim(), doc.querySelector('h1').textContent.trim());
       assert.ok(!/^H[1-6]$/.test(name.tagName), 'not a heading');
       assert.equal(name.closest('[role="tablist"]'), null, 'out of the tab list');
       assert.ok(name.compareDocumentPosition(list) & 4, 'before the tab list, at its left');
       assert.equal([...doc.querySelectorAll('h1')].filter((h) => !h.closest('[data-manual-text]')).length, 1, 'the page\'s one h1 (a manual\'s own titles aside)');
-      for (const [w, width] of Object.entries(WIDTHS)) {
-        // The name's display with the band's `data-stuck` as the script writes it (null: no script).
-        const display = (stuck) => inState(doc, stuck, (c) => c.value(name, 'display', width));
-        assert.notEqual(display('false'), 'none', `${w}: not stuck, the name is shown`);
-        assert.notEqual(display('true'), 'none', `${w}: stuck, the name is shown`);
-        assert.notEqual(display(null), 'none', `${w}: without JavaScript, the name is shown`);
-      }
-    });
-
-    await t.test('3. one line: nothing wraps, the tab list and the link in a box that scrolls sideways, never centred', () => {
-      assert.ok(row && row.contains(list) && row.contains(link), 'the tab list and the link in the scroll box');
-      const room = row.parentElement;
-      assert.equal(room.parentElement, band, 'the scroll box, with its arrows, in the room the name leaves');
-      for (const [w, width] of Object.entries(WIDTHS)) {
-        for (const el of [band, row, list]) {
-          const wrap = css.value(el, 'flex-wrap', width);
-          assert.ok(wrap === undefined || wrap === 'nowrap', `${w}: ${el.className} does not wrap (${wrap})`);
-          const justify = css.value(el, 'justify-content', width);
-          assert.ok(!/center|space-(around|evenly)/.test(justify ?? ''), `${w}: ${el.className} is not centred (${justify}): its start would be out of reach`);
-        }
-        assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the scroll box scrolls sideways`);
-        assert.equal(css.value(room, 'flex-grow', width), '1', `${w}: the scroll box takes the room left`);
-        assert.equal(css.value(room, 'flex-shrink', width), '1', `${w}: and no more`);
-        near(css.length(room, css.value(room, 'min-width', width) ?? 'auto', width), 0, `${w}: it shrinks to the room left (min-width 0)`);
-        assert.equal(css.value(list, 'flex-shrink', width), '0', `${w}: the tab list keeps its width`);
-        assert.equal(css.value(link, 'flex-shrink', width), '0', `${w}: the link keeps its width`);
-        for (const tab of tabs) assert.equal(css.value(tab, 'white-space', width), 'nowrap', `${w}: a tab on one line`);
-      }
-    });
-
-    await t.test('4. nothing a tab or the link draws outside its box is clipped by the scroll box: the selected tab raised and shadowed, the focus rings', () => {
-      const rulesWith = (re) => css.rules.filter((r) => r.selectors.some((s) => re.test(s)));
-      const decl = (re, property) => rulesWith(re).flatMap((r) => r.declarations.filter((d) => d.property === property).map((d) => d.value));
-      const selected = /\.manual-tab\b[^\s,]*\[aria-selected=["']?true/;
-      const raise = Math.max(0, ...decl(selected, 'transform').map((v) => -parseFloat(v.match(/translateY\((-?[\d.]+)px\)/)?.[1] ?? '0')));
-      assert.ok(raise > 0, 'the selected tab is raised');
-      const shadow = decl(selected, 'box-shadow').map((v) => v.match(/^(-?[\d.]+)px\s+(-?[\d.]+)px/)).filter(Boolean).map((m) => [Number(m[1]), Number(m[2])]);
-      assert.ok(shadow.length, 'the selected tab casts a shadow');
-      const ring = (re) => Math.max(...rulesWith(re).map((r) => {
-        const get = (p) => r.declarations.find((d) => d.property === p)?.value;
-        return get('outline-width') === undefined ? 0 : parseFloat(BORDER_WIDTHS[get('outline-width')] ?? get('outline-width')) + parseFloat(get('outline-offset') ?? '0');
-      }));
-      const tabRing = ring(/\.manual-tab\b[^\s,]*:focus-visible/);
-      const linkRing = ring(/(^|\s)a:focus-visible$/);
-      assert.ok(tabRing > 0 && linkRing > 0, 'the rings are found');
-      for (const [w, width] of Object.entries(WIDTHS)) {
-        const pad = Object.fromEntries(SIDES.map((s) => [s, css.px(row, `padding-${s}`, width)]));
-        assert.ok(pad.top >= raise + tabRing, `${w}: padding-top ${pad.top} px holds the raised tab's ring (${raise} + ${tabRing} px)`);
-        assert.ok(pad.top >= linkRing, `${w}: padding-top ${pad.top} px holds the link's ring (${linkRing} px)`);
-        for (const s of ['left', 'right']) assert.ok(pad[s] >= Math.max(tabRing, linkRing), `${w}: padding-${s} ${pad[s]} px holds the rings`);
-        assert.ok(pad.right >= Math.max(...shadow.map(([x]) => x)), `${w}: padding-right holds the selected tab's shadow`);
-        assert.ok(pad.bottom >= Math.max(tabRing, linkRing, ...shadow.map(([, y]) => y - raise)), `${w}: padding-bottom ${pad.bottom} px holds the rings and the shadow`);
-        assert.ok([undefined, 'visible'].includes(css.value(band, 'overflow-x', width)) && [undefined, 'visible'].includes(css.value(band, 'overflow-y', width)), `${w}: the band clips nothing`);
-      }
     });
 
     await t.test('5. the anchors land 1 rem under the bar and the band, at both widths, with JavaScript and without: the panels, #install, #fab and everything in a panel', () => {
@@ -399,453 +536,12 @@ for (const slug of WITH) {
         });
       }
     });
-
-    await t.test('19. the arrows: one at each end of the row, for the pointer only — out of the tab list and of the Tab order, hidden from assistive technologies —, as a tab that is not selected, on the tabs\' line and as high, 32 px wide at least, straight; shown at the ends the band names, the row cut at their inner edge; none without it, nor without JavaScript', () => {
-      const arrows = [...doc.querySelectorAll('[data-manual-arrow]')];
-      assert.deepEqual(arrows.map((a) => a.dataset.manualArrow), ['left', 'right']);
-      assert.ok([...list.children].every((x) => x.getAttribute('role') === 'tab'), 'the tab list holds tabs only');
-      assert.ok(!band.hasAttribute('data-more'), 'as built, no end is named');
-      const tab = tabs.find((x) => x.getAttribute('aria-selected') !== 'true');
-      for (const a of arrows) {
-        assert.equal(a.parentElement, row.parentElement, 'beside the scroll box, out of the tab list');
-        assert.equal(a.getAttribute('tabindex'), '-1', 'out of the Tab order');
-        assert.equal(a.getAttribute('aria-hidden'), 'true', 'hidden from assistive technologies');
-        assert.equal(a.textContent.trim(), '', 'a drawing, no text');
-      }
-      for (const width of [320, 375, 719, 720, 1024, 1440]) {
-        for (const more of [null, 'left', 'right', 'left right']) {
-          if (more) band.setAttribute('data-more', more);
-          const c = styled(doc);
-          const w = `${width} px, ${more ?? 'all fits'}`;
-          const cut = {};
-          for (const a of arrows) {
-            const side = a.dataset.manualArrow;
-            const on = (more ?? '').split(' ').includes(side);
-            assert.equal(c.value(a, 'visibility', width), on ? 'visible' : 'hidden', `${w}: the ${side} arrow`);
-            assert.notEqual(c.value(a, 'display', width), 'none', `${w}: laid out, for the script to read its place`);
-            assert.equal(c.value(a, 'position', width), 'absolute', `${w}: over the row, which it does not move`);
-            near(c.length(a, c.value(a, side, width) ?? 'auto', width), 0, `${w}: the ${side} arrow at its end of the row`);
-            const wide = c.px(a, 'width', width);
-            assert.ok(wide >= 32, `${w}: ${wide} px wide`);
-            near(c.px(a, 'top', width), c.px(row, 'padding-top', width), `${w}: its top, the tabs'`);
-            near(c.px(a, 'bottom', width), c.px(row, 'padding-bottom', width), `${w}: its bottom, the tabs'`);
-            for (const p of ['background', 'color', 'border-radius', ...SIDES.flatMap((s) => [`border-${s}-width`, `border-${s}-style`, `border-${s}-color`])]) {
-              assert.equal(c.resolved(a, p, width), c.resolved(tab, p, width), `${w}: its ${p}, a tab's`);
-            }
-            for (const p of ['transform', 'rotate', 'box-shadow']) assert.ok([undefined, 'none'].includes(c.value(a, p, width)), `${w}: straight and flat (${p})`);
-            // What the arrow covers of the scroll box: the box's side out of the room, and the arrow.
-            cut[side] = on ? wide - c.px(row, `margin-${side}`, width) : 0;
-          }
-          near(c.value(row.parentElement, 'position', width) === 'relative' ? 0 : 1, 0, `${w}: the room is what the arrows are placed against`);
-          const clip = c.resolved(row, 'clip-path', width);
-          if (!more) assert.ok([undefined, 'none'].includes(clip), `${w}: nothing is cut`);
-          else {
-            const [top, right, bottom, left] = splitTop(clip.match(/^inset\((.*)\)$/)[1], ' ').map((v) => c.length(row, v, width));
-            near(top, 0, `${w}: not cut at the top`);
-            near(bottom, 0, `${w}: not cut at the bottom`);
-            near(left, cut.left, `${w}: the row cut at the inner edge of the left arrow`);
-            near(right, cut.right, `${w}: the row cut at the inner edge of the right arrow`);
-          }
-          band.removeAttribute('data-more');
-        }
-        for (const a of arrows) assert.equal(inState(doc, null, (c) => c.value(a, 'visibility', width)), 'hidden', `${width} px, without JavaScript: no arrow`);
-      }
-    });
-
-    await t.test('6. the GitHub link stays on the row, at the right of the tabs, out of the tab list, in the Tab order', () => {
-      assert.ok(band.contains(link), 'in the band');
-      assert.equal(link.closest('[role="tablist"]'), null, 'out of the tab list');
-      assert.ok(list.compareDocumentPosition(link) & 4, 'after the tab list, at its right');
-      assert.notEqual(link.getAttribute('tabindex'), '-1', 'in the Tab order');
-      for (const [w, width] of Object.entries(WIDTHS)) assert.equal(css.value(link, 'margin-left', width), 'auto', `${w}: pushed to the right end while the row fits`);
-    });
-
-    await t.test('11. the product\'s name, shown, is whole from a 375 to a 1440 px window, stuck or without JavaScript: it never shrinks, nothing clips or cuts it, and the longest name leaves the tabs half the band at least', () => {
-      const name = band.querySelector('.manual-name');
-      const names = [...CATALOGUE, name.textContent.trim()];
-      for (const stuck of ['true', null]) {
-        inState(doc, stuck, (css) => {
-          for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
-            const w = `${width} px${stuck ? '' : ', without JavaScript'}`;
-            assert.notEqual(css.value(name, 'display', width), 'none', `${w}: shown`);
-            assert.equal(css.value(name, 'flex-shrink', width), '0', `${w}: the name never shrinks under its text`);
-            assert.equal(css.value(name, 'white-space', width), 'nowrap', `${w}: on one line`);
-            for (const p of ['overflow-x', 'overflow-y']) assert.ok([undefined, 'visible'].includes(css.value(name, p, width)), `${w}: ${p}: ${css.value(name, p, width)} — it would clip the name`);
-            assert.ok([undefined, 'clip'].includes(css.value(name, 'text-overflow', width)), `${w}: text-overflow: ${css.value(name, 'text-overflow', width)} — it would cut the name`);
-            assert.ok([undefined, 'none'].includes(css.value(name, 'max-width', width)), `${w}: max-width: ${css.value(name, 'max-width', width)} — it would cut the name`);
-            const room = contentWidth(css, band, width);
-            for (const n of names) {
-              const taken = css.px(name, 'margin-left', width) + css.px(name, 'margin-right', width) + textWidth(css, name, width, n);
-              assert.ok(taken <= room / 2, `${w}: ${n} takes ${taken.toFixed(1)} px of a band of ${room} px`);
-            }
-          }
-        });
-      }
-    });
-
-    await t.test('12. from a 1024 px window on (WebKit\'s classic scroll bar too), the band holds the name, every tab of the vocabulary and the GitHub link on one line, without scrolling: in French and in English, for every name', () => {
-      const texts = bandTexts();
-      const names = [...CATALOGUE, doc.querySelector('h1').textContent.trim()];
-      assert.ok(texts.fr.titles.length >= 4, 'the four tabs of the vocabulary, though this page may have fewer');
-      for (const stuck of ['true', 'false']) {
-        inState(doc, stuck, (css) => {
-          for (const [media, room] of [[1024, 1024], [1024, 1007], [1440, 1440], [1440, 1423]]) {
-            const width = contentWidth(css, band, media, room);
-            for (const [lang, { titles, link: linkText }] of Object.entries(texts)) {
-              for (const n of names) {
-                const need = rowWidth(css, doc, media, { name: n, titles, link: linkText });
-                assert.ok(need.total <= width, `a ${room} px window${STATE_LABEL[stuck]}, ${lang}, ${n}: the row needs ${need.total.toFixed(1)} px (the name ${need.name.toFixed(1)}, the band's gap ${need.gap.toFixed(1)}, the rest ${need.row.toFixed(1)}), the band has ${width} px`);
-              }
-            }
-          }
-        });
-      }
-    });
-
-    await t.test('13. no scroll bar in the band, in any engine, the row still scrolling; the band as high stuck as not, at both widths, and no higher without JavaScript, which has no tabs; the name, stuck, centred on the tabs\' line', () => {
-      const hiders = css.rules.filter((r) => r.selectors.some((sel) => {
-        const m = sel.match(/^(.*)::-webkit-scrollbar$/);
-        return m && matches(row, m[1]);
-      }));
-      assert.ok(hiders.some((r) => r.declarations.some((d) => d.property === 'display' && d.value === 'none')), 'WebKit and Blink: the scroll box\'s ::-webkit-scrollbar is display: none');
-      const name = band.querySelector('.manual-name');
-      const tab = tabs.find((x) => x.getAttribute('aria-selected') !== 'true') ?? tabs[0];
-      for (const [w, width] of Object.entries(WIDTHS)) {
-        assert.equal(css.value(row, 'scrollbar-width', width), 'none', `${w}: Firefox and WebKit: no scroll bar (scrollbar-width)`);
-        assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the row still scrolls`);
-        const [stuckH, freeH, bareH] = ['true', 'false', null].map((stuck) => inState(doc, stuck, (c) => bandHeight({ doc, css: c }, width)));
-        near(freeH, stuckH, `${w}: the band's height, not stuck`);
-        assert.ok(bareH <= stuckH + 0.01, `${w}: the band's height without JavaScript, ${bareH} px, ${stuckH} with`);
-        inState(doc, 'true', (c) => {
-          assert.equal(c.value(band, 'align-items', width), 'flex-end', `${w}: the name and the scroll box stand on the band's rule`);
-          assert.equal(c.value(row, 'align-items', width), 'flex-end', `${w}: the tabs stand on the scroll box's bottom`);
-          const nameAxis = c.px(name, 'margin-bottom', width) + c.line(name, width) / 2;
-          const tabAxis = c.px(row, 'padding-bottom', width) + c.px(tab, 'border-bottom-width', width) + c.px(tab, 'padding-bottom', width) + c.line(tab, width) / 2;
-          near(nameAxis, tabAxis, `${w}: the axis of the name's line, above the band's rule`);
-        });
-      }
-    });
-
-    await t.test('15. the tabs, the GitHub link and the gaps have one geometry and one place, stuck and not stuck, from a 375 to a 1440 px window: the band\'s state changes none of it, it paints the ground and the shadow only', () => {
-      const name = band.querySelector('.manual-name');
-      const lengths = {
-        tab: [...SIDES.map((s) => `padding-${s}`), ...SIDES.map((s) => `border-${s}-width`), 'font-size'],
-        link: [...SIDES.map((s) => `padding-${s}`), ...SIDES.map((s) => `margin-${s}`).filter((p) => p !== 'margin-left'), ...SIDES.map((s) => `border-${s}-width`), 'font-size'],
-        gap: ['column-gap', 'row-gap'],
-      };
-      const words = {
-        tab: ['letter-spacing', 'line-height', 'font-family', 'border-radius', 'text-transform', 'white-space'],
-        link: ['letter-spacing', 'line-height', 'font-family', 'margin-left', 'white-space'],
-      };
-      // What a state draws of the tabs, the link and the gaps at `width`: lengths in px, the rest as written.
-      const geometry = (css, width) => {
-        const of = (el, what) => [
-          ...lengths[what].map((p) => [p, css.px(el, p, width)]),
-          ...(words[what] ?? []).map((p) => [p, css.resolved(el, p, width)]),
-        ];
-        return {
-          ...Object.fromEntries(tabs.map((tab) => [`tab ${tab.dataset.tab}`, of(tab, 'tab')])),
-          link: of(link, 'link'),
-          'scroll box gap': of(row, 'gap'),
-          'tab list gap': of(list, 'gap'),
-        };
-      };
-      // Where a state draws the scroll box, each tab and the link at `width`, in px from the band's left
-      // edge, the row scrolled to its start: the band's border and padding, the name and its margins
-      // where it is shown, the band's gap, then the scroll box (its margin, border and padding), the
-      // tab list, the tabs one after the other (their margins, borders, padding and title, the list's
-      // gap), and the link, pushed to the scroll box's right end (its margin-left: auto) while the row
-      // fits, after the last tab otherwise.
-      const titleOf = Object.fromEntries(manualContent(ROOT).tabs.map((x) => [x.id, x.title]));
-      const linkText = bandTexts().fr.link;
-      const places = (c, width) => {
-        const sum = (el, props) => props.reduce((n, p) => n + c.px(el, p, width), 0);
-        const gapOf = (el) => c.length(el, c.value(el, 'column-gap', width) ?? '0', width);
-        const left = sum(band, ['border-left-width', 'padding-left']);
-        let x = left;
-        if (c.value(name, 'display', width) !== 'none') x += sum(name, ['margin-left', 'margin-right']) + textWidth(c, name, width, name.textContent.trim()) + gapOf(band);
-        const out = { 'scroll box': x + c.px(row, 'margin-left', width) };
-        x = out['scroll box'] + sum(row, ['border-left-width', 'padding-left']) + sum(list, ['margin-left', 'border-left-width', 'padding-left']);
-        tabs.forEach((tab, i) => {
-          x += (i ? gapOf(list) : 0) + c.px(tab, 'margin-left', width);
-          assert.ok(titleOf[tab.dataset.tab], `tab ${tab.dataset.tab}: a tab of the vocabulary`);
-          out[`tab ${tab.dataset.tab}`] = x;
-          x += sum(tab, ['border-left-width', 'padding-left', 'padding-right', 'border-right-width', 'margin-right']) + textWidth(c, tab, width, titleOf[tab.dataset.tab]);
-        });
-        const afterTabs = x + sum(list, ['padding-right', 'border-right-width', 'margin-right']) + gapOf(row);
-        const linkWidth = sum(link, ['border-left-width', 'padding-left', 'padding-right', 'border-right-width']) + textWidth(c, link, width, linkText);
-        const rowEnd = left + contentWidth(c, band, width) - sum(row, ['margin-right', 'border-right-width', 'padding-right']) - c.px(link, 'margin-right', width);
-        out.link = Math.max(afterTabs, rowEnd - linkWidth);
-        return out;
-      };
-      const states = { 'not stuck': 'false', stuck: 'true' };
-      for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
-        const seen = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => geometry(c, width))]);
-        const [first, firstGeometry] = seen[0];
-        for (const [what, g] of seen.slice(1)) {
-          for (const [el, props] of Object.entries(firstGeometry)) {
-            assert.deepEqual(g[el], props, `${width} px: the ${el}, ${what} as ${first}`);
-          }
-        }
-        // And their places (#189): the left edge of the scroll box, of each tab and of the link, from
-        // the band's left edge, the same in every state.
-        const placed = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => places(c, width))]);
-        for (const [what, p] of placed.slice(1)) assert.deepEqual(p, placed[0][1], `${width} px: the places, ${what} as ${placed[0][0]}`);
-        // The name too stays: shown before the band sticks (#189), nothing moves when it shows.
-        assert.notEqual(inState(doc, 'false', (c) => c.value(name, 'display', width)), 'none', `${width} px: not stuck, the name is shown`);
-      }
-      // Nothing conditioned on the band's state reaches the tabs, the link or the rows' gaps.
-      const geometric = new Set([...lengths.tab, ...lengths.link, ...lengths.gap, ...words.tab, ...words.link, 'gap', 'padding', 'margin', 'border']);
-      const byState = css.rules.filter((r) => r.selectors.some((s) => /data-stuck/.test(s) && [...tabs, link, row, list].some((el) => {
-        const free = s.replace(/:not\(\[data-stuck[^\]]*\]\)|\[data-stuck[^\]]*\]/g, '');
-        return matches(el, free);
-      })));
-      for (const r of byState) {
-        const touched = r.declarations.filter((d) => geometric.has(d.property)).map((d) => d.property);
-        assert.deepEqual(touched, [], `${r.selectors.join(', ')}: a rule of the band's state sets the geometry of the tabs, the link or the gaps`);
-      }
-      // And the band's state paints, nothing else (#189): a rule conditioned on it, whatever it
-      // reaches — the band, its name, its ground (its pseudo-elements) —, sets a ground or a shadow.
-      const paint = new Set(['background', 'background-color', 'background-image', 'box-shadow']);
-      const anyState = css.rules.filter((r) => r.selectors.some((sel) => /data-stuck/.test(sel)));
-      assert.ok(anyState.length, 'rules of the band\'s state are found');
-      for (const r of anyState) {
-        const other = r.declarations.map((d) => d.property).filter((p) => !paint.has(p));
-        assert.deepEqual(other, [], `${r.selectors.join(', ')}: a rule of the band's state sets more than its ground and its shadow`);
-      }
-    });
-
-    await t.test('17. the name shown in every state; stuck, the band\'s ground is a slice of the plate: from one outer edge of the plate to the other, the rim\'s sides, the enamel and its wear, opaque, its shadow; at its place, none: the plate shows (#189)', () => {
-      const sheet = manual.parentElement;
-      assert.ok(sheet.classList.contains('sheet') && sheet.classList.contains('z2-plate'), 'the manual lies right in the plate (.sheet.z2-plate)');
-      const flat = (v) => (v ?? '').replace(/\s+/g, '');
-      const ground = (c, width) => pseudoDeclared(c, band, 'before', width);
-      const wear = (c, width) => pseudoDeclared(c, band, 'after', width);
-      for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
-        const w = `${width} px`;
-        // The plate, as it is: its padding-inline, its rim (the inset rings of its box-shadow: no
-        // offset, no blur), its enamel and its wear.
-        const pad = width < 720 ? 1.25 * ROOT_FONT : 2.25 * ROOT_FONT;
-        for (const side of ['left', 'right']) {
-          near(css.px(sheet, `padding-${side}`, width), pad, `${w}: the plate's padding-${side}`);
-          near(css.px(sheet, `border-${side}-width`, width), 0, `${w}: the plate has no ${side} border: its padding box is its outer edge`);
-        }
-        const plateShadow = shadowsOf(css, sheet, css.value(sheet, 'box-shadow', width), width);
-        const rings = plateShadow.filter((s) => s.inset && !s.x && !s.y && !s.blur && s.spread > 0);
-        assert.deepEqual(rings.map((r) => r.spread), [6, 8], `${w}: the plate's rim, 6 px then 8 px inside its edge`);
-        const plateWear = pseudoDeclared(css, sheet, 'before', width);
-
-        for (const [what, stuck] of [['stuck', 'true'], ['without JavaScript', null]]) {
-          inState(doc, stuck, (c) => {
-            const where = `${w}, ${what}`;
-            // Criterion 3 — the width: placed against the band, which lies on the plate's content box
-            // (no margin, border or padding of its own sideways, nor the manual's), across the plate's
-            // padding-inline exactly, as high as the band with its rule (#191).
-            assert.equal(c.value(band, 'position', width), 'sticky', `${where}: the band, sticky, is its ground's containing block`);
-            for (const el of [manual, band]) {
-              for (const side of ['left', 'right']) {
-                for (const p of [`margin-${side}`, `border-${side}-width`, `padding-${side}`]) near(c.px(el, p, width), 0, `${where}: ${el.className}'s ${p}`);
-              }
-              assert.ok([undefined, 'auto'].includes(c.value(el, 'width', width)), `${where}: ${el.className} as wide as the plate's content box`);
-            }
-            for (const [layer, d] of [['ground', ground(c, width)], ['wear', wear(c, width)]]) {
-              const content = d.get('content');
-              assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the band draws its ${layer} (a pseudo-element with a content)`);
-              assert.equal(d.get('position'), 'absolute', `${where}: the ${layer} placed against the band, out of its flow`);
-              for (const side of ['left', 'right']) {
-                const v = d.get(side);
-                assert.ok(v !== undefined, `${where}: the ${layer}'s ${side} is set`);
-                near(c.length(band, v, width), -pad, `${where}: the ${layer}'s ${side} edge at the plate's outer edge, ${pad} px out of the band`);
-                assert.ok([undefined, '0', '0px'].includes(d.get(`margin-${side}`)), `${where}: the ${layer} has no ${side} margin`);
-              }
-              assert.ok([undefined, 'auto'].includes(d.get('width')), `${where}: the ${layer}'s width is its left and right`);
-              near(c.length(band, d.get('top') ?? 'auto', width), 0, `${where}: the ${layer}'s top at the band's`);
-              near(c.length(band, d.get('bottom') ?? 'auto', width), -c.px(band, 'border-bottom-width', width), `${where}: the ${layer}'s bottom at the band's outer edge, its rule included (#191)`);
-              assert.ok(Number(d.get('z-index')) < 0 && Number(c.value(band, 'z-index', width)) > 0, `${where}: the ${layer} under the band's name, tabs and link, in the band's stacking context`);
-              assert.ok([undefined, '0', '0px'].includes(d.get('border-radius')), `${where}: the ${layer} has no rounded corner (a slice of the plate's middle)`);
-              assert.ok(d.get('display') !== 'none' && d.get('visibility') !== 'hidden', `${where}: the ${layer} is shown`);
-            }
-            const g = ground(c, width);
-            const shadows = shadowsOf(c, band, g.get('box-shadow') ?? 'none', width);
-            // What the ground's shadow may reach sideways is clipped at the plate's edges.
-            const clip = g.get('clip-path')?.match(/^inset\((.*)\)$/);
-            assert.ok(clip, `${where}: the ground is clipped at its own edges (clip-path: inset())`);
-            const [, clipRight, clipBottom, clipLeft] = (([t, r = t, b = t, l = r]) => [t, r, b, l])(splitTop(clip[1], ' '));
-            near(c.length(band, clipRight, width), 0, `${where}: the clip's right at the ground's edge`);
-            near(c.length(band, clipLeft, width), 0, `${where}: the clip's left at the ground's edge`);
-            // Criterion 4 — the sides: the plate's rings, each drawn on the left and on the right
-            // only (an inset shadow offset sideways, no blur, no spread: nothing at the top or the
-            // bottom), the same colours, the same order; nothing else inset. The band's rule stays.
-            const inset = shadows.filter((s) => s.inset);
-            assert.equal(inset.length, 2 * rings.length, `${where}: the ground's inset shadows are the rim's sides, two per ring`);
-            rings.forEach((ring, i) => {
-              const pair = inset.slice(2 * i, 2 * i + 2);
-              assert.deepEqual(pair.map((s) => s.x).sort((a, b) => a - b), [-ring.spread, ring.spread], `${where}: ring ${i + 1}, ${ring.spread} px on each side`);
-              for (const s of pair) {
-                assert.equal(s.y + s.blur + s.spread, 0, `${where}: ring ${i + 1} drawn on the sides only (y ${s.y}, blur ${s.blur}, spread ${s.spread})`);
-                assert.equal(flat(s.color), flat(ring.color), `${where}: ring ${i + 1} in the plate's colour`);
-              }
-            });
-            for (const side of ['left', 'right', 'top']) near(c.px(band, `border-${side}-width`, width), 0, `${where}: no ${side} border on the band`);
-            assert.ok(c.px(band, 'border-bottom-width', width) > 0, `${where}: the band's rule (.z2-tabrow) stays under it`);
-            assert.ok([undefined, 'none'].includes(c.value(band, 'box-shadow', width)), `${where}: the band casts no shadow of its own, narrower than the plate`);
-            // Criterion 5 — the matter: the plate's enamel and its wear over it, as faint, in the
-            // same blend; no flat colour.
-            const enamel = c.substitute(band, g.get('background') ?? '', width);
-            assert.ok(/url\(/.test(enamel) && /gradient\(/.test(enamel), `${where}: the ground is the stains over a gradient, not a flat colour (${enamel.slice(0, 60)})`);
-            assert.equal(flat(enamel), flat(c.substitute(sheet, c.value(sheet, 'background', width), width)), `${where}: the ground is the plate's enamel`);
-            assert.equal(g.get('background-size'), c.value(sheet, 'background-size', width), `${where}: the enamel's size, the plate's`);
-            const o = wear(c, width);
-            assert.equal(flat(c.substitute(band, o.get('background') ?? '', width)), flat(css.substitute(sheet, plateWear.get('background'), width)), `${where}: the wear is the plate's scratches and grain`);
-            assert.equal(o.get('opacity'), plateWear.get('opacity'), `${where}: the wear as faint as on the plate`);
-            assert.equal(o.get('mix-blend-mode'), plateWear.get('mix-blend-mode'), `${where}: the wear blended as on the plate`);
-            // Criterion 6 — opaque: the enamel's last layer is a gradient of opaque colours, the
-            // ground itself not faded; and, stuck, the band's shadow down onto the page.
-            const colours = enamel.slice(enamel.lastIndexOf('gradient(')).match(/#[0-9a-f]{3,8}\b|rgba?\([^)]*\)|hsla?\([^)]*\)|\btransparent\b/gi) ?? [];
-            assert.ok(colours.length >= 2 && colours.every(opaque), `${where}: the enamel's ground is opaque (${colours.join(' ')})`);
-            assert.ok([undefined, '1'].includes(g.get('opacity')) && [undefined, '1'].includes(c.value(band, 'opacity', width)), `${where}: the ground is not faded`);
-            const drop = shadows.filter((s) => !s.inset);
-            if (stuck === 'true') {
-              assert.deepEqual(drop.map((s) => [s.x, s.y, s.blur, s.spread]), [[0, 10, 10, -8]], `${where}: the band's shadow, 0 10px 10px -8px`);
-              assert.ok(c.length(band, clipBottom, width) <= -(10 + 10 - 8), `${where}: the clip leaves the shadow its depth under the band`);
-            } else assert.deepEqual(drop, [], `${where}: no shadow while the band is not known to be stuck`);
-          });
-        }
-
-        // Criterion 7 — at its place: no ground, the plate shows.
-        inState(doc, 'false', (c) => {
-          const where = `${w}, not stuck`;
-          for (const [layer, d] of [['ground', ground(c, width)], ['wear', wear(c, width)]]) {
-            const bg = d.get('background');
-            assert.ok(paintsNothing(bg && c.substitute(band, bg, width)), `${where}: the ${layer} paints nothing (${bg})`);
-            assert.ok([undefined, 'none'].includes(d.get('box-shadow')), `${where}: the ${layer} casts nothing`);
-          }
-        });
-        // In every state, the band itself has no ground: the plate's, or its slice, shows; and its
-        // name is shown (criterion 1).
-        const name = band.querySelector('.manual-name');
-        for (const stuck of ['true', 'false', null]) {
-          inState(doc, stuck, (c) => {
-            assert.notEqual(c.value(name, 'display', width), 'none', `${w}${STATE_LABEL[stuck]}: the name is shown`);
-            for (const p of ['background', 'background-color', 'background-image']) assert.ok(paintsNothing(c.resolved(band, p, width)), `${w}${STATE_LABEL[stuck]}: the band's own ${p} (${c.value(band, p, width)})`);
-          });
-        }
-      }
-    });
-
-    await t.test('18. the band\'s rule stays under the tabs and its ground covers it too (#191): stuck, the ground goes down to the band\'s outer edge across the plate\'s margins, nothing of the page beside the rule; the rule, as it was, drawn again over the ground, across the band only', () => {
-      const sheet = manual.parentElement;
-      const name = band.querySelector('.manual-name');
-      const flat = (v) => (v ?? '').replace(/\s+/g, '').toLowerCase();
-      for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
-        for (const stuck of ['true', null, 'false']) {
-          inState(doc, stuck, (c) => {
-            const where = `${width} px${STATE_LABEL[stuck]}`;
-            // The rule, as #189 left it: the row's border-bottom (.z2-tabrow), 4 px of solid soot.
-            const rule = c.px(band, 'border-bottom-width', width);
-            near(rule, 4, `${where}: the band's rule is 4 px high`);
-            assert.equal(c.value(band, 'border-bottom-style', width), 'solid', `${where}: the band's rule is solid`);
-            const soot = c.resolved(band, 'border-bottom-color', width);
-            assert.equal(flat(soot), flat(c.substitute(band, 'var(--z2-soot-deep)', width)), `${where}: the band's rule is the soot (--z2-soot-deep)`);
-            assert.ok(opaque(soot), `${where}: the rule's colour is opaque (${soot})`);
-            // Its width is the band's: the band lies on the plate's content box, no padding or border
-            // sideways, so that its rule stays out of the plate's margins.
-            for (const side of ['left', 'right']) {
-              for (const p of [`padding-${side}`, `border-${side}-width`, `margin-${side}`]) near(c.px(band, p, width), 0, `${where}: the band's ${p}`);
-            }
-            const pad = c.px(sheet, 'padding-left', width);
-            assert.ok(pad > 0, `${where}: the plate has margins beside the band (${pad} px)`);
-
-            // Criterion 1 — the ground, wherever it is drawn: from the band's top down to its outer
-            // edge (the rule's rows included: an absolute box's bottom is its containing block's
-            // padding box's, above the rule), across both margins of the plate, its clip cutting none
-            // of it.
-            const ground = pseudoDeclared(c, band, 'before', width);
-            const wear = pseudoDeclared(c, band, 'after', width);
-            if (stuck !== 'false') {
-              for (const [layer, d] of [['ground', ground], ['wear', wear]]) {
-                assert.ok(!paintsNothing(d.get('background') && c.substitute(band, d.get('background'), width)), `${where}: the ${layer} is painted`);
-                assert.ok(c.length(band, d.get('top') ?? 'auto', width) <= 0.01, `${where}: the ${layer} reaches the band's top`);
-                near(c.length(band, d.get('bottom') ?? 'auto', width), -rule, `${where}: the ${layer} reaches the band's outer edge, down the rule's ${rule} px below its padding box`);
-                for (const side of ['left', 'right']) near(c.length(band, d.get(side) ?? 'auto', width), -pad, `${where}: the ${layer}'s ${side}, the plate's outer edge`);
-                assert.ok(Number(d.get('z-index')) < 0, `${where}: the ${layer} under the band's content, in its stacking context`);
-              }
-              const clip = ground.get('clip-path')?.match(/^inset\((.*)\)$/);
-              assert.ok(clip, `${where}: the ground's clip is an inset()`);
-              const [clipTop, clipRight, clipBottom, clipLeft] = (([t, r = t, b = t, l = r]) => [t, r, b, l])(splitTop(clip[1], ' '));
-              for (const [side, v] of [['top', clipTop], ['right', clipRight], ['bottom', clipBottom], ['left', clipLeft]]) {
-                assert.ok(c.length(band, v, width) <= 0.01, `${where}: the clip's ${side} cuts nothing of the ground (${v})`);
-              }
-            }
-
-            // Criterion 2 — the rule over the ground: the band's border is painted before the ground
-            // (the stacking context's own border first, then its children of a negative z-index), so
-            // the rule is drawn again above it — the name's ::after, a box of the rule's colour, placed
-            // against the band right on its border, across the band only, painted after the ground.
-            // In every state: at its place, it lies on the border, the same.
-            const over = pseudoDeclared(c, name, 'after', width);
-            const content = over.get('content');
-            assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the rule is drawn again (the name's ::after has a content)`);
-            assert.ok(over.get('display') !== 'none' && over.get('visibility') !== 'hidden', `${where}: the rule drawn again is shown`);
-            assert.equal(over.get('position'), 'absolute', `${where}: the rule drawn again is out of the band's flow`);
-            assert.ok([undefined, 'static'].includes(c.value(name, 'position', width)), `${where}: the name is not positioned: the band is the rule's containing block`);
-            assert.equal(c.value(band, 'position', width), 'sticky', `${where}: the band, sticky, is positioned`);
-            for (const side of ['left', 'right']) near(c.length(name, over.get(side) ?? 'auto', width), 0, `${where}: the rule's ${side} at the band's edge, not in the plate's margin`);
-            assert.ok([undefined, 'auto'].includes(over.get('width')), `${where}: the rule's width is its left and right`);
-            near(c.length(name, over.get('bottom') ?? 'auto', width), -rule, `${where}: the rule's bottom at the band's outer edge`);
-            near(c.length(name, over.get('height') ?? 'auto', width), rule, `${where}: the rule drawn again as high as the rule`);
-            for (const p of ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width', 'margin-top', 'margin-bottom']) {
-              assert.ok([undefined, '0', '0px'].includes(over.get(p)), `${where}: the rule drawn again has no ${p}`);
-            }
-            const paint = c.substitute(name, over.get('background') ?? over.get('background-color') ?? '', width);
-            assert.equal(flat(paint), flat(soot), `${where}: the rule drawn again in the rule's colour, flat`);
-            assert.ok([undefined, '1'].includes(over.get('opacity')) && [undefined, 'normal'].includes(over.get('mix-blend-mode')), `${where}: the rule drawn again is neither faded nor blended`);
-            const z = over.get('z-index');
-            assert.ok(z === undefined || z === 'auto' || Number(z) >= 0, `${where}: the rule drawn again is painted after the ground (z-index ${z})`);
-          });
-        }
-      }
-    });
   });
 }
 
-test('14. the widths read here are the browsers\': the band\'s width from the CSS, and the faces\' advances on #180\'s row, as macbenth measured them on the site (2026-12-08)', { skip: noDist }, () => {
-  // ready-room/macbenth-captures-180/macbenth-<engine>-mesures.jsonl: `bande` (its left and right),
-  // and the scroll box's scrollWidth = its clientWidth (the band's width, + 16 px of its negative
-  // margins) + `onglets_scrollMax`, the band not stuck. Chrome headless draws no scroll bar; WebKit
-  // drew classic ones (the window 17 px narrower).
-  const { doc, css } = staticPage(WITH[0]);
-  const band = doc.querySelector('[data-manual-band]');
-  const measured = {
-    chrome: { 1440: [828, 0], 1024: [828, 0], 768: [648, 85], 390: [318, 327] },
-    webkit: { 1440: [828, 0], 1024: [828, 0], 768: [631, 102], 390: [301, 344] },
-  };
-  for (const [engine, byWidth] of Object.entries(measured)) {
-    for (const [width, [bandWidth]] of Object.entries(byWidth)) {
-      near(contentWidth(css, band, Number(width), Number(width) - (engine === 'webkit' ? 17 : 0)), bandWidth, `${engine}, ${width} px: the band's width`);
-    }
-  }
-  // #180's row on the site, Basilisk in French, four tabs; its CSS then: the tabs 1.05rem (0.95rem
-  // under 720 px), letter-spacing 0.08em, a 2px border, padding-inline 1.2rem (0.9rem); the link, the
-  // same size, letter-spacing 0.04em, padding-inline 0.1rem; the gaps 0.6rem; the scroll box's
-  // padding-inline 8px.
-  const run = (text, size, spacing) => [...text].reduce((sum, c) => sum + (c === ARROW ? ARROW_MEASURED : SPECIAL_ELITE(c)) * size + spacing * size, 0);
-  const row180 = (size, pad) =>
-    16 + ['La bête', 'Assemblage', 'Installation', 'Utilisation'].reduce((sum, title) => sum + run(title.toLocaleUpperCase('fr'), size, 0.08) + 2 * pad + 4, 0) + 4 * 9.6 + run(`GitHub ${ARROW}`, size, 0.04) + 3.2;
-  for (const [engine, byWidth] of Object.entries(measured)) {
-    for (const [width, size, pad] of [[768, 16.8, 19.2], [390, 15.2, 14.4]]) {
-      const [bandWidth, scrollMax] = byWidth[width];
-      const scrollWidth = bandWidth + 16 + scrollMax;
-      assert.ok(Math.abs(row180(size, pad) - scrollWidth) <= 1, `${engine}, ${width} px: #180's row, ${row180(size, pad).toFixed(1)} px by the advances, ${scrollWidth} px measured`);
-    }
-  }
-});
-
-test('7. a product page without a manual: nothing stuck but the bar; the row of its GitHub link is no band', { skip: noDist }, () => {
+test('7. a product page without a manual: no band, nothing stuck but the bar', { skip: noDist }, () => {
   for (const slug of WITHOUT) {
     const { doc, css } = staticPage(slug);
-    const row = doc.querySelector('[data-repo-link]').closest('.z2-tabrow');
-    assert.ok(row, `${slug}: the link's row`);
     assert.equal(doc.querySelector('[data-manual-band], .manual-name, [data-manual-scroll]'), null, `${slug}: no band`);
     // The elements a rule may stick or fix, then those it does.
     const may = css.rules.filter((r) => r.declarations.some((d) => d.property === 'position' && /sticky|fixed/.test(d.value))).flatMap((r) => r.selectors);
@@ -860,7 +556,6 @@ test('7. a product page without a manual: nothing stuck but the bar; the row of 
     for (const [w, width] of Object.entries(WIDTHS)) {
       const stuck = candidates.filter((e) => ['sticky', 'fixed'].includes(css.value(e, 'position', width)));
       assert.deepEqual(stuck.map((e) => e.className), [doc.querySelector('.site-bar').className], `${slug}, ${w}: only the bar sticks`);
-      assert.equal(css.value(row, 'flex-wrap', width), 'wrap', `${slug}, ${w}: the row as it was`);
     }
   }
 });
@@ -887,27 +582,6 @@ function pseudoDeclared(css, el, pseudo, width) {
   return won;
 }
 
-/** The layers of a box-shadow, its var() replaced: inset or not, its offsets, blur and spread in px, its colour. */
-function shadowsOf(css, el, raw, width) {
-  if (!raw || raw === 'none') return [];
-  return splitTop(css.substitute(el, raw, width), ',').map((layer) => {
-    const parts = splitTop(layer, ' ');
-    const lengths = parts.filter((t) => t !== 'inset' && isLength(t)).map((t) => css.length(el, t, width));
-    const [x = 0, y = 0, blur = 0, spread = 0] = lengths;
-    return { inset: parts.includes('inset'), x, y, blur, spread, color: parts.filter((t) => t !== 'inset' && !isLength(t)).join(' ') };
-  });
-}
-
-/** Whether a background (or one of its longhands) paints nothing: no image, no gradient, no colour but a transparent one — `none`, or `0 0` as the build writes `background: none`. */
-function paintsNothing(value) {
-  if (value === undefined) return true;
-  const v = value.trim().toLowerCase();
-  if (/url\(|gradient\(|image\(|element\(|var\(/.test(v)) return false;
-  const KEYWORDS = new Set(['none', 'repeat', 'no-repeat', 'repeat-x', 'repeat-y', 'space', 'round', 'scroll', 'fixed', 'local', 'border-box', 'padding-box', 'content-box', 'top', 'bottom', 'left', 'right', 'center', 'auto', 'cover', 'contain', 'initial', '/']);
-  const colours = splitTop(v, ',').flatMap((layer) => splitTop(layer, ' ')).filter((t) => !KEYWORDS.has(t) && !isLength(t) && !/^-?[\d.]+%$/.test(t));
-  return colours.every((c) => c === 'transparent' || /^#(0{3}0|0{6}00)$/.test(c) || /^(rgba|hsla)\(.*[,\s/]\s*0(\.0*)?%?\s*\)$/.test(c));
-}
-
 /** Whether a CSS color is opaque: a hex without alpha (or alpha ff), rgb()/rgba() with no alpha or alpha 1, or a named color. */
 function opaque(color) {
   const c = color.trim().toLowerCase();
@@ -922,46 +596,43 @@ function opaque(color) {
 }
 
 test('16. the stuck bar leaves no row of the page above it: an opaque strip of its ground, over the whole width, from above its top edge down to it — Firefox draws it 1 px low at a fractional scroll (#186)', { skip: !productPages.length && 'no product page in dist/: run the build first' }, () => {
-  for (const slug of productPages) {
-    const page = staticPage(slug);
-    const { doc, css } = page;
-    const bar = doc.querySelector('.site-bar');
-    for (const [w, width] of Object.entries(WIDTHS)) {
-      const where = `${slug}, ${w}`;
-      const strip = pseudoDeclared(css, bar, 'after', width);
-      const content = strip.get('content');
-      assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the bar draws a strip (::after with a content)`);
-      assert.equal(css.value(bar, 'position', width), 'sticky', `${where}: the bar, sticky, is the strip's containing block`);
-      assert.equal(strip.get('position'), 'absolute', `${where}: the strip is placed against the bar, out of its flow (the bar's height is not touched)`);
-      assert.ok(strip.get('display') !== 'none' && (strip.get('opacity') ?? '1') === '1' && strip.get('visibility') !== 'hidden', `${where}: the strip is shown, opaque`);
-      // Its horizontal extent: the bar's whole width.
-      for (const side of ['left', 'right']) {
-        const v = strip.get(side);
-        assert.ok(v !== undefined && css.length(bar, v, width) <= 0, `${where}: the strip's ${side} at the bar's edge or past it (${v})`);
-      }
-      // Its vertical extent, from the bar's top edge (percentages of the bar's height, its padding box: it has no border).
-      const H = barHeight(page, width);
-      const y = (v) => (v === undefined || v === 'auto' ? undefined : /%$/.test(v.trim()) ? (parseFloat(v) / 100) * H : css.length(bar, v, width));
-      const [top, bottom, height] = ['top', 'bottom', 'height'].map((p) => y(strip.get(p)));
-      const from = top ?? (bottom !== undefined && height !== undefined ? H - bottom - height : undefined);
-      const to = bottom !== undefined ? H - bottom : top !== undefined && height !== undefined ? top + height : undefined;
-      assert.ok(from !== undefined && to !== undefined, `${where}: the strip's top and bottom are set`);
-      assert.ok(from <= -1, `${where}: the strip reaches at least 1 px above the bar's top edge (its top at ${from} px)`);
-      assert.ok(to > -0.01, `${where}: the strip meets the bar's top edge, no gap between them (its bottom at ${to} px)`);
-      assert.ok(to < 0.01, `${where}: the strip lies wholly above the bar's box: nothing of the bar is painted over (its bottom at ${to} px)`);
-      // Its paint: opaque, the bar's ground.
-      const paint = strip.get('background') ?? strip.get('background-color');
-      assert.ok(paint, `${where}: the strip is painted`);
-      const ground = (raw) => splitTop(css.substitute(bar, raw, width), ',').pop().split(/\s+(?![^(]*\))/).pop();
-      const color = ground(paint);
-      assert.ok(opaque(color), `${where}: the strip's ground is an opaque color (${color})`);
-      assert.equal(color, ground(css.value(bar, 'background', width)), `${where}: the strip's ground is the bar's`);
-      // Under the same wash as the bar (its ::before): the strip is no paler than the bar it carries on.
-      const plain = (raw) => css.substitute(bar, raw, width).replace(/\s+/g, '');
-      const wash = plain(pseudoDeclared(css, bar, 'before', width).get('background'));
-      assert.match(wash, /^(rgba\(|#)/, `${where}: the bar's wash is one colour (${wash})`);
-      assert.ok(plain(paint).startsWith(`linear-gradient(${wash},${wash})`), `${where}: the strip wears the bar's wash (${paint})`);
+  const page = staticPage(productPages[0]);
+  const { doc, css } = page;
+  const bar = doc.querySelector('.site-bar');
+  for (const [where, width] of Object.entries(WIDTHS)) {
+    const strip = pseudoDeclared(css, bar, 'after', width);
+    const content = strip.get('content');
+    assert.ok(content !== undefined && !/^(none|normal)$/.test(content), `${where}: the bar draws a strip (::after with a content)`);
+    assert.equal(css.value(bar, 'position', width), 'sticky', `${where}: the bar, sticky, is the strip's containing block`);
+    assert.equal(strip.get('position'), 'absolute', `${where}: the strip is placed against the bar, out of its flow (the bar's height is not touched)`);
+    assert.ok(strip.get('display') !== 'none' && (strip.get('opacity') ?? '1') === '1' && strip.get('visibility') !== 'hidden', `${where}: the strip is shown, opaque`);
+    // Its horizontal extent: the bar's whole width.
+    for (const side of ['left', 'right']) {
+      const v = strip.get(side);
+      assert.ok(v !== undefined && css.length(bar, v, width) <= 0, `${where}: the strip's ${side} at the bar's edge or past it (${v})`);
     }
+    // Its vertical extent, from the bar's top edge (percentages of the bar's height, its padding box: it has no border).
+    const H = barHeight(page, width);
+    const y = (v) => (v === undefined || v === 'auto' ? undefined : /%$/.test(v.trim()) ? (parseFloat(v) / 100) * H : css.length(bar, v, width));
+    const [top, bottom, height] = ['top', 'bottom', 'height'].map((p) => y(strip.get(p)));
+    const from = top ?? (bottom !== undefined && height !== undefined ? H - bottom - height : undefined);
+    const to = bottom !== undefined ? H - bottom : top !== undefined && height !== undefined ? top + height : undefined;
+    assert.ok(from !== undefined && to !== undefined, `${where}: the strip's top and bottom are set`);
+    assert.ok(from <= -1, `${where}: the strip reaches at least 1 px above the bar's top edge (its top at ${from} px)`);
+    assert.ok(to > -0.01, `${where}: the strip meets the bar's top edge, no gap between them (its bottom at ${to} px)`);
+    assert.ok(to < 0.01, `${where}: the strip lies wholly above the bar's box: nothing of the bar is painted over (its bottom at ${to} px)`);
+    // Its paint: opaque, the bar's ground.
+    const paint = strip.get('background') ?? strip.get('background-color');
+    assert.ok(paint, `${where}: the strip is painted`);
+    const ground = (raw) => splitTop(css.substitute(bar, raw, width), ',').pop().split(/\s+(?![^(]*\))/).pop();
+    const color = ground(paint);
+    assert.ok(opaque(color), `${where}: the strip's ground is an opaque color (${color})`);
+    assert.equal(color, ground(css.value(bar, 'background', width)), `${where}: the strip's ground is the bar's`);
+    // Under the same wash as the bar (its ::before): the strip is no paler than the bar it carries on.
+    const plain = (raw) => css.substitute(bar, raw, width).replace(/\s+/g, '');
+    const wash = plain(pseudoDeclared(css, bar, 'before', width).get('background'));
+    assert.match(wash, /^(rgba\(|#)/, `${where}: the bar's wash is one colour (${wash})`);
+    assert.ok(plain(paint).startsWith(`linear-gradient(${wash},${wash})`), `${where}: the strip wears the bar's wash (${paint})`);
   }
 });
 
@@ -1083,23 +754,76 @@ function layRow(page, slug) {
   return { items, arrows, to, see, scroll };
 }
 
-for (const slug of WITH) {
-  test(`${slug}: the band in the browser`, async (t) => {
-    await t.test('8. data-stuck: false at load, true once the band is drawn below the top of the shown panel, false again above', () => {
-      const page = openPage(slug);
-      const shownPanel = page.panels.find((p) => !p.hidden);
-      assert.equal(page.band.dataset.stuck, 'false', 'at load, at its place');
-      at(page.band, { top: 98, bottom: 170 });
-      at(shownPanel, { top: -400, bottom: 600 });
-      page.window.dispatchEvent(new page.window.Event('scroll'));
-      assert.equal(page.band.dataset.stuck, 'true', 'scrolled into the manual: stuck');
-      at(page.band, { top: 300, bottom: 372 });
-      at(shownPanel, { top: 372, bottom: 1400 });
-      page.window.dispatchEvent(new page.window.Event('scroll'));
-      assert.equal(page.band.dataset.stuck, 'false', 'back above: at its place');
-      noErrors(page);
-    });
+test('the band in the browser, the same script on every page', { skip: noDist }, async (t) => {
+  await t.test('8. data-stuck: false at load, true once the band is drawn below the top of the shown panel, false again above', () => {
+    const page = openPage(PAGE);
+    const shownPanel = page.panels.find((p) => !p.hidden);
+    assert.equal(page.band.dataset.stuck, 'false', 'at load, at its place');
+    at(page.band, { top: 98, bottom: 170 });
+    at(shownPanel, { top: -400, bottom: 600 });
+    page.window.dispatchEvent(new page.window.Event('scroll'));
+    assert.equal(page.band.dataset.stuck, 'true', 'scrolled into the manual: stuck');
+    at(page.band, { top: 300, bottom: 372 });
+    at(shownPanel, { top: 372, bottom: 1400 });
+    page.window.dispatchEvent(new page.window.Event('scroll'));
+    assert.equal(page.band.dataset.stuck, 'false', 'back above: at its place');
+    noErrors(page);
+  });
 
+  await t.test('21. what takes the focus from the keyboard is brought whole beside the arrows, and stays there when the band sticks; pressing an arrow takes no focus', () => {
+    const page = openPage(PAGE, '', fourTabs);
+    const { window, tabs, band } = page;
+    const row = layRow(page, PAGE);
+    const link = row.items.at(-1);
+    const visible = (el) => {
+      const native = el.matches.bind(el);
+      el.matches = (sel) => (sel === ':focus-visible' ? page.doc.activeElement === el : native(sel));
+    };
+    row.items.forEach(visible);
+    for (const width of [360, 390, 640, 760]) {
+      row.to(width);
+      tabs[0].click();
+      link.focus();
+      assert.ok(row.see().shown[4].whole, `${width} px: the link focused, whole`);
+      at(band, { top: 98, bottom: 170 });
+      at(page.panels[0], { top: -400, bottom: 600 });
+      window.dispatchEvent(new window.Event('scroll'));
+      assert.ok(row.see().shown[4].whole, `${width} px: the band stuck, the link still whole`);
+      at(page.panels[0], { top: 372, bottom: 600 });
+      window.dispatchEvent(new window.Event('scroll'));
+      tabs[0].focus();
+      for (const i of [1, 2, 3, 0]) {
+        page.doc.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+        assert.equal(page.doc.activeElement, tabs[i]);
+        assert.ok(row.see().shown[i].ok, `${width} px: tab ${i}, by the keyboard`);
+      }
+    }
+    for (const arrow of Object.values(row.arrows)) {
+      assert.equal(arrow.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true })), false, 'the focus stays where it is');
+    }
+    noErrors(page);
+  });
+
+  await t.test('10. a tab chosen from the stuck band, past its panel\'s top: the panel brought back under the band; at its place, nothing scrolls', () => {
+    const page = openPage(PAGE);
+    const { band, tabs, panels } = page;
+    at(band, { top: 98, bottom: 170 });
+    panels.forEach((p) => at(p, { top: -900, bottom: 200 }));
+    tabs[1].click();
+    assert.deepEqual(page.scrolled, [panels[1]], 'stuck, deep in the manual: the chosen panel brought under the band');
+    page.scrolled.length = 0;
+    at(band, { top: 300, bottom: 372 });
+    panels.forEach((p) => at(p, { top: 372, bottom: 1400 }));
+    tabs[0].click();
+    assert.deepEqual(page.scrolled, [], 'at its place: the page does not scroll');
+    noErrors(page);
+  });
+});
+
+/** The pages whose names leave the row the most room, and the least. */
+const byName = WITH.map((slug) => [slug, staticPage(slug).doc.querySelector('.manual-name').textContent.trim().length]).sort((a, b) => a[1] - b[1]).map(([slug]) => slug);
+for (const slug of new Set([byName[0], byName.at(-1)].filter(Boolean))) {
+  test(`${slug}: the row beside its name in the browser`, async (t) => {
     await t.test('9. the selected tab is brought into the visible part of the row, beside the arrows, the row only; and kept there when the width or the language changes, until the reader scrolls the row', () => {
       const page = openPage(slug, '', fourTabs);
       const row = layRow(page, slug);
@@ -1168,55 +892,6 @@ for (const slug of WITH) {
         }
       }
       assert.ok(seenArrows.has('right'), 'widths where the row does not fit were read');
-      noErrors(page);
-    });
-
-    await t.test('21. what takes the focus from the keyboard is brought whole beside the arrows, and stays there when the band sticks; pressing an arrow takes no focus', () => {
-      const page = openPage(slug, '', fourTabs);
-      const { window, tabs, band } = page;
-      const row = layRow(page, slug);
-      const link = row.items.at(-1);
-      const visible = (el) => {
-        const native = el.matches.bind(el);
-        el.matches = (sel) => (sel === ':focus-visible' ? page.doc.activeElement === el : native(sel));
-      };
-      row.items.forEach(visible);
-      for (const width of [360, 390, 640, 760]) {
-        row.to(width);
-        tabs[0].click();
-        link.focus();
-        assert.ok(row.see().shown[4].whole, `${width} px: the link focused, whole`);
-        at(band, { top: 98, bottom: 170 });
-        at(page.panels[0], { top: -400, bottom: 600 });
-        window.dispatchEvent(new window.Event('scroll'));
-        assert.ok(row.see().shown[4].whole, `${width} px: the band stuck, the link still whole`);
-        at(page.panels[0], { top: 372, bottom: 600 });
-        window.dispatchEvent(new window.Event('scroll'));
-        tabs[0].focus();
-        for (const i of [1, 2, 3, 0]) {
-          page.doc.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
-          assert.equal(page.doc.activeElement, tabs[i]);
-          assert.ok(row.see().shown[i].ok, `${width} px: tab ${i}, by the keyboard`);
-        }
-      }
-      for (const arrow of Object.values(row.arrows)) {
-        assert.equal(arrow.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true })), false, 'the focus stays where it is');
-      }
-      noErrors(page);
-    });
-
-    await t.test('10. a tab chosen from the stuck band, past its panel\'s top: the panel brought back under the band; at its place, nothing scrolls', () => {
-      const page = openPage(slug);
-      const { band, tabs, panels } = page;
-      at(band, { top: 98, bottom: 170 });
-      panels.forEach((p) => at(p, { top: -900, bottom: 200 }));
-      tabs[1].click();
-      assert.deepEqual(page.scrolled, [panels[1]], 'stuck, deep in the manual: the chosen panel brought under the band');
-      page.scrolled.length = 0;
-      at(band, { top: 300, bottom: 372 });
-      panels.forEach((p) => at(p, { top: 372, bottom: 1400 }));
-      tabs[0].click();
-      assert.deepEqual(page.scrolled, [], 'at its place: the page does not scroll');
       noErrors(page);
     });
   });

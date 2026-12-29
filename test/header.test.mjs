@@ -1,30 +1,37 @@
-// The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: in
-// the home page's big header, the plate, the subtitle, the line in chalk and where the poster starts;
-// the plate and the height of the compact bar, and on phones its subtitle and its braid; the size and
-// the place of the button of the languages in both, at every width from 320 to 1440 px. They are
-// written here as agreed, in CSS px, from the top of the page, a plate measured on what is shown of
-// it: its image less what its `clip-path` cuts.
-// And what those sizes leave to this site: what the compact bar holds — the plate at the left, on one
-// axis with the button, in the middle of what the two leave the subtitle over the line in chalk, the
-// braid that closes it —, its grid against that braid, no line under the big header, the plate cut along its own
-// edge in the photo, and the colours of the button, none of them red.
+// What nobody sees of the two headers by opening the site.
+// The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: a drift
+// of 3 px does not show on one site alone. In the home page's big header, the plate, the subtitle, the
+// line in chalk and where the poster starts; the plate and the height of the compact bar, and on phones
+// its subtitle and its braid; the size and the place of the button of the languages in both. They are
+// written here as agreed, in CSS px, from the top of the page, a plate measured on what is shown of it:
+// its image less what its `clip-path` cuts.
+// And what holds at some widths only, with a classic scroll bar, in one of the two languages or without
+// JavaScript: nothing touches, nothing leaves the page, an anchor lands under the bar; the plate cut
+// along its own edge in the photo; the button's contrast. The colours, the shadows and the sizes of this
+// site alone are not tested: they are seen.
+// And what the scroll does on the home page (tests 15 to 18): where the compact bar fades in, all at once
+// under reduced motion, and where the focus goes when it turns inert.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Nothing
 // here lays a page out: the boxes are recomputed from the rules of the built pages
 // (test/support.mjs). The subtitle is as wide as the advances of its font say (ADVANCES), the line in
 // chalk as Chromium measured it (CHALK): from 720 px on each holds on one line, on phones each takes a
 // second one where it is wider than its box.
+// Tests 15 to 18 run the scripts of the built home page in jsdom, which lays nothing out: the heights of
+// the two headers, the scroll and the ResizeObserver are simulated there, the figures being those of a
+// browser.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { JSDOM } from 'jsdom';
+import { JSDOM, VirtualConsole } from 'jsdom';
 import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
+import { contrast } from '../src/lib/color.ts';
 import { siteTexts } from '../src/lib/languages.mjs';
-import { barHeight, matches, mediaHolds, specificity, splitTop, styled } from './support.mjs';
+import { barHeight, styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
@@ -71,6 +78,16 @@ const ROUNDED_PHONE = { motto: 24.92, chalk: 19.87 };
 /** How far over the poster's top, its tilt not counted, its tape goes on phones, at most, in px (test/home.test.mjs, test 23). */
 const TAPE_OVER = 28;
 
+/** The faces the widths above were read in: in another they say nothing, and a text that no longer holds would go unseen. */
+function measured(css, subtitle, chalk, width) {
+  const read = 'the widths of this file were read in another face: read them again';
+  assert.match(css.resolved(subtitle, 'font-family', width), /^['"]?Archivo\b/, read);
+  assert.deepEqual(['font-weight', 'font-stretch'].map((p) => css.value(subtitle, p, width)), ['800', '125%'], read);
+  assert.match(css.resolved(chalk, 'font-family', width), /^['"]?Covered By Your Grace\b/, read);
+}
+/** The angle of the line in chalk, in degrees, up to the right. */
+const angleOf = (css, chalk, width) => -Number(css.resolved(chalk, 'transform', width).match(/^rotate\((-?[\d.]+)deg\)$/)[1]);
+
 /** A page of dist/ as a browser with JavaScript shows it (the mechanism of languages marks the root), or without. */
 function open(file, { js = true } = {}) {
   const doc = new JSDOM(readFileSync(join(DIST, file), 'utf8')).window.document;
@@ -98,6 +115,7 @@ function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) 
     return v === undefined || v === 'auto' ? null : css.length(el, v, width, of);
   };
   const px = (el, p) => css.px(el, p, width);
+  measured(css, subtitle, head.querySelector('.chalk-line'), width);
 
   // The plate: in the container, as its margins say, centred between two `auto`.
   const outer = Math.min(room, len(inner, 'max-width'));
@@ -229,11 +247,10 @@ function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) 
 const touch = (a, b) => a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
 const middle = (b) => (b.top + b.bottom) / 2;
 
-test('1. the big header from 720 px on: 450 px of the plate shown, whole, 50 px from the top; under it, on one line in each language, a classic scroll bar in the window or not, the subtitle, 22 px, 0.12em between its letters, in its font and its cream, its middle at 225 px; the middle of the line in chalk at 270; the poster\'s row starts at 365', { skip }, () => {
+test('1. the big header from 720 px on: 450 px of the plate shown, whole, 50 px from the top; under it, on one line in each language, a classic scroll bar in the window or not, the subtitle, 22 px, its middle at 225 px; the middle of the line in chalk at 270; the poster\'s row starts at 365', { skip }, () => {
   const page = open('index.html');
   const [hero, body, head] = ['.hero', '.hero-body', '.hero > .site-head-full'].map((s) => page.doc.querySelector(s));
   assert.deepEqual([...hero.children], [head, body], 'the header, then the poster and its label');
-  const subtitle = page.doc.querySelector('.site-head-full .site-head-subtitle');
   for (const width of DESKTOP) {
     const { plate, shown, chalk, height, mottos } = boxes(page, '.site-head-full', width);
     for (const room of [width, width - SCROLL_BAR]) {
@@ -243,11 +260,9 @@ test('1. the big header from 720 px on: 450 px of the plate shown, whole, 50 px 
     assert.deepEqual(Object.keys(mottos).sort(), ['en', 'fr']);
     for (const m of Object.values(mottos)) {
       assert.equal(m.size, 22, `${width} px: the subtitle's size`);
-      near(m.tracking, 0.12 * 22, `${width} px: between its letters`);
       assert.ok(m.top > plate.bottom, `${width} px: under the plate`);
       near(middle(m), 225, `${width} px: the middle of the subtitle`, 0.1);
     }
-    for (const [p, v] of [['font-family', 'var(--z2-font-body)'], ['font-weight', '800'], ['font-stretch', '125%'], ['color', 'var(--z2-cream)']]) assert.equal(page.css.value(subtitle, p, width), v, `${width} px: ${p}`);
     near(shown.width, 450, `${width} px: the width shown of the plate`, 0.1);
     near(plate.height, plate.width / 3, `${width} px: the plate's proportions`);
     near((plate.left + plate.right) / 2, width / 2, `${width} px: the plate centred`);
@@ -317,7 +332,7 @@ test('4. the button never touches the plate, in either header, at any width from
   }
 });
 
-test('5. the compact bar, on every page: 112 px high from 720 px on, where its braid starts 92 px from its top; 89 on phones, where its braid starts at 81, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, without the line in chalk, the plate, 120 px wide, starts at 11.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
+test('5. the compact bar, on every page: 112 px high from 720 px on, where its braid starts 92 px from its top; 89 on phones, where its braid starts at 81, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, without the line in chalk, the plate, 120 px wide, starts at 11.2, and the button is 12 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     for (const width of WIDTHS) {
@@ -340,39 +355,28 @@ test('5. the compact bar, on every page: 112 px high from 720 px on, where its b
       near(bar.plate.top, 11.2, `${where}: the plate from the top`);
       near(bar.plate.width, 120, `${where}: the plate's width`);
       assert.equal(bar.display, 'flex', `${where}: side by side`);
-      near(bar.button.top, 10, `${where}: from the top`);
+      near(bar.button.top, 12, `${where}: from the top`);
       near(width - bar.button.right, 20, `${where}: from the right edge`);
       if (width >= 360) near(bar.plate.left, (width - 120) / 2, `${where}: the plate centred`);
     }
   }
 });
 
-for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`5a. the subtitle of the compact bar on phones, ${file === 'index.html' ? 'home page' : 'product page'}, at every width from 320 to 719 px, a classic scroll bar in the window or not: 10 px in both languages, centred in the page, 12 px at least from its edges, 0.14em between its letters wherever that leaves those 12 px, else what does, 0.05em at least`, { skip }, () => {
+for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`5a. the subtitle of the compact bar on phones, ${file === 'index.html' ? 'home page' : 'product page'}, at every width from 320 to 719 px, a classic scroll bar in the window or not: 10 px in both languages, centred in the page, 12 px at least from its edges, one spacing of the letters for both, 0.05em at least`, { skip }, () => {
   const page = open(file);
-  let tight = 0;
   for (let width = 320; width < 720; width++) {
     for (const room of [width, width - SCROLL_BAR]) {
       const { mottos } = boxes(page, '.site-bar', width, { room });
-      const { fr } = mottos;
-      // What the longest, the French, would take at 0.14em: one tracking for the two languages.
-      const loose = fr.right - fr.left + (MOTTO.fr.length + 1) * (1.4 - fr.tracking);
       for (const [lang, motto] of Object.entries(mottos)) {
         const where = `${file}, a window of ${width} px, ${room} for the page, ${lang}`;
         near(motto.size, 10, `${where}: its size`);
         near((motto.left + motto.right) / 2, room / 2, `${where}: its middle`);
         assert.ok(motto.left >= 12 && room - motto.right >= 12, `${where}: from ${motto.left} to ${motto.right} px`);
-        near(motto.tracking, fr.tracking, `${where}: one tracking`);
-        // To the pixel: the page where 0.14em starts to hold.
-        if (loose <= room - 25) near(motto.tracking, 1.4, `${where}: between its letters`);
-        assert.ok(motto.tracking >= 0.5 && motto.tracking <= 1.401, `${where}: between its letters, ${motto.tracking} px`);
-      }
-      if (fr.tracking < 1.399) {
-        tight++;
-        assert.ok(fr.left <= 13, `${file}, a window of ${width} px, ${room} for the page: tightened with ${fr.left} px at its left`);
+        near(motto.tracking, mottos.fr.tracking, `${where}: one tracking`);
+        assert.ok(motto.tracking >= 0.5, `${where}: between its letters, ${motto.tracking} px`);
       }
     }
   }
-  assert.ok(tight > 0, 'tightened on the smallest phones');
 });
 
 test('5b. on the home page, what an anchor or the focus brings to the screen lands under the bar, with 16 px of air at least on phones, 12 from 720 px on, the scroll rounded to the pixel (`scroll-padding-top`); the bar is over the page there, on a product page in it', { skip }, () => {
@@ -411,7 +415,7 @@ test('6. the big header on phones, at every width from 320 to 719 px, a classic 
   assert.equal(middles.size, 1, 'the button never moves up nor down');
 });
 
-test('6b. the texts of the big header on phones, in both languages, at the same widths: the middle of the first line of the subtitle 150 px from the top, that of the line in chalk 185, the poster at 265, a second line of either moving what is under it by its height and nothing else; each on one line from a 390 px window on, letters rounded to the pixel or not, 12 px at least from the edges of the page; the subtitle from 13 px there to 17 from 500 on, 12 at least; the chalk from 16 to 18, 15 at least; 25 px of air at least under the chalk, 4 over it, its tilt counted', { skip }, () => {
+test('6b. the texts of the big header on phones, in both languages, at the same widths: the middle of the first line of the subtitle 150 px from the top, that of the line in chalk 185, the poster at 265, a second line of either moving what is under it by its height and nothing else; each on one line from a 390 px window on, letters rounded to the pixel or not, 12 px at least from the edges of the page; the subtitle 12 px at least, the chalk 15; 25 px of air at least under the chalk, 4 over it, its tilt counted', { skip }, () => {
   const page = open('index.html');
   const [hero, body, head, subtitle, chalk] = ['.hero', '.hero-body', '.hero > .site-head-full', '.site-head-full .site-head-subtitle', '.chalk-line'].map((s) => page.doc.querySelector(s));
   const two = { motto: 0, chalk: 0 };
@@ -442,11 +446,10 @@ test('6b. the texts of the big header on phones, in both languages, at the same 
           const rounded = ROUNDED_PHONE[name] * t.size + (t.count + 1) * t.tracking;
           assert.ok(rounded <= t.to - t.from, `${where}: the ${name}, its letters rounded to the pixel, ${rounded.toFixed(1)} px wide for ${t.to - t.from}`);
         }
-        assert.ok(motto.size >= (width >= 390 ? 13 : 12) && motto.size <= 17.5 && (width < 500 || motto.size >= 16.5), `${where}: the subtitle, ${motto.size} px`);
-        assert.ok(line.size >= (width >= 390 ? 16 : 15) && line.size <= 18, `${where}: the chalk, ${line.size} px`);
-        assert.ok(motto.tracking >= 0.05 * motto.size - 0.001 && motto.tracking <= 0.12 * motto.size + 0.001, `${where}: between the letters of the subtitle, ${motto.tracking} px`);
+        assert.ok(motto.size >= 12, `${where}: the subtitle, ${motto.size} px`);
+        assert.ok(line.size >= 15, `${where}: the chalk, ${line.size} px`);
         // The chalk turns on its middle: its ends go up and down by as much.
-        const rise = (Math.min(line.wide, line.to - line.from) / 2) * Math.sin((1.5 * Math.PI) / 180);
+        const rise = (Math.min(line.wide, line.to - line.from) / 2) * Math.sin((angleOf(page.css, chalk, width) * Math.PI) / 180);
         assert.ok(poster - TAPE_OVER - line.bottom - rise >= 25, `${where}: ${(poster - TAPE_OVER - line.bottom - rise).toFixed(1)} px between the chalk and the tape`);
         assert.ok(line.top - rise - motto.bottom >= 4, `${where}: ${(line.top - rise - motto.bottom).toFixed(1)} px between the subtitle and the chalk`);
       }
@@ -481,78 +484,7 @@ test('8. the image of the plate is asked at the plate\'s width, to the pixel abo
   }
 });
 
-/**
- * The horizontal lines the background of `el` draws at `width`, `el` being `height` px high: of each
- * layer that is one, where a line starts from the top of `el`, its thickness and its step, in px.
- */
-function gridLines({ css }, el, width, height) {
-  // The shorthand resets the position: `background-position` counts only where it wins over it.
-  let background, position;
-  const rules = css.rules.filter((r) => mediaHolds(r.media, width)).map((r) => ({ ...r, spec: Math.max(-1, ...r.selectors.filter((s) => matches(el, s)).map(specificity)) })).filter((r) => r.spec >= 0);
-  for (const { property, value } of rules.sort((a, b) => a.spec - b.spec || a.order - b.order).flatMap((r) => r.declarations)) {
-    if (property === 'background') [background, position] = [value, undefined];
-    if (property === 'background-position') position = value;
-  }
-  const positions = position && splitTop(css.substitute(el, position, width), ',');
-  return splitTop(css.substitute(el, background, width), ',').flatMap((layer, i) => {
-    // `linear-gradient(<colour> 1px, transparent 1px) <x> <y> / <w> <h>`: no angle, a line at the top of its tile.
-    const m = layer.match(/^linear-gradient\(\s*(?:#|rgba?\()[^,]*(?:,[^)]*\))?\s*(\d+)px,\s*(?:transparent|#0000) 1px\s*\)\s*(.*)$/);
-    if (!m) return [];
-    const [own, size] = splitTop(m[2], '/').map((p) => splitTop(p, ' '));
-    const step = css.length(el, size[1] ?? size[0], width);
-    const [, y] = positions ? splitTop(positions[i % positions.length], ' ') : own;
-    return [{ start: css.length(el, y, width, height - step), thick: Number(m[1]), step }];
-  });
-}
-/** Of each layer of `lines`, how far its last line that starts over `y` ends from it, in px. */
-const overBraid = (lines, y) => lines.map(({ start, thick, step }) => y - (start + step * (Math.ceil((y - start) / step) - 1) + thick));
-
-for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`9. the compact bar, ${file === 'index.html' ? 'home page' : 'product page'}: no line of its grid is less than 4 px over its braid, at every width from 320 to 1440 px`, { skip }, () => {
-  assert.deepEqual(overBraid([{ start: 0, thick: 1, step: 24 }, { start: 5, thick: 1, step: 24 }], 80), [7, 2], 'the reader sees the line at 77 px');
-  const page = open(file);
-  const bar = page.doc.querySelector('.site-bar');
-  for (let width = 320; width <= 1440; width++) {
-    const { height, braid } = boxes(page, '.site-bar', width);
-    const lines = gridLines(page, bar, width, height);
-    assert.deepEqual(lines.map((l) => [l.thick, l.step]), [[1, 120], [1, 24]], `${width} px: a strong line every 120 px, a fine one every 24 px`);
-    const over = overBraid(lines, braid.top);
-    assert.ok(Math.min(...over) >= 4, `${width} px: lines end ${over} px over the braid, ${braid.top} px down`);
-  }
-});
-
-test('10. no line closes the big header, and the braid alone closes the bar, on any page: nothing in them but the plate, the subtitle, the line in chalk, the button and that braid, none of their boxes has a border, an outline, an inset shadow or a pseudo-element that would draw one; the bar keeps the shadow it casts', { skip }, () => {
-  const built = readdirSync(DIST, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
-  assert.ok(built.filter((f) => f.endsWith('.html')).length >= pages.length && built.some((f) => f.endsWith('.css')));
-  for (const file of built) assert.ok(!readFileSync(join(DIST, file), 'utf8').includes('site-head-rule'), `${file}: the line under the subtitle`);
-  for (const file of pages) {
-    const { doc, css } = open(file);
-    const heads = [...doc.querySelectorAll('.site-head')];
-    assert.equal(heads.length, file === 'index.html' ? 2 : 1, file);
-    // Nothing drawn by the styles alone, but the bar's wash and the strip over it (SiteHeader.astro).
-    const drawn = css.rules.flatMap((r) => r.selectors).filter((sel) => /\.site-(head|bar)[^\s]*::?(before|after)$/.test(sel));
-    assert.deepEqual(drawn.filter((sel) => !/\.site-bar(::?before|:not\(\[data-fade\]\)::?after)$/.test(sel)), [], `${file}: a pseudo-element of the header`);
-    for (const head of heads) {
-      const inner = head.querySelector('.site-head-inner');
-      assert.deepEqual([...head.children].map((el) => el.classList[0]), ['z2-container', 'lang-switch', ...(head.matches('.site-bar') ? ['site-bar-braid'] : [])], file);
-      assert.deepEqual([...inner.children].map((el) => el.className), ['site-head-title', 'site-head-subtitle', 'chalk-line'], file);
-      for (const width of [390, 719, 720, 1440]) {
-        const where = `${file}, ${head.className}, ${width} px`;
-        for (const el of [...head.children, head, ...inner.children]) {
-          if (el.matches('.lang-switch')) continue;
-          for (const side of ['top', 'bottom']) assert.equal(css.px(el, `border-${side}-width`, width), 0, `${where}: ${el.className}, border-${side}`);
-          assert.equal(css.value(el, 'outline', width), undefined, `${where}: ${el.className}, outline`);
-          assert.doesNotMatch(css.value(el, 'box-shadow', width) ?? '', /inset/, `${where}: ${el.className}, box-shadow`);
-        }
-        if (!head.matches('.site-bar')) continue;
-        // `<x> <y> <blur> <spread>` of each shadow: the soft one falls under the bar.
-        const shadows = splitTop(css.value(head, 'box-shadow', width) ?? '', ',').map((s) => s.replace(/#[0-9a-f]+|rgba?\([^)]*\)/gi, '').trim().split(/\s+/).map(parseFloat));
-        assert.ok(shadows.some(([, y, blur]) => y > 0 && blur > 0), `${where}: the shadow the bar casts`);
-      }
-    }
-  }
-});
-
-test('11. the plate is cut along its edge, on every page: nothing of the photo\'s brown ground is left, in the corners either, and none of its enamel is lost; the shadow is the link\'s, and follows the cut', { skip }, async () => {
+test('11. the plate is cut along its edge, on every page: nothing of the photo\'s brown ground is left, in the corners either, and none of its enamel is lost', { skip }, async () => {
   const { data, info } = await sharp(join(ROOT, 'src/assets/header/zurp-astronomics-plate.webp')).removeAlpha().raw().toBuffer({ resolveWithObject: true });
   assert.deepEqual([info.width, info.height], [2172, 724], 'the photo the points below were read on');
   // Points of the ground, 1 to 5 px of the file out of the plate's edge, clockwise from the top.
@@ -560,16 +492,7 @@ test('11. the plate is cut along its edge, on every page: nothing of the photo\'
   const cuts = new Set();
   for (const file of pages) {
     const { doc, css } = open(file);
-    for (const plate of doc.querySelectorAll('.site-head-plate')) {
-      const link = plate.closest('.site-head-home');
-      for (const width of [390, 1440]) {
-        const where = `${file}, ${width} px`;
-        cuts.add(css.value(plate, 'clip-path', width));
-        assert.equal(css.value(plate, 'box-shadow', width), undefined, `${where}: a shadow the cut would take away`);
-        assert.match(css.value(link, 'filter', width) ?? '', /^(drop-shadow\(.+\)\s*){2}$/, `${where}: the plate's shadow`);
-        for (const p of ['clip-path', 'overflow-x']) assert.equal(css.value(link, p, width), undefined, `${where}: the shadow whole`);
-      }
-    }
+    for (const plate of doc.querySelectorAll('.site-head-plate')) for (const width of [390, 1440]) cuts.add(css.value(plate, 'clip-path', width));
   }
   assert.equal(cuts.size, 1, 'one cut, at every size');
   const m = [...cuts][0]?.match(/^inset\(([\d.]+)% ([\d.]+)% ([\d.]+)% ([\d.]+)% round ([\d.]+)%\s*\/\s*([\d.]+)%\)$/);
@@ -594,71 +517,46 @@ test('11. the plate is cut along its edge, on every page: nothing of the photo\'
   assert.equal(lost, 0, 'pixels of enamel cut away');
 });
 
-/** The colours written in `value`, its var() replaced: `[r, g, b]`, 0 to 255. */
-const coloursIn = (value) => [
-  ...[...value.matchAll(/#([0-9a-f]{3,8})\b/gi)].map(([, h]) => (h.length < 6 ? [...h].map((c) => c + c) : h.match(/../g)).slice(0, 3).map((c) => parseInt(c, 16))),
-  ...[...value.matchAll(/rgba?\(([^)]*)\)/gi)].map(([, c]) => c.split(/[\s,/]+/).filter(Boolean).slice(0, 3).map(Number)),
-];
-const RED_NAMES = /\b(red|darkred|indianred|orangered|crimson|firebrick|maroon|tomato|brown)\b/i;
-const isRed = (value) => RED_NAMES.test(value) || coloursIn(value).some(([r, g, b]) => r - Math.max(g, b) > 40);
-
-test('12. no red on the button of the languages, on any page, in any state, at any width: the key of the language shown is a plain cream block, its border the colour of its ground, the other one black; the focus ring is cream, on both', { skip }, () => {
-  for (const value of ['#dc2a1c', 'rgb(220, 42, 28)', '2px solid red']) assert.ok(isRed(value), `${value} is red`);
-  for (const value of ['#ecdfbf', '#c9bb98', '#1d1a16', '#100f0e']) assert.ok(!isRed(value), `${value} is not`);
-  // What a selector says of a state or of a pseudo-element, taken as always true.
-  const STATE = /::?(hover|active|focus-visible|focus-within|focus|visited|enabled|before|after|first-line|first-letter)(?![-\w])/g;
-  for (const file of pages) {
-    for (const shown of ['en', 'fr']) {
-      const { doc, css } = open(file);
-      for (const key of doc.querySelectorAll('.lang-option')) key.setAttribute('aria-pressed', String(key.lang === shown));
-      const groups = [...doc.querySelectorAll('.lang-switch')];
-      assert.equal(groups.length, file === 'index.html' ? 2 : 1, file);
-      for (const el of groups.flatMap((g) => [g, ...g.children])) {
-        const where = `${file}, ${shown} shown, ${el.className} ${el.lang}`;
-        // Every rule that can apply to it, whatever the width, the state and the pseudo-element.
-        const rules = css.rules.filter((r) => r.selectors.some((s) => matches(el, s.replace(STATE, ':not(_)'))));
-        for (const rule of rules) {
-          for (const { property, value } of rule.declarations) {
-            if (property.startsWith('--')) continue;
-            const said = css.substitute(el, value, 1440);
-            assert.ok(!isRed(said), `${where}: ${rule.selectors} { ${property}: ${said} }`);
-          }
-        }
-        if (!el.matches('.lang-option')) continue;
-        const ring = rules.filter((r) => r.selectors.some((s) => s.includes(':focus-visible'))).flatMap((r) => r.declarations.map((d) => [d.property, css.substitute(el, d.value, 1440)]));
-        assert.deepEqual(ring, [['outline-width', '3px'], ['outline-style', 'dashed'], ['outline-color', '#ecdfbf'], ['outline-offset', '2px']], `${where}: the focus ring`);
-        const pressed = el.lang === shown;
-        for (const width of [390, 1440]) {
-          const [ground, text] = ['background', 'color'].map((p) => css.resolved(el, p, width));
-          assert.deepEqual([ground, text], pressed ? ['#ecdfbf', '#1d1a16'] : ['#100f0e', '#ecdfbf'], `${where}, ${width} px: its ground and its text`);
-          for (const side of ['top', 'right', 'bottom', 'left']) assert.equal(css.resolved(el, `border-${side}-color`, width), pressed ? ground : '#c9bb98', `${where}, ${width} px: its ${side} border`);
-        }
-      }
+test('12. the button of the languages is read in both states, in both headers: the text of a key 4.5:1 at least on its ground, whichever language is shown; the ring of the focus 3:1 at least on the wall', { skip }, () => {
+  const { doc, css } = open('index.html');
+  for (const rule of css.rules) rule.selectors = rule.selectors.map((s) => s.replaceAll(':focus-visible', ':not(_)'));
+  const colour = (el, property, width) => {
+    const value = css.resolved(el, property, width);
+    assert.match(value, /^#[0-9a-f]{6}$/i, `${property}: one opaque colour`);
+    return value;
+  };
+  const keys = [...doc.querySelectorAll('.lang-option')];
+  assert.deepEqual([...new Set(keys.map((key) => key.getAttribute('aria-pressed')))].sort(), ['false', 'true']);
+  for (const key of keys) {
+    for (const width of [390, 1440]) {
+      const where = `${key.lang}, pressed: ${key.getAttribute('aria-pressed')}, ${width} px`;
+      const text = contrast(colour(key, 'color', width), colour(key, 'background', width));
+      assert.ok(text >= 4.5, `${where}: its text, ${text.toFixed(2)}`);
+      const ring = contrast(colour(key, 'outline-color', width), colour(key, '--z2-wall-ground', width));
+      assert.ok(ring >= 3, `${where}: the ring of its focus, ${ring.toFixed(2)}`);
     }
   }
 });
 
-test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it shown, at the left edge of the content; the middles of the plate and of the button 46 px from the top, that of the subtitle 33, none of them on the braid; the subtitle on one line in the middle of what the plate and the button leave, with 16 px of air at each end, 10 with a classic scroll bar; one size for every language, 14 px at least at 720 px, 15 to 16 at 735, 22 from 1024 px on, never smaller in a wider window and without a jump', { skip }, () => {
+test('13. the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: the plate, 170 px of it shown, at the left edge of the content; the middles of the plate and of the button 46 px from the top; nothing on the braid; the subtitle on one line between the plate and the button, 10 px of air at each end at least, its letters rounded to the pixel or not; one size for every language, 14 px at least, never smaller in a wider window and without a jump', { skip }, () => {
   assert.deepEqual(Object.keys(MOTTO).sort(), ['en', 'fr']);
   for (const file of pages) {
     const page = open(file);
     const every = file === 'index.html' ? 1 : 47;
     const last = {};
-    for (const width of [...new Set([...Array.from({ length: Math.floor(720 / every) + 1 }, (_, i) => 720 + i * every), 735, 1024, 1440, 1920])]) {
+    for (const width of [...new Set([...Array.from({ length: Math.floor(720 / every) + 1 }, (_, i) => 720 + i * every), ROUNDED.window, 1440, 1920])]) {
       for (const room of [width, width - SCROLL_BAR]) {
         const { plate, shown, button, braid, mottos } = boxes(page, '.site-bar', width, { room });
         const where = `${file}, a window of ${width} px, ${room} for the page`;
         near(shown.width, 170, `${where}: the width shown of the plate`, 0.1);
         near(plate.left, Math.max(0, (room - 1140) / 2) + 24, `${where}: the plate at the left edge of the content`);
         for (const [name, b] of Object.entries({ plate, button, ...mottos })) {
-          near(middle(b), name in mottos ? 33 : 46, `${where}: the middle of the ${name}`, name in mottos ? 0.05 : 1);
+          if (!(name in mottos)) near(middle(b), 46, `${where}: the middle of the ${name}`, 1);
           assert.ok(b.top > 0 && b.bottom < braid.top, `${where}: the ${name} ends ${b.bottom} px down, the braid starts at ${braid.top}`);
         }
         for (const [lang, motto] of Object.entries(mottos)) {
           const [before, after] = [motto.left - plate.right, button.left - motto.right];
-          near(before, after, `${where}, ${lang}: the air on both sides of the subtitle`, 1);
-          assert.ok(Math.min(before, after) >= (room === width ? 16 : 10), `${where}, ${lang}: ${before} and ${after} px of air`);
-          assert.ok(motto.tracking >= 0.02 * motto.size && motto.tracking <= 0.12 * motto.size + 0.001, `${where}: between its letters, ${motto.tracking} px`);
+          assert.ok(Math.min(before, after) >= 10, `${where}, ${lang}: ${before} and ${after} px of air`);
         }
         if (width === ROUNDED.window && room !== width) {
           const { tracking } = mottos.fr;
@@ -666,9 +564,7 @@ test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it
           assert.ok(air >= 10, `${where}, fr, letters rounded to the pixel: ${air.toFixed(2)} px of air`);
         }
         const { size } = mottos.fr;
-        if (width === 720) assert.ok(size >= 14, `${where}: ${size} px`);
-        if (width === 735) assert.ok(size >= 15 && size <= 16, `${where}: ${size} px`);
-        if (width >= 1024) near(size, 22, `${where}: its size`);
+        assert.ok(size >= 14, `${where}: ${size} px`);
         if (width - 1 in last) assert.ok(size >= last[width - 1] && size - last[width - 1] <= 0.5, `${where}: from ${last[width - 1]} to ${size} px in one pixel of window`);
         if (room !== width) last[width] = size;
       }
@@ -677,7 +573,7 @@ test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it
   }
 });
 
-test('13b. the line in chalk of the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: under the subtitle, its middle 59 px from the top, on one line in each language, on the axis of the subtitle; one size for both, 15 px at least at 720 px, 20 from 1000 on, never smaller in a wider window; its angle counted, 2 px at least under the letters of the subtitle, 3 over the braid, 10 from the plate and from the button, its letters rounded to the pixel or not', { skip }, () => {
+test('13b. the line in chalk of the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: shown, on one line in each language; 15 px at least, never smaller in a wider window; its angle counted, 2 px at least under the letters of the subtitle, 3 over the braid, 10 from the plate and from the button, its letters rounded to the pixel or not', { skip }, () => {
   assert.deepEqual(Object.keys(CHALK).sort(), Object.keys(MOTTO).sort());
   for (const file of pages) {
     const page = open(file);
@@ -685,17 +581,14 @@ test('13b. the line in chalk of the compact bar from 720 px on, on every page, a
     const every = file === 'index.html' ? 1 : 47;
     let last = 0;
     for (const width of [...new Set([...Array.from({ length: Math.floor(720 / every) + 1 }, (_, i) => 720 + i * every), 1440])]) {
-      assert.equal(page.css.resolved(chalk, 'transform', width), 'rotate(-1.5deg)', `${file}, ${width} px`);
       assert.notEqual(page.css.value(chalk, 'display', width), 'none', `${file}, ${width} px: shown`);
+      assert.equal(angleOf(page.css, chalk, width), 1.5, 'CHALK_BAR counts that angle: measure it again');
       for (const room of [width, width - SCROLL_BAR]) {
         const { shown, button, braid, mottos, chalks } = boxes(page, '.site-bar', width, { room });
         for (const [lang, line] of Object.entries(chalks)) {
           const where = `${file}, a window of ${width} px, ${room} for the page, ${lang}`;
           const motto = mottos[lang];
-          near(middle(line), 59, `${where}: its middle`, 0.05);
-          near((line.left + line.right) / 2, (motto.left + motto.right) / 2, `${where}: on the axis of the subtitle`);
-          assert.ok(line.size >= 15 && line.size <= 20, `${where}: ${line.size} px`);
-          if (width >= 1000) near(line.size, 20, `${where}: its size`);
+          assert.ok(line.size >= 15, `${where}: ${line.size} px`);
           assert.ok(line.size >= last, `${where}: from ${last} to ${line.size} px`);
           last = line.size;
           const wide = Math.max(line.right - line.left, line.rounded);
@@ -714,37 +607,150 @@ test('13b. the line in chalk of the compact bar from 720 px on, on every page, a
   }
 });
 
-test('14. the braid closes the compact bar of every page, across the window: 20 px from 720 px on, its red line of 3 px under 8 px of black; 8 px on phones, its red line of 2 px under 3 px of black, under all the bar holds; the ground of the footer and the red of its rules, shared and opaque; none in the big header', { skip }, () => {
-  for (const file of pages) {
-    const page = open(file);
-    const { doc, css } = page;
-    assert.equal(doc.querySelectorAll('.site-bar-braid').length, 1, file);
-    const braid = doc.querySelector('.site-bar > .site-bar-braid');
-    assert.equal(braid.getAttribute('aria-hidden'), 'true');
-    const rules = css.rules.filter((r) => r.selectors.some((s) => /\.z2-signature::?(before|after)$/.test(s))).flatMap((r) => r.declarations);
-    assert.equal(rules.find((d) => d.property === 'background').value, 'var(--z2-red)', 'the footer\'s rules');
-    for (const width of WIDTHS) {
-      const where = `${file}, ${width} px`;
-      const { braid: box, height, plate, button } = boxes(page, '.site-bar', width);
-      near(box.left, 0, `${where}: from the left edge`);
-      near(box.right, width, `${where}: to the right one`);
-      near(box.bottom, height, `${where}: on the bar's lower edge`);
-      if (width >= 720) near(box.height, 20, `${where}: its height`);
-      else {
-        near(box.height, 8, `${where}: its height`);
-        // Under the plate and the subtitle: in the bar's bottom padding.
-        assert.ok(box.height <= css.px(doc.querySelector('.site-bar'), 'padding-bottom', width), `${where}: over nothing`);
-        assert.ok(plate.bottom < box.top && button.bottom < box.top, where);
-      }
-      // Its ground, the footer's, the same shared value; its line over it, the shared red.
-      const [line, ground, ...others] = splitTop(css.value(braid, 'background', width), ',');
-      assert.deepEqual([ground, others], ['var(--z2-soot-dots)', []], where);
-      assert.equal(css.value(doc.querySelector('footer.foot'), 'background', width), ground, `${where}: the footer's ground`);
-      assert.match(line, /^linear-gradient\(var\(--z2-red\),\s*var\(--z2-red\)\)/, where);
-      const [, over, thick] = css.substitute(braid, line, width).match(/\) 0 (\d+)px\s*\/\s*100% (\d+)px no-repeat$/).map(Number);
-      assert.deepEqual([over, thick, box.height - over - thick], width >= 720 ? [8, 3, 9] : [3, 2, 3], `${where}: black, red, black`);
-      assert.match(splitTop(css.substitute(braid, ground, width), ',').pop(), /^#[0-9a-f]{6}$/i, `${where}: opaque`);
-      for (const p of ['opacity', 'mix-blend-mode', 'display', 'visibility']) assert.equal(css.declared(braid, width).get(p), undefined, `${where}: ${p}`);
-    }
+// --- What the scroll does on the home page: the page's scripts, in jsdom, on simulated heights ---------------
+
+/** The heights of the two headers in a browser, in px: in a wide window, and on a phone. */
+const WIDE = { full: 301, bar: 112 };
+const NARROW = { full: 221, bar: 89 };
+
+/**
+ * The home page with its scripts run, at the top. jsdom lays nothing out: `heights` gives those of the two
+ * headers, by either way of reading them, and may be changed on the way (`resized` then tells the page, as
+ * a browser does, if it observes one of them). `reduced`: prefers-reduced-motion. `scrollTo(y)`: once the
+ * page has followed. `focused`: the options of each call to focus() since the last `scrollTo`.
+ */
+function played(heights, { reduced = false } = {}) {
+  const errors = [];
+  const virtualConsole = new VirtualConsole();
+  virtualConsole.on('jsdomError', (e) => errors.push(e.message));
+  const { window } = new JSDOM(readFileSync(join(DIST, 'index.html'), 'utf8'), { url: 'https://site.test/', runScripts: 'outside-only', pretendToBeVisual: true, virtualConsole });
+  const doc = window.document;
+  const [full, bar] = ['.site-head-full', '.site-bar'].map((s) => doc.querySelector(s));
+  const now = { ...heights };
+  for (const [name, el] of Object.entries({ full, bar })) {
+    Object.defineProperty(el, 'offsetHeight', { get: () => now[name] });
+    el.getBoundingClientRect = () => ({ x: 0, y: 0, top: 0, left: 0, right: 0, width: 0, bottom: now[name], height: now[name] });
   }
+  let y = 0;
+  Object.defineProperty(window, 'scrollY', { get: () => y });
+  window.matchMedia = (media) => ({ matches: reduced && /prefers-reduced-motion:\s*reduce/.test(media), media, addEventListener() {}, removeEventListener() {} });
+  const observers = [];
+  window.ResizeObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.seen = [];
+      observers.push(this);
+    }
+    observe(el) {
+      this.seen.push(el);
+    }
+  };
+  const focused = [];
+  const { focus } = window.HTMLElement.prototype;
+  window.HTMLElement.prototype.focus = function (options) {
+    focused.push(options);
+    return focus.call(this, options);
+  };
+  const scripts = [...doc.querySelectorAll('script:not([src])')];
+  for (const s of scripts.filter((x) => x.type !== 'module')) window.eval(s.textContent);
+  for (const s of scripts.filter((x) => x.type === 'module')) window.eval(`(() => {\n'use strict';\n${s.textContent}\n})();`);
+  const frame = () => new Promise((done) => window.requestAnimationFrame(() => done()));
+  return {
+    doc, full, bar, errors, focused,
+    /** The progress of the fade, the same on both parts. */
+    p() {
+      const [a, b] = [full, bar].map((el) => Number(el.style.getPropertyValue('--head-p')));
+      assert.equal(a, b, 'one progress for both parts');
+      return a;
+    },
+    async scrollTo(to) {
+      y = to;
+      focused.length = 0;
+      window.dispatchEvent(new window.Event('scroll'));
+      await frame();
+    },
+    async resized(to) {
+      const changed = Object.entries({ full, bar }).filter(([name]) => to[name] !== now[name]).map(([, el]) => el);
+      Object.assign(now, to);
+      for (const o of observers) if (o.seen.some((el) => changed.includes(el))) o.callback([], o);
+      await frame();
+    },
+  };
+}
+
+test('15. on the home page the compact bar has faded in where its bottom meets that of the big header, a scroll of the height of the one less that of the other: over the 100 px before, in proportion to the scroll, and never from before the top of the page; inert under the half', { skip }, async () => {
+  for (const [heights, steps] of [
+    [WIDE, { 0: 0, 89: 0, 99: 0.1, 138: 0.49, 139: 0.5, 164: 0.75, 188: 0.99, 189: 1, 1000: 1 }],
+    [NARROW, { 0: 0, 32: 0, 42: 0.1, 81: 0.49, 82: 0.5, 107: 0.75, 131: 0.99, 132: 1, 1000: 1 }],
+    // Less than 100 px of scroll before that point: from the top of the page on.
+    [{ full: 140, bar: 90 }, { 0: 0, 10: 0.2, 25: 0.5, 50: 1 }],
+  ]) {
+    const page = played(heights);
+    // Down, then back up: the same at the same place.
+    const places = Object.keys(steps).map(Number).sort((a, b) => a - b);
+    for (const y of [...places, ...places.toReversed()]) {
+      await page.scrollTo(y);
+      const where = `${heights.full} and ${heights.bar} px high, ${y} px down`;
+      assert.equal(page.p(), steps[y], where);
+      assert.equal(page.bar.hasAttribute('inert'), steps[y] < 0.5, `${where}: inert`);
+      assert.equal(page.bar.classList.contains('is-on'), steps[y] > 0, `${where}: drawn`);
+    }
+    assert.deepEqual(page.errors, []);
+  }
+});
+
+test('16. the end of the fade follows the heights of the headers when they change, without a scroll nor a reload: the language changed in place, the window resized', { skip }, async () => {
+  const page = played(NARROW);
+  await page.scrollTo(132);
+  assert.equal(page.p(), 1);
+  // In French a text takes a second line: the big header is higher.
+  page.bar.querySelector('[data-lang-choice="fr"]').click();
+  assert.equal(page.doc.documentElement.lang, 'fr');
+  await page.resized({ full: 239, bar: 89 });
+  assert.equal(page.p(), 0.82, 'the big header 18 px higher');
+  await page.resized(WIDE);
+  assert.equal(page.p(), 0.43, 'a wide window');
+  assert.ok(page.bar.hasAttribute('inert'));
+  await page.resized(NARROW);
+  assert.equal(page.p(), 1, 'and back');
+  assert.deepEqual(page.errors, []);
+});
+
+test('17. under prefers-reduced-motion the compact bar comes all at once, where the fade would be over, and goes the same way', { skip }, async () => {
+  for (const heights of [WIDE, NARROW]) {
+    const end = heights.full - heights.bar;
+    const page = played(heights, { reduced: true });
+    for (const [y, p] of [[0, 0], [end - 50, 0], [end - 1, 0], [end, 1], [end + 300, 1], [end, 1], [end - 1, 0]]) {
+      await page.scrollTo(y);
+      assert.equal(page.p(), p, `${heights.full} and ${heights.bar} px high, ${y} px down`);
+      assert.equal(page.bar.hasAttribute('inert'), p === 0, `${y} px down: inert`);
+    }
+    assert.deepEqual(page.errors, []);
+  }
+});
+
+test('18. the compact bar turned inert with the focus in it gives it to its twin in the big header — the plate for the plate, the button of the same language for a button —, without scrolling the page; a focus elsewhere does not move', { skip }, async () => {
+  const page = played(WIDE);
+  const { doc, full, bar } = page;
+  for (const twin of ['.site-head-home', '[data-lang-choice="en"]', '[data-lang-choice="fr"]']) {
+    await page.scrollTo(400);
+    const [from, to] = [bar, full].map((part) => part.querySelector(twin));
+    from.focus();
+    // jsdom leaves the focus in an inert element, where a browser drops it.
+    await page.scrollTo(139);
+    assert.ok(doc.activeElement === from, `${twin}: kept as long as the bar is live`);
+    await page.scrollTo(138);
+    assert.ok(bar.hasAttribute('inert'));
+    assert.ok(doc.activeElement === to, `${twin}: given to its twin, not to ${doc.activeElement.outerHTML.slice(0, 80)}`);
+    assert.deepEqual(page.focused.map((o) => o?.preventScroll), [true], `${twin}: once, the page where it was`);
+  }
+  for (const el of [doc.querySelector('main a[href], .hero ~ * a[href]'), full.querySelector('[data-lang-choice="fr"]'), null]) {
+    await page.scrollTo(400);
+    doc.activeElement.blur();
+    el?.focus();
+    await page.scrollTo(0);
+    assert.ok(doc.activeElement === (el ?? doc.body), `the focus on ${el?.outerHTML.slice(0, 80) ?? 'nothing'}: not moved`);
+    assert.deepEqual(page.focused, []);
+  }
+  assert.deepEqual(page.errors, []);
 });

@@ -17,7 +17,7 @@ export { splitTop };
 const DIST = readConfig(join(import.meta.dirname, '..')).files.dist;
 export const ROOT_FONT = 16;
 
-export const isLength = (t) => /^(-?(\d+\.?\d*|\.\d+)(px|rem|em)|0|thin|medium|thick|calc\(.*\)|var\(.*\))$/.test(t);
+const isLength = (t) => /^(-?(\d+\.?\d*|\.\d+)(px|rem|em)|0|thin|medium|thick|calc\(.*\)|var\(.*\))$/.test(t);
 export const BORDER_WIDTHS = { thin: '1px', medium: '3px', thick: '5px' };
 export const SIDES = ['top', 'right', 'bottom', 'left'];
 const BORDER_STYLES = /^(none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/;

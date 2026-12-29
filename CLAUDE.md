@@ -287,8 +287,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   fois dans `V2Layout.astro` (`--z2-wall-*`, le fond de `body`) ; la barre réduite en est une bande plus
   sombre (`SiteHeader.astro`), et `theme-color` en a la couleur. `--z2-soot`, le noir des coins des
   fichiers d'affiche, n'est pas le mur : c'est le cadre de l'affiche d'une page produit, qui reste noir.
-  Les deux bandeaux de titre de l'accueil sont rouge usé uni, à lettres crème, et penchent de
-  -1,3 degré (`.home-band`) ; ceux des pages produit sont noirs, tramés, à lettres rouges, et droits.
+  Les deux bandeaux de titre de l'accueil sont rouge usé uni, à lettres crème, et penchent
+  (`.home-band`) ; ceux des pages produit sont noirs, tramés, à lettres rouges, et droits.
   L'accueil a aussi deux dessins à la craie, décoratifs, qu'aucune page produit ne porte
   (`src/components/v2/home/`, mots dans `home.sketches` de `content/`) : la Lune après les montures,
   la feuille de la fusée, dont la flèche pointe exprès vers le bas sous le mot « UP » / « HAUT »,
@@ -311,61 +311,56 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   signature. Sous la devise, une phrase est écrite à la craie (`.chalk-line`, `home.chalkLine` de
   `content/`, une seule source), par `SiteHeader.astro` : dans le grand en-tête de l'accueil, coupée après
   sa virgule quand elle prend deux lignes, sur un petit téléphone, et, à 720 px et plus, dans la barre
-  réduite de toutes les pages. C'est un vrai texte, penché exprès de -1,5 degré partout, pages produit
+  réduite de toutes les pages. C'est un vrai texte, penché exprès partout, pages produit
   comprises : c'est la seule chose qui y penche (`TILTED_EVERYWHERE`, `scripts/lib/check-style.mjs`).
   Sur l'accueil penchent aussi, et rien d'autre, l'affiche, son scotch, son étiquette, les mots des notes
   à la craie, les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`) ; le pied de page est
-  droit partout. `test/home.test.mjs` le vérifie.
-- Les mesures des deux en-têtes (`src/components/v2/SiteHeader.astro`) et la taille et la place du
-  bouton des langues (`src/components/v2/LanguageSwitch.astro`) sont un accord entre les trois sites de
-  la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
-  grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du contenu et du papier
-  punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur.
-  À 720 px et plus, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : dans
-  la barre, il est au milieu du bleu, pas de la barre entière. `--site-bar-h` est la seule
-  source de la hauteur de la barre, galon compris. Un galon ferme la barre réduite sur toute la largeur
-  de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
-  (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès.
-  À 720 px et plus, il suit le gabarit commun, compté depuis le haut de la page, dans les deux
-  langues : 450 px visibles de plaque, son haut à 50 ; le milieu de la devise, à 22 px sur une
-  ligne (la taille de celle de la barre en grande fenêtre, exprès), à 225 ; celui de la phrase à la
-  craie à 270 ; le haut de l'affiche, sans son angle, à 365 (le scotch dépasse au-dessus, exprès).
-  En dessous de 720 px, le gabarit commun est : 300 px visibles de plaque, son haut à 30 ; le milieu
-  de la première ligne de la devise à 150, celui de la phrase à la craie à 185 ; le haut de l'affiche à
-  265, exprès et non aux 240 des deux autres sites : ici, c'est le scotch qui commence vers 240. Page
-  plus étroite que 374 px : la plaque rétrécit autour de son milieu, les textes ne bougent pas. Un texte
-  qui passe sur deux lignes, coupé après sa virgule, fait descendre d'autant ce qui le suit. Le bouton
-  est centré en hauteur sur la plaque, à 6 px d'elle ; la plaque est au milieu de la page si le bouton
-  tient à sa droite (page de 425 px et plus), sinon l'ensemble des deux l'est : le saut est exprès. Les
-  tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas celle de la fenêtre.
-  Dans la barre, à 720 px et plus, 170 px visibles de plaque ; 112 px de haut, galon compris : le bleu
-  finit à 92, comme le fond des deux autres sites, et le galon, 20 px, commence là.
-  En dessous de 720 px, la barre suit ses propres cotes, comptées depuis son haut, sur toutes les
-  pages : 89 px de haut, galon compris ; le galon, 8 px, commence à 81 ; le milieu de la ligne de la
-  devise à 64, à 10 px dans les deux langues (la taille de celle de zUrp Embedded, exprès), l'espacement
-  de ses lettres se resserrant seul sur les plus petits écrans, pour laisser 12 px à chaque bord de la
-  page ; l'image de la plaque, 120 px de large, de 11,2 à 51,2, au-dessus de la devise et non au
-  milieu du bleu, exprès ; le bouton à 10 px du haut et à 20 du bord droit. Une plaque
-  se mesure sur ce qu'on voit : l'image, plus grande, moins sa découpe. Quand l'étiquette est
-  plus haute que l'affiche (fenêtre étroite, en français), elle dépasse de sa rangée des deux côtés
-  (`.aside`, `src/pages/index.astro`) : elle ne fait pas descendre l'affiche. La grille de la barre
-  réduite part de son haut (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du
-  galon. À 720 px et plus, la plaque et le bouton de la barre ont le même milieu, à 46 px du haut ; la devise et,
-  dessous, la phrase à la craie sont de part et d'autre, leurs milieux à 33 et 59 px, centrées toutes deux entre la
-  plaque et le bouton, exprès : pas dans la fenêtre. La craie est à la même taille dans les deux langues,
-  de 15,5 px à 720 px à 20 dès 1000 ; son angle compté, elle ne touche ni la devise ni le galon. En
-  dessous de 720 px, la barre n'a que la devise, exprès. La taille de la devise est la
-  même dans les deux langues, réglée sur la française, la plus longue ; sous 1000 px environ, taille
-  et espacement des lettres diminuent ensemble avec la fenêtre, et elle tient ainsi sur une ligne dès
-  720 px. La photo de la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste
-  entier, les README le lisent aussi. `test/header.test.mjs` et `test/home.test.mjs` le vérifient.
+  droit partout. `scripts/check-dist.mjs` refuse toute autre chose qui penche. `test/home.test.mjs`
+  vérifie ce que l'œil ne voit pas d'emblée : le même mur partout, rien de l'accueil seul sur une page
+  produit, la place des dessins et des notes à chaque largeur, le contraste des textes posés sur le mur.
+  Les couleurs, les ombres, les angles et les tailles propres au site ne sont pas testés, exprès :
+  l'humain les juge à l'œil.
+- Les positions et les tailles des deux en-têtes et du bouton des langues sont un accord entre les trois
+  sites de la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent
+  pas à la grille du site. Les cotes se lisent à côté du CSS qui les fait, et en prose nulle part
+  ailleurs : `src/components/v2/SiteHeader.astro` pour les en-têtes,
+  `src/components/v2/LanguageSwitch.astro` pour le bouton. Une plaque se mesure sur ce qu'on voit :
+  l'image, plus grande, moins sa découpe. Voulu, à ne pas « corriger » :
+  - le bouton : sur grand écran, il dépasse à droite du contenu et du papier punaisé, au bord d'une
+    colonne plus large que la leur ; à 720 px et plus, il est à la même hauteur dans les deux en-têtes :
+    dans la barre, au milieu du bleu, pas de la barre entière ;
+  - le galon, qui ferme la barre sur toute la largeur de la fenêtre : le noir à points du pied de page
+    (`--z2-soot-dots`) et un filet de son rouge (`--z2-red`), des valeurs communes, jamais recopiées. Le
+    grand en-tête n'a ni galon ni filet ;
+  - le grand en-tête : le scotch dépasse au-dessus du haut de l'affiche, qui est la cote ; sur téléphone,
+    l'affiche commence plus bas que ce qui suit l'en-tête des deux autres sites, parce que c'est le
+    scotch qui commence à leur hauteur. Sur une page étroite, la plaque rétrécit autour de son milieu ;
+    elle est au milieu de la page si le bouton tient à sa droite, sinon l'ensemble des deux l'est : le
+    saut est exprès. Un texte qui passe sur deux lignes, coupé après sa virgule, fait descendre d'autant
+    ce qui le suit. Les tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas
+    celle de la fenêtre ;
+  - la barre : à 720 px et plus, la devise et, dessous, la phrase à la craie sont de part et d'autre du
+    milieu commun de la plaque et du bouton, centrées entre les deux, pas dans la fenêtre. En dessous,
+    elle n'a que la devise, sous la plaque, qui n'est pas au milieu du bleu ;
+  - la devise et la phrase à la craie ont chacune la même taille dans les deux langues, réglée sur la
+    française, la plus longue. La devise du grand en-tête a, sur grand écran, la taille de celle de la
+    barre ; celle de la barre des téléphones, la taille de celle de zUrp Embedded.
+
+  `--site-bar-h` est la seule source de la hauteur de la barre, galon compris. Quand l'étiquette est plus
+  haute que l'affiche (fenêtre étroite, en français), elle dépasse de sa rangée des deux côtés (`.aside`,
+  `src/pages/index.astro`) : elle ne fait pas descendre l'affiche. La photo de la plaque a un pourtour
+  brun, que son `clip-path` retire ; le fichier reste entier, les README le lisent aussi.
+  `test/header.test.mjs` tient les cotes de l'accord, en chiffres, exprès (une dérive de quelques pixels
+  ne se voit pas sur un site seul), et ce qui doit tenir à chaque largeur ; `test/home.test.mjs`, la place
+  de l'affiche, de l'étiquette et du scotch.
 - La bande des onglets du manuel (`src/components/v2/ManualTabs.astro`) tient sur une ligne qui défile.
   Quand les onglets et le lien GitHub n'y tiennent pas, une flèche est au bord où il reste quelque
   chose à voir : le script de la page produit le déduit de ce qui dépasse (`data-more` sur la bande),
   jamais d'une largeur. Les flèches sont pour le pointeur seul, exprès : hors de la liste d'onglets,
   hors de l'ordre de tabulation, cachées aux lecteurs d'écran, qui atteignent tout sans elles ; elles
   n'ont donc aucun texte. La rangée est coupée au bord intérieur de la flèche, pas recouverte : la
-  bande n'a pas de fond à elle quand elle n'est pas collée. `test/manual-band.test.mjs` le vérifie.
+  bande n'a pas de fond à elle quand elle n'est pas collée. `test/manual-band.test.mjs` vérifie la rangée
+  et ses flèches.
 - Sans JavaScript, le manuel est lu en entier : tous les panneaux à la suite, chacun sous le titre de son
   onglet (`.manual-title`, le même texte que l'onglet, qui n'est montré que là), sans les onglets, qui ne
   répondraient pas ; le nom du produit et le lien GitHub restent dans la bande. Seul le CSS le fait
@@ -376,7 +371,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
   manuscrite nue et droite, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et
-  sa phrase sont à zUrp Embedded. `test/home.test.mjs` et `test/languages.test.mjs` le vérifient.
+  sa phrase sont à zUrp Embedded. `test/home.test.mjs` vérifie qu'il est le même partout,
+  `test/languages.test.mjs` ce que dit sa dernière ligne.
 - La page 404 (`public/404.html`, un seul fichier, son image comprise, en base64 sur sa longue ligne
   de la fin ; servi tel quel à la racine) est la même, à l'octet près, sur les trois sites (zUrp
   Astronomics, zUrp Embedded, zUrp SoftWorks) : l'image de zUrp Industries sur du noir, sans texte,

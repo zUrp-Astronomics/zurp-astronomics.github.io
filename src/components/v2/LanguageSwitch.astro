@@ -78,12 +78,14 @@ const { choices, label, place = 'bar' } = Astro.props;
     outline-offset: 2px;
   }
 
-  /* Phones. In the bar, 10 px from the top. In the big header, one above the other, in the order
-     written, 6 px at the right of what is shown of the plate and centred on its height, 78.8 px from the
-     top at every width (`--head-plate-w`, `--head-shift`: SiteHeader.astro). */
+  /* Phones. In the bar, 12 px from the top, on the three sites of the house: level with the top of what
+     is shown of the plate (11.8 here, its image less its cut: SiteHeader.astro). In the big header, one
+     above the other, in the order written, as far from what is shown of the plate as from one another,
+     and centred on its height, at every width (`--head-plate-w`, `--head-shift`, and where that middle
+     is: SiteHeader.astro). */
   @media (width < 720px) {
     .lang-switch-bar {
-      top: 10px;
+      top: 12px;
     }
     .lang-switch-full {
       top: 78.8px;

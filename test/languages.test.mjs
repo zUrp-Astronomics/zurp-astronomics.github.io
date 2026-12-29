@@ -2,9 +2,9 @@
 // the site gives it (src/lib/languages.mjs), on the pages `astro build` wrote in dist/ — the home page
 // and every product page —, played in a simulated browser (jsdom, the project's only one: it runs
 // the page's inline scripts, the mechanism's in the <head> first, then the page's module scripts; it
-// loads no stylesheet and lays nothing out). What a reader sees is computed from the mechanism's own
-// rules (its <style> elements: what they hide) and from `hidden`; a version of a text the mechanism
-// hides is not seen.
+// loads no stylesheet and lays nothing out: the heights of the two headers, which test 2 needs, are
+// simulated). What a reader sees is computed from the mechanism's own rules (its <style> elements: what
+// they hide) and from `hidden`; a version of a text the mechanism hides is not seen.
 //
 // What is tested: the button of the languages on every page, in the compact bar and, on the home
 // page, in the big header, each clickable where the reader is (criterion 2); the language chosen —
@@ -58,8 +58,9 @@ const fileOf = (page) => join(DIST, page, 'index.html');
  * a storage blocked); `js` false, the page without JavaScript; `html`, the page's text instead of its
  * file's. The inline scripts are run in the page's window as a browser does — the classic ones (the
  * mechanism, in the <head>) first, then the module ones —; an error thrown fails the test (`errors`).
+ * `heights`: of the elements a selector finds, those a browser would give, in px; else 0, as jsdom does.
  */
-function open(page, { languages = ['en-US', 'en'], stored = null, throwing = false, js = true, html = null } = {}) {
+function open(page, { languages = ['en-US', 'en'], stored = null, throwing = false, js = true, html = null, heights = {} } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (e) => errors.push(e));
@@ -80,6 +81,7 @@ function open(page, { languages = ['en-US', 'en'], stored = null, throwing = fal
   window.ResizeObserver = class {
     observe() {}
   };
+  for (const [selector, height] of Object.entries(heights)) Object.defineProperty(window.document.querySelector(selector), 'offsetHeight', { value: height });
   const scripts = [...window.document.querySelectorAll('script:not([src])')];
   if (js) {
     for (const s of scripts.filter((x) => x.type !== 'module')) window.eval(s.textContent);
@@ -163,7 +165,8 @@ test('1. the button of the languages is on every page of dist/ — the home page
 });
 
 test('2. the home page, in the browser: at the top, a button of the big header is reachable — no ancestor `inert` nor `hidden` — and a click shows the page in its language; after a scroll beyond the fade, the compact bar is no longer inert and its button does the same', { skip: noDist }, async () => {
-  const page = open(HOME);
+  // The fade ends at a scroll of the difference of these heights, simulated: 189 px.
+  const page = open(HOME, { heights: { '.site-head-full': 301, '.site-bar': 112 } });
   const { doc, window } = page;
   assert.equal(window.scrollY, 0);
   const full = doc.querySelector('.site-head-full [data-lang-choice="fr"]');
@@ -174,7 +177,7 @@ test('2. the home page, in the browser: at the top, a button of the big header i
   full.click();
   assert.equal(doc.documentElement.lang, 'fr', 'a click on FR in the big header: the page in French');
   assert.equal(doc.querySelector('.site-head-full [data-lang-choice="fr"]').getAttribute('aria-pressed'), 'true');
-  // Scrolled beyond the fade (FADE_END of the header's script): the bar shown, live.
+  // Scrolled beyond the end of the fade: the bar shown, live.
   Object.defineProperty(window, 'scrollY', { configurable: true, get: () => 400 });
   window.dispatchEvent(new window.Event('scroll'));
   await new Promise((done) => window.requestAnimationFrame(() => done()));

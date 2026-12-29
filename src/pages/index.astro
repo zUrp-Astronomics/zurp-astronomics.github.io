@@ -249,9 +249,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     padding: 0 0 max(2.5rem, 300px - 30vw);
   }
 
-  /* The top padding is the wide gap under the header (ticket #20). It ends 365 px from the top of the
-     page, 265 on phones where each text of the header holds on its line: there the poster starts, its
-     tilt not counted (SiteHeader.astro, `.site-head-full`). */
+  /* The top padding is the wide gap under the header. Where it ends the poster starts, its tilt not
+     counted: a place the three sites of the house agreed on, counted from the top of the page in
+     SiteHeader.astro (`.site-head-full`), and which moves with this padding. */
   .hero-body {
     padding-top: 4rem;
   }

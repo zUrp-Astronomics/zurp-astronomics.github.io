@@ -133,6 +133,10 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   contrôle des membres), `member-readme.md` (le squelette du README d'un membre) et
   `member-sheet.md` (l'exemple de fiche d'un membre). `content/readme-kit/kit.yml` n'est pas un
   gabarit : il porte les textes courts de l'org, lus à part et donnés à chaque gabarit. Le
+  README de l'organisation est tout en anglais : son accroche et l'affiliation de sa signature
+  (`kit.yml`, `orgReadme`) et les titres des sections (`content/readme-kit/sections.yml`) sont des
+  copies de `content/en.yml`, à changer avec lui (`test/kit.test.mjs` le vérifie) ; son pitch est
+  `content/home/pitch.en.md`. Le
   kit publie aussi le contrôle d'un membre, emballé par `member-check/bundle.mjs`, et la
   configuration de l'org telle quelle (`readme-kit/check/`), que la ligne de CI de
   `readme-kit/member-check.yml` récupère sur `raw.githubusercontent.com` à chaque run d'un membre ;

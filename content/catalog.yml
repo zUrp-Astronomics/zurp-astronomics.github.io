@@ -6,10 +6,11 @@
 # REVISED: 2026-10-06 (ticket #72) — no list of products here any more: the site publishes the
 #   products it discovers in the organisation's repositories (src/lib/catalog/)
 
-# Catalog sections, in display order (home page shelves, org README). `id` is what a product sheet
-# names in its `section:` field — change an id only together with every sheet using it; `title` is
-# free text. Inside a section, the order of the products is not set here: the latest release first,
-# then by name (src/lib/catalog/assemble.mjs).
+# Catalog sections, in display order (home page shelves; the README kit shows their English
+# titles, readme-kit/sections.yml). `id` is what a product sheet names in its `section:` field —
+# change an id only together with every sheet using it; `title` is free text. Inside a
+# section, the order of the products is not set here: the latest release first, then by name
+# (src/lib/catalog/assemble.mjs).
 sections:
   - id: mounts
     title: Montures

@@ -4,7 +4,9 @@
 // dist/ is caught —, the guard of zurp-o-matic/readme-kit.mjs on the site's templates (a name a
 // template shows that its view does not hold fails the kit), and the guide's § 9 (the sheet of a
 // member: its norm, what the site does out of it, what alone leaves a product out, the natures),
-// rendered from the configuration through the view of the engine, never from a copy.
+// rendered from the configuration through the view of the engine, never from a copy —, and the
+// organisation README in English: the site's English texts, whose copies in content/readme-kit/ are
+// those of content/en.yml.
 // The engine's own properties of the kit — its templates, its guide, the signal workflow, the members
 // against the kit, the URLs in a text, the guard on any organisation's templates — are proved by
 // the engine's own suite (zurp-o-matic/test/, `node --test zurp-o-matic/test/*.test.mjs`); its
@@ -28,6 +30,7 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../zurp-o-matic/kit-urls.mjs';
 import { CHECK_CONFIG, checkSource } from '../zurp-o-matic/catalog/member-kit.mjs';
+import { catalogContent, englishContent, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE = join(ROOT, 'zurp-o-matic');
@@ -279,7 +282,7 @@ test('4. the guide\'s § 9 says the sections, the statuses, the fields of a shee
   assert.equal(readFileSync(join(edited, 'content', 'readme-kit', 'guide.md'), 'utf8'), template, 'the template is the site\'s, unchanged');
   const sections = [...config.vocabulary.sections, 'telescopes'];
   const statuses = [...config.vocabulary.statuses, 'archived'];
-  has(changed, '\n- `telescopes`\n', 'the section added, in the list of the sections (no title in content/catalog.yml)');
+  has(changed, '\n- `telescopes`\n', 'the section added, in the list of the sections (no title in content/readme-kit/sections.yml)');
   has(changed, `- **\`section\`** — **obligatoire** ; \`text\`, l'un de ${ids(sections)}.\n`, 'the section added, in the field section');
   has(changed, `\`status:\` est l'un de ${ids(statuses)}. Le statut`, 'the status added');
   has(changed, `- **\`status\`** — **obligatoire** ; \`text\`, l'un de ${ids(statuses)}.\n`, 'the status added, in the field status');
@@ -322,5 +325,84 @@ test('5. § 9 changes the guide alone: §§ 1 to 8 keep their number and title, 
   for (const slug of ['basilisk', 'berserker', 'cyclops', 'kaiju', 'kraken', 'maelstrom', 'unicorn', 'wraith']) assert.ok(kit.has(`readme-kit/repos/${slug}.md`), slug);
   for (const name of ['readme-kit/footer.md', 'readme-kit/zurp-site.yml', 'readme-kit/member-check.yml']) assert.ok(kit.has(name), name);
   for (const [name, text] of kit) if (name !== 'readme-kit/README.md') assert.equal(without.get(name), text, name);
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 6 -------------------------------------------------------------------------------------------------
+/**
+ * The English texts of content/en.yml the README kit holds a copy of, and what of these copies is not
+ * the text it copies: each named, the text of en.yml and the file to change with it.
+ */
+function copyGaps(root) {
+  const read = (rel) => yaml.load(readFileSync(join(root, 'content', rel), 'utf8'));
+  const en = read('en.yml');
+  const { orgReadme } = read('readme-kit/kit.yml');
+  const { sections } = read('readme-kit/sections.yml');
+  const gaps = [];
+  const compare = (key, text, file, copy) => {
+    if (copy !== text) gaps.push(`content/en.yml \`${key}\` → content/readme-kit/${file}: ${JSON.stringify(copy)}, not ${JSON.stringify(text)}`);
+  };
+  for (const key of ['tagline', 'affiliation']) compare(key, en[key], `kit.yml \`orgReadme.${key}\``, orgReadme[key]);
+  for (const id of new Set([...Object.keys(en.sections), ...sections.map((s) => s.id)])) {
+    compare(`sections.${id}`, en.sections[id], `sections.yml \`${id}\``, sections.find((s) => s.id === id)?.title);
+  }
+  return gaps;
+}
+
+test('6. the organisation README is in English: the site\'s tagline, pitch, titles of the sections and signature as content/en.yml and home/pitch.en.md write them, none of their French; a field a sheet writes by language in English alone, or in the first language written without it, a field written once as it is; a copy that is no longer the text of content/en.yml is named', async () => {
+  assert.deepEqual(copyGaps(ROOT), [], 'the copies of the README kit are the texts of content/en.yml: change both');
+
+  const site = siteContent(ROOT);
+  const en = englishContent(ROOT);
+  const pitch = readEnglishMarkdown('home/pitch.md', ROOT).trim();
+  const root = siteRoot();
+  // The simulator's Wraith and Unicorn write their tagline by language, with an English one; here
+  // Kraken's has no English, and Unicorn's upstream project is written by language too.
+  const editSheet = (repo, from, to) => {
+    const file = join(root, 'catalog-simulator', 'repos', repo, '9_Assets', 'zurp.yml');
+    const text = readFileSync(file, 'utf8');
+    assert.match(text, from);
+    writeFileSync(file, text.replace(from, to));
+    return yaml.load(readFileSync(file, 'utf8'));
+  };
+  const kraken = editSheet('kraken', /^tagline: .*$/m, 'tagline:\n  fr: Un boîtier d’alimentation.\n  de: Ein Netzteil.');
+  const unicorn = editSheet('unicorn', /^basedOn: .*$/m, 'basedOn:\n  fr: le projet TeenAstro\n  en: the TeenAstro project');
+  const sheetOf = (repo) => yaml.load(readFileSync(join(root, 'catalog-simulator', 'repos', repo, '9_Assets', 'zurp.yml'), 'utf8'));
+  const org = (await kitOf(root)).get('profile/README.md');
+  const lines = org.split('\n');
+  const row = (name) => org.split('<tr>').find((r) => r.includes(`>${name}</a></b>`));
+
+  // The site's texts, each where it is shown, in English.
+  assert.ok(lines.includes(`*${en.tagline}*`), 'the tagline');
+  assert.ok(lines.includes(`Welcome to DIY hell. ${pitch}`), 'the pitch');
+  assert.ok(lines.includes(`*${site.name} — ${en.affiliation}.*`), 'the signature');
+  for (const id of ['mounts', 'cameras', 'gadgets']) assert.ok(lines.includes(`#### ${en.sections[id]}`), `the title of ${id}`);
+  assert.ok(lines.includes('### Coming soon') && en.sections.future === 'Coming soon', 'the title of the section to come, nothing after it');
+  const french = [site.tagline, site.affiliation, readMarkdown('home/pitch.md', ROOT).trim(), ...catalogContent(ROOT).sections.map((s) => s.title)];
+  for (const text of french) assert.ok(!org.includes(text), `no French: ${text}`);
+
+  // The fields of the sheets.
+  const { tagline } = sheetOf('wraith');
+  assert.ok(row('Wraith').includes(`</b> — ${tagline.en.trim()} <a `) && !row('Wraith').includes(tagline.fr.trim()), 'by language: the English alone');
+  assert.ok(row('Unicorn').includes(`</b> — ${unicorn.tagline.en} <a `) && row('Unicorn').includes('<sub>Based on the TeenAstro project</sub>'), 'every field shown, `basedOn` too');
+  assert.ok(row('Kraken').includes(`</b> — ${kraken.tagline.fr} <a `), 'without English: the first language written, alone');
+  assert.ok(row('Kaiju').includes(`</b> — ${sheetOf('kaiju').tagline} <a `), 'written once: as it is');
+
+  // A text of content/en.yml changed without its copy: each one named.
+  const file = join(root, 'content', 'en.yml');
+  const changed = yaml.load(readFileSync(file, 'utf8'));
+  changed.tagline = 'Another tagline.';
+  changed.affiliation = 'another affiliation';
+  for (const id of Object.keys(changed.sections)) changed.sections[id] += ' (changed)';
+  changed.sections.telescopes = 'Telescopes';
+  writeFileSync(file, yaml.dump(changed));
+  assert.deepEqual(
+    copyGaps(root).map((gap) => gap.split(': ')[0]),
+    [
+      'content/en.yml `tagline` → content/readme-kit/kit.yml `orgReadme.tagline`',
+      'content/en.yml `affiliation` → content/readme-kit/kit.yml `orgReadme.affiliation`',
+      ...Object.keys(changed.sections).map((id) => `content/en.yml \`sections.${id}\` → content/readme-kit/sections.yml \`${id}\``),
+    ],
+  );
   rmSync(root, { recursive: true, force: true });
 });

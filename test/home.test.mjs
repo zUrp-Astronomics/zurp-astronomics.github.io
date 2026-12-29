@@ -372,7 +372,7 @@ test('10b. the first sentence of the pinned label, in bold, on the two lines con
   // The README the kit wrote from this build (`## Test` writes it before the tests).
   const readme = join(ROOT, '.zurp-catalog', 'readme-kit', 'profile', 'README.md');
   assert.ok(existsSync(readme), 'the README kit: node zurp-o-matic/readme-kit.mjs after the build');
-  assert.ok(readFileSync(readme, 'utf8').split('\n').includes("*Matériel astro sorti de l'atelier.*"), 'the organisation\'s README: the sentence on one line, in its italics');
+  assert.ok(readFileSync(readme, 'utf8').split('\n').includes('*Astronomy hardware out of the workshop.*'), 'the organisation\'s README, in English: the sentence on one line, in its italics');
 });
 
 test('11. the title of the manifesto has the lines its text is written with (content/site.yml, content/en.yml), in each language: a line break written there is one on the page, at the same place, at every width, and nowhere else; read without its lines, its words stay apart; the band is as wide as its longest line', { skip }, () => {

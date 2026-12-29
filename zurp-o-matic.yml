@@ -123,13 +123,14 @@ files:
   # The imitation repositories of the offline build (ZURP_CATALOG=simulator).
   simulator: catalog-simulator
   # The README kit: its templates and short texts (org-readme.md, projects-table.md,
-  # product-header.md, product-footer.md, guide.md, kit.yml), the texts it shows (the site's name,
-  # signature, organisation URL and the titles of the manual's tabs), the titles of the sections,
-  # the pitch of the organisation README.
+  # product-header.md, product-footer.md, guide.md, kit.yml), the site's texts (its name, and the
+  # titles of the manual's tabs for the guide, in French), the titles of the sections and the pitch of
+  # the organisation README, both in English like the whole of that README: its tagline and its
+  # signature's affiliation are kit.yml's, not those of the site's texts.
   readmeKitTemplates: content/readme-kit
   readmeKitSiteTexts: content/site.yml
-  readmeKitSections: content/catalog.yml
-  readmeKitPitch: content/home/pitch.md
+  readmeKitSections: content/readme-kit/sections.yml
+  readmeKitPitch: content/home/pitch.en.md
   # The site as built: every URL of the site the README kit cites must be a file of it
   # (zurp-o-matic/kit-urls.mjs, after the build and the kit).
   dist: dist

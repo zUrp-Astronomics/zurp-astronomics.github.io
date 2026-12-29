@@ -428,15 +428,17 @@ test('11. a field absent from a product is empty in the README kit: never the va
   assert.ok(kraken && !('tagline' in kraken), 'Kraken has no tagline');
   execFileSync(process.execPath, [join(ROOT, 'zurp-o-matic', 'readme-kit.mjs'), '--root', root], { stdio: 'pipe' });
   const org = readFileSync(join(root, '.zurp-catalog', 'readme-kit', 'profile', 'README.md'), 'utf8');
+  // The tagline the engine puts in the view is the site's, in French; the README shows its English at its top.
   const siteTagline = siteContent(ROOT).tagline.trim();
-  assert.ok(org.includes(`*${siteTagline}*`), 'the site’s tagline is in the view, at the top of the org README');
+  const shownTagline = englishContent(ROOT).tagline.trim();
+  assert.ok(org.includes(`*${shownTagline}*`), 'the site’s tagline, in English, at the top of the org README');
   const row = (p) => org.split('<tr>').find((r) => r.includes(`>${p.name}</a></b>`));
   assert.ok(row(kraken).includes(`>Kraken</a></b> —  <a href="${kraken.repo}">`), 'Kraken’s tagline: empty');
-  assert.ok(!row(kraken).includes(siteTagline), 'not the site’s');
+  for (const t of [siteTagline, shownTagline]) assert.ok(!row(kraken).includes(t), 'not the site’s');
   const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // Hydra writes no tagline either (the simulator's product without the fields of the site): empty too.
-  // A tagline written by language (the simulator's Wraith) is written in every language, in the sheet's order, joined by ` / `.
-  const written = (t) => (t !== null && typeof t === 'object' ? Object.values(t).join(' / ') : t);
+  // A tagline written by language (the simulator's Wraith) is shown in English, alone.
+  const written = (t) => (t !== null && typeof t === 'object' ? t.en : t);
   assert.ok(products.some((p) => p.tagline !== null && typeof p.tagline === 'object'), 'a tagline written by language among them');
   for (const p of products.filter((q) => q !== kraken)) assert.ok(row(p).includes(`</a></b> — ${p.tagline === undefined ? '' : html(written(p.tagline))} <a href=`), `${p.slug}: its own tagline`);
 });

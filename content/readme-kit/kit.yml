@@ -19,6 +19,13 @@ panelAlt: >-
   Worn, creased “Low-Tech & DIY” panel: a riveted Nyan Cat trailing a pixel rainbow in front of a
   moon, on a blueprint with red rays.
 
+# The org README is in English: its tagline and its signature's affiliation. COPIES of `tagline` and
+# `affiliation` of content/en.yml, the source: the engine gives the template those of content/site.yml,
+# in French. Change the words there, and here too (test/kit.test.mjs fails until both say the same).
+orgReadme:
+  tagline: Astronomy hardware out of the workshop.
+  affiliation: a subsidiary of zUrp Industries
+
 # The README header of a product (product-header.md), pasted ONCE at the top of its repository's
 # README and never again: it holds only URLs (poster, status badge, licence badges) whose content the
 # site and shields.io keep up to date. No text of the product sheet here: it would go stale.

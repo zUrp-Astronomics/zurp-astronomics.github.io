@@ -1,7 +1,7 @@
 # Kit README — où le trouver
 
 **Date** : 2026-10-03
-**Dernière révision** : 2026-12-04
+**Dernière révision** : 2026-12-29
 **Statut** : actif — page fixe, sans donnée du catalogue ; dit aussi les gabarits du kit et comment une org les remplace
 **Référencé par** : `zurp-o-matic/readme-kit.mjs`, `.github/workflows/deploy.yml`, `content/README.md`
 
@@ -27,7 +27,7 @@ l'org »), et copié dans le dépôt [zUrp-Astronomics/.github](https://github.c
 
 **Pour changer un texte ou la mise en page du kit**, édite ses gabarits, `content/readme-kit/`
 (README de l'org, en-tête produit, pied de page produit, mode d'emploi), et les textes qu'il partage avec le site dans
-`content/` (accroche, pitch, signature, titres des sections, statuts) :
+`content/` (accroche, pitch, signature et titres des sections, en anglais dans le README de l'org) :
 `content/README.md` dit ce qui est où. Aucun code à toucher : les adresses du site que montrent les
 README s'écrivent dans ces gabarits, et le déploiement s'arrête si l'une d'elles n'est pas un fichier
 du site construit (`zurp-o-matic/kit-urls.mjs`).

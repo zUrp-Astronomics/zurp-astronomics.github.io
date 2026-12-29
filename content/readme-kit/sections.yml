@@ -1,0 +1,13 @@
+# The titles of the sections in the README kit, in English: the organisation README and the list of
+# the sections in the guide (zurp-o-matic.yml, `files.readmeKitSections`). COPIES of `sections` of
+# content/en.yml, the source, in the shape the engine reads. Change a title there, and here too
+# (test/kit.test.mjs fails until both say the same).
+sections:
+  - id: mounts
+    title: Mounts
+  - id: cameras
+    title: Cameras
+  - id: gadgets
+    title: Accessories
+  - id: future
+    title: Coming soon

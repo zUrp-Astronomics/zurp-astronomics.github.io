@@ -20,6 +20,10 @@
 # each language on the button (`language.names`). Nor for what only the README kit reads: what each
 # tab holds (`holds`), the status badge (`statusBadge`), the licence badges, the titles of the
 # hardware licences.
+#
+# The organisation README is in English too. `affiliation`, `tagline` and `sections` are copied for it
+# in readme-kit/ (kit.yml, sections.yml): change the words here, and there too (test/kit.test.mjs
+# fails until both say the same). Its pitch is home/pitch.en.md itself.
 
 # Who owns us, for the signature in the footer (site.yml `affiliation`).
 affiliation: a subsidiary of zUrp Industries

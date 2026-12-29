@@ -26,16 +26,17 @@
 # signature drawn on the social preview cards (/brand/social/<slug>.jpg), the title of the org README.
 name: zUrp Astronomics
 
-# The tagline, in one piece: the org README. The home page's label shows it on two lines, written in
-# `home.taglineLines`: change the words here, and there too (test/home.test.mjs fails until both say the same).
+# The tagline, in one piece; the org README shows its English (en.yml). The home page's label shows
+# it on two lines, written in `home.taglineLines`: change the words here, and there too
+# (test/home.test.mjs fails until both say the same).
 tagline: Matériel astro sorti de l'atelier.
 
 # Who owns us, written ONCE: the signature just below takes it through its `{{affiliation}}` marker.
 affiliation: une filiale de zUrp Industries
 
-# The signature: footer of every page, foot of the org README, and the signature image of the
-# product READMEs' footer block (/brand/signature.png, with `header.subtitle`: ticket #115). `{{name}}` / `{{affiliation}}` are
-# the two texts above.
+# The signature: footer of every page, and the signature image of the product READMEs' footer
+# block (/brand/signature.png, with `header.subtitle`: ticket #115). `{{name}}` / `{{affiliation}}` are
+# the two texts above. The foot of the org README is its English (readme-kit/org-readme.md).
 signature: '{{name}} — {{affiliation}}.'
 
 # The organisation on GitHub: the « => GitHub » stamp, the footer link, the README kit.

@@ -269,6 +269,11 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   largeur, dans une media query ni dans un attribut `sizes` ; ce qui dépend de la place laissée passe
   par `auto-fill` ou les unités et requêtes de conteneur. `test/breakpoint.test.mjs` le vérifie sur
   `dist/`.
+- Les quatre polices des pages (Archivo, Covered By Your Grace, Russo One, Special Elite) sont servies par
+  le site, jamais par Google : `src/assets/fonts/fonts.css`, que le layout importe. Ses fichiers `.woff2`
+  sont ceux de Google Fonts, à l'octet près : des cotes d'en-tête et de bande sont calculées sur leurs
+  chasses. Un navigateur ne télécharge que les alphabets de la page, 185 Ko au plus en français ou en
+  anglais. `test/display-font.test.mjs` le vérifie.
 - Il n'y a qu'un mur, bleu suie quadrillé, le même sur l'accueil et les pages produit, écrit une seule
   fois dans `V2Layout.astro` (`--z2-wall-*`, le fond de `body`) ; la barre réduite en est une bande plus
   sombre (`SiteHeader.astro`), et `theme-color` en a la couleur. `--z2-soot`, le noir des coins des

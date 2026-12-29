@@ -134,10 +134,10 @@ function bandHeight({ doc, css }, width) {
 // No layout engine either: a text is as wide as the sum of its glyphs' advances (each face's hmtx
 // table) times its font-size, plus its letter-spacing after each character, as browsers draw it.
 // Kerning, which only tightens these faces, is left out.
-//   - Russo One, the name's face (--z2-font-display): the font file vendored in src/assets/fonts/, read
-//     here.
-//   - Special Elite, the tabs' and the link's face (--z2-font-type), served by Google Fonts and not in
-//     the repository: its advances in units of its em (2048), copied from the hmtx table of
+//   - Russo One, the name's face (--z2-font-display): the whole font, src/assets/fonts/RussoOne-Regular.ttf,
+//     read here; the pages load it as woff2 files, whose advances are the same.
+//   - Special Elite, the tabs' and the link's face (--z2-font-type), in the repository as the pages'
+//     woff2 files alone, which are not read here: its advances in units of its em (2048), copied from the hmtx table of
 //     https://fonts.gstatic.com/s/specialelite/v20/XLYgIZbkc4JPUL5CVArUVL0nhnc.ttf (the file
 //     https://fonts.googleapis.com/css2?family=Special+Elite names). Test 12 holds them against what
 //     two browsers measured of #180's row.

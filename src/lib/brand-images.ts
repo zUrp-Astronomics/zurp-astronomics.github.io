@@ -63,9 +63,10 @@
 //   src/pages/brand/zurp-plate.webp.ts          ← src/assets/header/zurp-astronomics-plate.webp
 //   src/pages/brand/signature.png.ts            ← content/site.yml (src/lib/signature-image.mjs)
 // The site's card is no endpoint: public/brand/site-card.jpg, the human's file, served as it is. It is
-// not drawn at build time because its motto is set in Archivo Expanded, a font the repository does not
-// hold. The motto (content/en.yml, `header.subtitle`) is therefore frozen in it: change the text, and
-// the image has to be made again (test/social-card.test.mjs fails until it is).
+// not drawn at build time because its motto is set in Archivo Expanded, which the repository holds only
+// as the browsers' files of the pages (src/assets/fonts/fonts.css), cut by alphabet, and not as a font
+// the site draws images with. The motto (content/en.yml, `header.subtitle`) is therefore frozen in it:
+// change the text, and the image has to be made again (test/social-card.test.mjs fails until it is).
 // The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs; it mirrors the paths
 // below — change both together, or never.
 // The pixels go through Astro's own configured image service (sharp), the one the pages use.

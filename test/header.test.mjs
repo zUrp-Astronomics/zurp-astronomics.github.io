@@ -317,16 +317,16 @@ test('4. the button never touches the plate, in either header, at any width from
   }
 });
 
-test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phones, where its braid starts 81 px from its top, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, without the line in chalk, the plate, 120 px wide, starts at 7.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
+test('5. the compact bar, on every page: 112 px high from 720 px on, where its braid starts 92 px from its top; 89 on phones, where its braid starts at 81, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, without the line in chalk, the plate, 120 px wide, starts at 11.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     for (const width of WIDTHS) {
       const where = `${file}, ${width} px`;
       const bar = boxes(page, '.site-bar', width);
-      near(bar.height, width >= 720 ? 100 : 89, `${where}: the bar`, 0.05);
+      near(bar.height, width >= 720 ? 112 : 89, `${where}: the bar`, 0.05);
+      near(bar.braid.top, width >= 720 ? 92 : 81, `${where}: the top of the braid`, 0.05);
       near(page.css.length(page.doc.documentElement, 'var(--site-bar-h)', width), bar.height, `${where}: --site-bar-h`);
       if (width >= 720) continue;
-      near(bar.braid.top, 81, `${where}: the top of the braid`, 0.05);
       assert.equal(page.css.value(page.doc.querySelector('.site-bar .chalk-line'), 'display', width), 'none', `${where}: no line in chalk`);
       for (const room of [width, width - SCROLL_BAR]) {
         const { mottos } = boxes(page, '.site-bar', width, { room });
@@ -337,7 +337,7 @@ test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phone
           assert.ok(motto.top > bar.plate.bottom && motto.bottom < bar.braid.top, `${where}, ${lang}: between the plate and the braid`);
         }
       }
-      near(bar.plate.top, 7.2, `${where}: the plate from the top`);
+      near(bar.plate.top, 11.2, `${where}: the plate from the top`);
       near(bar.plate.width, 120, `${where}: the plate's width`);
       assert.equal(bar.display, 'flex', `${where}: side by side`);
       near(bar.button.top, 10, `${where}: from the top`);
@@ -375,12 +375,12 @@ for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').sli
   assert.ok(tight > 0, 'tightened on the smallest phones');
 });
 
-test('5b. on the home page, what an anchor or the focus brings to the screen lands under the bar, with 16 px of air at least on phones, the scroll rounded to the pixel, 12 from 720 px on (`scroll-padding-top`); the bar is over the page there, on a product page in it', { skip }, () => {
+test('5b. on the home page, what an anchor or the focus brings to the screen lands under the bar, with 16 px of air at least on phones, 12 from 720 px on, the scroll rounded to the pixel (`scroll-padding-top`); the bar is over the page there, on a product page in it', { skip }, () => {
   const { doc, css } = open('index.html');
   assert.equal(css.value(doc.querySelector('.site-bar'), 'position', 390), 'fixed');
   for (let width = 320; width <= 1440; width++) {
     const air = css.px(doc.documentElement, 'scroll-padding-top', width) - barHeight({ doc, css }, width);
-    assert.ok(air >= (width < 720 ? 16.5 : 12), `${width} px: ${air} px of air under the bar`);
+    assert.ok(air >= (width < 720 ? 16.5 : 12.5), `${width} px: ${air} px of air under the bar`);
   }
 });
 

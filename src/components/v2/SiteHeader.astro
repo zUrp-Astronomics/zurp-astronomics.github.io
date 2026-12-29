@@ -22,9 +22,9 @@
 //     flow and simply scrolls up with the page: no fixed position, no reserved height, no resizing.
 //     No line closes it, on purpose: one as wide as the content reads as a stray pixel.
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
-//   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. 100 px
-//     high: a slightly darker band of the wall — the plate, 170 px of it shown, at the left of the
-//     content, the button of the languages at the right, both on one axis, 46 px from the top; in the
+//   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. 112 px
+//     high, 92 of them blue: a slightly darker band of the wall — the plate, 170 px of it shown, at the
+//     left of the content, the button of the languages at the right, both on one axis, 46 px from the top; in the
 //     middle of what they leave (not of the window, on purpose), the subtitle in large type, 13 px over
 //     that axis, and the line in chalk, 13 px under it — closed by a braid of 20 px across the whole
 //     window, the footer's dotted black with a red line in it, and a soft drop shadow. On phones, 89 px
@@ -226,15 +226,15 @@ const Bar = home ? 'div' : 'header';
      what the bar holds is placed in it (the rules of `.site-bar` below). What sticks under the bar on a
      product page (the manual's band of tabs, ManualTabs.astro) is offset by it; test/support.mjs
      (barHeight) holds it against what the bar contains, at both widths.
-     Anchor jumps and focus scrolling land below the compact bar, never under it: the bar and some
-     air, 7rem in all; on phones 17 px more than the bar, 16 of air once the browser has rounded the
-     scroll to the pixel. On a product page (its bar sticky, no `data-fade`), exactly the bar: what
+     Anchor jumps and focus scrolling land below the compact bar, never under it: 13 px more than the
+     bar, 12 of air once the browser has rounded the scroll to the pixel; on phones 17 px more, 16 of
+     air. On a product page (its bar sticky, no `data-fade`), exactly the bar: what
      lands under it brings its own air (`scroll-margin-top`, the manual's targets also the band's
      height), and the tabs of a band stuck right under the bar stay out of the padding, so that
      focusing one never scrolls the page. */
   html.z2 {
-    --site-bar-h: 100px;
-    scroll-padding-top: 7rem;
+    --site-bar-h: 112px;
+    scroll-padding-top: calc(var(--site-bar-h) + 13px);
   }
 
   html.z2:has(.site-bar:not([data-fade])) {
@@ -357,14 +357,15 @@ const Bar = home ? 'div' : 'header';
 
   /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
      (::before) for a slightly darker band, and a soft shadow cast under it: relief, not a halo. Its
-     grid starts from its top, like the wall's: the last line shown is 7 px over the braid, 8 on
+     grid starts from its top, like the wall's: the last line shown is 19 px over the braid, 8 on
      phones, and the braid hides the next one. Under the grain overlay (body::after, z-index 50), so
      it is printed on the same paper as the rest, under the build stamp (100). Product pages: sticky,
      in the flow (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so
      no ancestor clips it). Its bottom padding is the braid's place (`--site-braid-h`): what it holds
-     stays in the blue. Its top padding puts the middle of the plate, which is that of the 68 px
-     between the two paddings, on the middle of the button of the languages, 46 px from the top
-     (LanguageSwitch.astro: 30 px, and half of its 32); the two lines are on both sides of it. */
+     stays in the blue, which ends 92 px from the top, where the three sites of the house end theirs.
+     No top padding: the middle of the plate is that of the blue, 46 px from the top, and so is the
+     middle of the button of the languages (LanguageSwitch.astro: 30 px, and half of its 32); the two
+     lines are on both sides of it. */
   html.z2 .site-bar {
     position: sticky;
     top: 0;
@@ -375,7 +376,6 @@ const Bar = home ? 'div' : 'header';
     --site-braid-line: 3px;
     --site-braid-over: 8px;
     height: var(--site-bar-h);
-    padding-top: 12px;
     padding-bottom: var(--site-braid-h);
     background: var(--z2-wall-grid), var(--z2-wall-ground);
     box-shadow:
@@ -560,7 +560,7 @@ const Bar = home ? 'div' : 'header';
       font-size: clamp(15px, (100cqw - 24px) / 21.8, 18px);
     }
 
-    /* The plate over the subtitle. From the top of the bar, in px: the image from 7.2 to 47.2, the
+    /* The plate over the subtitle. From the top of the bar, in px: the image from 11.2 to 51.2, the
        middle of the subtitle's line at 64, whatever its size (0.675em is half of it), the braid from 81
        to 89, in the bottom padding, its red line of 2 px in the middle. The plate is not in the middle of
        the blue, on purpose. A container, as the big header is: 100cqw is the width of the page. */
@@ -569,7 +569,7 @@ const Bar = home ? 'div' : 'header';
       --site-braid-h: 8px;
       --site-braid-line: 2px;
       --site-braid-over: 3px;
-      padding-top: 7.2px;
+      padding-top: 11.2px;
     }
     html.z2 .site-bar .site-head-inner {
       display: block;
@@ -590,7 +590,7 @@ const Bar = home ? 'div' : 'header';
        classic scroll bar. */
     html.z2 .site-bar .site-head-subtitle {
       --tracking: clamp(0.05em, (100cqw - 269.5px) / 33, 0.14em);
-      margin: calc(16.8px - 0.675em) -4px calc(17px - 0.675em);
+      margin: calc(12.8px - 0.675em) -4px calc(17px - 0.675em);
       font-size: 10px;
       line-height: 1.35;
     }

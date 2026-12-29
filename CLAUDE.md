@@ -307,8 +307,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
   grille du site. Sur grand écran, le bouton dépasse exprès de 24 px à droite du contenu et du papier
   punaisé : il est au bord d'une colonne de 1140 px, plus large que la leur.
-  À 720 px et plus, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : il
-  n'est pas centré dans la barre. `--site-bar-h` est la seule
+  À 720 px et plus, son haut est à 30 px du haut de la fenêtre dans les deux en-têtes, exprès : dans
+  la barre, il est au milieu du bleu, pas de la barre entière. `--site-bar-h` est la seule
   source de la hauteur de la barre, galon compris. Un galon ferme la barre réduite sur toute la largeur
   de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
   (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès.
@@ -324,19 +324,20 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   est centré en hauteur sur la plaque, à 6 px d'elle ; la plaque est au milieu de la page si le bouton
   tient à sa droite (page de 425 px et plus), sinon l'ensemble des deux l'est : le saut est exprès. Les
   tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas celle de la fenêtre.
-  Dans la barre, à 720 px et plus, 170 px visibles de plaque. En dessous de 720 px, la barre suit ses
-  propres cotes, comptées depuis son haut, sur toutes les pages : 89 px de haut, galon compris ; le
-  galon, 8 px, commence à 81 ; le milieu de la ligne de la devise à 64, à 10 px dans les deux langues (la
-  taille de celle de zUrp Embedded, exprès), l'espacement de ses lettres se resserrant seul sur les plus
-  petits écrans, pour laisser 12 px à chaque bord de la page ; l'image de la plaque, 120 px de
-  large, à 7,2, au-dessus de la devise et non au milieu du bleu, exprès ; le bouton à 10 px du haut et à
-  20 du bord droit. Une plaque se mesure sur ce qu'on voit : l'image, plus
-  grande, moins sa découpe. Quand l'étiquette est plus haute que l'affiche (fenêtre étroite, en
-  français), elle dépasse de sa rangée des deux côtés (`.aside`, `src/pages/index.astro`) : elle ne
-  fait pas descendre l'affiche. La grille de la barre réduite part de son haut
-  (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. À 720 px et
-  plus, la plaque et le bouton de la barre ont le même milieu, à 46 px du haut ; la devise et, dessous, la
-  phrase à la craie sont de part et d'autre, leurs milieux à 33 et 59 px, centrées toutes deux entre la
+  Dans la barre, à 720 px et plus, 170 px visibles de plaque ; 112 px de haut, galon compris : le bleu
+  finit à 92, comme le fond des deux autres sites, et le galon, 20 px, commence là.
+  En dessous de 720 px, la barre suit ses propres cotes, comptées depuis son haut, sur toutes les
+  pages : 89 px de haut, galon compris ; le galon, 8 px, commence à 81 ; le milieu de la ligne de la
+  devise à 64, à 10 px dans les deux langues (la taille de celle de zUrp Embedded, exprès), l'espacement
+  de ses lettres se resserrant seul sur les plus petits écrans, pour laisser 12 px à chaque bord de la
+  page ; l'image de la plaque, 120 px de large, de 11,2 à 51,2, au-dessus de la devise et non au
+  milieu du bleu, exprès ; le bouton à 10 px du haut et à 20 du bord droit. Une plaque
+  se mesure sur ce qu'on voit : l'image, plus grande, moins sa découpe. Quand l'étiquette est
+  plus haute que l'affiche (fenêtre étroite, en français), elle dépasse de sa rangée des deux côtés
+  (`.aside`, `src/pages/index.astro`) : elle ne fait pas descendre l'affiche. La grille de la barre
+  réduite part de son haut (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du
+  galon. À 720 px et plus, la plaque et le bouton de la barre ont le même milieu, à 46 px du haut ; la devise et,
+  dessous, la phrase à la craie sont de part et d'autre, leurs milieux à 33 et 59 px, centrées toutes deux entre la
   plaque et le bouton, exprès : pas dans la fenêtre. La craie est à la même taille dans les deux langues,
   de 15,5 px à 720 px à 20 dès 1000 ; son angle compté, elle ne touche ni la devise ni le galon. En
   dessous de 720 px, la barre n'a que la devise, exprès. La taille de la devise est la

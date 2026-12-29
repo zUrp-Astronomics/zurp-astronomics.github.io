@@ -27,9 +27,9 @@
 //     content, the button of the languages at the right, the subtitle in large type in the middle of
 //     what they leave (not of the window, on purpose), all three on one axis, 46 px from the top —
 //     closed by a braid of 20 px across the whole window, the footer's dotted black with a red line in
-//     it, and a soft drop shadow. On phones, ≈ 71.5 px high: the plate, 120 px, over a small subtitle, and a
-//     braid of 8 px in the bar's bottom margin. Its plate is a link to `/` (on the home page, the way
-//     back to the top) and NEVER a heading.
+//     it, and a soft drop shadow. On phones, 89 px high: the plate, 120 px, over a small subtitle, its
+//     middle 64 px from the top, and a braid of 8 px, from 81 px on. Its plate is a link to `/` (on the
+//     home page, the way back to the top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
 //         load), always visible, no script involved; the page's h1 is the product name;
 //       · home page (`home`): fixed at the top of the screen and invisible at first. Between
@@ -216,17 +216,16 @@ const Bar = home ? 'div' : 'header';
    * time; everything stays under html.z2.
    */
 
-  /* The compact bar's height, `--site-bar-h`, its braid included: the bar takes it from here. On
-     phones it is written from the bar's parts (the rules of `.site-bar` below): padding-top + the
-     plate (its width / 3, aspect-ratio 3 / 1) + the subtitle's margin-top and line (font-size ×
-     line-height) + padding-bottom. What sticks under the bar on a product page (the manual's band of
-     tabs, ManualTabs.astro) is offset by it; test/support.mjs (barHeight) holds it against what the
-     bar contains, at both widths.
-     Anchor jumps and focus scrolling land below the compact bar, never under it: 7rem, the bar and
-     some air. On a product page (its bar sticky, no `data-fade`), exactly the bar: what lands under
-     it brings its own air (`scroll-margin-top`, the manual's targets also the band's height), and
-     the tabs of a band stuck right under the bar stay out of the padding, so that focusing one
-     never scrolls the page. */
+  /* The compact bar's height, `--site-bar-h`, its braid included: the bar takes it from here, and
+     what the bar holds is placed in it (the rules of `.site-bar` below). What sticks under the bar on a
+     product page (the manual's band of tabs, ManualTabs.astro) is offset by it; test/support.mjs
+     (barHeight) holds it against what the bar contains, at both widths.
+     Anchor jumps and focus scrolling land below the compact bar, never under it: the bar and some
+     air, 7rem in all; on phones 17 px more than the bar, 16 of air once the browser has rounded the
+     scroll to the pixel. On a product page (its bar sticky, no `data-fade`), exactly the bar: what
+     lands under it brings its own air (`scroll-margin-top`, the manual's targets also the band's
+     height), and the tabs of a band stuck right under the bar stay out of the padding, so that
+     focusing one never scrolls the page. */
   html.z2 {
     --site-bar-h: 100px;
     scroll-padding-top: 7rem;
@@ -327,7 +326,7 @@ const Bar = home ? 'div' : 'header';
 
   /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
      (::before) for a slightly darker band, and a soft shadow cast under it: relief, not a halo. Its
-     grid starts from its top, like the wall's: the last line shown is 7 px over the braid, 14 on
+     grid starts from its top, like the wall's: the last line shown is 7 px over the braid, 8 on
      phones, and the braid hides the next one. Under the grain overlay (body::after, z-index 50), so
      it is printed on the same paper as the rest, under the build stamp (100). Product pages: sticky,
      in the flow (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so
@@ -455,8 +454,8 @@ const Bar = home ? 'div' : 'header';
 
   @media (width < 720px) {
     html.z2 {
-      --site-bar-h: calc(0.45rem + 120px / 3 + 0.25rem + 0.56rem * 1.35 + 0.45rem + 1px);
-      scroll-padding-top: 5.5rem;
+      --site-bar-h: 89px;
+      scroll-padding-top: calc(var(--site-bar-h) + 17px);
     }
     html.z2 .site-bar .site-head-subtitle {
       --tracking: 0.14em;
@@ -509,14 +508,15 @@ const Bar = home ? 'div' : 'header';
       white-space: nowrap;
     }
 
-    /* The plate over the subtitle; the braid, 8 px, its red line of 2 px in the middle, lies in the
-       bottom padding, 8.2 px. */
+    /* The plate over the subtitle. From the top of the bar, in px: the image from 7.2 to 47.2, the
+       middle of the subtitle's line at 64, whatever its size (0.675em is half of it), the braid from 81
+       to 89, in the bottom padding, its red line of 2 px in the middle. The plate is not in the middle of
+       the blue, on purpose. */
     html.z2 .site-bar {
       --site-braid-h: 8px;
       --site-braid-line: 2px;
       --site-braid-over: 3px;
-      padding-top: 0.45rem;
-      padding-bottom: calc(0.45rem + 1px);
+      padding-top: 7.2px;
     }
     html.z2 .site-bar .site-head-inner {
       display: block;
@@ -531,7 +531,8 @@ const Bar = home ? 'div' : 'header';
       margin-right: max(104px, calc((100% - 120px) / 2));
     }
     html.z2 .site-bar .site-head-subtitle {
-      margin-top: 0.25rem;
+      margin-top: calc(16.8px - 0.675em);
+      margin-bottom: calc(17px - 0.675em);
       font-size: 0.56rem;
       line-height: 1.35;
     }

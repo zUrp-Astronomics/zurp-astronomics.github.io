@@ -321,7 +321,11 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   est centré en hauteur sur la plaque, à 6 px d'elle ; la plaque est au milieu de la page si le bouton
   tient à sa droite (page de 425 px et plus), sinon l'ensemble des deux l'est : le saut est exprès. Les
   tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas celle de la fenêtre.
-  Dans la barre, 170 px visibles de plaque. Une plaque se mesure sur ce qu'on voit : l'image, plus
+  Dans la barre, à 720 px et plus, 170 px visibles de plaque. En dessous de 720 px, la barre suit ses
+  propres cotes, comptées depuis son haut, sur toutes les pages : 89 px de haut, galon compris ; le
+  galon, 8 px, commence à 81 ; le milieu de la ligne de la devise à 64 ; l'image de la plaque, 120 px de
+  large, à 7,2, au-dessus de la devise et non au milieu du bleu, exprès ; le bouton à 10 px du haut et à
+  20 du bord droit. Une plaque se mesure sur ce qu'on voit : l'image, plus
   grande, moins sa découpe. Quand l'étiquette est plus haute que l'affiche (fenêtre étroite, en
   français), elle dépasse de sa rangée des deux côtés (`.aside`, `src/pages/index.astro`) : elle ne
   fait pas descendre l'affiche. La grille de la barre réduite part de son haut

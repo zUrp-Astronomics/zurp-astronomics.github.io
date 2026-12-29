@@ -1,8 +1,9 @@
 // The sizes the three sites of the house agreed on, so that nothing jumps from one to the other: in
 // the home page's big header, the plate, the subtitle, the line in chalk and where the poster starts;
-// the plate and the height of the compact bar; the size and the place of the button of the languages
-// in both, at every width from 320 to 1440 px. They are written here as agreed, in CSS px, from the
-// top of the page, a plate measured on what is shown of it: its image less what its `clip-path` cuts.
+// the plate and the height of the compact bar, and on phones its subtitle and its braid; the size and
+// the place of the button of the languages in both, at every width from 320 to 1440 px. They are
+// written here as agreed, in CSS px, from the top of the page, a plate measured on what is shown of
+// it: its image less what its `clip-path` cuts.
 // And what those sizes leave to this site: what the compact bar holds — the plate at the left, the
 // subtitle in the middle of what the plate and the button leave, all three on one axis, the braid that
 // closes it —, its grid against that braid, no line under the big header, the plate cut along its own
@@ -75,8 +76,9 @@ const near = (a, b, what, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${what
 /**
  * The boxes of a header (`.site-head-full` or `.site-bar`) in a window `width` px wide, `room` px of
  * them for the page: the plate, the button and its keys, from the header's top left corner; its height.
- * From 720 px on, the subtitle in each language; under it, the texts of the big header in each language
- * (`texts`), each on the lines it takes; of the bar, its braid too.
+ * The subtitle in each language, where it always holds on one line: in the bar, and in the big header
+ * from 720 px on; under the plate, the texts of the big header in each language (`texts`), each on the
+ * lines it takes; of the bar, its braid too.
  */
 function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) {
   assert.ok([width, width - SCROLL_BAR].includes(room));
@@ -146,6 +148,8 @@ function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) 
     assert.match(css.value(inner, 'grid-template-columns', width), /^auto 1fr$/);
     for (const p of ['column-gap', 'justify-content', 'justify-items']) assert.equal(css.value(inner, p, width), undefined, p);
     more.mottos = mottosOf(start + w, start + content, axis);
+  } else if (bar) {
+    more.mottos = mottosOf(start, start + content, plateBox.bottom + px(title, 'padding-bottom') + px(subtitle, 'margin-top') + css.line(subtitle, width) / 2);
   }
   let height = barH;
   if (!bar) {
@@ -288,20 +292,42 @@ test('4. the button never touches the plate, in either header, at any width from
   }
 });
 
-test('5. the compact bar, on every page: 100 px high from 720 px on, 71.5 on phones, where the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
+test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phones, where its braid starts 81 px from its top, the middle of the subtitle, on one line in each language, is at 64, the plate, 120 px wide, starts at 7.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     for (const width of WIDTHS) {
       const where = `${file}, ${width} px`;
       const bar = boxes(page, '.site-bar', width);
-      near(bar.height, width >= 720 ? 100 : 71.5, `${where}: the bar`, width >= 720 ? 0.05 : 1);
+      near(bar.height, width >= 720 ? 100 : 89, `${where}: the bar`, 0.05);
       near(page.css.length(page.doc.documentElement, 'var(--site-bar-h)', width), bar.height, `${where}: --site-bar-h`);
       if (width >= 720) continue;
+      near(bar.braid.top, 81, `${where}: the top of the braid`, 0.05);
+      for (const room of [width, width - SCROLL_BAR]) {
+        const { mottos } = boxes(page, '.site-bar', width, { room });
+        assert.deepEqual(Object.keys(mottos).sort(), ['en', 'fr']);
+        for (const [lang, motto] of Object.entries(mottos)) {
+          near(middle(motto), 64, `${where}, ${lang}: the middle of the subtitle`, 0.05);
+          near(motto.size, 8.96, `${where}, ${lang}: its size`);
+          near(motto.tracking, 0.14 * 8.96, `${where}, ${lang}: between its letters`);
+          assert.ok(motto.top > bar.plate.bottom && motto.bottom < bar.braid.top, `${where}, ${lang}: between the plate and the braid`);
+        }
+      }
+      near(bar.plate.top, 7.2, `${where}: the plate from the top`);
+      near(bar.plate.width, 120, `${where}: the plate's width`);
       assert.equal(bar.display, 'flex', `${where}: side by side`);
       near(bar.button.top, 10, `${where}: from the top`);
       near(width - bar.button.right, 20, `${where}: from the right edge`);
       if (width >= 360) near(bar.plate.left, (width - 120) / 2, `${where}: the plate centred`);
     }
+  }
+});
+
+test('5b. on the home page, what an anchor or the focus brings to the screen lands under the bar, with 16 px of air at least on phones, the scroll rounded to the pixel, 12 from 720 px on (`scroll-padding-top`); the bar is over the page there, on a product page in it', { skip }, () => {
+  const { doc, css } = open('index.html');
+  assert.equal(css.value(doc.querySelector('.site-bar'), 'position', 390), 'fixed');
+  for (let width = 320; width <= 1440; width++) {
+    const air = css.px(doc.documentElement, 'scroll-padding-top', width) - barHeight({ doc, css }, width);
+    assert.ok(air >= (width < 720 ? 16.5 : 12), `${width} px: ${air} px of air under the bar`);
   }
 });
 
@@ -598,7 +624,7 @@ test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it
   }
 });
 
-test('14. the braid closes the compact bar of every page, across the window: 20 px from 720 px on, its red line of 3 px under 8 px of black; 8 px at most on phones, under all the bar holds; the ground of the footer and the red of its rules, shared and opaque; none in the big header', { skip }, () => {
+test('14. the braid closes the compact bar of every page, across the window: 20 px from 720 px on, its red line of 3 px under 8 px of black; 8 px on phones, its red line of 2 px under 3 px of black, under all the bar holds; the ground of the footer and the red of its rules, shared and opaque; none in the big header', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     const { doc, css } = page;
@@ -615,7 +641,7 @@ test('14. the braid closes the compact bar of every page, across the window: 20 
       near(box.bottom, height, `${where}: on the bar's lower edge`);
       if (width >= 720) near(box.height, 20, `${where}: its height`);
       else {
-        assert.ok(box.height > 0 && box.height <= 8, `${where}: ${box.height} px`);
+        near(box.height, 8, `${where}: its height`);
         // Under the plate and the subtitle: in the bar's bottom padding.
         assert.ok(box.height <= css.px(doc.querySelector('.site-bar'), 'padding-bottom', width), `${where}: over nothing`);
         assert.ok(plate.bottom < box.top && button.bottom < box.top, where);
@@ -626,8 +652,7 @@ test('14. the braid closes the compact bar of every page, across the window: 20 
       assert.equal(css.value(doc.querySelector('footer.foot'), 'background', width), ground, `${where}: the footer's ground`);
       assert.match(line, /^linear-gradient\(var\(--z2-red\),\s*var\(--z2-red\)\)/, where);
       const [, over, thick] = css.substitute(braid, line, width).match(/\) 0 (\d+)px\s*\/\s*100% (\d+)px no-repeat$/).map(Number);
-      if (width >= 720) assert.deepEqual([over, thick, box.height - over - thick], [8, 3, 9], `${where}: black, red, black`);
-      else assert.ok(over > 0 && thick > 0 && over + thick < box.height, `${where}: black, red, black`);
+      assert.deepEqual([over, thick, box.height - over - thick], width >= 720 ? [8, 3, 9] : [3, 2, 3], `${where}: black, red, black`);
       assert.match(splitTop(css.substitute(braid, ground, width), ',').pop(), /^#[0-9a-f]{6}$/i, `${where}: opaque`);
       for (const p of ['opacity', 'mix-blend-mode', 'display', 'visibility']) assert.equal(css.declared(braid, width).get(p), undefined, `${where}: ${p}`);
     }

@@ -74,8 +74,9 @@ const stamp = stampView(buildStamp(), texts);
     color: var(--z2-cream);
   }
 
-  /* The build stamp: one line written by hand, straight, and no frame around it. Its colour is #eaf2ff
-     at 75 %. */
+  /* The build stamp: one line written by hand, straight, and no frame around it. Its colour is
+     the chalk's (`--z2-chalk`, V2Layout.astro) at 75 %, written out: change the two together. A colour
+     mixed from the variable is not computed to the same value. */
   .foot .foot-line {
     width: fit-content;
     margin: 0.9rem auto 0;
@@ -94,6 +95,6 @@ const stamp = stampView(buildStamp(), texts);
 
   .foot .foot-line a:hover,
   .foot .foot-line a:focus-visible {
-    color: #eaf2ff;
+    color: var(--z2-chalk);
   }
 </style>

@@ -30,9 +30,16 @@ import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
 import { ESP_CHIP_FAMILIES, ESP_WEB_TOOLS_VERSION } from '../src/lib/install.mjs';
-import { licenseBadgePath } from '../src/lib/license-badge.mjs';
-import { shieldsEndpoint, statusBadgePath } from '../src/lib/status-badge.mjs';
-import { SIGNATURE_PATH, SIGNATURE_WIDTH, signaturePng, signatureTexts } from '../src/lib/signature-image.mjs';
+import { SIGNATURE_WIDTH, signaturePng, signatureTexts } from '../src/lib/signature-image.mjs';
+
+/**
+ * The address where the site publishes the file of `route`, a route of src/pages/ (its `[params]` filled):
+ * the route's file makes it, so moving or renaming one is caught by the test that asks for it.
+ */
+function published(route, params = {}) {
+  assert.ok(existsSync(join(ROOT, 'src', 'pages', `${route}.ts`)), `src/pages/${route}.ts: the route of a published address`);
+  return `${config.site}/${route.replace(/\[(\w+)\]/g, (_, name) => params[name])}`;
+}
 
 /**
  * The problems of `kinds` (zurp-o-matic/catalog/problems.mjs), by repository in their order, the
@@ -256,12 +263,13 @@ test('7. the README kit is generated from the built catalog: one header per prod
     assert.ok(existsSync(join(SIM, 'repos', p.slug, posterOf(p))), `${p.slug}: the header's poster is a file of its repository`);
     // Byte for byte, the block of the human's decision (campaign #81), its product's slug and poster in it.
     assert.equal(header.trim(), KRAKEN_HEADER.replaceAll('kraken', p.slug).replace(`9_Assets/${p.slug}.webp`, posterOf(p)), p.slug);
-    // The badge paths of the kit are the paths the site publishes them at (its modules; every URL of
+    // The badge addresses of the kit are those the site publishes them at (its routes; every URL of
     // the site the kit cites is checked in dist/ by zurp-o-matic/kit-urls.mjs).
-    assert.ok(header.includes(`(${shieldsEndpoint(`${config.site}/${statusBadgePath(p.slug)}`)})`), `${p.slug}: the status JSON where the site publishes it`);
-    for (const kind of LICENSE_KINDS) assert.ok(header.includes(`(${config.site}/${licenseBadgePath(p.slug, kind)})`), `${p.slug}: the ${kind} badge where the site publishes it`);
+    const status = published('brand/status/[slug].json', { slug: p.slug });
+    assert.ok(header.includes(`(https://img.shields.io/endpoint?url=${encodeURIComponent(status)})`), `${p.slug}: the status JSON where the site publishes it`);
+    for (const kind of LICENSE_KINDS) assert.ok(header.includes(`(${published('brand/badges/[slug]/[kind].svg', { slug: p.slug, kind })})`), `${p.slug}: the ${kind} badge where the site publishes it`);
   }
-  assert.ok(FOOTER.includes(`"${config.site}/${SIGNATURE_PATH}"`), 'the signature where the site publishes it');
+  assert.ok(FOOTER.includes(`"${published('brand/signature.png')}"`), 'the signature where the site publishes it');
   // Ticket #115: one footer block for every product, byte for byte, out of repos/ (it names no product).
   assert.equal(readFileSync(join(out, 'readme-kit', 'footer.md'), 'utf8').trim(), FOOTER);
   // The guide's § 6 (tickets #96, #101): the workflow extract keeps its expression, the dispatch names the site's repository.
@@ -573,7 +581,7 @@ test('14. the products out of the baseline (the simulator\'s Chimera, Golem and 
   assert.match(shelf, new RegExp(`<h3 id="${last}"[^>]*>\\s*<span[^>]*>observatories</span>`), 'titled by its identifier');
   assert.match(shelf, /href="\/chimera\/"/, 'Chimera on its shelf');
   const golem = readFileSync(join(DIST, 'golem', 'index.html'), 'utf8');
-  assert.match(golem, /class="badge badge-retired"[^>]*>retired<\/span>/, 'Golem\'s status, by its identifier');
+  assert.match(golem, /class="badge badge-status badge-retired"[^>]*>retired<\/span>/, 'Golem\'s status, by its identifier');
   assert.deepEqual(JSON.parse(readFileSync(join(DIST, 'brand', 'status', 'golem.json'), 'utf8')), { schemaVersion: 1, label: catalogContent(ROOT).statusBadge.label, message: 'retired', color: 'lightgrey' });
   const hydra = readFileSync(join(DIST, 'hydra', 'index.html'), 'utf8');
   assert.match(hydra, /<h1[^>]*>Hydra<\/h1>/, 'Hydra, its name');
@@ -663,6 +671,7 @@ test('16. a field of a sheet written by language (zurp-o-matic 7ec8e70): the eng
   const root = mkdtempSync(join(tmpdir(), 'zurp-en-'));
   try {
     cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+    cpSync(join(ROOT, 'zurp-o-matic.yml'), join(root, 'zurp-o-matic.yml'));
     const file = join(root, 'content', 'en.yml');
     writeFileSync(file, readFileSync(file, 'utf8').replace(/^ {6}setup: Setup\n/m, '').replace(/^ {6}close: Close\n/m, '').replace(/^ {2}wip: WIP\n/m, '').replace(/^ {2}label: Page language\n/m, ''));
     assert.throws(() => englishContent(root), (e) => ['`product.manual.tabs.setup` missing', '`product.install.bench.close` missing', '`statuses.wip` missing', '`language.label` missing'].every((k) => e.message.includes(k)) || assert.fail(e.message));
@@ -783,6 +792,7 @@ test('17. every French text of the site has its English (ticket #166): each text
   const root = mkdtempSync(join(tmpdir(), 'zurp-en-gaps-'));
   try {
     cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+    cpSync(join(ROOT, 'zurp-o-matic.yml'), join(root, 'zurp-o-matic.yml'));
     const enFile = join(root, 'content', 'en.yml');
     writeFileSync(enFile, readFileSync(enFile, 'utf8').replace(/^ {2}catalogTitle: .*\n/m, '').replace(/^ {2}cameras: .*\n/m, '').replace(/^tagline: .*\n/m, ''));
     rmSync(join(root, 'content', 'home', 'manifesto.en.md'));
@@ -802,6 +812,46 @@ test('17. every French text of the site has its English (ticket #166): each text
     // A text of a new kind (a list the rules do not know): said, not passed over.
     writeFileSync(siteFile, `${readFileSync(siteFile, 'utf8')}\nextras:\n  - Un texte\n`);
     assert.deepEqual(englishGaps(root).unruled, ['site.yml extras.0']);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// 18 ------------------------------------------------------------------------------------------------
+test('18. a status added passes whole or not at all: each status zurp-o-matic.yml declares, and each one content/catalog.yml writes, has its label, its badge colour and its English; one missing fails, the key named', () => {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-status-'));
+  try {
+    cpSync(join(ROOT, 'content'), join(root, 'content'), { recursive: true });
+    /** The site with `declared` added to the statuses of the configuration and `written` to those of catalog.yml; its catalog.yml read. */
+    const read = (declared, written) => {
+      const engine = yaml.load(readFileSync(join(ROOT, 'zurp-o-matic.yml'), 'utf8'));
+      engine.vocabulary.statuses.push(...declared);
+      writeFileSync(join(root, 'zurp-o-matic.yml'), yaml.dump(engine));
+      const catalog = yaml.load(readFileSync(join(ROOT, 'content', 'catalog.yml'), 'utf8'));
+      Object.assign(catalog.statuses, written);
+      writeFileSync(join(root, 'content', 'catalog.yml'), yaml.dump(catalog));
+      return catalogContent(root);
+    };
+    /** The keys the check says missing. */
+    const missing = (...status) => {
+      try {
+        read(...status);
+      } catch (e) {
+        assert.match(e.message, /^content: content\/catalog\.yml: /);
+        return [...e.message.matchAll(/`([^`]+)` missing/g)].map((m) => m[1]);
+      }
+      return [];
+    };
+    const paused = { label: 'En pause', badgeColor: 'yellow' };
+    assert.deepEqual(missing([], {}), [], 'the site as it is');
+    assert.deepEqual(missing(['paused'], {}), ['statuses.paused.label', 'statuses.paused.badgeColor'], 'declared, without its texts');
+    assert.deepEqual(missing(['paused'], { paused: { badgeColor: 'yellow' } }), ['statuses.paused.label']);
+    assert.deepEqual(missing(['paused'], { paused: { ...paused, label: ' ' } }), ['statuses.paused.label'], 'an empty label is none');
+    assert.deepEqual(missing([], { paused: { label: 'En pause' } }), ['statuses.paused.badgeColor'], 'in catalog.yml alone');
+    assert.deepEqual(missing([], { paused: null }), ['statuses.paused.label', 'statuses.paused.badgeColor']);
+    assert.deepEqual(missing([], { wip: null }), ['statuses.wip.label', 'statuses.wip.badgeColor'], 'a status of today, its texts gone');
+    assert.deepEqual(read(['paused'], { paused }).statuses.paused, paused, 'whole');
+    assert.throws(() => englishContent(root), /content\/en\.yml: `statuses\.paused` missing$/, 'its English, asked for too');
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

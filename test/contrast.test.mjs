@@ -20,6 +20,8 @@ const DIST = readConfig(join(import.meta.dirname, '..')).files.dist;
 const WIDTHS = [375, 1024];
 const TEXT = 4.5;
 const RING = 3;
+/** The buttons on the product's colour: « Install », the bench, the bench's « close ». */
+const BUTTONS = ['[slot="activate"]', '[data-bench]', '.bench-close'];
 
 const pages = existsSync(DIST)
   ? readdirSync(DIST, { withFileTypes: true })
@@ -52,8 +54,8 @@ test('1. a text on the product\'s colour — the selected tab, the buttons, the 
   // the simulator. So its page, in the colours each page gives itself.
   const { document: doc } = new JSDOM(pages.find(([slug]) => slug === 'basilisk')[1]).window;
   const page = doc.querySelector('.page');
-  doc.querySelector('.badges > .badge').className = 'badge badge-wip';
-  const kinds = ['.manual-tab[aria-selected="true"]', '.esp-install', '.bench-open', '.bench-close', '.repo-icon', '.badge-wip'];
+  doc.querySelector('.badges > .badge').className = 'badge badge-status badge-wip';
+  const kinds = ['.manual-tab[aria-selected="true"]', ...BUTTONS, '.repo-icon', '.badge-wip'];
   let nudged = 0;
   for (const [slug, html] of pages) {
     page.setAttribute('style', new JSDOM(html).window.document.querySelector('.page').getAttribute('style'));
@@ -79,12 +81,36 @@ test('1. a text on the product\'s colour — the selected tab, the buttons, the 
 test('2. the « released » label, which no product of the simulator wears: 4.5:1 at least', { skip }, () => {
   const { document: doc } = new JSDOM(pages[0][1]).window;
   const label = doc.querySelector('.badges > .badge');
-  label.className = 'badge badge-released';
+  label.className = 'badge badge-status badge-released';
   const css = styled(doc);
   for (const width of WIDTHS) {
     const ratio = contrast(colour(css, label, 'background', width), colour(css, label, 'color', width));
     assert.ok(ratio >= TEXT, ratio.toFixed(2));
   }
+});
+
+test('2b. the label of every product as built, 4.5:1 at least; that of a status without a style of its own (Golem\'s, out of the vocabulary; one just added) is drawn as « to come », whole: its ground, its text, its border', { skip }, () => {
+  /** The label of a page and how it is drawn, in the colours of that page; `status`: another one, on the same page. */
+  const drawn = (slug, status) => {
+    const { document: doc } = new JSDOM(pages.find(([s]) => s === slug)[1]).window;
+    const label = doc.querySelector('.badges > .badge');
+    if (status) label.className = label.className.replace(/badge-(?!status)[\w-]+$/, `badge-${status}`);
+    const css = styled(doc);
+    const properties = [...css.declared(label, WIDTHS[0]).keys()].sort();
+    return { label, css, look: WIDTHS.map((width) => properties.map((p) => [p, css.resolved(label, p, width)])) };
+  };
+  for (const [slug] of pages) {
+    const { label, css } = drawn(slug);
+    for (const width of WIDTHS) {
+      const ratio = contrast(colour(css, label, 'background', width), colour(css, label, 'color', width));
+      assert.ok(ratio >= TEXT, `${slug}, ${label.className}: ${ratio.toFixed(2)}`);
+    }
+  }
+  assert.ok(drawn('cyclops').label.classList.contains('badge-future'), 'Cyclops is to come');
+  assert.ok(drawn('golem').label.classList.contains('badge-retired'), 'Golem\'s status is out of the vocabulary');
+  assert.deepEqual(drawn('golem').look, drawn('golem', 'future').look);
+  assert.deepEqual(drawn('cyclops', 'paused').look, drawn('cyclops').look);
+  assert.notDeepEqual(drawn('cyclops', 'wip').look, drawn('cyclops').look, 'a status with a style of its own keeps it');
 });
 
 test('3. the focus ring of everything the keyboard reaches on the plate, with a manual and without: 3:1 at least with what it is drawn on, the plate\'s cream or the black of the bench\'s bar and of a manual\'s title', { skip }, () => {
@@ -98,7 +124,7 @@ test('3. the focus ring of everything the keyboard reaches on the plate, with a 
     const css = styled(doc);
     for (const rule of css.rules) rule.selectors = rule.selectors.map((s) => s.replaceAll(':focus-visible', '[data-focused]'));
     for (const el of reached) {
-      const what = el.classList[0] ?? el.tagName.toLowerCase();
+      const what = BUTTONS.find((b) => el.matches(b)) ?? el.classList[0] ?? el.tagName.toLowerCase();
       for (const width of WIDTHS) {
         const ring = colour(css, el, 'outline-color', width);
         for (const ground of under(css, el, width)) {
@@ -109,5 +135,5 @@ test('3. the focus ring of everything the keyboard reaches on the plate, with a 
       seen.add(what);
     }
   }
-  for (const what of ['repo-tab', 'fab-file', 'repo-link', 'manual-tab', 'manual-panel', 'esp-install', 'bench-open', 'bench-close', 'a', 'in-title']) assert.ok(seen.has(what), `${what}: on a page at least`);
+  for (const what of ['repo-tab', 'fab-file', 'repo-link', 'manual-tab', 'manual-panel', ...BUTTONS, 'a', 'in-title']) assert.ok(seen.has(what), `${what}: on a page at least`);
 });

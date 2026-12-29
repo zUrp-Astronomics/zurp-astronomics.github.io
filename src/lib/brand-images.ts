@@ -63,8 +63,8 @@
 // the site draws images with. The motto (content/en.yml, `header.subtitle`) is therefore frozen in it:
 // change the text, and the image has to be made again (test/social-card.test.mjs fails until it is).
 // The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs: its templates,
-// content/readme-kit/*.md, write out in full those they cite — change a path below and there together,
-// or never.
+// content/readme-kit/*.md, write out in full those they cite — change the path of an endpoint above and
+// there together, or never.
 // The pixels go through Astro's own configured image service (sharp), the one the pages use.
 // zurp-o-matic/kit-urls.mjs, run after the build and the kit (CI and deployment), fails when a URL of
 // the site the README kit cites is not a file of dist/: a broken README link turns CI red. A file the
@@ -76,11 +76,8 @@ import { readFile } from 'node:fs/promises';
 import type { ImageMetadata } from 'astro';
 import { getConfiguredImageService, imageConfig } from 'astro:assets';
 
-/** Published paths, relative to the site root. */
-export const BRAND_PANEL_PATH = 'brand/low-tech-diy.webp';
-export const brandPosterPath = (slug: string) => `brand/posters/${slug}.webp`;
+/** The published paths the pages link too, relative to the site root. */
 export const brandSocialPath = (slug: string) => `brand/social/${slug}.jpg`;
-export const BRAND_PLATE_PATH = 'brand/zurp-plate.webp';
 export const SITE_CARD_PATH = 'brand/site-card.jpg';
 
 /** README sizes: posters ~600 px (a README column), the panel a header-wide 800 px. */

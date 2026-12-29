@@ -9,49 +9,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { closing, splitTop } from '../scripts/lib/check-style.mjs';
 import { readConfig } from '../zurp-o-matic/config.mjs';
+
+export { splitTop };
 
 const DIST = readConfig(join(import.meta.dirname, '..')).files.dist;
 export const ROOT_FONT = 16;
-
-/** `text` split on `sep` outside of quotes, parentheses and brackets. */
-export function splitTop(text, sep) {
-  const out = [];
-  let depth = 0;
-  let quote = null;
-  let start = 0;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = null;
-    } else if (c === '"' || c === "'") quote = c;
-    else if (c === '(' || c === '[') depth++;
-    else if (c === ')' || c === ']') depth--;
-    else if ((sep === ' ' ? /\s/.test(c) : c === sep) && depth === 0) {
-      out.push(text.slice(start, i));
-      start = i + 1;
-    }
-  }
-  out.push(text.slice(start));
-  return out.map((s) => s.trim()).filter(Boolean);
-}
-
-/** Offset of the `}` closing the block opened at `open`. */
-function closing(css, open) {
-  let depth = 0;
-  let quote = null;
-  for (let i = open; i < css.length; i++) {
-    const c = css[i];
-    if (quote) {
-      if (c === '\\') i++;
-      else if (c === quote) quote = null;
-    } else if (c === '"' || c === "'") quote = c;
-    else if (c === '{') depth++;
-    else if (c === '}' && --depth === 0) return i;
-  }
-  return css.length;
-}
 
 export const isLength = (t) => /^(-?(\d+\.?\d*|\.\d+)(px|rem|em)|0|thin|medium|thick|calc\(.*\)|var\(.*\))$/.test(t);
 export const BORDER_WIDTHS = { thin: '1px', medium: '3px', thick: '5px' };

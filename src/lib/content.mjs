@@ -33,6 +33,7 @@ import { join, resolve } from 'node:path';
 import yaml from 'js-yaml';
 import Mustache from 'mustache';
 import MarkdownIt from 'markdown-it';
+import { readConfig } from '../../zurp-o-matic/config.mjs';
 import { FAB_FILES } from './fab.mjs';
 
 export const CONTENT_DIR = 'content';
@@ -204,7 +205,9 @@ export const manualTabIds = (root) => manualContent(root).tabs.map((t) => t.id);
 
 /**
  * content/catalog.yml: the sections (display order, titles), the status labels and badge colours,
- * the texts of the status badge JSON (src/lib/status-badge.mjs).
+ * the texts of the status badge JSON (src/lib/status-badge.mjs). Every status has its label and its
+ * colour, those zurp-o-matic.yml declares (`vocabulary.statuses`) and any other written here: one
+ * missing fails, the key named.
  */
 export function catalogContent(root) {
   const c = readYaml('catalog.yml', root);
@@ -212,9 +215,11 @@ export function catalogContent(root) {
   if (!Array.isArray(c?.sections) || !c.sections.length || !c.sections.every((s) => s && typeof s.id === 'string' && typeof s.title === 'string')) {
     problems.push('`sections` must be a non-empty list of { id, title }');
   }
-  for (const status of ['wip', 'future', 'released']) {
-    if (typeof c?.statuses?.[status]?.label !== 'string') problems.push(`\`statuses.${status}.label\` missing`);
-    if (typeof c?.statuses?.[status]?.badgeColor !== 'string') problems.push(`\`statuses.${status}.badgeColor\` missing`);
+  for (const status of new Set([...readConfig(root ?? process.cwd()).vocabulary.statuses, ...Object.keys(c?.statuses ?? {})])) {
+    for (const key of ['label', 'badgeColor']) {
+      const value = c?.statuses?.[status]?.[key];
+      if (typeof value !== 'string' || !value.trim()) problems.push(`\`statuses.${status}.${key}\` missing`);
+    }
   }
   for (const key of ['label', 'message']) {
     if (typeof c?.statusBadge?.[key] !== 'string' || !c.statusBadge[key].trim()) problems.push(`\`statusBadge.${key}\` missing`);

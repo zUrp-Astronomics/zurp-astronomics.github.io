@@ -52,6 +52,7 @@ import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent } from '../lib/content.mjs';
 import { shelfId, sketchOf } from '../lib/home.mjs';
+import { RED } from '../lib/palette.mjs';
 import { attributesOf, fixedOf, inSiteLangs, pageLangsOf, sheetValue, siteTexts } from '../lib/languages.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
@@ -64,7 +65,7 @@ const catalog = await getCatalog();
 // The sections of content/catalog.yml in their order, then those the products write out of them, by
 // name (the engine's catalogSections): a section out of the vocabulary is published as written (the
 // human's principle of 2026-12-03), its shelf after the others, titled by its identifier. A tile
-// without the accent of its sheet takes the site's (the red of --z2-accent, V2Layout); a poster
+// without the accent of its sheet takes the site's (RED, src/lib/palette.mjs); a poster
 // without the `posterAlt` of its sheet, the product's name for alternative text (the sheet's words,
 // none of the site's). The accent, a style, cannot change with the reader: in the site's language,
 // or the first the sheet writes (fixedOf).
@@ -80,7 +81,7 @@ const shelves = catalogSections(sections, catalog)
         href: `/${p.slug}/`,
         poster: p.poster,
         posterAlt: sheetValue(p, 'posterAlt') ?? p.name,
-        accent: fixedOf(p.accent) ?? '#dc2a1c',
+        accent: fixedOf(p.accent) ?? RED,
       })),
   }))
   .filter((shelf) => shelf.tiles.length > 0)
@@ -205,14 +206,14 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     height: auto;
     overflow: visible;
     fill: none;
-    stroke: #eaf2ff;
+    stroke: var(--z2-chalk);
     stroke-width: 2.6;
     stroke-linecap: round;
     stroke-linejoin: round;
   }
 
   html.z2.home .home-chalk text {
-    fill: #eaf2ff;
+    fill: var(--z2-chalk);
     stroke: none;
     font-family: var(--z2-font-hand);
     font-size: 27px;

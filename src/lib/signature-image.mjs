@@ -15,7 +15,7 @@
 // SVG text would be set in whatever font the viewer has. Here the text is set by sharp (Pango) with
 // Black Ops One, the face of the generated images (the pages' display face is another, --z2-font-display
 // of src/layouts/V2Layout.astro), from the font file vendored in src/assets/fonts/ — as the social
-// cards do (src/lib/social-card.ts) — and baked into pixels: the same on every screen.
+// cards do (src/lib/image-text.mjs, common to both) — and baked into pixels: the same on every screen.
 //
 // BOTH GITHUB THEMES. The signature is a small OPAQUE plate on a soot ground of its own (--z2-soot, of
 // src/layouts/V2Layout.astro; the pages' wall is blue): cream text, a cream enamel edge, the subtitle
@@ -28,45 +28,19 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
+import { IMAGE_FONT_FILE, escapeMarkup, textLine } from './image-text.mjs';
+import { CREAM_DIM, CREAM_LIGHT, RED, SOOT } from './palette.mjs';
 
-/** Published path, relative to the site root. */
-export const SIGNATURE_PATH = 'brand/signature.png';
 /** px: displayed ~400 px wide in a README, at double density. */
 export const SIGNATURE_WIDTH = 800;
-
-const FONT = 'Black Ops One';
-// The build and the tests run from the repository root (`npm run …`); the bundled endpoint does not
-// live next to its source: resolve from the working directory, as src/lib/social-card.ts does.
-const FONT_FILE = 'src/assets/fonts/BlackOpsOne-Regular.ttf';
-
-// Palette: the --z2-* tokens of src/layouts/V2Layout.astro.
-const SOOT = '#1b1a18';
-const CREAM_LIGHT = '#f4ead0';
-const CREAM_DIM = '#c9bb98';
-const RED = '#dc2a1c';
 
 const PAD_X = 44; // px, inside the enamel edge
 const PAD_Y = 30;
 const GAP = 18; // between the two lines
 const EDGE = 6; // the cream edge's inset
 
-const escapeMarkup = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
 /** The two texts of the signature image, from content/site.yml (`siteContent`: `signature` comes back filled). */
 export const signatureTexts = (site) => ({ signature: site.signature, subtitle: site.header.subtitle });
-
-/** A line of text as a transparent PNG at `size` px (72 dpi); a line wider than `maxWidth` is shrunk to fit it. */
-async function textLine(markup, size, maxWidth, fontfile) {
-  const render = (text) =>
-    sharp({ text: { text: markup, fontfile, rgba: true, align: 'centre', ...text } })
-      .png()
-      .toBuffer({ resolveWithObject: true });
-  let { data, info } = await render({ font: `${FONT} ${size}`, dpi: 72 });
-  if (info.width > maxWidth) {
-    ({ data, info } = await render({ font: FONT, width: maxWidth, height: info.height }));
-  }
-  return { data, width: info.width, height: info.height };
-}
 
 /**
  * The signature image: an opaque PNG, SIGNATURE_WIDTH px wide.
@@ -74,7 +48,7 @@ async function textLine(markup, size, maxWidth, fontfile) {
  * @param {{ fontFile?: string }} [options]
  * @returns {Promise<Buffer>}
  */
-export async function signaturePng({ signature, subtitle }, { fontFile = resolve(FONT_FILE) } = {}) {
+export async function signaturePng({ signature, subtitle }, { fontFile = resolve(IMAGE_FONT_FILE) } = {}) {
   if (!signature || !subtitle) throw new Error('signature image: content/site.yml has no `signature` or no `header.subtitle`');
   if (!existsSync(fontFile)) {
     throw new Error(`signature image: font not found at ${fontFile} — run from the repository root`);

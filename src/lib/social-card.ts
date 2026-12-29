@@ -15,9 +15,10 @@
 //
 // TEXT. Rendered with Black Ops One, the face of the generated images (the pages' display face is
 // another, --z2-font-display of src/layouts/V2Layout.astro), from the font file vendored in
-// src/assets/fonts/ (SIL OFL 1.1, licence next to it), through sharp's text input (Pango). It never
-// depends on the fonts installed on the build machine: the CI image may have none. Each line has
-// one size on every card; only a name or slogan too long for the column shrinks to fit it.
+// src/assets/fonts/ (SIL OFL 1.1, licence next to it), through sharp's text input (Pango,
+// src/lib/image-text.mjs, common with the signature's image). It never depends on the fonts installed
+// on the build machine: the CI image may have none. Each line has one size on every card; only a name
+// or slogan too long for the column shrinks to fit it.
 // (On a machine without a fontconfig setup, sharp prints "Fontconfig error: Cannot load default
 // config file" during the build. It is harmless: the font comes from the file, not from fontconfig.)
 //
@@ -28,44 +29,20 @@ import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import sharp from 'sharp';
 import type { ImageMetadata } from 'astro';
+import { IMAGE_FONT_FILE, escapeMarkup, textLine } from './image-text.mjs';
+import { CREAM_DIM, CREAM_LIGHT, RED, SOOT } from './palette.mjs';
 
 export const SOCIAL_CARD_WIDTH = 1280;
 export const SOCIAL_CARD_HEIGHT = 640;
 
 // The build runs from the repository root (`npm run build`), the bundled endpoint does not live
 // next to its source: resolve from the working directory, and fail loudly if it is not the root.
-const FONT_FILE = resolve('src/assets/fonts/BlackOpsOne-Regular.ttf');
-const FONT = 'Black Ops One';
-
-// Palette: the --z2-* tokens of src/layouts/V2Layout.astro.
-const SOOT = '#1b1a18';
-const CREAM_LIGHT = '#f4ead0';
-const CREAM_DIM = '#c9bb98';
-const RED = '#dc2a1c';
+const FONT_FILE = resolve(IMAGE_FONT_FILE);
 
 const POSTER = 576; // px, square
 const MARGIN = (SOCIAL_CARD_HEIGHT - POSTER) / 2; // 32 px around the poster
 const PANEL_X = MARGIN + POSTER + 40; // right column
 const PANEL_W = SOCIAL_CARD_WIDTH - PANEL_X - 48;
-
-const escapeMarkup = (s: string) =>
-  s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-
-/**
- * A line of text as a transparent PNG, set at `size` px (72 dpi: 1 pt = 1 px). Same size on every
- * card; only a line wider than `maxWidth` is shrunk to fit it.
- */
-async function textLine(markup: string, size: number, maxWidth: number) {
-  const render = (text: Record<string, unknown>) =>
-    sharp({ text: { text: markup, fontfile: FONT_FILE, rgba: true, align: 'centre', ...text } })
-      .png()
-      .toBuffer({ resolveWithObject: true });
-  let { data, info } = await render({ font: `${FONT} ${size}`, dpi: 72 });
-  if (info.width > maxWidth) {
-    ({ data, info } = await render({ font: FONT, width: maxWidth, height: info.height }));
-  }
-  return { data, width: info.width, height: info.height };
-}
 
 function wallSvg(blocks: string): Buffer {
   const W = SOCIAL_CARD_WIDTH;
@@ -121,11 +98,12 @@ export async function socialCard(poster: ImageMetadata | null, name: string, slo
     `<span foreground="${CREAM_LIGHT}">${escapeMarkup(name)}</span>`,
     92,
     PANEL_W - 64,
+    FONT_FILE,
   );
   const sloganText = slogan
-    ? await textLine(`<span foreground="${CREAM_DIM}" letter_spacing="3000">${escapeMarkup(slogan.toUpperCase())}</span>`, 26, PANEL_W)
+    ? await textLine(`<span foreground="${CREAM_DIM}" letter_spacing="3000">${escapeMarkup(slogan.toUpperCase())}</span>`, 26, PANEL_W, FONT_FILE)
     : null;
-  const signText = await textLine(`<span foreground="${CREAM_DIM}">${escapeMarkup(signature)}</span>`, 20, PANEL_W / 2);
+  const signText = await textLine(`<span foreground="${CREAM_DIM}">${escapeMarkup(signature)}</span>`, 20, PANEL_W / 2, FONT_FILE);
 
   const blockH = nameText.height + 56;
   const gap = 34;

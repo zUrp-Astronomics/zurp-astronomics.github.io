@@ -231,9 +231,10 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   illisible ou d'un format non admis) est publié sans affiche (`poster-left-out`). Dans `vocabulary`,
   la configuration n'accepte que `sections`, `statuses` et `manualTabs`. Le site rend ce qui sort de
   sa base : une section hors vocabulaire sur sa propre étagère après les siennes, titrée par son
-  identifiant (`src/pages/index.astro`) ; un statut hors vocabulaire par son identifiant ; un champ
-  absent par rien à sa place, sans `accent` le rouge du site, sans `posterAlt` le nom du produit pour
-  `alt` (`src/pages/[slug]/index.astro`) — Chimera, Golem et Hydra l'exercent au simulateur. Seul le
+  identifiant (`src/pages/index.astro`) ; un statut hors vocabulaire par son identifiant, sur
+  l'étiquette de « à venir » ; un champ absent par rien à sa place, sans `accent` le rouge du site,
+  sans `posterAlt` le nom du produit pour `alt`
+  (`src/pages/[slug]/index.astro`) — Chimera, Golem et Hydra l'exercent au simulateur. Seul le
   rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
   `zurp-o-matic.yml`, désactivé chez Astronomics), où font échouer le build tout problème de la
   lecture qui retire quelque chose de la publication (produit sauté, champ mal formé retiré, champ
@@ -252,8 +253,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   compare au snapshot publié par le déploiement précédent dans le dépôt du README d'org
   (`zurp-o-matic/catalog/compare.mjs`, lu par le backend : sans lui, rien n'est comparé).
 - Une section, un statut ou un onglet ajouté se déclare deux fois : son identifiant dans
-  `zurp-o-matic.yml`, ses textes dans `content/`. Une configuration absente ou mal formée fait échouer
-  le build, la clé nommée.
+  `zurp-o-matic.yml`, ses textes dans `content/`. Ceux d'un statut sont son libellé et la couleur de son
+  badge (`content/catalog.yml`), et son libellé anglais (`content/en.yml`) : le build échoue s'il en
+  manque un, la clé nommée. Son étiquette sur la page produit est celle de « à venir »
+  (`.badge-status`, `src/pages/[slug]/index.astro`), comme celle d'un statut hors vocabulaire, tant
+  qu'il n'a pas sa propre règle `.badge-<identifiant>`. Une configuration absente ou mal formée fait
+  échouer le build, la clé nommée.
 - Les sortes d'artefact de release de l'installation sont celles de l'outil d'installation du
   moteur : il les lit par `ARTIFACT_KINDS` (`zurp-o-matic/install/install.mjs:99`) et dit dans
   `INSTALL_ARTIFACTS` comment l'org les déclare. `zurp-o-matic.yml` (`artifacts`) les déclare

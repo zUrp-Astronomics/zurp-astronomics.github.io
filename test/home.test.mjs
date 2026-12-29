@@ -112,7 +112,7 @@ test('1. the page, from top to bottom — the reading order, which is the phone\
   for (const lang of ['fr', 'en']) assert.equal(doc.querySelector(`.site-head-full .site-head-subtitle [lang="${lang}"]`).textContent, T[lang].site.header.subtitle);
   const cells = [...doc.querySelectorAll('.shelf .grid > *')];
   assert.ok(cells.filter((c) => c.matches('a.tile')).length > 5 && cells.every((c) => c.matches('a.tile, [data-sketch]')), 'on the shelves, the products, the sketches and nothing else');
-  assert.equal(doc.querySelectorAll('[class*="slogan"]:not(.z2-slogan), .home-poster, .home-slab, .home-foot').length, 0, 'nothing else of the look of ticket #200');
+  assert.equal(doc.querySelectorAll('[class*="slogan"], .home-poster, .home-slab, .home-foot').length, 0, 'nothing else of the look of ticket #200');
 });
 
 test('2. its faces: the label typewritten; the common title band red on black, with its screen of dots (the sizes of its header: test/header.test.mjs)', { skip }, () => {
@@ -180,10 +180,11 @@ test('3b. one wall on the whole site: every product page has the home page\'s, t
 
 test('3c. the text on the wall, cream or chalk: 4.5:1 at least on its ground and on the compact bar\'s; on a strong line of its grid (a fine one lies under it), 1 px wide, the chalk too, and the cream 4.2:1, the one exception', { skip }, () => {
   const root = declared(home.css, 'html.z2');
-  const [[ground], [cream], [fine], [strong]] = ['--z2-wall-ground', '--z2-cream', '--z2-wall-line', '--z2-wall-line-major'].map((name) => colours(root[name]));
+  const [[ground], [cream], [chalk], [fine], [strong]] = ['--z2-wall-ground', '--z2-cream', '--z2-chalk', '--z2-wall-line', '--z2-wall-line-major'].map((name) => colours(root[name]));
   const [wash] = colours(declared(home.css, 'html.z2 .site-bar')['--site-bar-wash']);
-  const [chalk] = colours(declared(home.css, 'html.z2 .chalk-line').color);
-  assert.deepEqual(colours(declared(home.css, 'html.z2.home .home-chalk text').fill), [chalk], 'one chalk, the line\'s and the sketches\'');
+  for (const [selector, property] of [['html.z2 .chalk-line', 'color'], ['html.z2.home .home-chalk', 'stroke'], ['html.z2.home .home-chalk text', 'fill']]) {
+    assert.equal(declared(home.css, selector)[property], 'var(--z2-chalk)', `one chalk, the line's and the sketches': ${selector}`);
+  }
   const over = (under, [r, g, b, a]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
   const luminance = (rgb) => rgb.slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
   const line = over(over(ground, fine), strong);
@@ -475,7 +476,8 @@ test('14. one footer on the whole site: the home page\'s, to the letter, on ever
   for (const property of Object.keys(line)) assert.doesNotMatch(property, /^(border|outline|background|box-shadow)/, 'no frame');
   const link = declared(css, '.foot .foot-line a');
   assert.deepEqual(link, { 'text-decoration-color': 'currentColor', 'text-decoration-thickness': '1px' });
-  assert.deepEqual(declared(css, '.foot .foot-line a:hover'), { color: '#eaf2ff' }, 'under the pointer, it only brightens');
+  assert.deepEqual(declared(css, '.foot .foot-line a:hover'), { color: 'var(--z2-chalk)' }, 'under the pointer, it only brightens');
+  assert.deepEqual(colours(declared(css, 'html.z2')['--z2-chalk']), [[0xea, 0xf2, 0xff, 1]], 'the chalk\'s white, which the line writes at 75 %');
 });
 
 test('14b. the footer is 180 px high at 1440 px, within 1, on every page: its four lines, their sizes as they were, none touching the next nor the edges', { skip }, () => {
@@ -569,8 +571,7 @@ test('16. the line in chalk under the subtitle, in the big header and in the com
   assert.deepEqual(Object.keys(declared(inMedia(css, PHONE), 'html.z2 .site-head-full .chalk-line')).sort(), ['--tracking', 'font-size', 'margin-bottom', 'margin-inline'], 'on phones, its size and its place only');
   const rule = { ...declared(outOfMedia(css), 'html.z2 .chalk-line'), ...declared(outOfMedia(css), 'html.z2 .site-head-full .chalk-line') };
   assert.equal(rule['font-family'], 'var(--z2-font-hand)');
-  assert.deepEqual(colours(rule.color), colours(declared(css, 'html.z2.home .home-chalk text').fill), 'the white of the sketches');
-  assert.deepEqual(colours(rule.color), [[0xea, 0xf2, 0xff, 1]]);
+  assert.equal(rule.color, 'var(--z2-chalk)', 'the white of the sketches (test 3c)');
   assert.equal(rule['font-size'], '22px');
   assert.match(rule['--tracking'], /^0?\.05em$/);
   for (const property of ['letter-spacing', 'padding-left']) assert.equal(rule[property], 'var(--tracking)', 'the last letter\'s spacing balanced on the left');

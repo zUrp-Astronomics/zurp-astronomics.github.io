@@ -66,10 +66,10 @@ test('2. straight: no rule tilts anything but .chalk-line, on every page, and, o
 
 test('3. still under the pointer: no :hover rule moves anything; a state (the selected tab) is not a hover', () => {
   assert.deepEqual(check(".manual-tab[data-astro-cid-a][aria-selected=true]{transform:translateY(-3px)}"), []);
-  assert.deepEqual(check('.tile[data-astro-cid-t]:hover .poster[data-astro-cid-t]{box-shadow:0 0 0 3px red}.esp-install:hover{transform:none}'), []);
+  assert.deepEqual(check('.tile[data-astro-cid-t]:hover .poster[data-astro-cid-t]{box-shadow:0 0 0 3px red}.z2-button:hover{transform:none}'), []);
   for (const css of [
     '.tile[data-astro-cid-t]:hover{transform:translateY(-4px)}',
-    '.esp-install[data-astro-cid-e]:hover{transform:translate(-2px,-2px)}',
+    '.z2-button[data-astro-cid-e]:hover{transform:translate(-2px,-2px)}',
     '@media (prefers-reduced-motion:no-preference) and (min-width:761px){.affiche[data-astro-cid-j]:hover{transform:scale(1.01)}}',
     '.repo-link:hover{translate:-2px -2px}',
     '.manual-tab:hover{scale:1.05}',

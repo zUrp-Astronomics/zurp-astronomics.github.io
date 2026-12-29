@@ -547,7 +547,7 @@ const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 const CID = 'data-astro-cid-7a3f2k1q';
 const SCRIPT = '/_astro/EspInstallButton.astro_astro_type_script_index_0_lang.Ab12Cd34.js';
 const espPart = (manifestUrl) =>
-  `<div class="install-esp" ${CID}><p ${CID}>${esc(TEXTS.esp.intro)}</p><esp-web-install-button manifest="${esc(manifestUrl)}" data-astro-cid-jj5qd7wt="true"><button slot="activate" class="esp-install" data-astro-cid-jj5qd7wt>${esc(TEXTS.esp.button)}</button></esp-web-install-button><script type="module" src="${SCRIPT}"></script></div>`;
+  `<div class="install-esp" ${CID}><p ${CID}>${esc(TEXTS.esp.intro)}</p><esp-web-install-button manifest="${esc(manifestUrl)}" data-astro-cid-jj5qd7wt="true"><button slot="activate" class="z2-button" data-astro-cid-jj5qd7wt>${esc(TEXTS.esp.button)}</button></esp-web-install-button><script type="module" src="${SCRIPT}"></script></div>`;
 const downloadPart = (kind, links) =>
   `<div class="install-download" ${CID}><ul class="install-links" ${CID}>${links
     .map((l) => `<li ${CID}><a class="repo-link" href="${esc(l.href)}" data-download="${kind}" ${CID}><span class="repo-icon" aria-hidden="true" ${CID}>⟶</span><span class="repo-url" ${CID}>${esc(l.text)}</span></a></li>`)
@@ -784,7 +784,7 @@ test('10. a bench problem goes through the real chain of the report — readAndS
 
 // 11 ------------------------------------------------------------------------------------------------
 const benchPart = (url, { tab = url, frame = 'allow="serial"', button = TEXTS.bench.button } = {}) =>
-  `<div class="install-bench" ${CID}><p ${CID}>${esc(TEXTS.bench.intro)}</p><div class="bench-actions" ${CID}><button type="button" class="bench-open" data-bench="${esc(url)}" aria-haspopup="dialog" ${CID}>${esc(button)}</button><a class="repo-link" href="${esc(tab)}" target="_blank" rel="noopener" data-bench-tab ${CID}><span class="repo-icon" aria-hidden="true" ${CID}>⟶</span><span class="repo-url" ${CID}>${esc(TEXTS.bench.tab)}</span></a></div><dialog class="bench-dialog" data-bench-dialog aria-label="Gizmo bench" ${CID}><form method="dialog" class="bench-bar" ${CID}><button class="bench-close" ${CID}>${esc(TEXTS.bench.close)}</button></form><iframe ${frame} title="Gizmo bench" data-bench-frame ${CID}></iframe></dialog></div>`;
+  `<div class="install-bench" ${CID}><p ${CID}>${esc(TEXTS.bench.intro)}</p><div class="bench-actions" ${CID}><button type="button" class="z2-button" data-bench="${esc(url)}" aria-haspopup="dialog" ${CID}>${esc(button)}</button><a class="repo-link" href="${esc(tab)}" target="_blank" rel="noopener" data-bench-tab ${CID}><span class="repo-icon" aria-hidden="true" ${CID}>⟶</span><span class="repo-url" ${CID}>${esc(TEXTS.bench.tab)}</span></a></div><dialog class="bench-dialog" data-bench-dialog aria-label="Gizmo bench" ${CID}><form method="dialog" class="bench-bar" ${CID}><button class="z2-button bench-close" ${CID}>${esc(TEXTS.bench.close)}</button></form><iframe ${frame} title="Gizmo bench" data-bench-frame ${CID}></iframe></dialog></div>`;
 
 test('11. the product page shows the bench — one button on the bench\'s file in dist/, one « new tab » link to the same URL, one frame allow="serial" without src — only when the catalog holds one; dist/<slug>/bench/ holds exactly that file, byte for byte', () => {
   const dist = mkdtempSync(join(tmpdir(), 'zurp-dist-'));

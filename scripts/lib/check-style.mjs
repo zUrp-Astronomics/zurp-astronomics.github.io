@@ -32,8 +32,8 @@ export const TILTED = [...TILTED_EVERYWHERE, ...TILTED_HOME];
 
 const MOVES = new Set(['transform', 'translate', 'rotate', 'scale']);
 
-/** `text` split on `sep` outside of quotes, parentheses and brackets. */
-function splitTop(text, sep) {
+/** `text` split on `sep` outside of quotes, parentheses and brackets; a space stands for any white space. Shared with test/support.mjs. */
+export function splitTop(text, sep) {
   const out = [];
   let depth = 0;
   let quote = null;
@@ -46,7 +46,7 @@ function splitTop(text, sep) {
     } else if (c === '"' || c === "'") quote = c;
     else if (c === '(' || c === '[') depth++;
     else if (c === ')' || c === ']') depth--;
-    else if (c === sep && depth === 0) {
+    else if ((sep === ' ' ? /\s/.test(c) : c === sep) && depth === 0) {
       out.push(text.slice(start, i));
       start = i + 1;
     }
@@ -55,8 +55,8 @@ function splitTop(text, sep) {
   return out.map((s) => s.trim()).filter(Boolean);
 }
 
-/** Offset of the `}` closing the block opened at `open` (a `{`), quotes and comments-free text. */
-function closing(css, open) {
+/** Offset of the `}` closing the block opened at `open` (a `{`), quotes and comments-free text. Shared with test/support.mjs. */
+export function closing(css, open) {
   let depth = 0;
   let quote = null;
   for (let i = open; i < css.length; i++) {

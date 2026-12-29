@@ -21,12 +21,6 @@
 
 import { fill } from './content.mjs';
 
-/** Published path, relative to the site root. */
-export const statusBadgePath = (slug) => `brand/status/${slug}.json`;
-
-/** The shields.io badge that renders the JSON at `jsonUrl` (an absolute URL). */
-export const shieldsEndpoint = (jsonUrl) => `https://img.shields.io/endpoint?url=${encodeURIComponent(jsonUrl)}`;
-
 /**
  * The endpoint JSON of `product` (its `status`, its `release` or null), from the texts of
  * content/catalog.yml (`catalogContent()`: `statuses`, `statusBadge`) — a status out of them, its
@@ -40,5 +34,5 @@ export function statusBadge(product, { statuses, statusBadge: texts }) {
   return { schemaVersion: 1, label: texts.label, message, color: status.badgeColor };
 }
 
-/** The file served at `statusBadgePath(slug)`: the JSON, serialised. */
+/** The file served at /brand/status/<slug>.json: the JSON, serialised. */
 export const statusBadgeJson = (product, content) => `${JSON.stringify(statusBadge(product, content), null, 2)}\n`;

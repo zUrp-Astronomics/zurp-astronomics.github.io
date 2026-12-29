@@ -131,16 +131,15 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
   html.z2 {
     --z2-soot: #1b1a18; /* = the near-black corners baked into the series 2 poster files: a poster's frame, never the wall */
     --z2-soot-deep: #100f0e;
-    --z2-soot-lift: #24221f;
     --z2-cream: #ecdfbf;
     --z2-cream-light: #f4ead0;
     --z2-cream-dim: #c9bb98;
     --z2-cream-shade: #d8c79e;
     --z2-ink: #1d1a16;
     --z2-ink-muted: #4a4033;
-    --z2-red: #dc2a1c;
-    --z2-blueprint: #1d3f86;
-    --z2-blueprint-deep: #142e66;
+    --z2-ink-rule: rgba(74, 64, 51, 0.55); /* the dashed rules on the plate, the cells of a manual's table: --z2-ink-muted at 55 % */
+    --z2-red: #dc2a1c; /* RED of src/lib/palette.mjs: the same red, for what no style sheet reaches */
+    --z2-chalk: #eaf2ff; /* the chalk on the wall; the footer's last line writes it at 75 % (Footer.astro) */
     --z2-accent: var(--z2-red);
     --z2-on-accent: var(--z2-cream-light);
     --z2-font-display: 'Russo One', 'Arial Black', Impact, sans-serif;
@@ -302,9 +301,12 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
    * The red name block on a black band, its edges torn — the posters' signature move. Straight
    * (ticket #117: the site measures, a crooked page says otherwise).
    * Red letters on black: large display text only (≈ 4.0:1, enough for a large title), with a
-   * misregistered cream ghost.
+   * misregistered cream ghost. The sections of a manual (`##`) wear it too: titles rendered from a
+   * member's Markdown, found by their place, without a class (ManualTabs.astro, which gives them
+   * their size and their margins).
    */
-  html.z2 .z2-band {
+  html.z2 .z2-band,
+  html.z2 .manual-text h2 {
     display: block;
     width: fit-content;
     max-width: 100%;
@@ -337,18 +339,25 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
     border-bottom: 4px solid var(--z2-soot-deep);
   }
 
-  /* The slogan line: cream capitals, very wide tracking, black band. */
-  html.z2 .z2-slogan {
-    display: inline-block;
-    max-width: 100%;
-    padding: 0.4rem 1rem 0.35rem;
-    background: var(--z2-soot-deep);
-    color: var(--z2-cream);
-    font-family: var(--z2-font-body);
-    font-weight: 800;
-    font-stretch: 125%;
-    letter-spacing: 0.24em;
-    text-transform: uppercase;
+  /*
+   * The button of a product page, in the product's colour: « Install » (EspInstallButton.astro), the
+   * bench and, smaller, the bench's « close » (src/pages/[slug]/index.astro).
+   */
+  html.z2 .z2-button {
+    cursor: pointer;
+    padding: 0.95rem 1.6rem 0.85rem;
+    border: 0;
+    background: var(--z2-accent-fill);
+    color: var(--z2-on-accent);
+    font-family: var(--z2-font-type);
+    font-size: 1.05rem;
+    letter-spacing: 0.04em;
+    box-shadow: 6px 6px 0 rgba(29, 26, 22, 0.35);
+  }
+
+  html.z2 .z2-button:focus-visible {
+    outline: 3px solid var(--z2-ink);
+    outline-offset: 2px;
   }
 
   /* "zUrp Astronomics" between two red rules. */
@@ -393,10 +402,6 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
   @media (width < 720px) {
     html.z2 .z2-container {
       padding-inline: 1rem;
-    }
-    html.z2 .z2-slogan {
-      letter-spacing: 0.14em;
-      padding-inline: 0.7rem;
     }
   }
 

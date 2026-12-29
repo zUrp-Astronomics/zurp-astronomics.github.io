@@ -27,9 +27,6 @@
 
 import { productLicense } from './license-stamp.mjs';
 
-/** Published path, relative to the site root. */
-export const licenseBadgePath = (slug, kind) => `brand/badges/${slug}/${kind}.svg`;
-
 /** The badge of a licence that is absent: zero size, nothing drawn. */
 export const EMPTY_BADGE = '<svg xmlns="http://www.w3.org/2000/svg" width="0" height="0"/>\n';
 

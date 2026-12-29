@@ -27,6 +27,7 @@ import V2Layout from '../../layouts/V2Layout.astro';
 import { getCatalog } from '../../data/catalog';
 import { accessibleFill } from '../../lib/color';
 import { fill } from '../../lib/content.mjs';
+import { RED } from '../../lib/palette.mjs';
 import { licenseStamps } from '../../lib/license-stamp.mjs';
 import { installPage } from '../../lib/install.mjs';
 import { fabPage } from '../../lib/fab.mjs';
@@ -143,12 +144,12 @@ const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1
 // A product out of the site's baseline: the engine publishes it as its sheet writes it (the human's
 // principle of 2026-12-03) — a field of the organisation absent, a section or a status none of the
 // vocabulary. The page renders it all the same, minimally, its sections in their place: without an
-// accent, the site's own (the red of --z2-accent, V2Layout); a status without a label of
-// content/catalog.yml, its identifier; a field absent, nothing in its place (an empty pitch, an
+// accent, the site's own (RED, src/lib/palette.mjs); a status without a label of
+// content/catalog.yml, its identifier, on the label of « to come » (`.badge-status`); a field absent, nothing in its place (an empty pitch, an
 // « About » without paragraphs). The site's to dress. A poster without the `posterAlt` of its sheet:
 // the product's name for alternative text, the surest description there is (the sheet's words, none
 // of the site's) — as on its tile (src/pages/index.astro).
-const accent = fixedOf(product.accent) ?? '#dc2a1c';
+const accent = fixedOf(product.accent) ?? RED;
 const statusLabel = texts.fr.statuses[product.status] === undefined ? product.status : t((x) => x.statuses[product.status]);
 
 // What carries text on the accent — the status badge, the selected tab, the buttons, the arrow of a
@@ -197,7 +198,7 @@ const tint = [
         {category && <p class="category"><Lang value={mapLangs(category, (c) => String(c).toUpperCase())} /></p>}
 
         <div class="badges">
-          <span class={`badge badge-${product.status}`}><Lang value={statusLabel} /></span>
+          <span class={`badge badge-status badge-${product.status}`}><Lang value={statusLabel} /></span>
           {product.release && <span class="badge badge-version">{product.release.tag}</span>}
           {licenses.software && <span class="badge badge-license" title={licenses.software.title ?? undefined}><Lang value={licenseText('software')} /></span>}
           {licenses.hardware && <span class="badge badge-license" title={licenses.hardware.title ?? undefined}><Lang value={licenseText('hardware')} /></span>}
@@ -294,7 +295,7 @@ const tint = [
               <div class="install-bench">
                 <p><Lang value={t((x) => x.site.product.install.bench.intro)} /></p>
                 <div class="bench-actions">
-                  <button class="bench-open" {...install.bench.button}><Lang value={t((x) => x.site.product.install.bench.button)} /></button>
+                  <button class="z2-button" {...install.bench.button}><Lang value={t((x) => x.site.product.install.bench.button)} /></button>
                   <a class="repo-link" {...install.bench.tab}>
                     <span class="repo-icon" aria-hidden="true">{site.product.newTabArrow}</span>
                     <span class="repo-url"><Lang value={t((x) => x.site.product.install.bench.tab)} /></span>
@@ -302,7 +303,7 @@ const tint = [
                 </div>
                 <dialog class="bench-dialog" {...install.bench.dialog} {...attributesOf({ 'aria-label': benchFrame })}>
                   <form method="dialog" class="bench-bar">
-                    <button class="bench-close"><Lang value={t((x) => x.site.product.install.bench.close)} /></button>
+                    <button class="z2-button bench-close"><Lang value={t((x) => x.site.product.install.bench.close)} /></button>
                   </form>
                   <iframe {...install.bench.frame} {...attributesOf({ title: benchFrame })}></iframe>
                 </dialog>
@@ -579,18 +580,20 @@ const tint = [
     border-radius: 4px;
   }
 
+  /* The status. This look is that of « to come » (`future`, which has no rule of its own), and of
+     every status without a rule below, out of the vocabulary or added to it. */
+  .badge-status {
+    background: var(--z2-soot-deep);
+    color: var(--z2-cream);
+    border-color: var(--z2-accent);
+  }
+
   /* Fill and text from accessibleFill() (≥ 4.5:1); the outer ring keeps the true accent. */
   .badge-wip {
     background: var(--z2-accent-fill);
     color: var(--z2-on-accent);
     border-color: var(--z2-soot-deep);
     box-shadow: 0 0 0 2px var(--z2-accent);
-  }
-
-  .badge-future {
-    background: var(--z2-soot-deep);
-    color: var(--z2-cream);
-    border-color: var(--z2-accent);
   }
 
   .badge-released {
@@ -656,14 +659,14 @@ const tint = [
 
   section + section,
   :global(.manual) + section {
-    border-top: 2px dashed rgba(74, 64, 51, 0.55);
+    border-top: 2px dashed var(--z2-ink-rule);
   }
 
   /* The row of the GitHub link on a page without a manual: where the manual's would be, apart from
      the pitch like it (ManualTabs.astro, .manual). */
   .repo-row {
     padding-top: 2.5rem;
-    border-top: 2px dashed rgba(74, 64, 51, 0.55);
+    border-top: 2px dashed var(--z2-ink-rule);
   }
 
   /* The GitHub link, at the right end of the row of tabs: a link, not a tab — no tag, no box, the
@@ -704,20 +707,7 @@ const tint = [
     max-width: 680px;
   }
 
-  .install p {
-    color: var(--z2-ink);
-    font-size: 1.05rem;
-    line-height: 1.7;
-    max-width: 680px;
-  }
-
-  .install .install-version {
-    font-family: var(--z2-font-type);
-    letter-spacing: 0.04em;
-  }
-
-  /* The #fab block (ticket #156): per board, its zip as the download button of the page, then its
-     files, a plain list of links (the site's underlined link). */
+  .install p,
   .fab p {
     color: var(--z2-ink);
     font-size: 1.05rem;
@@ -725,11 +715,14 @@ const tint = [
     max-width: 680px;
   }
 
+  .install .install-version,
   .fab .fab-version {
     font-family: var(--z2-font-type);
     letter-spacing: 0.04em;
   }
 
+  /* The #fab block (ticket #156): per board, its zip as the download button of the page, then its
+     files, a plain list of links (the site's underlined link). */
   .fab-board {
     margin-top: 1.6rem;
   }
@@ -787,28 +780,6 @@ const tint = [
     gap: 1rem;
   }
 
-  .bench-open,
-  .bench-close {
-    cursor: pointer;
-    border: 0;
-    background: var(--z2-accent-fill);
-    color: var(--z2-on-accent);
-    font-family: var(--z2-font-type);
-    letter-spacing: 0.04em;
-  }
-
-  .bench-open {
-    padding: 0.95rem 1.6rem 0.85rem;
-    font-size: 1.05rem;
-    box-shadow: 6px 6px 0 rgba(29, 26, 22, 0.35);
-  }
-
-  .bench-open:focus-visible,
-  .bench-close:focus-visible {
-    outline: 3px solid var(--z2-ink);
-    outline-offset: 2px;
-  }
-
   /* Near full screen (95vw × 90vh, Basilisk's measure of what its bench needs). */
   .bench-dialog {
     width: 95vw;
@@ -836,9 +807,11 @@ const tint = [
     padding: 0.4rem;
   }
 
-  .bench-close {
+  /* The common button (.z2-button, V2Layout.astro), smaller and flat. */
+  .bench-bar .bench-close {
     padding: 0.55rem 1.1rem 0.45rem;
     font-size: 0.95rem;
+    box-shadow: none;
   }
 
   .bench-dialog iframe {

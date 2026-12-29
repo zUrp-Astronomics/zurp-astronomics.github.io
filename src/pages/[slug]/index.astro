@@ -56,7 +56,7 @@
 import { Image, getImage } from 'astro:assets';
 import V2Layout from '../../layouts/V2Layout.astro';
 import { getCatalog } from '../../data/catalog';
-import { accessibleFill, onAccent } from '../../lib/color';
+import { accessibleFill } from '../../lib/color';
 import { fill } from '../../lib/content.mjs';
 import { licenseStamps } from '../../lib/license-stamp.mjs';
 import { installPage } from '../../lib/install.mjs';
@@ -182,14 +182,14 @@ const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1
 const accent = fixedOf(product.accent) ?? '#dc2a1c';
 const statusLabel = texts.fr.statuses[product.status] === undefined ? product.status : t((x) => x.statuses[product.status]);
 
-// The status badge carries text on the accent: its fill is the accent nudged (only if needed) to
-// reach 4.5:1 with its text. Kaiju's red is the one that needs it; the others pass as they are.
-const badge = accessibleFill(accent);
+// What carries text on the accent — the status badge, the selected tab, the buttons, the arrow of a
+// download — is filled with `--z2-accent-fill`, the accent nudged (only if needed) to reach 4.5:1 with
+// its text, `--z2-on-accent`. Rules, rims and glows keep the true accent.
+const { fill: accentFill, text: accentText } = accessibleFill(accent);
 const tint = [
   `--z2-accent: ${accent}`,
-  `--z2-on-accent: ${onAccent(accent)}`,
-  `--z2-badge-fill: ${badge.fill}`,
-  `--z2-on-badge: ${badge.text}`,
+  `--z2-accent-fill: ${accentFill}`,
+  `--z2-on-accent: ${accentText}`,
 ].join('; ');
 ---
 
@@ -359,9 +359,9 @@ const tint = [
   // the tabs (wrapping), Home / End go to the first / last; only the selected tab is in the Tab order.
   // An anchor opens the panel that holds it: a tab's own (`#setup`), or anything inside a panel
   // (`#install`, in Setup), at load and at every change of the anchor (a manual's link to another
-  // tab is one); without one, the first tab. Choosing a tab writes its anchor in the address, so that
-  // it can be shared, without scrolling — but from the band stuck under the bar, past the top of the
-  // panel: then the chosen panel is brought back to its start, under the band (ticket #180).
+  // tab is one, « back » another); without one, the first tab. Choosing a tab writes its anchor in the
+  // address, so that it can be shared, without scrolling — but from the band stuck under the bar, past
+  // the top of the panel: then the chosen panel is brought back to its start, under the band (ticket #180).
   // The band (ticket #180, ManualTabs.astro): `data-stuck` says whether it is stuck — drawn lower
   // than its place in the flow, below the top of the panel that follows it —, which gives it the
   // plate's ground and its shadow; the selected tab is brought into the visible part of the row, which
@@ -469,6 +469,8 @@ const tint = [
     tabs.forEach((tab, i) => tab.addEventListener('click', () => choose(i)));
     manual.querySelector('[role="tablist"]')?.addEventListener('keydown', (event) => {
       const e = event as KeyboardEvent;
+      // With one of these, the key is the browser's: Alt or Cmd + Left goes back a page.
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
       const at = tabs.indexOf(document.activeElement as HTMLButtonElement);
       const to = ({ ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tabs.length - 1 } as Record<string, number>)[e.key];
       if (at < 0 || to === undefined) return;
@@ -493,7 +495,7 @@ const tint = [
       if (Math.abs(row.scrollLeft - left) > 1) kept = null;
       mark();
     }, { passive: true });
-    window.addEventListener('hashchange', () => open(location.hash));
+    window.addEventListener('hashchange', () => (location.hash ? open(location.hash) : select(0)));
     window.addEventListener('scroll', stick, { passive: true });
     window.addEventListener('resize', stick, { passive: true });
     if (!open(location.hash)) select(0);
@@ -602,8 +604,8 @@ const tint = [
 
   /* Fill and text from accessibleFill() (≥ 4.5:1); the outer ring keeps the true accent. */
   .badge-wip {
-    background: var(--z2-badge-fill);
-    color: var(--z2-on-badge);
+    background: var(--z2-accent-fill);
+    color: var(--z2-on-accent);
     border-color: var(--z2-soot-deep);
     box-shadow: 0 0 0 2px var(--z2-accent);
   }
@@ -615,7 +617,7 @@ const tint = [
   }
 
   .badge-released {
-    background: #2f9e44;
+    background: #237633; /* 4.7:1 under its text */
     color: var(--z2-cream-light);
     border-color: var(--z2-soot-deep);
   }
@@ -645,6 +647,18 @@ const tint = [
     max-width: 900px;
     padding: 0 2.25rem 0.5rem;
     border-top: 0;
+  }
+
+  /* The focus rings on the plate: ink on its cream (a link's is cream on the wall, V2Layout.astro);
+     cream on what is black in it, the bar of the bench and the band of a manual's title. Their colour
+     only: each keeps its width and offset. */
+  .sheet :global(:focus-visible) {
+    outline-color: var(--z2-ink);
+  }
+
+  .sheet .bench-dialog :global(:focus-visible),
+  .sheet :global(.manual-text h2 :focus-visible) {
+    outline-color: var(--z2-cream);
   }
 
   /* Accent band across the top of the plate, scuffed by the halftone. */
@@ -800,7 +814,7 @@ const tint = [
   .bench-close {
     cursor: pointer;
     border: 0;
-    background: var(--z2-accent);
+    background: var(--z2-accent-fill);
     color: var(--z2-on-accent);
     font-family: var(--z2-font-type);
     letter-spacing: 0.04em;
@@ -882,7 +896,7 @@ const tint = [
     display: grid;
     place-items: center;
     padding: 0 0.9rem;
-    background: var(--z2-accent);
+    background: var(--z2-accent-fill);
     color: var(--z2-on-accent);
     font-size: 1.3rem;
   }
@@ -891,10 +905,6 @@ const tint = [
     padding: 0.95rem 1.3rem 0.85rem;
     font-size: 1rem;
     letter-spacing: 0.03em;
-  }
-
-  .repo-link:focus-visible {
-    outline-color: var(--z2-ink);
   }
 
   @media (width < 720px) {

@@ -1,9 +1,9 @@
 // The behaviour of the manual's tabs in the browser (ticket #137): the script of the product page
 // (src/pages/[slug]/index.astro) run on the pages `astro build` wrote in dist/, in a simulated DOM
 // (jsdom). Without an anchor the first tab; an anchor opens the panel that holds it, a tab's own
-// (`#setup`) or a content's (`#install`, in Setup), at load and when the anchor changes; a click
-// selects its tab and writes its anchor in the address; the arrow, Home and End keys move the
-// selection, wrapping; only the selected tab is in the Tab order. Behaviour only: no tab's label
+// (`#setup`) or a content's (`#install`, in Setup), at load and when the anchor changes, « back » and
+// « forward » included; a click selects its tab and writes its anchor in the address; the arrow, Home
+// and End keys move the selection, wrapping, but with Alt, Ctrl or Cmd they are the browser's; only the selected tab is in the Tab order. Behaviour only: no tab's label
 // (the vocabulary's, content/site.yml) is read.
 //
 // The manual in every language it is written in, at the end: the engine's mechanism of languages
@@ -93,8 +93,8 @@ const only = (i) => ({ selected: [i], shown: [i], inTabOrder: [i] });
 // Shown: neither it nor any of its ancestors is hidden.
 const shown = (el) => el.closest('[hidden]') === null;
 
-const press = (page, target, key) => {
-  const event = new page.window.KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+const press = (page, target, key, modifiers = {}) => {
+  const event = new page.window.KeyboardEvent('keydown', { key, ...modifiers, bubbles: true, cancelable: true });
   target.dispatchEvent(event);
   return event;
 };
@@ -230,8 +230,49 @@ for (const slug of SLUGS) {
       assert.deepEqual(state(page), only(0));
       noErrors(page);
     });
+
+    await t.test('7. the keyboard with Alt, Ctrl or Cmd: the key is the browser\'s (Alt or Cmd + Left goes back a page), no tab changes', () => {
+      const page = openPage(slug);
+      page.tabs[1].click();
+      page.tabs[1].focus();
+      for (const modifier of ['altKey', 'ctrlKey', 'metaKey']) {
+        for (const key of ['ArrowLeft', 'ArrowRight', 'Home', 'End']) {
+          const event = press(page, page.tabs[1], key, { [modifier]: true });
+          assert.equal(event.defaultPrevented, false, `${modifier} + ${key}: left to the browser`);
+          assert.deepEqual(state(page), only(1), `${modifier} + ${key}`);
+          assert.equal(page.doc.activeElement, page.tabs[1], `${modifier} + ${key}: the focus`);
+        }
+      }
+      noErrors(page);
+    });
   });
 }
+
+test('8. « back » after a link of the manual\'s text to another tab: the first tab again on a page opened without an anchor, the anchor\'s own tab otherwise; « forward » opens the link\'s; an anchor that names nothing in the manual changes no tab (Basilisk)', { skip: !SLUGS.includes('basilisk') && 'no dist/: run the build first' }, async () => {
+  const go = async (page, move) => {
+    const changed = hashChange(page);
+    move();
+    await changed;
+  };
+  const start = openPage('basilisk');
+  const link = (page) => page.panels[0].querySelector('[data-manual-text] a[href^="#"]');
+  const to = start.panels.findIndex((p) => `#${p.id}` === link(start)?.getAttribute('href'));
+  assert.ok(to > 0, 'a link of the first tab to another one');
+  for (const hash of ['', `#${start.panels[0].id}`, `#${start.panels.find((_, i) => i > 0 && i !== to).id}`]) {
+    const page = openPage('basilisk', hash);
+    const from = hash ? page.panels.findIndex((p) => `#${p.id}` === hash) : 0;
+    await go(page, () => link(page).click());
+    assert.deepEqual(state(page), only(to), `from ${hash || 'no anchor'}: the link`);
+    await go(page, () => page.window.history.back());
+    assert.equal(page.window.location.hash, hash, `from ${hash || 'no anchor'}, back: the address`);
+    assert.deepEqual(state(page), only(from), `from ${hash || 'no anchor'}, back`);
+    await go(page, () => page.window.history.forward());
+    assert.deepEqual(state(page), only(to), `from ${hash || 'no anchor'}, forward`);
+    await go(page, () => (page.window.location.hash = '#nothing-here'));
+    assert.deepEqual(state(page), only(to), 'an anchor that names nothing');
+    noErrors(page);
+  }
+});
 
 // --- The manual in every language (the engine's mechanism of languages) -----------------------------------
 

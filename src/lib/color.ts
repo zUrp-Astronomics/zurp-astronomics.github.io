@@ -44,12 +44,13 @@ function mix(hex: string, target: number, t: number): string {
 }
 
 /**
- * A text-bearing accent fill (status badge) and its text colour, with at least `min` contrast.
+ * A text-bearing accent fill (status badge, selected tab, buttons) and its text colour, with at
+ * least `min` contrast.
  * An accent that already passes comes back untouched. One that does not is pushed away from its
  * text colour (darkened under paper, lightened under ink) by the smallest step that passes, so it
  * stays the product's colour, only a shade deeper. Kaiju's red #d81f15 under paper is 4.40:1: it
  * comes back a few % darker. Throws if no shade passes (cannot happen with ink / paper, but a
- * silent unreadable badge must never ship).
+ * silent unreadable text must never ship).
  */
 export function accessibleFill(accent: string, min = MIN_TEXT_CONTRAST): { fill: string; text: string } {
   const target = onAccent(accent) === PAPER ? 0 : 255;

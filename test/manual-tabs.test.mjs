@@ -18,7 +18,8 @@
 // The page's scripts written inline are run in the page's window as the browser does — the classic
 // one first (the mechanism of languages, in the <head>), then the module ones, each in its own
 // scope —; the external ones (ESP Web Tools) are not loaded. jsdom has neither
-// `scrollIntoView` nor `matchMedia`: both are given as no-ops, the scrolls recorded. An error thrown
+// `scrollIntoView` nor `matchMedia` nor `ResizeObserver`: all are given as no-ops, the scrolls
+// recorded. An error thrown
 // by a script, or by one of its listeners, fails the test.
 
 import { test } from 'node:test';
@@ -66,6 +67,9 @@ function openPage(slug, hash = '', { languages = ['en-US', 'en'] } = {}) {
     scrolled.push(this);
   };
   window.matchMedia = (media) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} });
+  window.ResizeObserver = class {
+    observe() {}
+  };
   const inline = [...window.document.querySelectorAll('script:not([src])')];
   for (const script of inline.filter((x) => x.type !== 'module')) window.eval(script.textContent);
   for (const script of inline.filter((x) => x.type === 'module')) window.eval(`(() => {\n'use strict';\n${script.textContent}\n})();`);

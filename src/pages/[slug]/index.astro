@@ -366,6 +366,11 @@ const tint = [
   // than its place in the flow, below the top of the panel that follows it —, which gives it the
   // plate's ground and its shadow; the selected tab is brought into the visible part of the row, which
   // scrolls sideways when the tabs do not fit — the row only, never the page.
+  // The arrows of the row (ManualTabs.astro): `data-more` on the band names the ends past which
+  // something is left to see, each covered by an arrow. The tab chosen, or what takes the focus from the
+  // keyboard, is brought whole beside the arrows, and kept there when a width, the language or a font
+  // changes, until the reader scrolls the row; an arrow brings the next tab, or the link, that is
+  // hidden or cut at its end. What is wider than the room between two arrows shows its start.
   for (const manual of document.querySelectorAll<HTMLElement>('[data-manual]')) {
     const tabs = [...manual.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
     const panels = tabs.map((t) => document.getElementById(t.getAttribute('aria-controls') ?? ''));
@@ -373,21 +378,64 @@ const tint = [
     const band = manual.querySelector<HTMLElement>('[data-manual-band]');
     const row = manual.querySelector<HTMLElement>('[data-manual-scroll]');
     let current = 0;
-    const reveal = (tab: HTMLElement) => {
-      if (!row) return;
-      const pad = parseFloat(getComputedStyle(row).paddingLeft) || 0;
-      const box = row.getBoundingClientRect();
-      const at = tab.getBoundingClientRect();
-      if (at.left < box.left + pad) row.scrollLeft -= box.left + pad - at.left;
-      else if (at.right > box.right - pad) row.scrollLeft += at.right - (box.right - pad);
+    const arrow = (side: string) => manual.querySelector<HTMLElement>(`[data-manual-arrow="${side}"]`);
+    const [toLeft, toRight] = [arrow('left'), arrow('right')];
+    if (!band || !row || !toLeft || !toRight) continue;
+    const items = [...row.querySelectorAll<HTMLElement>('[role="tab"], [data-repo-link]')];
+    // The item kept in view (null once the reader has scrolled the row), and where the row was left for it.
+    let kept: HTMLElement | null = null;
+    let left = 0;
+    let size = '';
+    const sizeNow = () => `${row.clientWidth} ${row.scrollWidth}`;
+    const end = () => Math.max(0, row.scrollWidth - row.clientWidth);
+    const mark = () => {
+      size = sizeNow();
+      const more = [row.scrollLeft > 1 && 'left', end() - row.scrollLeft > 1 && 'right'].filter(Boolean).join(' ');
+      if (more) band.dataset.more = more;
+      else delete band.dataset.more;
     };
-    const below = (panel: HTMLElement) => !!band && band.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 0.5;
+    // The scroll positions that show an item whole, `lo` to `hi` — no arrow at an end of the row, hence
+    // the clamps —, and those that leave a gap of the tabs beside the arrows too, as far as the room
+    // allows, `from` to `to`; an item that cannot be whole has one position, its start after the left arrow.
+    const spot = (item: HTMLElement) => {
+      const at = item.getBoundingClientRect();
+      const gap = items[1].getBoundingClientRect().left - items[0].getBoundingClientRect().right;
+      const clamp = (x: number) => Math.min(end(), Math.max(0, x));
+      const first = row.scrollLeft + at.right - toRight.getBoundingClientRect().left;
+      const last = row.scrollLeft + at.left - toLeft.getBoundingClientRect().right;
+      const [lo, hi] = [clamp(first), clamp(last)];
+      if (lo > hi) {
+        const start = clamp(last - gap);
+        return { lo: start, hi: start, from: start, to: start };
+      }
+      const air = Math.min(gap, (hi - lo) / 2);
+      return { lo, hi, from: clamp(first + air), to: clamp(last - air) };
+    };
+    const reveal = (item: HTMLElement) => {
+      const { from, to } = spot(item);
+      row.scrollLeft = Math.min(to, Math.max(from, row.scrollLeft));
+      kept = item;
+      left = row.scrollLeft;
+      mark();
+    };
+    const settle = () => (kept ? reveal(kept) : mark());
+    const turn = (side: 'left' | 'right') => {
+      const now = row.scrollLeft;
+      const spots = items.map(spot);
+      kept = null;
+      // Half a pixel cut is a rounding of the browser's; a move of less than one could be rounded to none.
+      row.scrollLeft =
+        side === 'right'
+          ? (spots.find((s) => s.lo > now + 0.5 && s.from > now + 1)?.from ?? end())
+          : (spots.reverse().find((s) => s.hi < now - 0.5 && s.to < now - 1)?.to ?? 0);
+      mark();
+    };
+    const below = (panel: HTMLElement) => band.getBoundingClientRect().bottom > panel.getBoundingClientRect().top + 0.5;
     const stick = () => {
-      if (!band) return;
       const stuck = String(below(panels[current]!));
       if (band.dataset.stuck === stuck) return;
       band.dataset.stuck = stuck;
-      reveal(tabs[current]);
+      reveal(kept ?? tabs[current]);
     };
     const select = (i: number) => {
       current = i;
@@ -429,10 +477,29 @@ const tint = [
       choose(i);
       tabs[i].focus();
     });
+    for (const [button, side] of [[toLeft, 'left'], [toRight, 'right']] as const) {
+      // The focus stays where it is: an arrow goes away under the pointer at the end of the row.
+      button.addEventListener('mousedown', (event) => event.preventDefault());
+      button.addEventListener('click', () => turn(side));
+    }
+    // From the keyboard only: a row that moved under a pressed pointer would lose the click.
+    row.addEventListener('focusin', (event) => {
+      const item = items.find((x) => x === event.target);
+      if (item?.matches(':focus-visible')) reveal(item);
+    });
+    // A scroll of the row: the browser's own, when a size has changed, or else the reader's.
+    row.addEventListener('scroll', () => {
+      if (size !== sizeNow()) return settle();
+      if (Math.abs(row.scrollLeft - left) > 1) kept = null;
+      mark();
+    }, { passive: true });
     window.addEventListener('hashchange', () => open(location.hash));
     window.addEventListener('scroll', stick, { passive: true });
     window.addEventListener('resize', stick, { passive: true });
     if (!open(location.hash)) select(0);
+    // The window's width, the language, the fonts: whatever changes the size of the row or of an item.
+    const sizes = new ResizeObserver(settle);
+    for (const el of [row, ...items]) sizes.observe(el);
   }
 </script>
 

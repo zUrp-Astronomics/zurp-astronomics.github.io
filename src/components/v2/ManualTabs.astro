@@ -33,6 +33,13 @@
 // band's height, the same stuck or not, is `--manual-band-h`, which the manual's targets (a panel,
 // #install, #fab, anything in a panel) add to their `scroll-margin-top`, so that an anchor lands
 // under the bar and the band. test/manual-band.test.mjs holds all of it.
+// The arrows: when the tabs and the link do not fit, an arrow stands at each end of the row where
+// something is left to see, over the scroll box, which is cut at the arrow's inner edge. The page's
+// script says at which ends (`data-more` on the band: left, right, both; absent when all fits, and
+// without JavaScript) from what overflows, never from a width; a click brings the next tab, or the
+// link, whole. They are for the pointer only: the keyboard and the assistive technologies reach every
+// tab and the link without them, so they are out of the Tab order, hidden from the latter, and beside
+// the tab list, never in it.
 // The WAI-ARIA tabs pattern: role tablist / tab / tabpanel, aria-selected, aria-controls,
 // aria-labelledby, one tab in the Tab order (tabindex 0, the others -1). The behaviour — the click,
 // the arrow, Home and End keys, the anchors (`#overview`…, `#install` opening Setup, `#fab` opening
@@ -67,24 +74,31 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     <div class="manual" data-manual>
       <div class="z2-tabrow manual-band" data-manual-band>
         <p class="manual-name" aria-hidden="true">{name}</p>
-        <div class="manual-scroll" data-manual-scroll>
-          <div class="manual-tabs" role="tablist" {...attributesOf({ 'aria-label': texts.label })}>
-            {panels.map((t, i) => (
-              <button
-                type="button"
-                class="manual-tab"
-                role="tab"
-                id={`tab-${t.id}`}
-                aria-controls={t.id}
-                aria-selected={i === 0 ? 'true' : 'false'}
-                tabindex={i === 0 ? '0' : '-1'}
-                data-tab={t.id}
-              >
-                <Lang value={texts.tabs[t.id]} />
-              </button>
-            ))}
+        <div class="manual-row">
+          <div class="manual-scroll" data-manual-scroll>
+            <div class="manual-tabs" role="tablist" {...attributesOf({ 'aria-label': texts.label })}>
+              {panels.map((t, i) => (
+                <button
+                  type="button"
+                  class="manual-tab"
+                  role="tab"
+                  id={`tab-${t.id}`}
+                  aria-controls={t.id}
+                  aria-selected={i === 0 ? 'true' : 'false'}
+                  tabindex={i === 0 ? '0' : '-1'}
+                  data-tab={t.id}
+                >
+                  <Lang value={texts.tabs[t.id]} />
+                </button>
+              ))}
+            </div>
+            <slot name="link" />
           </div>
-          <slot name="link" />
+          {[['left', 'M8 2 2 8l6 6'], ['right', 'M2 2l6 6-6 6']].map(([side, sign]) => (
+            <button type="button" class={`manual-arrow manual-arrow-${side}`} tabindex="-1" aria-hidden="true" data-manual-arrow={side}>
+              <svg viewBox="0 0 10 16" width="10" height="16"><path d={sign} /></svg>
+            </button>
+          ))}
         </div>
       </div>
       {panels.map((t, i) => (
@@ -121,6 +135,9 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     /* The band's rule: the row's border-bottom (.z2-tabrow, V2Layout.astro), which its ground
        covers and its name's ::after draws again over the ground. */
     --manual-rule: 4px;
+    /* An arrow's width, and the scroll box's padding-inline: together, what an arrow covers of it. */
+    --manual-arrow-w: 2rem;
+    --manual-scroll-inline: 8px;
     padding: 2.5rem 0 1rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
   }
@@ -231,6 +248,13 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     white-space: nowrap;
   }
 
+  /* The room the name leaves: the scroll box, and the arrows placed over its two ends. */
+  .manual-row {
+    position: relative;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
   /* The tab list and the GitHub link, on one line that scrolls sideways when it does not fit; the
      link at the right end (its margin-left: auto, index.astro) while it fits, the last thing of the
      line when it scrolls. Never centred: a centred box that overflows cannot scroll to its start.
@@ -238,17 +262,15 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
      box — the selected one 3 px up and its shadow 5 px right and down, a focus ring 6 px around a
      tab and 7 px around the link (V2Layout.astro, a:focus-visible) —, and the negative margin keeps
      the tabs where the row starts. No scroll bar, in any engine (a classic one, WebKit's or
-     Firefox's with a mouse, would add its height to the band's and lower the name): the row still
-     scrolls to the touch, the trackpad and shift + the wheel, and the page's script brings the
-     selected tab into view. */
+     Firefox's with a mouse, would add its height to the band's and lower the name): the arrows say
+     that there is more, the row still scrolls to the touch, the trackpad and shift + the wheel, and
+     the page's script brings the selected tab into view. */
   .manual-scroll {
     display: flex;
-    flex: 1 1 auto;
-    min-width: 0;
     align-items: flex-end;
     gap: 0.45rem;
-    margin-inline: -8px;
-    padding: 0.6rem 8px 0.9rem;
+    margin-inline: calc(-1 * var(--manual-scroll-inline));
+    padding: 0.6rem var(--manual-scroll-inline) 0.9rem;
     overflow-x: auto;
     overflow-y: hidden;
     scrollbar-width: none;
@@ -261,6 +283,24 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
 
   .manual-scroll > :global(.repo-tab) {
     flex: none;
+  }
+
+  /* The scroll box under the arrows: cut at the inner edge of each arrow shown — cut, not covered:
+     the band has no ground of its own at its place, so nothing could hide what passes under or beyond
+     an arrow. What the browser itself scrolls into view (a focus) stops short of the arrows too, by a
+     gap of the tabs. */
+  .manual-band[data-more] .manual-scroll {
+    --cut: calc(var(--manual-scroll-inline) + var(--manual-arrow-w));
+    clip-path: inset(0 var(--cut-right, 0px) 0 var(--cut-left, 0px));
+    scroll-padding-inline: calc(var(--cut-left, 0px) + 0.45rem) calc(var(--cut-right, 0px) + 0.45rem);
+  }
+
+  .manual-band[data-more~='left'] .manual-scroll {
+    --cut-left: var(--cut);
+  }
+
+  .manual-band[data-more~='right'] .manual-scroll {
+    --cut-right: var(--cut);
   }
 
   /* Index tabs of a worn binder: soot tags, the open one inked in the product's accent. The rule
@@ -276,14 +316,18 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     gap: 0.45rem;
   }
 
-  .manual-tab {
-    flex: none;
+  .manual-tab,
+  .manual-arrow {
     cursor: pointer;
     border: 2px solid var(--z2-soot-deep);
     border-radius: 4px 4px 0 0;
-    padding: 0.7rem 0.8rem 0.55rem;
     background: rgba(16, 15, 14, 0.82);
     color: var(--z2-cream);
+  }
+
+  .manual-tab {
+    flex: none;
+    padding: 0.7rem 0.8rem 0.55rem;
     font-family: var(--z2-font-type);
     font-size: 1.05rem;
     line-height: 1.2;
@@ -298,6 +342,40 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     color: var(--z2-on-accent);
     box-shadow: 5px 5px 0 rgba(29, 26, 22, 0.35);
     transform: translateY(-3px);
+  }
+
+  /* An arrow: a tab that is not selected, with a sign for its title, on the tabs' line and as high
+     (the scroll box's paddings above and below it), where the first tab starts or where the band ends.
+     Always laid out, for the script to read its place; shown only where the band says there is more. */
+  .manual-arrow {
+    position: absolute;
+    top: 0.6rem;
+    bottom: 0.9rem;
+    display: grid;
+    place-items: center;
+    width: var(--manual-arrow-w);
+    padding: 0;
+    visibility: hidden;
+    touch-action: manipulation;
+  }
+
+  .manual-arrow-left {
+    left: 0;
+  }
+
+  .manual-arrow-right {
+    right: 0;
+  }
+
+  .manual-band[data-more~='left'] .manual-arrow-left,
+  .manual-band[data-more~='right'] .manual-arrow-right {
+    visibility: visible;
+  }
+
+  .manual-arrow path {
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 2.5;
   }
 
   .manual-tab:focus-visible,

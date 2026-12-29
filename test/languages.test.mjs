@@ -77,6 +77,9 @@ function open(page, { languages = ['en-US', 'en'], stored = null, throwing = fal
   }
   window.Element.prototype.scrollIntoView = function () {};
   window.matchMedia = (media) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} });
+  window.ResizeObserver = class {
+    observe() {}
+  };
   const scripts = [...window.document.querySelectorAll('script:not([src])')];
   if (js) {
     for (const s of scripts.filter((x) => x.type !== 'module')) window.eval(s.textContent);

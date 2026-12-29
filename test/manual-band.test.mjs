@@ -6,7 +6,8 @@
 // plate across the plate's whole width (its enamel, its wear, the sides of its rim) and its whole
 // height, its rule under the tabs included and drawn again over it, clips nothing a
 // tab draws outside its box, and the manual's anchors land 1 rem under the bar and the band; a page
-// without a manual has nothing stuck but the bar; and the bar, stuck, leaves no row of the page
+// without a manual has nothing stuck but the bar; where the row does not fit, an arrow stands at each
+// end past which something is left to see, and never covers the tab chosen; and the bar, stuck, leaves no row of the page
 // showing above it, even drawn 1 px low (ticket #186).
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. There is
@@ -15,8 +16,9 @@
 // small reader of test/support.mjs, at a desktop and a phone width — and the heights that matter are
 // recomputed from the rules of what makes them: the bar's (its padding, its plate, its
 // subtitle) and the band's (its scroll box's padding, a tab's borders, padding and line). The
-// behaviour — the band's `data-stuck`, the selected tab brought into the row's view, the panel
-// brought under the band — is the page's script run in jsdom, the positions it reads given to it.
+// behaviour — the band's `data-stuck`, the selected tab brought into the row's view, its arrows, the
+// panel brought under the band — is the page's script run in jsdom, the positions it reads given to
+// it: for the row, those the CSS and the texts of the page make at each width (layRow, below).
 // The widths are summed the same way: the boxes' from the CSS, the texts' from their faces' advances
 // (below, « The widths of the band's texts »).
 
@@ -70,8 +72,8 @@ function staticPage(slug) {
   return { doc, css: styled(doc) };
 }
 
-/** The page of `slug` loaded at `hash`, its inline scripts run (as test/manual-tabs.test.mjs does). */
-function openPage(slug, hash = '') {
+/** The page of `slug` loaded at `hash`, its inline scripts run (as test/manual-tabs.test.mjs does); `prepare`, given the document, before they do. */
+function openPage(slug, hash = '', prepare = () => {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (e) => errors.push(e));
@@ -82,6 +84,18 @@ function openPage(slug, hash = '') {
     scrolled.push(this);
   };
   window.matchMedia = (media) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} });
+  // What the browser calls when an element observed changes size: called by the tests (`resized`).
+  const observers = [];
+  window.ResizeObserver = class {
+    constructor(callback) {
+      this.seen = [];
+      observers.push({ callback, seen: this.seen });
+    }
+    observe(el) {
+      this.seen.push(el);
+    }
+  };
+  prepare(window.document);
   const inline = [...window.document.querySelectorAll('script:not([src])')];
   for (const script of inline.filter((x) => x.type !== 'module')) window.eval(script.textContent);
   for (const script of inline.filter((x) => x.type === 'module')) window.eval(`(() => {\n'use strict';\n${script.textContent}\n})();`);
@@ -89,7 +103,7 @@ function openPage(slug, hash = '') {
   const manual = doc.querySelector('[data-manual]');
   const tabs = [...manual.querySelectorAll('[role="tab"]')];
   const panels = tabs.map((t) => doc.getElementById(t.getAttribute('aria-controls')));
-  return { window, doc, manual, band: manual.querySelector('[data-manual-band]'), row: manual.querySelector('[data-manual-scroll]'), tabs, panels, scrolled, errors };
+  return { window, doc, manual, band: manual.querySelector('[data-manual-band]'), row: manual.querySelector('[data-manual-scroll]'), tabs, panels, scrolled, errors, observed: observers.flatMap((o) => o.seen), resized: () => observers.forEach((o) => o.callback([])) };
 }
 
 const at = (el, rect) => {
@@ -318,6 +332,8 @@ for (const slug of WITH) {
 
     await t.test('3. one line: nothing wraps, the tab list and the link in a box that scrolls sideways, never centred', () => {
       assert.ok(row && row.contains(list) && row.contains(link), 'the tab list and the link in the scroll box');
+      const room = row.parentElement;
+      assert.equal(room.parentElement, band, 'the scroll box, with its arrows, in the room the name leaves');
       for (const [w, width] of Object.entries(WIDTHS)) {
         for (const el of [band, row, list]) {
           const wrap = css.value(el, 'flex-wrap', width);
@@ -326,7 +342,9 @@ for (const slug of WITH) {
           assert.ok(!/center|space-(around|evenly)/.test(justify ?? ''), `${w}: ${el.className} is not centred (${justify}): its start would be out of reach`);
         }
         assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the scroll box scrolls sideways`);
-        near(css.px(row, 'min-width', width), 0, `${w}: the scroll box shrinks to the room left (min-width 0)`);
+        assert.equal(css.value(room, 'flex-grow', width), '1', `${w}: the scroll box takes the room left`);
+        assert.equal(css.value(room, 'flex-shrink', width), '1', `${w}: and no more`);
+        near(css.length(room, css.value(room, 'min-width', width) ?? 'auto', width), 0, `${w}: it shrinks to the room left (min-width 0)`);
         assert.equal(css.value(list, 'flex-shrink', width), '0', `${w}: the tab list keeps its width`);
         assert.equal(css.value(link, 'flex-shrink', width), '0', `${w}: the link keeps its width`);
         for (const tab of tabs) assert.equal(css.value(tab, 'white-space', width), 'nowrap', `${w}: a tab on one line`);
@@ -371,6 +389,57 @@ for (const slug of WITH) {
         for (const target of targets) {
           const margin = css.px(target, 'scroll-margin-top', width);
           assert.ok(padding + margin >= barH + bandH + ROOT_FONT - 0.01, `${w}: ${target.id ? `#${target.id}` : target.tagName} lands ${padding + margin} px down, 1 rem under the bar and the band (${barH + bandH} px)`);
+        }
+      }
+    });
+
+    await t.test('19. the arrows: one at each end of the row, for the pointer only — out of the tab list and of the Tab order, hidden from assistive technologies —, as a tab that is not selected, on the tabs\' line and as high, 32 px wide at least, straight; shown at the ends the band names, the row cut at their inner edge; none without it, nor without JavaScript', () => {
+      const arrows = [...doc.querySelectorAll('[data-manual-arrow]')];
+      assert.deepEqual(arrows.map((a) => a.dataset.manualArrow), ['left', 'right']);
+      assert.ok([...list.children].every((x) => x.getAttribute('role') === 'tab'), 'the tab list holds tabs only');
+      assert.ok(!band.hasAttribute('data-more'), 'as built, no end is named');
+      const tab = tabs.find((x) => x.getAttribute('aria-selected') !== 'true');
+      for (const a of arrows) {
+        assert.equal(a.parentElement, row.parentElement, 'beside the scroll box, out of the tab list');
+        assert.equal(a.getAttribute('tabindex'), '-1', 'out of the Tab order');
+        assert.equal(a.getAttribute('aria-hidden'), 'true', 'hidden from assistive technologies');
+        assert.equal(a.textContent.trim(), '', 'a drawing, no text');
+      }
+      for (const width of [320, 375, 719, 720, 1024, 1440]) {
+        for (const more of [null, 'left', 'right', 'left right']) {
+          if (more) band.setAttribute('data-more', more);
+          const c = styled(doc);
+          const w = `${width} px, ${more ?? 'all fits'}`;
+          const cut = {};
+          for (const a of arrows) {
+            const side = a.dataset.manualArrow;
+            const on = (more ?? '').split(' ').includes(side);
+            assert.equal(c.value(a, 'visibility', width), on ? 'visible' : 'hidden', `${w}: the ${side} arrow`);
+            assert.notEqual(c.value(a, 'display', width), 'none', `${w}: laid out, for the script to read its place`);
+            assert.equal(c.value(a, 'position', width), 'absolute', `${w}: over the row, which it does not move`);
+            near(c.length(a, c.value(a, side, width) ?? 'auto', width), 0, `${w}: the ${side} arrow at its end of the row`);
+            const wide = c.px(a, 'width', width);
+            assert.ok(wide >= 32, `${w}: ${wide} px wide`);
+            near(c.px(a, 'top', width), c.px(row, 'padding-top', width), `${w}: its top, the tabs'`);
+            near(c.px(a, 'bottom', width), c.px(row, 'padding-bottom', width), `${w}: its bottom, the tabs'`);
+            for (const p of ['background', 'color', 'border-radius', ...SIDES.flatMap((s) => [`border-${s}-width`, `border-${s}-style`, `border-${s}-color`])]) {
+              assert.equal(c.resolved(a, p, width), c.resolved(tab, p, width), `${w}: its ${p}, a tab's`);
+            }
+            for (const p of ['transform', 'rotate', 'box-shadow']) assert.ok([undefined, 'none'].includes(c.value(a, p, width)), `${w}: straight and flat (${p})`);
+            // What the arrow covers of the scroll box: the box's side out of the room, and the arrow.
+            cut[side] = on ? wide - c.px(row, `margin-${side}`, width) : 0;
+          }
+          near(c.value(row.parentElement, 'position', width) === 'relative' ? 0 : 1, 0, `${w}: the room is what the arrows are placed against`);
+          const clip = c.resolved(row, 'clip-path', width);
+          if (!more) assert.ok([undefined, 'none'].includes(clip), `${w}: nothing is cut`);
+          else {
+            const [top, right, bottom, left] = splitTop(clip.match(/^inset\((.*)\)$/)[1], ' ').map((v) => c.length(row, v, width));
+            near(top, 0, `${w}: not cut at the top`);
+            near(bottom, 0, `${w}: not cut at the bottom`);
+            near(left, cut.left, `${w}: the row cut at the inner edge of the left arrow`);
+            near(right, cut.right, `${w}: the row cut at the inner edge of the right arrow`);
+          }
+          band.removeAttribute('data-more');
         }
       }
     });
@@ -890,6 +959,122 @@ test('16. the stuck bar leaves no row of the page above it: an opaque strip of i
 
 // --- The script --------------------------------------------------------------------------------------
 
+/** What the browsers may round the sizes of the row by, in px: it goes on past more than that. */
+const ROUNDING = 1;
+/** What they may round a scroll position by: an element covered by no more is not cut. */
+const HAIR = 0.5;
+
+/** The page's tabs completed to the four of the vocabulary: no page of the simulator has them all. */
+function fourTabs(doc) {
+  const ids = manualContent(ROOT).tabs.map((t) => t.id);
+  const list = doc.querySelector('[role="tablist"]');
+  const panelOf = (id) => doc.querySelector(`[data-tab-panel="${id}"]`);
+  ids.forEach((id, i) => {
+    if (panelOf(id)) return;
+    const like = panelOf(ids[i - 1]);
+    const tab = doc.getElementById(`tab-${ids[i - 1]}`).cloneNode(true);
+    const panel = doc.createElement('div');
+    for (const [k, v] of Object.entries({ id: `tab-${id}`, 'aria-controls': id, 'aria-selected': 'false', tabindex: '-1', 'data-tab': id })) tab.setAttribute(k, v);
+    for (const [k, v] of Object.entries({ id, role: 'tabpanel', 'aria-labelledby': `tab-${id}`, 'data-tab-panel': id, hidden: '' })) panel.setAttribute(k, v);
+    doc.getElementById(`tab-${ids[i - 1]}`).after(tab);
+    like.after(panel);
+  });
+  assert.deepEqual([...list.children].map((t) => t.dataset.tab), ids);
+}
+
+/**
+ * Lays the band's row out for the script, as the page's CSS and texts make it: `to(width, lang)` sets
+ * the window's width and the language, `see()` says what a reader sees of it. The row scrolls as a
+ * browser's does: no further than its ends, one `scroll` event after a script has moved it, not during.
+ */
+function layRow(page, slug) {
+  const { doc, window, row, tabs } = page;
+  const still = staticPage(slug);
+  const { css } = still;
+  const texts = bandTexts();
+  const titleAt = manualContent(ROOT).tabs.map((t) => t.id);
+  const link = row.querySelector('[data-repo-link]');
+  const items = [...tabs, link];
+  const arrows = Object.fromEntries(['left', 'right'].map((s) => [s, doc.querySelector(`[data-manual-arrow="${s}"]`)]));
+  let left = 0;
+  let geometry;
+  let moved = false;
+  const end = () => Math.max(0, geometry.content - geometry.room);
+  const move = (x) => {
+    const was = left;
+    left = Math.min(end(), Math.max(0, x));
+    moved ||= left !== was;
+  };
+  const events = () => {
+    while (moved) {
+      moved = false;
+      row.dispatchEvent(new window.Event('scroll'));
+    }
+  };
+  const rect = (el, x) => {
+    el.getBoundingClientRect = () => {
+      const [a, b] = x();
+      return { left: a, right: b, x: a, width: b - a, top: 0, bottom: 40, y: 0, height: 40 };
+    };
+  };
+  Object.defineProperty(row, 'scrollLeft', { configurable: true, get: () => left, set: move });
+  Object.defineProperty(row, 'clientWidth', { configurable: true, get: () => Math.round(geometry.room) });
+  Object.defineProperty(row, 'scrollWidth', { configurable: true, get: () => Math.round(Math.max(geometry.content, geometry.room)) });
+  rect(row, () => [geometry.start, geometry.start + geometry.room]);
+  items.forEach((el, i) => rect(el, () => geometry.items[i].map((x) => geometry.start + x - left)));
+  rect(arrows.left, () => [geometry.start + geometry.pad, geometry.start + geometry.pad + geometry.arrow]);
+  rect(arrows.right, () => [geometry.start + geometry.room - geometry.pad - geometry.arrow, geometry.start + geometry.room - geometry.pad]);
+  const to = (width, lang = 'fr') => {
+    if (geometry) events();
+    const { doc: d } = still;
+    const band = d.querySelector('[data-manual-band]');
+    const q = (s) => band.querySelector(s);
+    const [name, box, list, tab, a] = ['.manual-name', '[data-manual-scroll]', '[role="tablist"]', '[role="tab"]', '[data-repo-link]'].map(q);
+    const sum = (el, ...props) => props.reduce((s, p) => s + css.px(el, p, width), 0);
+    const nameWidth = sum(name, 'margin-left', 'margin-right') + textWidth(css, name, width, name.textContent.trim());
+    const pad = css.px(box, 'padding-left', width);
+    const gap = css.length(list, css.value(list, 'column-gap', width), width);
+    let x = pad;
+    const placed = tabs.map((el) => {
+      const from = x;
+      const title = texts[lang].titles[titleAt.indexOf(el.dataset.tab)];
+      const until = from + sum(tab, 'border-left-width', 'padding-left', 'padding-right', 'border-right-width') + textWidth(css, tab, width, title);
+      x = until + gap;
+      return [from, until];
+    });
+    const room = contentWidth(css, band, width) - nameWidth - sum(box, 'margin-left', 'margin-right');
+    const linkWidth = sum(a, 'padding-left', 'padding-right') + textWidth(css, a, width, texts[lang].link);
+    const linkAt = Math.max(x, room - pad - linkWidth);
+    placed.push([linkAt, linkAt + linkWidth]);
+    geometry = { start: nameWidth - pad, room, pad, gap, arrow: css.px(d.querySelector('[data-manual-arrow]'), 'width', width), items: placed, content: linkAt + linkWidth + pad };
+    move(left);
+    events();
+    page.resized();
+    events();
+  };
+  const see = () => {
+    events();
+    const more = (page.band.dataset.more ?? '').split(' ').filter(Boolean);
+    const from = more.includes('left') ? arrows.left.getBoundingClientRect().right : geometry.start;
+    const until = more.includes('right') ? arrows.right.getBoundingClientRect().left : geometry.start + geometry.room;
+    const between = geometry.room - 2 * (geometry.pad + geometry.arrow);
+    const shown = items.map((el) => {
+      const r = el.getBoundingClientRect();
+      const whole = r.left >= from - HAIR && r.right <= until + HAIR;
+      // Wider than the room between two arrows: its start, and all the room after it but a gap.
+      const start = r.width > between && r.left >= from && r.left < from + geometry.gap + ROUNDING;
+      return { whole, ok: whole || start, before: r.left < from - HAIR, after: r.right > until + HAIR };
+    });
+    return { more, shown, left, end: row.scrollWidth - row.clientWidth };
+  };
+  const scroll = (x) => {
+    events();
+    move(x);
+    events();
+  };
+  return { items, arrows, to, see, scroll };
+}
+
 for (const slug of WITH) {
   test(`${slug}: the band in the browser`, async (t) => {
     await t.test('8. data-stuck: false at load, true once the band is drawn below the top of the shown panel, false again above', () => {
@@ -907,23 +1092,108 @@ for (const slug of WITH) {
       noErrors(page);
     });
 
-    await t.test('9. the selected tab is brought into the visible part of the row, the row only', () => {
-      const page = openPage(slug);
-      const { row, tabs, window } = page;
-      let left = 0;
-      Object.defineProperty(row, 'scrollLeft', { configurable: true, get: () => left, set: (v) => (left = v) });
-      const pad = parseFloat(window.getComputedStyle(row).paddingLeft) || 0;
-      at(row, { left: 0, right: 200, top: 0, bottom: 60 });
-      tabs.forEach((tab, i) => at(tab, { left: 10 + i * 150, right: 150 + i * 150, top: 10, bottom: 50 }));
-      const last = tabs.length - 1;
+    await t.test('9. the selected tab is brought into the visible part of the row, beside the arrows, the row only; and kept there when the width or the language changes, until the reader scrolls the row', () => {
+      const page = openPage(slug, '', fourTabs);
+      const row = layRow(page, slug);
+      row.to(1440);
       page.scrolled.length = 0;
-      tabs[last].click();
-      near(left, 150 + last * 150 - (200 - pad), `the last tab chosen: the row scrolled to its right edge`);
-      left = 400;
-      at(tabs[0], { left: -380, right: -240, top: 10, bottom: 50 });
-      tabs[0].click();
-      near(left, 400 - (pad + 380), 'the first tab chosen: the row scrolled back to its left edge');
+      for (let width = 320; width <= 1440; width += 7) {
+        for (const lang of ['fr', 'en']) {
+          row.to(width, lang);
+          for (const i of [3, 0, 2, 1]) {
+            page.tabs[i].click();
+            assert.ok(row.see().shown[i].ok, `${width} px, ${lang}: tab ${i} chosen, not covered by an arrow`);
+          }
+        }
+      }
+      for (const [i, tab] of page.tabs.entries()) {
+        tab.click();
+        for (const [width, lang] of [[1440, 'fr'], [340, 'fr'], [900, 'en'], [390, 'fr'], [390, 'en'], [700, 'fr'], [375, 'en']]) {
+          row.to(width, lang);
+          assert.ok(row.see().shown[i].ok, `tab ${i} kept in view at ${width} px, ${lang}`);
+        }
+      }
+      // The reader's own scroll is left alone.
+      page.tabs[0].click();
+      row.to(700);
+      row.scroll(1e4);
+      const { left, end } = row.see();
+      assert.ok(Math.abs(left - end) <= ROUNDING && end > ROUNDING, 'the reader scrolled to the end');
+      row.to(690);
+      assert.equal(row.see().left, left, 'a width changes: the row stays where the reader left it');
       assert.deepEqual(page.scrolled, [], 'the page did not scroll');
+      noErrors(page);
+    });
+
+    await t.test('20. the arrows, from 320 to 1440 px, in French and in English, four tabs: none while the row fits, one at each end past which something is hidden or cut; a click brings the next one whole, or its start when it is wider than the room; every tab and the link is reached, both ways; the size of the row and of all it holds is watched', () => {
+      const page = openPage(slug, '', fourTabs);
+      const row = layRow(page, slug);
+      const seenArrows = new Set();
+      for (const el of [page.row, ...row.items]) assert.ok(page.observed.includes(el), `${el.className}: its size is watched`);
+      for (const lang of ['fr', 'en']) {
+        for (const width of [...Array.from({ length: 161 }, (_, i) => 320 + 7 * i), 364, 418, 719, 720]) {
+          row.to(width, lang);
+          page.tabs[0].click();
+          row.scroll(0);
+          const where = `${width} px, ${lang}`;
+          // An arrow where the row goes on, and there only (ROUNDING).
+          const consistent = (s) => assert.deepEqual(s.more, [s.left > ROUNDING && 'left', s.end - s.left > ROUNDING && 'right'].filter(Boolean), `${where}: the arrows, the row at ${s.left} of ${s.end} px`);
+          let s = row.see();
+          consistent(s);
+          s.more.forEach((m) => seenArrows.add(m));
+          if (!s.more.length) assert.ok(s.shown.every((x) => x.whole), `${where}: all fits`);
+          for (const [side, past, order] of [['right', 'after', [0, 1, 2, 3, 4]], ['left', 'before', [4, 3, 2, 1, 0]]]) {
+            const reached = new Set(order.filter((i) => s.shown[i].ok));
+            for (let clicks = 0; s.more.includes(side); clicks++) {
+              assert.ok(clicks < 8, `${where}: the ${side} arrow has no end`);
+              const next = order.find((i) => s.shown[i][past] && !(s.shown[i].ok && !s.shown[i].whole));
+              const was = s.left;
+              row.arrows[side].click();
+              s = row.see();
+              consistent(s);
+              assert.ok(side === 'right' ? s.left > was : s.left < was, `${where}: a click on the ${side} arrow moves the row`);
+              if (next !== undefined) assert.ok(s.shown[next].ok, `${where}: the ${side} arrow brings item ${next}`);
+              order.filter((i) => s.shown[i].ok).forEach((i) => reached.add(i));
+            }
+            assert.deepEqual([...reached].sort(), [0, 1, 2, 3, 4], `${where}: every tab and the link reached by the ${side} arrow`);
+          }
+        }
+      }
+      assert.ok(seenArrows.has('right'), 'widths where the row does not fit were read');
+      noErrors(page);
+    });
+
+    await t.test('21. what takes the focus from the keyboard is brought whole beside the arrows, and stays there when the band sticks; pressing an arrow takes no focus', () => {
+      const page = openPage(slug, '', fourTabs);
+      const { window, tabs, band } = page;
+      const row = layRow(page, slug);
+      const link = row.items.at(-1);
+      const visible = (el) => {
+        const native = el.matches.bind(el);
+        el.matches = (sel) => (sel === ':focus-visible' ? page.doc.activeElement === el : native(sel));
+      };
+      row.items.forEach(visible);
+      for (const width of [360, 390, 640, 760]) {
+        row.to(width);
+        tabs[0].click();
+        link.focus();
+        assert.ok(row.see().shown[4].whole, `${width} px: the link focused, whole`);
+        at(band, { top: 98, bottom: 170 });
+        at(page.panels[0], { top: -400, bottom: 600 });
+        window.dispatchEvent(new window.Event('scroll'));
+        assert.ok(row.see().shown[4].whole, `${width} px: the band stuck, the link still whole`);
+        at(page.panels[0], { top: 372, bottom: 600 });
+        window.dispatchEvent(new window.Event('scroll'));
+        tabs[0].focus();
+        for (const i of [1, 2, 3, 0]) {
+          page.doc.activeElement.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+          assert.equal(page.doc.activeElement, tabs[i]);
+          assert.ok(row.see().shown[i].ok, `${width} px: tab ${i}, by the keyboard`);
+        }
+      }
+      for (const arrow of Object.values(row.arrows)) {
+        assert.equal(arrow.dispatchEvent(new window.MouseEvent('mousedown', { bubbles: true, cancelable: true })), false, 'the focus stays where it is');
+      }
       noErrors(page);
     });
 

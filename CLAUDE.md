@@ -340,6 +340,13 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   et espacement des lettres diminuent ensemble avec la fenêtre, et elle tient ainsi sur une ligne dès
   720 px. La photo de la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste
   entier, les README le lisent aussi. `test/header.test.mjs` et `test/home.test.mjs` le vérifient.
+- La bande des onglets du manuel (`src/components/v2/ManualTabs.astro`) tient sur une ligne qui défile.
+  Quand les onglets et le lien GitHub n'y tiennent pas, une flèche est au bord où il reste quelque
+  chose à voir : le script de la page produit le déduit de ce qui dépasse (`data-more` sur la bande),
+  jamais d'une largeur. Les flèches sont pour le pointeur seul, exprès : hors de la liste d'onglets,
+  hors de l'ordre de tabulation, cachées aux lecteurs d'écran, qui atteignent tout sans elles ; elles
+  n'ont donc aucun texte. La rangée est coupée au bord intérieur de la flèche, pas recouverte : la
+  bande n'a pas de fond à elle quand elle n'est pas collée. `test/manual-band.test.mjs` le vérifie.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
   manuscrite nue et droite, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et

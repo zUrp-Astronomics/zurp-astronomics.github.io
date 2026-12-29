@@ -315,8 +315,9 @@ export function styled(doc, { scrollBar = 0 } = {}) {
 
 /**
  * The compact bar's height at `width`: its `height` (SiteHeader.astro, `--site-bar-h`), once held
- * against what the bar contains — from 720 px on the plate and the subtitle side by side in what the
- * paddings leave, on phones one under the other, their sum with the paddings the height exactly.
+ * against what the bar contains — from 720 px on the plate, and beside it the subtitle and the line in
+ * chalk, in what the paddings leave; on phones the plate over the subtitle, no line in chalk, their sum
+ * with the paddings the height exactly.
  */
 export function barHeight({ doc, css }, width) {
   const bar = doc.querySelector('.site-bar');
@@ -325,27 +326,32 @@ export function barHeight({ doc, css }, width) {
   const home = bar.querySelector('.site-head-home');
   const plate = bar.querySelector('.site-head-plate');
   const subtitle = bar.querySelector('.site-head-subtitle');
+  const chalk = bar.querySelector('.chalk-line');
   // What the sizes below take for granted: the plate is the title's only content, block in a
-  // line-height 0 title; the container has no vertical padding and holds the title and the subtitle,
-  // nothing else; the subtitle holds on one line; nothing but the container is in the bar's flow (the
+  // line-height 0 title; the container has no vertical padding and holds the title, the subtitle and the
+  // line in chalk, nothing else; both texts hold on one line; nothing but the container is in the bar's flow (the
   // button of the languages and the braid are positioned).
   assert.equal(css.value(title, 'line-height', width), '0', 'the title has line-height 0');
   assert.equal(css.value(home, 'display', width), 'block');
   assert.equal(css.value(plate, 'display', width), 'block');
   assert.equal(css.px(inner, 'padding-top', width) + css.px(inner, 'padding-bottom', width), 0, 'the container has no vertical padding');
   assert.equal(css.value(subtitle, 'white-space', width), 'nowrap', 'the subtitle on one line');
-  assert.deepEqual([...inner.children], [title, subtitle], 'the title and the subtitle, nothing else in the container');
+  assert.equal(css.value(chalk, 'white-space', width), 'nowrap', 'the line in chalk on one line');
+  assert.deepEqual([...inner.children], [title, subtitle, chalk], 'the title, the subtitle and the line in chalk, nothing else in the container');
   for (const child of bar.children) if (child !== inner) assert.ok(['absolute', 'fixed'].includes(css.value(child, 'position', width)), `${child.className}: out of the bar's flow`);
   assert.equal(css.value(bar, 'box-sizing', width), 'border-box', 'its paddings in its height');
   const height = css.px(bar, 'height', width);
   const paddings = css.px(bar, 'padding-top', width) + css.px(bar, 'padding-bottom', width);
   const [w, h = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
   const plateHeight = css.px(home, 'width', width) * (h / w);
-  const subtitleHeight = css.px(subtitle, 'margin-top', width) + css.line(subtitle, width) + css.px(subtitle, 'margin-bottom', width);
+  const [subtitleHeight, chalkHeight] = [subtitle, chalk].map((el) => css.px(el, 'margin-top', width) + css.line(el, width) + css.px(el, 'margin-bottom', width));
   if (css.value(inner, 'display', width) === 'grid') {
     assert.equal(css.value(inner, 'height', width), '100%', 'the container as high as what the paddings leave');
-    assert.ok(Math.max(plateHeight, subtitleHeight) <= height - paddings, `${width} px: the bar, ${height} px high, holds the plate (${plateHeight} px) and the subtitle (${subtitleHeight} px) over its paddings (${paddings} px)`);
+    // The two texts in one cell, each moved off its middle by its margin.
+    for (const el of [subtitle, chalk]) assert.equal(css.value(el, 'grid-area', width).replace(/\s/g, ''), '1/2', `${el.className}: in the cell beside the plate`);
+    assert.ok(Math.max(plateHeight, subtitleHeight, chalkHeight) <= height - paddings, `${width} px: the bar, ${height} px high, holds the plate (${plateHeight} px), the subtitle (${subtitleHeight} px) and the line in chalk (${chalkHeight} px) over its paddings (${paddings} px)`);
   } else {
+    assert.equal(css.value(chalk, 'display', width), 'none', `${width} px: no line in chalk`);
     const sum = paddings + plateHeight + subtitleHeight;
     assert.ok(Math.abs(sum - height) < 0.01, `${width} px: the bar is ${height} px high, its parts ${sum} px`);
   }

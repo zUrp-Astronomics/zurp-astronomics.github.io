@@ -60,16 +60,19 @@ language:
     fr: FR
     en: EN
 
-# Home page. `sketches`: the words of what is chalked on its wall, the two notes beside the poster
-# (`poster`: an arrow at its tape, another at its cat) and the two sketches of the catalog, the shots at
-# the Moon and the rocket's sheet (its arrow points down under `up` on purpose). They are a joke, and must never
-# read as a dimension or an instruction of a product: readers build this hardware.
+# Home page; of these texts, `chalkLine` alone is on every page. `sketches`: the words of what is chalked
+# on the home page's wall, the two notes beside the poster (`poster`: an arrow at its tape, another at its
+# cat) and the two sketches of the catalog, the shots at the Moon and the rocket's sheet (its arrow points
+# down under `up` on purpose). They are a joke, and must never read as a dimension or an instruction of a
+# product: readers build this hardware.
 home:
   posterAlt: >-
     Affiche usée Low-Tech & DIY : un Nyan Cat riveté devant la Lune, sur fond de plans et de rayons
     rouges.
-  # Chalked on the wall in the big header, under the motto (`header.subtitle`), on one line (two on the
-  # smallest phones, cut after the comma). Singular: it speaks of the hardware.
+  # In chalk under the motto (`header.subtitle`), in the home page's big header, on one line (two on the
+  # smallest phones, cut after the comma), and in the compact bar of every page from 720 px of window on,
+  # where a much longer one would touch the plate and the button (test/header.test.mjs, test 13b).
+  # Singular: it speaks of the hardware.
   chalkLine: Low-tech par conviction, surdimensionné par principe.
   # The tagline above as the paper pinned beside the poster shows it, in bold: its lines are those of
   # the paper, a line break here is one there. To move the break, move the words

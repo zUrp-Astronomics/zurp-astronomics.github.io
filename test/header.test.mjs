@@ -4,9 +4,9 @@
 // the place of the button of the languages in both, at every width from 320 to 1440 px. They are
 // written here as agreed, in CSS px, from the top of the page, a plate measured on what is shown of
 // it: its image less what its `clip-path` cuts.
-// And what those sizes leave to this site: what the compact bar holds — the plate at the left, the
-// subtitle in the middle of what the plate and the button leave, all three on one axis, the braid that
-// closes it —, its grid against that braid, no line under the big header, the plate cut along its own
+// And what those sizes leave to this site: what the compact bar holds — the plate at the left, on one
+// axis with the button, in the middle of what the two leave the subtitle over the line in chalk, the
+// braid that closes it —, its grid against that braid, no line under the big header, the plate cut along its own
 // edge in the photo, and the colours of the button, none of them red.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Nothing
@@ -55,6 +55,14 @@ const ROUNDED = { window: 723, wide: 366 };
 /** The line in chalk, by language, and how wide it is, its tracking left out, in em, as Chromium draws it. */
 const CHALK = Object.fromEntries(Object.entries({ en: 18.85, fr: 19.03 }).map(([lang, wide]) => [lang, { text: siteTexts(ROOT)[lang].site.home.chalkLine, wide }]));
 /**
+ * The line in chalk in the compact bar, as Chromium draws it, its angle and its tracking counted, in em of
+ * its own size, the most in both languages: how far its strokes go over and under the middle of its line,
+ * and how wide it is, its tracking left out, where each letter is rounded to the pixel, as Linux does.
+ */
+const CHALK_BAR = { over: 0.815, under: 0.84, rounded: 20.1 };
+/** How far under the middle of its line the capitals of the subtitle end, in em. */
+const CAPITALS = 0.335;
+/**
  * The widest the French subtitle of the big header and the French line in chalk get on phones, in em,
  * their tracking left out, where Chromium rounds each letter to the pixel, as Linux does: over the sizes
  * they take there, from 12 to 17 px and from 15 to 18.
@@ -78,7 +86,7 @@ const near = (a, b, what, by = 0.01) => assert.ok(Math.abs(a - b) <= by, `${what
  * them for the page: the plate, the button and its keys, from the header's top left corner; its height.
  * The subtitle in each language, where it always holds on one line: in the bar, and in the big header
  * from 720 px on; under the plate, the texts of the big header in each language (`texts`), each on the
- * lines it takes; of the bar, its braid too.
+ * lines it takes; of the bar, its braid too and, from 720 px on, the line in chalk in each language.
  */
 function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) {
   assert.ok([width, width - SCROLL_BAR].includes(room));
@@ -148,7 +156,23 @@ function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) 
     // The plate's column is as wide as the plate; the subtitle's takes the rest, up to the padding.
     assert.match(css.value(inner, 'grid-template-columns', width), /^auto 1fr$/);
     for (const p of ['column-gap', 'justify-content', 'justify-items']) assert.equal(css.value(inner, p, width), undefined, p);
-    more.mottos = mottosOf(start + w, start + content, axis);
+    // The two texts are in one cell, each in the middle of its height with its margins.
+    const at = (el) => axis + (px(el, 'margin-top') - px(el, 'margin-bottom')) / 2;
+    more.mottos = mottosOf(start + w, start + content, at(subtitle));
+    const chalk = inner.querySelector('.chalk-line');
+    for (const el of [subtitle, chalk]) assert.equal(css.value(el, 'grid-area', width).replace(/\s/g, ''), '1/2', `${el.className}: beside the plate`);
+    for (const el of chalk.querySelectorAll('*')) for (const p of ['font-size', 'letter-spacing', 'font', 'zoom']) assert.equal(css.declared(el, width).get(p), undefined, `the line in chalk in ${el.lang}: its own ${p}`);
+    for (const p of ['margin-left', 'margin-right', 'padding-right']) assert.equal(px(chalk, p), 0, `the line in chalk: ${p}`);
+    assert.equal(css.value(chalk, 'text-align', width), 'center');
+    assert.equal(css.value(chalk, 'white-space', width), 'nowrap', `${root}, ${width} px: the line in chalk on one line`);
+    const [size, tracking] = [px(chalk, 'font-size'), px(chalk, 'letter-spacing')];
+    assert.equal(px(chalk, 'padding-left'), tracking, 'the last letter\'s spacing balanced on the left');
+    more.chalks = Object.fromEntries(Object.entries(CHALK).map(([lang, { text, wide: em }]) => {
+      const wide = (by) => by * size + (text.length + 1) * tracking;
+      const [x, high] = [start + w + (content - w) / 2, css.line(chalk, width)];
+      const y = at(chalk);
+      return [lang, { left: x - wide(em) / 2, right: x + wide(em) / 2, top: y - high / 2, bottom: y + high / 2, size, tracking, rounded: wide(CHALK_BAR.rounded) }];
+    }));
   } else if (bar) {
     more.mottos = mottosOf(start, start + content, plateBox.bottom + px(title, 'padding-bottom') + px(subtitle, 'margin-top') + css.line(subtitle, width) / 2);
   }
@@ -293,7 +317,7 @@ test('4. the button never touches the plate, in either header, at any width from
   }
 });
 
-test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phones, where its braid starts 81 px from its top, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, the plate, 120 px wide, starts at 7.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
+test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phones, where its braid starts 81 px from its top, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, without the line in chalk, the plate, 120 px wide, starts at 7.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     for (const width of WIDTHS) {
@@ -303,6 +327,7 @@ test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phone
       near(page.css.length(page.doc.documentElement, 'var(--site-bar-h)', width), bar.height, `${where}: --site-bar-h`);
       if (width >= 720) continue;
       near(bar.braid.top, 81, `${where}: the top of the braid`, 0.05);
+      assert.equal(page.css.value(page.doc.querySelector('.site-bar .chalk-line'), 'display', width), 'none', `${where}: no line in chalk`);
       for (const room of [width, width - SCROLL_BAR]) {
         const { mottos } = boxes(page, '.site-bar', width, { room });
         assert.deepEqual(Object.keys(mottos).sort(), ['en', 'fr']);
@@ -495,7 +520,7 @@ for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').sli
   }
 });
 
-test('10. no line closes the big header, and the braid alone closes the bar, on any page: nothing in them but the plate, the subtitle, the line in chalk of the big header, the button and that braid, none of their boxes has a border, an outline, an inset shadow or a pseudo-element that would draw one; the bar keeps the shadow it casts', { skip }, () => {
+test('10. no line closes the big header, and the braid alone closes the bar, on any page: nothing in them but the plate, the subtitle, the line in chalk, the button and that braid, none of their boxes has a border, an outline, an inset shadow or a pseudo-element that would draw one; the bar keeps the shadow it casts', { skip }, () => {
   const built = readdirSync(DIST, { recursive: true }).filter((f) => /\.(html|css)$/.test(f));
   assert.ok(built.filter((f) => f.endsWith('.html')).length >= pages.length && built.some((f) => f.endsWith('.css')));
   for (const file of built) assert.ok(!readFileSync(join(DIST, file), 'utf8').includes('site-head-rule'), `${file}: the line under the subtitle`);
@@ -509,7 +534,7 @@ test('10. no line closes the big header, and the braid alone closes the bar, on 
     for (const head of heads) {
       const inner = head.querySelector('.site-head-inner');
       assert.deepEqual([...head.children].map((el) => el.classList[0]), ['z2-container', 'lang-switch', ...(head.matches('.site-bar') ? ['site-bar-braid'] : [])], file);
-      assert.deepEqual([...inner.children].map((el) => el.className), ['site-head-title', 'site-head-subtitle', ...(head.matches('.site-bar') ? [] : ['chalk-line'])], file);
+      assert.deepEqual([...inner.children].map((el) => el.className), ['site-head-title', 'site-head-subtitle', 'chalk-line'], file);
       for (const width of [390, 719, 720, 1440]) {
         const where = `${file}, ${head.className}, ${width} px`;
         for (const el of [...head.children, head, ...inner.children]) {
@@ -613,7 +638,7 @@ test('12. no red on the button of the languages, on any page, in any state, at a
   }
 });
 
-test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it shown, at the left edge of the content; the middles of the plate, of the subtitle and of the button 46 px from the top, none of them on the braid; the subtitle on one line in the middle of what the plate and the button leave, with 16 px of air at each end, 10 with a classic scroll bar; one size for every language, 14 px at least at 720 px, 15 to 16 at 735, 22 from 1024 px on, never smaller in a wider window and without a jump', { skip }, () => {
+test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it shown, at the left edge of the content; the middles of the plate and of the button 46 px from the top, that of the subtitle 33, none of them on the braid; the subtitle on one line in the middle of what the plate and the button leave, with 16 px of air at each end, 10 with a classic scroll bar; one size for every language, 14 px at least at 720 px, 15 to 16 at 735, 22 from 1024 px on, never smaller in a wider window and without a jump', { skip }, () => {
   assert.deepEqual(Object.keys(MOTTO).sort(), ['en', 'fr']);
   for (const file of pages) {
     const page = open(file);
@@ -626,7 +651,7 @@ test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it
         near(shown.width, 170, `${where}: the width shown of the plate`, 0.1);
         near(plate.left, Math.max(0, (room - 1140) / 2) + 24, `${where}: the plate at the left edge of the content`);
         for (const [name, b] of Object.entries({ plate, button, ...mottos })) {
-          near(middle(b), 46, `${where}: the middle of the ${name}`, 1);
+          near(middle(b), name in mottos ? 33 : 46, `${where}: the middle of the ${name}`, name in mottos ? 0.05 : 1);
           assert.ok(b.top > 0 && b.bottom < braid.top, `${where}: the ${name} ends ${b.bottom} px down, the braid starts at ${braid.top}`);
         }
         for (const [lang, motto] of Object.entries(mottos)) {
@@ -649,6 +674,43 @@ test('13. the compact bar from 720 px on, on every page: the plate, 170 px of it
       }
     }
     for (const width of WIDTHS) assert.notEqual(page.css.value(page.doc.querySelector('.site-bar .site-head-subtitle'), 'display', width), 'none', `${file}, ${width} px: the subtitle shown`);
+  }
+});
+
+test('13b. the line in chalk of the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: under the subtitle, its middle 59 px from the top, on one line in each language, on the axis of the subtitle; one size for both, 15 px at least at 720 px, 20 from 1000 on, never smaller in a wider window; its angle counted, 2 px at least under the letters of the subtitle, 3 over the braid, 10 from the plate and from the button, its letters rounded to the pixel or not', { skip }, () => {
+  assert.deepEqual(Object.keys(CHALK).sort(), Object.keys(MOTTO).sort());
+  for (const file of pages) {
+    const page = open(file);
+    const chalk = page.doc.querySelector('.site-bar .chalk-line');
+    const every = file === 'index.html' ? 1 : 47;
+    let last = 0;
+    for (const width of [...new Set([...Array.from({ length: Math.floor(720 / every) + 1 }, (_, i) => 720 + i * every), 1440])]) {
+      assert.equal(page.css.resolved(chalk, 'transform', width), 'rotate(-1.5deg)', `${file}, ${width} px`);
+      assert.notEqual(page.css.value(chalk, 'display', width), 'none', `${file}, ${width} px: shown`);
+      for (const room of [width, width - SCROLL_BAR]) {
+        const { shown, button, braid, mottos, chalks } = boxes(page, '.site-bar', width, { room });
+        for (const [lang, line] of Object.entries(chalks)) {
+          const where = `${file}, a window of ${width} px, ${room} for the page, ${lang}`;
+          const motto = mottos[lang];
+          near(middle(line), 59, `${where}: its middle`, 0.05);
+          near((line.left + line.right) / 2, (motto.left + motto.right) / 2, `${where}: on the axis of the subtitle`);
+          assert.ok(line.size >= 15 && line.size <= 20, `${where}: ${line.size} px`);
+          if (width >= 1000) near(line.size, 20, `${where}: its size`);
+          assert.ok(line.size >= last, `${where}: from ${last} to ${line.size} px`);
+          last = line.size;
+          const wide = Math.max(line.right - line.left, line.rounded);
+          const x = (line.left + line.right) / 2;
+          for (const [name, air] of Object.entries({
+            plate: x - wide / 2 - shown.right,
+            button: button.left - x - wide / 2,
+          })) assert.ok(air >= 10, `${where}: ${air.toFixed(1)} px from the ${name}`);
+          const over = middle(line) - CHALK_BAR.over * line.size - (middle(motto) + CAPITALS * motto.size);
+          assert.ok(over >= 2, `${where}: ${over.toFixed(1)} px under the subtitle`);
+          const under = braid.top - middle(line) - CHALK_BAR.under * line.size;
+          assert.ok(under >= 3, `${where}: ${under.toFixed(1)} px over the braid`);
+        }
+      }
+    }
   }
 });
 

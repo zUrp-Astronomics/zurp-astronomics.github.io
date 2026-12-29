@@ -2,7 +2,7 @@
 // on every page — and the compact bar cut in it, the styles it shares with the product pages and does
 // not copy, its two title bands — the common band in a worn red —, its text in the middle of the
 // plate, the titles of its shelves on one line, its tiles without the dark margin of the poster files,
-// the line chalked in its header, its two notes chalked beside the poster, their arrows on what they
+// the line chalked in the header of every page, its two notes chalked beside the poster, their arrows on what they
 // point at, its two chalk sketches where the products leave room and nowhere else, what tilts, the stamp clear of the red band under it, and nothing of its own on a product page;
 // and the footer, the same on every page. The arithmetic of the sketches
 // (src/lib/home.mjs) is tested on every count of products, the built page on the simulator's catalog.
@@ -178,7 +178,7 @@ test('3c. the text on the wall, cream or chalk: 4.5:1 at least on its ground and
   const root = declared(home.css, 'html.z2');
   const [[ground], [cream], [fine], [strong]] = ['--z2-wall-ground', '--z2-cream', '--z2-wall-line', '--z2-wall-line-major'].map((name) => colours(root[name]));
   const [wash] = colours(declared(home.css, 'html.z2 .site-bar')['--site-bar-wash']);
-  const [chalk] = colours(declared(home.css, '.chalk-line').color);
+  const [chalk] = colours(declared(home.css, 'html.z2 .chalk-line').color);
   assert.deepEqual(colours(declared(home.css, 'html.z2.home .home-chalk text').fill), [chalk], 'one chalk, the line\'s and the sketches\'');
   const over = (under, [r, g, b, a]) => [r, g, b].map((c, i) => c * a + under[i] * (1 - a));
   const luminance = (rgb) => rgb.slice(0, 3).map((c) => (c / 255 <= 0.04045 ? c / 255 / 12.92 : ((c / 255 + 0.055) / 1.055) ** 2.4)).reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
@@ -187,6 +187,7 @@ test('3c. the text on the wall, cream or chalk: 4.5:1 at least on its ground and
     ['cream on the ground', cream, ground, 4.5],
     ['chalk on the ground', chalk, ground, 4.5],
     ['cream on the bar', cream, over(ground, wash), 4.5],
+    ['chalk on the bar', chalk, over(ground, wash), 4.5],
     ['chalk on a strong line', chalk, line, 4.5],
     ['cream on a strong line', cream, line, 4.2],
   ]) {
@@ -196,12 +197,12 @@ test('3c. the text on the wall, cream or chalk: 4.5:1 at least on its ground and
   assert.equal(declared(open(productPages.find((file) => read(file).includes('class="category"'))).css, '.category').color, 'var(--z2-cream)', 'the category');
 });
 
-test('4. the chalk of the sketches and of the notes beside the poster, the line under the subtitle (test 16), and the colour and the tilt of the title bands, are all the page has of its own: the wall, the bar, the plate, the bands\' tear, face and padding, the signature rules, the button of the languages and the footer are the common styles', { skip }, () => {
+test('4. the chalk of the sketches and of the notes beside the poster, and the colour and the tilt of the title bands, are all the page has of its own: the wall, the bar, the plate, the bands\' tear, face and padding, the signature rules, the button of the languages, the line in chalk of the header and the footer are the common styles', { skip }, () => {
   const own = cssRules(home.css).flatMap((r) => r.selectors).filter((s) => /\.home(?![-\w])/.test(s));
   const allowed = ['html.z2.home .home-chalk', 'html.z2.home .home-chalk text', 'html.z2.home .chalk-note .home-chalk', 'html.z2.home .chalk-note .home-chalk text'];
   assert.deepEqual([...new Set(own.map((s) => s.replace('::', ':')))].sort(), allowed.sort());
   // The same rules, to the letter, as a product page's.
-  const common = /\.(z2-plate|z2-band|z2-signature|lang-switch|lang-option|foot)(?![\w])/;
+  const common = /\.(z2-plate|z2-band|z2-signature|lang-switch|lang-option|chalk-line|foot)(?![\w])/;
   const rulesOf = (css) => cssRules(css).filter((r) => r.selectors.some((s) => common.test(s))).map((r) => JSON.stringify(r));
   const product = new Set(productPages.flatMap((file) => rulesOf(open(file).css)));
   assert.ok(rulesOf(home.css).length > 15);
@@ -283,10 +284,10 @@ test('6. on the blue wall, a tile shows no dark margin of its poster file and cu
   for (const label of doc.querySelectorAll('.tile .label .name')) assert.match(styleOf(label).fontFamily, /^['"]?Russo One/);
 });
 
-test('7. what tilts is the line chalked in the header, the poster, its tape, its label, the words under its stamp, the two title bands and the rocket\'s sheet, and they do; on every page, nothing; the common band stands straight', { skip }, () => {
-  assert.deepEqual(TILTED_HOME, ['chalk-line', 'affiche', 'tape', 'cartel', 'note-words', 'home-band', 'home-plan']);
-  assert.deepEqual(TILTED_EVERYWHERE, []);
-  assert.equal(declared(home.css, '.chalk-line').transform, 'rotate(-1.5deg)');
+test('7. what tilts is the line chalked in the header, the poster, its tape, its label, the words under its stamp, the two title bands and the rocket\'s sheet, and they do; on every page, the line in chalk alone; the common band stands straight', { skip }, () => {
+  assert.deepEqual(TILTED_HOME, ['affiche', 'tape', 'cartel', 'note-words', 'home-band', 'home-plan']);
+  assert.deepEqual(TILTED_EVERYWHERE, ['chalk-line']);
+  assert.equal(declared(home.css, 'html.z2 .chalk-line').transform, 'rotate(-1.5deg)');
   assert.equal(declared(home.css, '.note-words').transform, 'rotate(-1.3deg)');
   assert.equal(declared(home.css, '.home-plan').transform, 'rotate(-2deg)');
   assert.match(declared(outOfMedia(home.css), '.affiche').transform, /^rotate\(-1\.5deg\)$/);
@@ -296,15 +297,17 @@ test('7. what tilts is the line chalked in the header, the poster, its tape, its
   assert.equal(declared(home.css, 'html.z2 .z2-band').transform, undefined);
 });
 
-test('8. nothing of the home page alone on a product page: not the root\'s class, not its rules, not an element of its own, no sketch; nothing tilted there', { skip }, () => {
+test('8. nothing of the home page alone on a product page: not the root\'s class, not its rules, not an element of its own, no sketch; nothing tilted there but the line in chalk of the compact bar, at the angle of the home page\'s', { skip }, () => {
   assert.ok(productPages.length > 5);
   for (const file of productPages) {
     const { doc, css, styleOf } = open(file);
     assert.equal(doc.documentElement.className, 'z2', file);
     assert.equal(doc.querySelectorAll([...TILTED_HOME.map((c) => `.${c}`), '[data-sketch]', '.home-chalk'].join()).length, 0, file);
     const tilted = [...doc.querySelectorAll('body *')].filter((el) => /rotate|skew|matrix/.test(styleOf(el).transform));
-    assert.deepEqual(tilted.map((el) => el.className), [], `${file}: what tilts`);
-    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|\.chalk-|\.note-|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
+    assert.deepEqual(tilted, [doc.querySelector('.site-bar > .site-head-inner > .site-head-subtitle + p.chalk-line')], `${file}: what tilts, ${tilted.map((el) => el.className)}`);
+    assert.equal(doc.querySelectorAll('.chalk-line').length, 1, `${file}: the class of the exception, on nothing else`);
+    assert.equal(styleOf(tilted[0]).transform, 'rotate(-1.5deg)', file);
+    assert.doesNotMatch(css, /--home-|\.home(?![-\w])|\.home-(band|chalk|plan)|\.moon|\.chalk-(?!line(?![-\w])|part(?![-\w]))|\.note-|#b92a1c/i, `${file}: no rule of the home page in its stylesheets`);
     const bands = [...doc.querySelectorAll('.z2-band')];
     assert.ok(bands.length > 0, file);
     for (const band of bands) assert.ok(['', 'none'].includes(styleOf(band).transform), `${file}: « ${band.textContent} » stands straight`);
@@ -526,7 +529,7 @@ test('15. the rocket\'s sheet hangs the right way up, and its arrow points down 
   assert.match(declared(css, '.home-plan:before').transform ?? declared(css, '.home-plan::before').transform, /^translate\(\d+px,\s*\d+px\)$/);
 });
 
-test('16. the line chalked on the wall in the big header, under the subtitle: its words, in each language, once on the page, a text every reader gets; in the hand and the white of the sketches, 22 px, 0.05em between its letters, smaller on phones (test/header.test.mjs, test 6b); cut after its comma and nowhere else where it takes two lines; at -1.5 degrees, on purpose; still under the pointer; nothing of it beside the poster nor in the compact bar', { skip }, () => {
+test('16. the line in chalk under the subtitle, in the big header and in the compact bar of every page: its words, in each language, written once in content/, once in each header, a text every reader gets; in the hand and the white of the sketches, 22 px, 0.05em between its letters, smaller on phones and in the bar (test/header.test.mjs, tests 6b and 13b), where phones have none; cut after its comma and nowhere else where it takes two lines; at -1.5 degrees, on purpose; still under the pointer; nothing of it beside the poster', { skip }, () => {
   const { doc, css, styleOf } = home;
   const LINE = { en: 'Low-tech by conviction, over-engineered by principle.', fr: 'Low-tech par conviction, surdimensionné par principe.' };
   const line = doc.querySelector('.site-head-full .site-head-subtitle + .chalk-line');
@@ -534,7 +537,7 @@ test('16. the line chalked on the wall in the big header, under the subtitle: it
   assert.deepEqual([...line.querySelectorAll('[lang]')].map((el) => [el.lang, el.textContent]).sort(), Object.entries(LINE).sort());
   for (const [lang, words] of Object.entries(LINE)) {
     assert.equal(T[lang].site.home.chalkLine, words, `${lang}: written in content/`);
-    assert.equal(doc.body.textContent.split(words).length - 1, 1, `${lang}: once on the page`);
+    assert.equal(doc.body.textContent.split(words).length - 1, 2, `${lang}: once in each header of the page`);
     // Its two parts, each in one piece, a space between them: the one place a line can end.
     const parts = [...line.querySelectorAll(`[lang="${lang}"] > .chalk-part`)];
     assert.deepEqual(parts.map((el) => el.textContent), words.split(/(?<=,) /), `${lang}: cut after the comma`);
@@ -543,13 +546,22 @@ test('16. the line chalked on the wall in the big header, under the subtitle: it
     for (const el of parts) assert.equal(styleOf(el).whiteSpace, 'nowrap', el.textContent);
   }
   assert.equal(line.closest('[aria-hidden], [hidden], [role]'), null, 'read by screen readers');
-  assert.equal(doc.querySelectorAll('.site-bar .chalk-line').length, 0);
+  // In the compact bar of every page: the same words, the same hand, white and angle, from the same rule.
+  for (const page of [home, ...productPages.map(open)]) {
+    const inBar = page.doc.querySelector('.site-bar .site-head-subtitle + p.chalk-line');
+    const where = page.doc.title;
+    assert.deepEqual([...inBar.querySelectorAll('[lang]')].map((el) => [el.lang, el.textContent]).sort(), Object.entries(LINE).sort(), where);
+    assert.equal(inBar.closest('[aria-hidden], [hidden], [role]'), null, where);
+    assert.deepEqual(declared(outOfMedia(page.css), 'html.z2 .chalk-line'), declared(outOfMedia(css), 'html.z2 .chalk-line'), where);
+    assert.deepEqual(Object.keys(declared(outOfMedia(page.css), 'html.z2 .site-bar .chalk-line')).sort(), ['font-size', 'grid-area', 'margin-top', 'white-space'], `${where}: its size and its place only`);
+    assert.deepEqual(declared(inMedia(page.css, PHONE), 'html.z2 .site-bar .chalk-line'), { display: 'none' }, `${where}: none on phones`);
+  }
   assert.deepEqual([...doc.querySelector('.display').children].map((el) => el.className), ['affiche', 'aside'], 'the poster and its label, nothing under them');
 
   const rules = cssRules(css).filter((r) => r.selectors.some((s) => /\.chalk-line(?![-\w])/.test(s)));
-  assert.equal(rules.length, 2, 'one rule, and one for phones, in every state');
-  assert.deepEqual(Object.keys(declared(inMedia(css, PHONE), '.chalk-line')).sort(), ['--tracking', 'font-size', 'margin-bottom', 'margin-inline'], 'on phones, its size and its place only');
-  const rule = declared(outOfMedia(css), '.chalk-line');
+  assert.deepEqual(rules.map((r) => r.selectors.join()).sort(), ['html.z2 .chalk-line', ...['bar', 'bar', 'head-full', 'head-full'].map((part) => `html.z2 .site-${part} .chalk-line`)], 'one rule, and in each header one, and one for phones, in every state');
+  assert.deepEqual(Object.keys(declared(inMedia(css, PHONE), 'html.z2 .site-head-full .chalk-line')).sort(), ['--tracking', 'font-size', 'margin-bottom', 'margin-inline'], 'on phones, its size and its place only');
+  const rule = { ...declared(outOfMedia(css), 'html.z2 .chalk-line'), ...declared(outOfMedia(css), 'html.z2 .site-head-full .chalk-line') };
   assert.equal(rule['font-family'], 'var(--z2-font-hand)');
   assert.deepEqual(colours(rule.color), colours(declared(css, 'html.z2.home .home-chalk text').fill), 'the white of the sketches');
   assert.deepEqual(colours(rule.color), [[0xea, 0xf2, 0xff, 1]]);

@@ -7,16 +7,15 @@
 // JavaScript, the site's default); a tile's tagline and alt as the product's sheet writes them.
 //
 // Of the home page alone: its layout, the colour and the tilt of its two title bands (`.home-band`),
-// the line chalked in its big header (`.chalk-line`), its two notes chalked beside the poster and its
-// two chalk sketches (src/components/v2/home/; their chalk is the global style below, under
-// `html.z2.home`). The wall,
+// its two notes chalked beside the poster and its two chalk sketches (src/components/v2/home/; their
+// chalk is the global style below, under `html.z2.home`). The wall, the line in chalk of the header,
 // the compact bar, the bands themselves (their torn edge, their face, their padding), the plate, the
 // signature rules, the button of the languages and the footer are the product pages' too, taken from
 // V2Layout.astro and its components, never copied here.
 //
 // From top to bottom:
 //   - the hero: the big header (SiteHeader.astro, part="full": the photographed enamel plate, the
-//     page's h1, the subtitle, under it a line chalked on the wall, the button of the languages),
+//     page's h1, the subtitle, under it a line in chalk, the button of the languages),
 //     which scrolls away and fades out as the compact bar (V2Layout, `home`) fades in; then the
 //     poster, a real one taped to the wall (crooked, tape, drop shadow), and beside it, centred on its
 //     height, the exhibition label, typewritten: the tagline, in bold, on the lines content/ writes,
@@ -37,9 +36,9 @@
 // One breakpoint, the site's (V2Layout.astro): from 720 px of window on, the composition above, which
 // only shrinks; under it, the phones': the poster, the label and the stamp in one column.
 //
-// Tilted on purpose, and nothing else on the page: the line chalked in the header, the poster, its
-// tape, its label, the words of the notes beside it, the two title bands and the rocket's sheet
-// (scripts/lib/check-style.mjs, TILTED_HOME).
+// Tilted on purpose, and nothing else on the page: the poster, its tape, its label, the words of the
+// notes beside it, the two title bands and the rocket's sheet (scripts/lib/check-style.mjs, TILTED_HOME),
+// and, as on every page, the line in chalk of the header (SiteHeader.astro).
 import { Image } from 'astro:assets';
 import V2Layout from '../layouts/V2Layout.astro';
 import SiteHeader from '../components/v2/SiteHeader.astro';
@@ -110,14 +109,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
 <V2Layout title={site.name} home langs={langs}>
   <!-- A <div>, not a <header>: the big header inside it is the page's one banner. -->
   <div class="hero">
-    <!-- The title (plate h1, subtitle): the site's big header. Under the subtitle, in its slot, a line
-         written on the wall by hand: a text, not a decoration. In parts, each in one piece: where it
-         does not hold on one line, it is cut after its comma. -->
-    <SiteHeader part="full" langs={langs}>
-      <p class="chalk-line"><Lang value={t((x) => x.site.home.chalkLine)}>
-        {(line: string) => line.split(/(?<=,)\s+/).map((part, i) => <Fragment>{i > 0 && ' '}<span class="chalk-part">{part}</span></Fragment>)}
-      </Lang></p>
-    </SiteHeader>
+    <!-- The title (plate h1, subtitle, the line in chalk): the site's big header. -->
+    <SiteHeader part="full" langs={langs} />
 
     <div class="z2-container hero-body">
       <div class="display">
@@ -253,29 +246,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
      keeps its lower tape clear of the band. */
   .hero {
     padding: 0 0 max(2.5rem, 300px - 30vw);
-  }
-
-  /* The line chalked on the wall under the subtitle, in the hand and the white of the sketches
-     (.home-chalk), on one line from 720 px on; smaller on phones, at the end. Written by hand: a slight
-     angle, on purpose. Its place is the big header's (`--head-chalk-gap`: SiteHeader.astro,
-     `.site-head-full`). */
-  .chalk-line {
-    --tracking: 0.05em;
-    margin: var(--head-chalk-gap) 0 0;
-    /* The trailing tracking, balanced on the left. */
-    padding-left: var(--tracking);
-    color: #eaf2ff;
-    font-family: var(--z2-font-hand);
-    font-size: 22px;
-    line-height: 1.05;
-    letter-spacing: var(--tracking);
-    text-align: center;
-    transform: rotate(-1.5deg);
-  }
-
-  /* Cut between its parts, and nowhere else. */
-  .chalk-part:not(:only-child) {
-    white-space: nowrap;
   }
 
   /* The top padding is the wide gap under the header (ticket #20). It ends 365 px from the top of the
@@ -563,17 +533,6 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   @media (width < 720px) {
     .hero {
       padding-bottom: 1.5rem;
-    }
-    /* Smaller than on a wide screen: 18 px from a page of 417 px on, 16 at 373 (a window of
-       390 with a classic scroll bar), 15 at least, its letters a little closer there. Its box ends 12 px
-       from both edges of the page: from 338 px on, or so — 351 where the letters are rounded to the pixel
-       (Linux) —, the longer one, the French, holds in it on one line; narrower, it takes two. 100cqw is
-       the page's width (`.site-head-full`). */
-    .chalk-line {
-      --tracking: clamp(0.035em, (100cqw - 382px) / 54, 0.05em);
-      margin-inline: -4px;
-      margin-bottom: calc(11.5px - 0.525em);
-      font-size: clamp(15px, (100cqw - 24px) / 21.8, 18px);
     }
     .hero-body {
       padding-top: 2.75rem;

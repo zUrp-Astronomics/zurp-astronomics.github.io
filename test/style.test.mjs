@@ -1,6 +1,6 @@
-// The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but,
-// on the home page alone, the line chalked in its header, its poster, its tape, its label, its title
-// bands and its rocket's sheet; nothing moving under the pointer; ↗ on every link opening a new tab, on
+// The tests of the guard of the site's styles (scripts/lib/check-style.mjs): nothing tilted but the line
+// chalked in the header of every page and, on the home page alone, its poster, its tape, its label, its
+// title bands and its rocket's sheet; nothing moving under the pointer; ↗ on every link opening a new tab, on
 // no other.
 //
 // Run with `npm test`. The CSS below is written as Astro minifies it (scope attributes, no spaces),
@@ -24,12 +24,12 @@ test('1. the rules of a stylesheet: through @media and @supports, not @keyframes
   assert.equal(rules[0].declarations.length, 2);
 });
 
-test('2. straight: no rule tilts anything but, on the home page, .chalk-line, .affiche, .tape, .cartel, .note-words, .home-band and .home-plan; on a product page, nothing; the footer is straight everywhere; rotate(0) is straight', () => {
+test('2. straight: no rule tilts anything but .chalk-line, on every page, and, on the home page, .affiche, .tape, .cartel, .note-words, .home-band and .home-plan; on a product page, nothing else; the footer is straight everywhere; rotate(0) is straight', () => {
   // The exceptions, as the home page writes them, phone layout included.
   const exceptions =
     '.affiche[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
     '.tape[data-astro-cid-j7pv25f6].tl{transform:translate(-42%,-38%) rotate(-42deg)}' +
-    '.chalk-line[data-astro-cid-j7pv25f6]{transform:rotate(-1.5deg)}' +
+    'html.z2 .chalk-line{transform:rotate(-1.5deg)}' +
     '@media (max-width:760px){.cartel[data-astro-cid-j7pv25f6]{transform:rotate(.6deg)}}' +
     '.note-words[data-astro-cid-n]{transform:rotate(-1.3deg)}' +
     '.z2-band.home-band[data-astro-cid-j7pv25f6]{transform:rotate(-1.3deg)}' +
@@ -37,13 +37,17 @@ test('2. straight: no rule tilts anything but, on the home page, .chalk-line, .a
     '.stamp[data-astro-cid-j7pv25f6]{transform:rotate(0deg)}';
   const footer = '.foot[data-astro-cid-f] .foot-line[data-astro-cid-f]{transform:rotate(-1.5deg)}';
   assert.deepEqual(check(exceptions), []);
-  // The last line of the footer, on the home page and on a product page; what a product page loads: none
-  // of the home page's exceptions.
-  assert.deepEqual(TILTED_EVERYWHERE, []);
+  // The last line of the footer, on the home page and on a product page; what a product page loads: the
+  // line in chalk of the header, and none of the home page's exceptions.
+  assert.deepEqual(TILTED_EVERYWHERE, ['chalk-line']);
+  assert.ok(!TILTED_HOME.includes('chalk-line'));
+  assert.deepEqual(styleProblems('html.z2 .chalk-line{transform:rotate(-1.5deg)}', 'x.css', TILTED_EVERYWHERE), []);
+  for (const other of ['.site-head-subtitle', '.chalk-lines', '.site-bar', '.product-title']) assert.match(styleProblems(`html.z2 .chalk-line,html.z2 ${other}{transform:rotate(-1.5deg)}`, 'x.css', TILTED_EVERYWHERE).join('\n'), new RegExp(`^x\\.css: \`html\\.z2 \\${other}\` tilts .* only \\.chalk-line may$`), other);
   assert.deepEqual([...TILTED].sort(), [...TILTED_EVERYWHERE, ...TILTED_HOME].sort());
   assert.match(check(footer).join('\n'), /tilts .* only \.chalk-line, .* may/);
-  assert.match(styleProblems(footer, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* nothing may there/);
-  for (const name of TILTED_HOME) assert.match(styleProblems(`.${name}{transform:rotate(1deg)}`, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* nothing may there/, name);
+  assert.match(styleProblems(footer, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* only \.chalk-line may/);
+  assert.match(styleProblems(footer, 'x.css', []).join('\n'), /tilts .* nothing may there/);
+  for (const name of TILTED_HOME) assert.match(styleProblems(`.${name}{transform:rotate(1deg)}`, 'x.css', TILTED_EVERYWHERE).join('\n'), /tilts .* only \.chalk-line may/, name);
   assert.match(check('.foot[data-astro-cid-f]{transform:rotate(-1deg)}').join('\n'), /tilts/, 'the footer itself stands straight');
   // The common title band (a product page's, whatever class that page adds to it), a tab, a stamp, a
   // matrix and the `rotate` property: all tilted, all refused.

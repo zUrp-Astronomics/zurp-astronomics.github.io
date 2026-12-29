@@ -251,7 +251,7 @@ for (const f of sheets) errors.push(...styleProblems(readFileSync(f.abs, 'utf8')
 const pages = files.filter((f) => readPages.has(f.rel));
 for (const f of pages) {
   const html = readFileSync(f.abs, 'utf8');
-  // A product page: its own styles and every stylesheet it loads, without the home page's exceptions.
+  // A product page: its own styles and every stylesheet it loads, without the home page's own exceptions.
   const allowed = f.rel === HOME_PAGE ? TILTED : TILTED_EVERYWHERE;
   errors.push(...styleProblems(inlineStyles(html), `dist/${f.rel} (inline)`, allowed));
   if (f.rel !== HOME_PAGE) {

@@ -1,20 +1,20 @@
 ---
-// SOURCE: zurp-astronomics-site — the main site's (v2) common header: photographed zUrp plate, subtitle; full size on the home page (scrolls away), compact fixed bar faded in by the scroll
+// SOURCE: zurp-astronomics-site — the main site's (v2) common header: photographed zUrp plate, subtitle, line in chalk; full size on the home page (scrolls away), compact fixed bar faded in by the scroll
 // AUTHOR: engineer
 // DATE: 2026-10-03
 // STATUS: active
 // REVISED: 2026-10-06 (ticket #49) — the subtitle, the plate's alt and the link's label come from content/site.yml (`header`)
 //
 // Tickets #27, #29, #31. The header is the plate (src/assets/header/zurp-astronomics-plate.webp, a
-// link to `/`) and the subtitle "Because buying is cheating.". It exists in two parts, both drawn by
-// this component, so the two sets of proportions live in one place:
+// link to `/`), the subtitle "Because buying is cheating." and, under it, a line written in chalk
+// (`.chalk-line`, content/site.yml `home.chalkLine`), the one thing that tilts on every page, on purpose
+// (scripts/lib/check-style.mjs, TILTED_EVERYWHERE). It exists in two parts, both drawn by this
+// component, so the two sets of proportions live in one place:
 //
 //   - part="full" — the big header, HOME PAGE ONLY, drawn by src/pages/index.astro as the first
 //     thing inside its `.hero`, straight on the page's wall. The plate shows 450 px of width, 50 px
 //     from the top. Under it, on one line in both languages, the subtitle, 22 px, its middle at 225 px,
-//     then what the page puts in its slot: the line in chalk (`.chalk-line`), its middle at 270 px,
-//     written and styled by src/pages/index.astro, because it tilts and this component's styles are
-//     loaded by the product pages, where nothing does. The poster under it starts at 365 px, in both
+//     then the line in chalk, its middle at 270 px. The poster under it starts at 365 px, in both
 //     languages. On phones: 300 px of plate, 30 px from the top, the subtitle at 150 px, the line in
 //     chalk at 185, the poster at 265; in a page narrower than 374 px the plate shrinks around its
 //     middle, and a text that no longer holds on its line takes a second one, which moves down what is
@@ -24,12 +24,13 @@
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
 //   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page. 100 px
 //     high: a slightly darker band of the wall — the plate, 170 px of it shown, at the left of the
-//     content, the button of the languages at the right, the subtitle in large type in the middle of
-//     what they leave (not of the window, on purpose), all three on one axis, 46 px from the top —
-//     closed by a braid of 20 px across the whole window, the footer's dotted black with a red line in
-//     it, and a soft drop shadow. On phones, 89 px high: the plate, 120 px, over the subtitle, 10 px, its
-//     middle 64 px from the top, and a braid of 8 px, from 81 px on. Its plate is a link to `/` (on the
-//     home page, the way back to the top) and NEVER a heading.
+//     content, the button of the languages at the right, both on one axis, 46 px from the top; in the
+//     middle of what they leave (not of the window, on purpose), the subtitle in large type, 13 px over
+//     that axis, and the line in chalk, 13 px under it — closed by a braid of 20 px across the whole
+//     window, the footer's dotted black with a red line in it, and a soft drop shadow. On phones, 89 px
+//     high: the plate, 120 px, over the subtitle alone, 10 px, its middle 64 px from the top, and a
+//     braid of 8 px, from 81 px on. Its plate is a link to `/` (on the home page, the way back to the
+//     top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
 //         load), always visible, no script involved; the page's h1 is the product name;
 //       · home page (`home`): fixed at the top of the screen and invisible at first. Between
@@ -88,6 +89,8 @@ const header = {
   homeLabel: inSiteLangs(texts, (t) => t.site.header.homeLabel),
   subtitle: inSiteLangs(texts, (t) => t.site.header.subtitle),
 };
+// The line in chalk, one source for both parts (content/site.yml `home.chalkLine`, content/en.yml).
+const chalkLine = inSiteLangs(texts, (t) => t.site.home.chalkLine);
 const language = { choices: langChoices(langs, texts.fr.site.language), label: inSiteLangs(texts, (t) => t.site.language.label) };
 const full = part === 'full';
 // The bar's element. Home: a <div> (the big header is the page's banner), inert and hidden until
@@ -122,8 +125,10 @@ const Bar = home ? 'div' : 'header';
         <p class="site-head-subtitle"><Lang value={header.subtitle}>
           {(line: string) => line.split(/(?<=,)\s+/).map((part, i) => <Fragment>{i > 0 && ' '}<span class="subtitle-part">{part}</span></Fragment>)}
         </Lang></p>
-        <!-- The line in chalk: the home page's (src/pages/index.astro). -->
-        <slot />
+        <!-- The line in chalk, cut the same way. -->
+        <p class="chalk-line"><Lang value={chalkLine}>
+          {(line: string) => line.split(/(?<=,)\s+/).map((part, i) => <Fragment>{i > 0 && ' '}<span class="chalk-part">{part}</span></Fragment>)}
+        </Lang></p>
       </div>
       <LanguageSwitch choices={language.choices} label={language.label} place="full" />
     </header>
@@ -151,6 +156,7 @@ const Bar = home ? 'div' : 'header';
           </a>
         </div>
         <p class="site-head-subtitle"><Lang value={header.subtitle} /></p>
+        <p class="chalk-line"><Lang value={chalkLine} /></p>
       </div>
       <LanguageSwitch choices={language.choices} label={language.label} />
       <div class="site-bar-braid" aria-hidden="true"></div>
@@ -283,14 +289,28 @@ const Bar = home ? 'div' : 'header';
     text-wrap: balance;
   }
 
+  /* The line in chalk under the subtitle, in the hand and the white of the home page's sketches
+     (`.home-chalk`, src/pages/index.astro). Written by hand: a slight angle, on purpose, on every page.
+     Its size and its place are set by each part. */
+  html.z2 .chalk-line {
+    --tracking: 0.05em;
+    /* The trailing tracking, balanced on the left. */
+    padding-left: var(--tracking);
+    color: #eaf2ff;
+    font-family: var(--z2-font-hand);
+    line-height: 1.05;
+    letter-spacing: var(--tracking);
+    text-align: center;
+    transform: rotate(-1.5deg);
+  }
+
   /* --- The big header (home page, in the flow) ------------------------------------------------ */
 
   /* No background of its own: it hangs on the page's wall (V2Layout.astro).
      Fades out while the compact bar fades in (`--head-p`, set by the script; 0 without it).
      `--head-top`, what is over the plate, and `--head-plate-w`, the plate's width (its height is a
      third of it): on phones, the button of the languages takes its place from the second
-     (LanguageSwitch.astro). `--head-chalk-gap`, what is between the subtitle and the line in chalk
-     (`.chalk-line`, src/pages/index.astro).
+     (LanguageSwitch.astro). `--head-chalk-gap`, what is between the subtitle and the line in chalk.
      From the top of the page, in px: the image starts at 47.9 and is 455.2 wide, 151.7 high; less its
      cut (`.site-head-plate`), 450 of it are shown, from 50 on. The subtitle's line, 26.4 high, starts
      12.2 under it: its middle is at 225. That of the line in chalk, 23.1 high, 20.2 under: 270. It ends
@@ -322,6 +342,17 @@ const Bar = home ? 'div' : 'header';
     white-space: nowrap;
   }
 
+  /* On one line from 720 px on. */
+  html.z2 .site-head-full .chalk-line {
+    margin: var(--head-chalk-gap) 0 0;
+    font-size: 22px;
+  }
+
+  /* Cut between its parts, and nowhere else. */
+  html.z2 .site-head-full .chalk-part:not(:only-child) {
+    white-space: nowrap;
+  }
+
   /* --- The compact bar ------------------------------------------------------------------------ */
 
   /* A band of the wall (V2Layout.astro), its ground and its grid, opaque; a dark wash over it
@@ -331,9 +362,9 @@ const Bar = home ? 'div' : 'header';
      it is printed on the same paper as the rest, under the build stamp (100). Product pages: sticky,
      in the flow (it is a direct child of <body>, whose `overflow-x: hidden` goes to the viewport, so
      no ancestor clips it). Its bottom padding is the braid's place (`--site-braid-h`): what it holds
-     stays in the blue. Its top padding puts the middle of the plate and of the subtitle, which is
-     that of the 68 px between the two paddings, on the middle of the button of the languages, 46 px
-     from the top (LanguageSwitch.astro: 30 px, and half of its 32). */
+     stays in the blue. Its top padding puts the middle of the plate, which is that of the 68 px
+     between the two paddings, on the middle of the button of the languages, 46 px from the top
+     (LanguageSwitch.astro: 30 px, and half of its 32); the two lines are on both sides of it. */
   html.z2 .site-bar {
     position: sticky;
     top: 0;
@@ -418,7 +449,7 @@ const Bar = home ? 'div' : 'header';
   }
 
   /* Two columns: the plate at the left edge of the content, and all that is left up to the button of
-     the languages, the subtitle in its middle. The button is positioned on the bar
+     the languages, the subtitle and the line in chalk in its middle. The button is positioned on the bar
      (LanguageSwitch.astro), so the right padding keeps its place: its width, 94 px, and what is at
      its right in the container — 20 px in a page of 1140 px or less, nothing from 1180 on, where both
      end on the same column (the percentage is of the bar's width). */
@@ -442,11 +473,25 @@ const Bar = home ? 'div' : 'header';
      slower than the room does (the window less 310 px, and a classic scroll bar): the air at its ends
      stays over 16 px, 10 with that scroll bar, letters rounded to the pixel (Linux) included, which
      widens the line the most at 723 px: hence the tracking at its least up to there.
-     test/header.test.mjs (test 13) holds it, from the advances of its font. */
+     test/header.test.mjs (test 13) holds it, from the advances of its font.
+     Its margin and that of the line in chalk, in the same cell, put them on both sides of the axis of
+     the plate, each at half of it: their middles are 33 and 59 px from the top, whatever their sizes. */
   html.z2 .site-bar .site-head-subtitle {
     --tracking: clamp(0.02em, (100vw - 688px) / 117.6, 0.12em);
+    grid-area: 1 / 2;
+    margin-bottom: 26px;
     font-size: min(22px, (100vw - 190px) / 36);
     line-height: 1.2;
+    white-space: nowrap;
+  }
+
+  /* The same size in both languages, from 15.5 px at 720 px to 20 from 1000 on: its ends, which its
+     angle takes up and down by as much as 5.7 px, stay clear of the subtitle and of the braid. The
+     French is 19.03em wide, and 54 times its tracking. */
+  html.z2 .site-bar .chalk-line {
+    grid-area: 1 / 2;
+    margin-top: 26px;
+    font-size: min(20px, (100vw + 240px) / 62);
     white-space: nowrap;
   }
 
@@ -466,7 +511,7 @@ const Bar = home ? 'div' : 'header';
        17.5 under the middle of its last line, that of the line in chalk starts 17.5 over its own,
        whatever their sizes. Those lines are at 150.5 and 185.5: a browser rounds the parts of a line to
        the pixel, and draws these letters up to 1 px higher, around 150 and 185. The poster starts 79.5
-       under the middle of the last line in chalk: its margin (src/pages/index.astro) ends 11.5 under it,
+       under the middle of the last line in chalk: its margin ends 11.5 under it,
        then the 24 here and the 44 of `.hero-body`: 265.
        `--head-shift`: how far at the left of the middle of the page the plate is, nothing where unset. */
     html.z2 .site-head-full {
@@ -504,6 +549,16 @@ const Bar = home ? 'div' : 'header';
     html.z2 .site-head-full .subtitle-part:not(:only-child) {
       white-space: nowrap;
     }
+    /* Smaller than on a wide screen: 18 px from a page of 417 px on, 16 at 373 (a window of
+       390 with a classic scroll bar), 15 at least, its letters a little closer there. Its box ends 12 px
+       from both edges of the page: from 338 px on, or so — 351 where the letters are rounded to the pixel
+       (Linux) —, the longer one, the French, holds in it on one line; narrower, it takes two. */
+    html.z2 .site-head-full .chalk-line {
+      --tracking: clamp(0.035em, (100cqw - 382px) / 54, 0.05em);
+      margin-inline: -4px;
+      margin-bottom: calc(11.5px - 0.525em);
+      font-size: clamp(15px, (100cqw - 24px) / 21.8, 18px);
+    }
 
     /* The plate over the subtitle. From the top of the bar, in px: the image from 7.2 to 47.2, the
        middle of the subtitle's line at 64, whatever its size (0.675em is half of it), the braid from 81
@@ -538,6 +593,10 @@ const Bar = home ? 'div' : 'header';
       margin: calc(16.8px - 0.675em) -4px calc(17px - 0.675em);
       font-size: 10px;
       line-height: 1.35;
+    }
+    /* No line in chalk: the subtitle alone. */
+    html.z2 .site-bar .chalk-line {
+      display: none;
     }
   }
 </style>

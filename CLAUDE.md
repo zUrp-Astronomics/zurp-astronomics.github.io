@@ -277,11 +277,7 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   après les produits à venir. Ils ne prennent jamais la place d'un produit (`sketchOf`,
   `src/lib/home.mjs`) : la Lune n'est dessinée que dans une
   case libre des trois colonnes, la feuille passe sur sa propre rangée faute de case ; sous 720 px, la
-  Lune n'est pas dessinée et la feuille a toujours sa rangée. Dans le grand en-tête, sous la
-  devise, une phrase est écrite à la craie sur le mur (`.chalk-line`, `home.chalkLine` de `content/`),
-  coupée après sa virgule quand elle prend deux lignes, sur un petit téléphone : un vrai texte, penché
-  exprès de -1,5 degré ; `SiteHeader.astro` lui laisse sa place (un `slot`), l'accueil l'écrit et le penche,
-  parce que les styles de l'en-tête sont aussi chargés par les pages produit. À 720 px et plus, deux
+  Lune n'est pas dessinée et la feuille a toujours sa rangée. À 720 px et plus, deux
   notes à la craie accompagnent l'affiche, chacune avec sa flèche (`PosterNote.astro`, même dossier,
   mots dans `home.sketches.poster`), décoratives elles aussi : l'une, au-dessus du papier punaisé,
   désigne le scotch du coin haut droit ; l'autre, sous le tampon, désigne le chat, et sa flèche
@@ -294,11 +290,14 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   des langues et le pied de page sont les styles communs, sans copie pour l'accueil. Les fichiers
   d'affiche ont une marge noire opaque, que le bleu montrerait : la tuile la rogne (`.frame`,
   `src/components/v2/PosterTile.astro`), et l'étiquette noire s'accole à la plaque sans couvrir sa
-  signature. Seuls penchent, sur l'accueil, la phrase à la craie, l'affiche, son scotch, son étiquette,
-  les mots des notes à la craie, les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`,
-  `scripts/lib/check-style.mjs`) ;
-  sur les pages produit, rien (`TILTED_EVERYWHERE` est vide), et le pied de page est droit partout.
-  `test/home.test.mjs` le vérifie.
+  signature. Sous la devise, une phrase est écrite à la craie (`.chalk-line`, `home.chalkLine` de
+  `content/`, une seule source), par `SiteHeader.astro` : dans le grand en-tête de l'accueil, coupée après
+  sa virgule quand elle prend deux lignes, sur un petit téléphone, et, à 720 px et plus, dans la barre
+  réduite de toutes les pages. C'est un vrai texte, penché exprès de -1,5 degré partout, pages produit
+  comprises : c'est la seule chose qui y penche (`TILTED_EVERYWHERE`, `scripts/lib/check-style.mjs`).
+  Sur l'accueil penchent aussi, et rien d'autre, l'affiche, son scotch, son étiquette, les mots des notes
+  à la craie, les deux bandeaux de titre et la feuille de la fusée (`TILTED_HOME`) ; le pied de page est
+  droit partout. `test/home.test.mjs` le vérifie.
 - Les mesures des deux en-têtes (`src/components/v2/SiteHeader.astro`) et la taille et la place du
   bouton des langues (`src/components/v2/LanguageSwitch.astro`) sont un accord entre les trois sites de
   la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent pas à la
@@ -332,8 +331,11 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   français), elle dépasse de sa rangée des deux côtés (`.aside`, `src/pages/index.astro`) : elle ne
   fait pas descendre l'affiche. La grille de la barre réduite part de son haut
   (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. À 720 px et
-  plus, la plaque, la devise et le bouton de la barre ont le même milieu, à 46 px du haut, et la
-  devise est centrée entre la plaque et le bouton, exprès : pas dans la fenêtre. Sa taille est la
+  plus, la plaque et le bouton de la barre ont le même milieu, à 46 px du haut ; la devise et, dessous, la
+  phrase à la craie sont de part et d'autre, leurs milieux à 33 et 59 px, centrées toutes deux entre la
+  plaque et le bouton, exprès : pas dans la fenêtre. La craie est à la même taille dans les deux langues,
+  de 15,5 px à 720 px à 20 dès 1000 ; son angle compté, elle ne touche ni la devise ni le galon. En
+  dessous de 720 px, la barre n'a que la devise, exprès. La taille de la devise est la
   même dans les deux langues, réglée sur la française, la plus longue ; sous 1000 px environ, taille
   et espacement des lettres diminuent ensemble avec la fenêtre, et elle tient ainsi sur une ligne dès
   720 px. La photo de la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste

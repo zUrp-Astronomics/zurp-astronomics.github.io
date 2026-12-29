@@ -10,6 +10,9 @@
 // (src/lib/languages.mjs) shows each tab in the reader's language when the tab has it, else in a
 // language it has — played the same way (test/languages.test.mjs plays the rest of the mechanism).
 //
+// The page without JavaScript, last, read from its CSS (test/support.mjs): every panel shown under its
+// tab's title, no tab, the GitHub link; and, with JavaScript, nothing of it, from the first paint on.
+//
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. Every
 // page with a manual is played; Basilisk (a manual, its Setup with the Install block) and Cyclops
 // (its Setup holding only the Install block) must be among them, and Kraken (its Assembly tab holding
@@ -34,6 +37,8 @@ import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB } from '../src/lib/content.mjs';
 import { manualTabs, manualWords } from '../src/lib/manual.mjs';
+import { inSiteLangs, siteTexts } from '../src/lib/languages.mjs';
+import { styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const DIST = readConfig(ROOT).files.dist;
@@ -361,3 +366,66 @@ test('L2. #install and #fab are once on a page, each in its tab, whatever the la
     }
   }
 });
+
+// --- Without JavaScript --------------------------------------------------------------------------------
+
+const PHONE_AND_DESKTOP = [390, 1280];
+const TITLES = inSiteLangs(siteTexts(ROOT), (x) => x.tabs);
+/** Whether the page's styles, at `width`, show `el`: no ancestor `display: none`, nor `hidden` without a style against it; nor `visibility: hidden`. */
+const drawn = (css, el, width) => {
+  for (let e = el; e; e = e.parentElement) {
+    const display = css.value(e, 'display', width);
+    if (display === 'none' || (display === undefined && e.hasAttribute('hidden'))) return false;
+  }
+  return css.value(el, 'visibility', width) !== 'hidden';
+};
+const pageOf = (slug) => new JSDOM(readFileSync(pageFile(slug), 'utf8')).window.document;
+
+for (const slug of SLUGS) {
+  test(`N1. ${slug}, without JavaScript: every panel shown at 390 and 1280 px, all it holds with it — its text, the Install block, the fabrication files —, under its tab's title, in English; each text in one language; no tab, no arrow; the product's name and the GitHub link`, () => {
+    const doc = pageOf(slug);
+    const css = styled(doc);
+    const manual = doc.querySelector('[data-manual]');
+    const panels = [...manual.querySelectorAll('[role="tabpanel"]')];
+    assert.deepEqual(panels.map((p) => p.id), manualTabs(PRODUCTS[slug]).map((t) => t.id));
+    for (const width of PHONE_AND_DESKTOP) {
+      const where = `${width} px`;
+      const sees = (el) => drawn(css, el, width);
+      for (const panel of panels) {
+        const title = panel.firstElementChild;
+        assert.equal(title.tagName, 'H2', `${where}, ${panel.id}: its title first`);
+        assert.ok(sees(title), `${where}, ${panel.id}: its title shown`);
+        assert.equal(textOf([...title.querySelectorAll('[lang]')].find(sees) ?? title), TITLES.en[panel.id], `${where}, ${panel.id}: the tab's own title, in English`);
+        // Everything the panel holds, but the other languages of a text and the bench's closed dialog.
+        const lost = [...panel.querySelectorAll('*')].filter((el) => !el.closest('[data-lang-off], dialog') && !sees(el));
+        assert.deepEqual(lost.map((el) => el.outerHTML.slice(0, 80)), [], `${where}, ${panel.id}: nothing hidden`);
+        assert.ok(panel.querySelector('[data-manual-text], [data-install], [data-fab]'), `${panel.id}: a content`);
+      }
+      for (const id of ['install', 'fab']) if (doc.getElementById(id)) assert.ok(sees(doc.getElementById(id)), `${where}: #${id} shown`);
+      for (const group of manual.querySelectorAll('[data-lang-group]')) {
+        const langs = group.getAttribute('data-lang-group').split(' ');
+        assert.deepEqual([...group.children].filter((v) => css.value(v, 'display', width) !== 'none').map((v) => v.lang), [langs.includes('en') ? 'en' : langs[0]], `${where}: one language of ${group.outerHTML.slice(0, 80)}`);
+      }
+      for (const dead of manual.querySelectorAll('[role="tablist"], [role="tab"], [data-manual-arrow]')) assert.ok(!sees(dead), `${where}: ${dead.outerHTML.slice(0, 60)}, which does nothing, not shown`);
+      for (const kept of ['.manual-name', '[data-repo-link]']) assert.ok(sees(manual.querySelector(kept)), `${where}: ${kept} shown`);
+    }
+  });
+
+  test(`N2. ${slug}, with JavaScript: from the first paint on — the script of the <head> run, the page's not yet — the first panel alone, no title of a panel, the tabs; the same once the page's script has run`, () => {
+    // The head's script marks the root before anything of the body is painted: it stands in the <head>, inline.
+    const before = pageOf(slug);
+    const marks = [...before.querySelectorAll('head > script:not([src]):not([type])')].filter((s) => s.textContent.includes('data-lang-shown'));
+    assert.equal(marks.length, 1, 'the script that marks the root, inline in the <head>, neither deferred nor a module');
+    before.documentElement.setAttribute('data-lang-shown', 'en');
+    for (const [when, doc] of [['the page\'s script not yet run', before], ['the page\'s script run', openPage(slug).doc]]) {
+      const css = styled(doc);
+      const panels = [...doc.querySelectorAll('[data-manual] [role="tabpanel"]')];
+      for (const width of PHONE_AND_DESKTOP) {
+        const where = `${when}, ${width} px`;
+        assert.deepEqual(panels.filter((p) => drawn(css, p, width)), [panels[0]], `${where}: the first panel alone`);
+        for (const title of doc.querySelectorAll('[data-manual-title]')) assert.ok(!drawn(css, title, width), `${where}: no title of a panel`);
+        for (const tab of doc.querySelectorAll('[role="tab"]')) assert.ok(drawn(css, tab, width), `${where}: the tabs`);
+      }
+    }
+  });
+}

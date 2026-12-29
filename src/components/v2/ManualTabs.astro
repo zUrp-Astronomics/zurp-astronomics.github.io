@@ -14,7 +14,8 @@
 //     else: the two blocks in their place (the slots' markup is the page's, with the page's scoped
 //     styles); the page draws the row of its GitHub link itself, under the pitch;
 //   - WITH a manual, the tabs of src/lib/manual.mjs (manualTabs): a row holding the tab list and the
-//     `link` slot (the page's GitHub link), then one panel per tab, the first one shown; the `fab`
+//     `link` slot (the page's GitHub link), then one panel per tab, the first one shown (each of
+//     them without JavaScript, below); the `fab`
 //     slot in the Assembly panel and the default slot (the #install block) in the Setup panel, each
 //     after the project's text.
 // The band (ticket #180): with a manual, the row is a band that sticks under the site's bar
@@ -40,6 +41,14 @@
 // link, whole. They are for the pointer only: the keyboard and the assistive technologies reach every
 // tab and the link without them, so they are out of the Tab order, hidden from the latter, and beside
 // the tab list, never in it.
+// Without JavaScript the tabs could do nothing: they are not shown, and every panel is, one after the
+// other, under its title (`.manual-title`, the tab's own text), so that the whole manual is read and
+// every anchor (`#setup`, `#install`, `#fab`) lands on its content by the browser alone. The rest of
+// the band stays, with the GitHub link, which works. The styles alone do it, on the root the mechanism
+// of languages has not marked (`html:not([data-lang-shown])`, as LanguageSwitch.astro does): its script
+// marks it in the <head>, before the first paint, so that with JavaScript no other panel ever shows,
+// even while the page loads. `hidden` stays on the panels for that. scripts/lib/check-manual.mjs refuses
+// a page whose styles would not show them.
 // The WAI-ARIA tabs pattern: role tablist / tab / tabpanel, aria-selected, aria-controls,
 // aria-labelledby, one tab in the Tab order (tabindex 0, the others -1). The behaviour — the click,
 // the arrow, Home and End keys, the anchors (`#overview`…, `#install` opening Setup, `#fab` opening
@@ -103,6 +112,7 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
       </div>
       {panels.map((t, i) => (
         <div class="manual-panel" role="tabpanel" id={t.id} aria-labelledby={`tab-${t.id}`} tabindex="0" hidden={i !== 0} data-tab-panel={t.id}>
+          <h2 class="manual-title" data-manual-title><Lang value={texts.tabs[t.id]} /></h2>
           {t.text && (
             <div class="manual-texts" {...t.text.group}>
               {t.text.versions.map((v) => <div class="manual-text" {...v.attrs} data-manual-text set:html={v.value} />)}
@@ -388,13 +398,38 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     padding-top: 2rem;
   }
 
+  /* A panel's title: its tab's, for the page without JavaScript only (below). Ink, larger than the
+     bands of the manual's own sections, which it stands over. */
+  .manual-title {
+    display: none;
+    margin-bottom: 1.6rem;
+    color: var(--z2-ink);
+    font-size: clamp(2.1rem, 6vw, 3rem);
+    overflow-wrap: anywhere;
+  }
+
+  /* Without JavaScript: no tab to press, every panel under its title, apart from the one before. */
+  :global(html:not([data-lang-shown])) .manual-tabs {
+    display: none;
+  }
+
+  :global(html:not([data-lang-shown])) .manual-panel,
+  :global(html:not([data-lang-shown])) .manual-title {
+    display: block;
+  }
+
+  :global(html:not([data-lang-shown])) .manual-panel + .manual-panel {
+    margin-top: 2.5rem;
+    border-top: 2px dashed rgba(74, 64, 51, 0.55);
+  }
+
   /* The install block, or the fabrication block, after the project's text, apart from it. */
   .manual-texts + :global(section) {
     margin-top: 2rem;
     border-top: 2px dashed rgba(74, 64, 51, 0.55);
   }
 
-  .manual-panel > :global(section:first-child) {
+  .manual-panel > .manual-title + :global(section) {
     padding-top: 0.5rem;
   }
 

@@ -23,7 +23,10 @@
 //     order, each `id="tab-<tab>"`, `aria-controls="<tab>"`, titled with content/site.yml
 //     `product.manual.tabs`; the first one selected (aria-selected="true", tabindex 0), the others
 //     not (-1); one panel (role="tabpanel", `id="<tab>"`, aria-labelledby its tab) per tab, in the
-//     same order, only the first one without `hidden`; each tab titled in every language of the site
+//     same order, only the first one without `hidden`; without JavaScript, every panel in reach
+//     (reachProblems): shown all the same by the styles the page loads, under its tab's title
+//     ([data-manual-title]), the tabs, which could do nothing, not shown, the rest of their row, which
+//     holds the GitHub link, shown; each tab titled in every language of the site
 //     (content/site.yml and en.yml, a group of the mechanism of languages when they differ), the tab
 //     list named so (`aria-label`, its other languages in `data-lang-attrs`); a panel with files holds
 //     ONE group of the engine's mechanism of languages (`data-lang-group`, its languages those of the
@@ -52,9 +55,10 @@ import { join } from 'node:path';
 import { MANUAL_IMAGE_WIDTH, manualTabs, manualTexts, manualWords } from '../../src/lib/manual.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, fill } from '../../src/lib/content.mjs';
 import { SITE_LANG, inSiteLangs } from '../../src/lib/languages.mjs';
-import { shownLang } from '../../zurp-o-matic/lang/page.mjs';
+import { LANG_ATTRIBUTES, shownLang } from '../../zurp-o-matic/lang/page.mjs';
 import { attributesOf, textOf } from './check-install.mjs';
 import { langAttributeProblems, langTextProblems } from './check-languages.mjs';
+import { cssRules } from './check-style.mjs';
 
 /** Every opening tag `tag` of a page carrying `role="<role>"`: its attributes, its offset, and (for a button) its text. */
 const byRole = (html, tag, role) =>
@@ -66,6 +70,74 @@ const byRole = (html, tag, role) =>
 /** Offsets of the opening tags carrying the attribute `marker`. */
 const markedAt = (html, marker) =>
   [...html.matchAll(/<([a-z][a-z0-9-]*)\b([^>]*)>/gi)].filter((m) => marker in attributesOf(m[2])).map((m) => ({ at: m.index, attrs: attributesOf(m[2]) }));
+
+/** What a selector starts with when its rule holds without JavaScript only: the root, which the script of the mechanism of languages marks. */
+const WITHOUT_SCRIPT = `html:not([${LANG_ATTRIBUTES.root}]) `;
+
+/** The rules of the styles a page loads: its <style> elements and its stylesheets of dist/. */
+function pageRules(html, distDir) {
+  const styles = [...html.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/gi)].map((m) => m[1]);
+  const sheets = [...html.matchAll(/<link\b([^>]*)>/gi)]
+    .map((m) => attributesOf(m[1]))
+    .filter((a) => a.rel === 'stylesheet' && /^\/(?!\/)/.test(a.href ?? ''))
+    .map((a) => join(distDir, a.href.slice(1).split(/[?#]/)[0]))
+    .filter((file) => existsSync(file))
+    .map((file) => readFileSync(file, 'utf8'));
+  return [...styles, ...sheets].flatMap(cssRules);
+}
+
+/** Whether `selector`, classes and attributes of one element (nothing else is read), is that of an element of attributes `attrs`. */
+function selects(selector, attrs) {
+  const parts = selector.match(/\.[\w-]+|\[[\w-]+(?:=(?:"[^"]*"|'[^']*'|[^\]"']*))?\]/g) ?? [];
+  if (!parts.length || parts.join('') !== selector) return false;
+  const classes = (attrs.class ?? '').split(/\s+/);
+  return parts.every((part) => {
+    if (part[0] === '.') return classes.includes(part.slice(1));
+    const [, name, value] = part.match(/^\[([\w-]+)(?:=["']?(.*?)["']?)?\]$/);
+    return name in attrs && (value === undefined || attrs[name] === value);
+  });
+}
+
+/**
+ * Whether the styles show an element of attributes `attrs` without JavaScript: the last rule written
+ * for that case says it; without one, neither `hidden` nor a rule of every case hides it. A rule that
+ * holds at some widths only may hide it, never show it.
+ */
+function shownWithoutScript(rules, attrs) {
+  const displays = (prefix) =>
+    rules
+      .filter((r) => r.selectors.some((s) => s.startsWith(prefix) && selects(s.slice(prefix.length), attrs)))
+      .flatMap((r) => r.declarations.filter((d) => d.property === 'display').map((d) => ({ none: d.value === 'none', conditional: r.conditional })))
+      .filter((d) => d.none || !d.conditional);
+  const own = displays(WITHOUT_SCRIPT);
+  if (own.length) return !own.at(-1).none;
+  return !('hidden' in attrs) && !displays('').at(-1)?.none;
+}
+
+/** What keeps a reader without JavaScript from the manual, or offers them a tab that does nothing. */
+function reachProblems(html, { where, distDir, panels, list, titles }) {
+  const rules = pageRules(html, distDir);
+  const shown = (attrs) => shownWithoutScript(rules, attrs);
+  const problems = [];
+  panels.forEach((panel, i) => {
+    const { id } = panel.attrs;
+    if (!shown(panel.attrs)) problems.push(`${where}: the ${id} panel is out of reach without JavaScript: no style of the page shows it (${WITHOUT_SCRIPT.trim()})`);
+    const segment = html.slice(panel.at, panels[i + 1]?.at ?? html.length);
+    const found = markedAt(segment, 'data-manual-title');
+    if (found.length !== 1) {
+      problems.push(`${where}: the ${id} panel has ${found.length} title(s) [data-manual-title], expected 1: without JavaScript nothing else says which tab it is`);
+      return;
+    }
+    if (!shown(found[0].attrs)) problems.push(`${where}: the ${id} panel's title is not shown without JavaScript`);
+    const inner = segment.slice(segment.indexOf('>', found[0].at) + 1, segment.indexOf('</h2>', found[0].at));
+    problems.push(...langTextProblems(inner, titles[i]).map((p) => `${where}: the ${id} panel's title: ${p}`));
+  });
+  if (shown(list.attrs)) problems.push(`${where}: the tabs are shown without JavaScript, where they do nothing`);
+  for (const marker of ['data-manual', 'data-manual-band', 'data-manual-scroll', 'data-repo-link']) {
+    if (markedAt(html, marker).some((x) => !shown(x.attrs))) problems.push(`${where}: [${marker}] is not shown without JavaScript`);
+  }
+  return problems;
+}
 
 /**
  * The problems of the manual on the page of `product`.
@@ -103,6 +175,8 @@ export function manualPageProblems(html, product, { texts, distDir }) {
   const label = inSiteLangs(texts, (x) => fill(x.site.product.manual.label, { product: product.name }));
   if (list.length !== 1) problems.push(`${where}: ${list.length} tab list(s), expected 1`);
   else problems.push(...langAttributeProblems(list[0].attrs, { 'aria-label': label }).map((p) => `${where}: the tab list's ${p}`));
+
+  if (list.length === 1) problems.push(...reachProblems(html, { where, distDir, panels, list: list[0], titles: ids.map((id) => inSiteLangs(texts, (x) => x.tabs[id])) }));
 
   expected.forEach((want, i) => {
     const tab = tabs[i];

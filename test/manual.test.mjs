@@ -760,17 +760,41 @@ test('8. the guard of the pages (scripts/check-manual.mjs): tabs as the catalog 
     manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: 'o', markdown: '', images: [] }] }, { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: 'x', images: [] }] }], images: [image] },
   };
   const tabBtn = (id, i) => `<button type="button" class="manual-tab" role="tab" id="tab-${id}" aria-controls="${id}" aria-selected="${i === 0}" tabindex="${i === 0 ? 0 : -1}" data-tab="${id}">${titleOf(id)}</button>`;
-  const panel = (id, i, inner) => `<div class="manual-panel" role="tabpanel" id="${id}" aria-labelledby="tab-${id}" tabindex="0"${i ? ' hidden' : ''} data-tab-panel="${id}">${inner}</div>`;
+  const panel = (id, i, inner) => `<div class="manual-panel" role="tabpanel" id="${id}" aria-labelledby="tab-${id}" tabindex="0"${i ? ' hidden' : ''} data-tab-panel="${id}"><h2 class="manual-title" data-manual-title>${titleOf(id)}</h2>${inner}</div>`;
+  // What shows the manual without JavaScript (ManualTabs.astro), as the build writes it.
+  const bare = 'html:not([data-lang-shown]) ';
+  const styles = `.manual-title{display:none}${bare}.manual-tabs{display:none}${bare}.manual-panel,${bare}.manual-title{display:block}`;
   const installBlock = '<section class="install" id="install" data-install><h2>Installer</h2></section>';
   const img = '<img src="/_astro/v.webp" alt="a" width="1600" height="800" loading="lazy" decoding="async">';
   const page = (setupInner = installBlock, after = '') =>
-    `<main><section class="lead"></section><div class="manual" data-manual><div role="tablist" ${labelOf('Gizmo')}>${['overview', 'setup', 'usage'].map(tabBtn).join('')}</div>` +
+    `<style>${styles}</style><main><section class="lead"></section><div class="manual" data-manual><div class="manual-tabs" role="tablist" ${labelOf('Gizmo')}>${['overview', 'setup', 'usage'].map(tabBtn).join('')}</div>` +
     panel('overview', 0, textsOf(['en', `<p>${img}</p>`])) +
     panel('setup', 1, setupInner) +
     panel('usage', 2, textsOf(['fr', '<p>x</p>'])) +
     `</div>${after}<section class="repo"></section></main>`;
   assert.deepEqual(manualPageProblems(page(), product, { texts, distDir }), []);
   assert.match(manualPageProblems(page('', installBlock), product, { texts, distDir }).join('\n'), /the #install block is not in the Setup tab/);
+  // Without JavaScript, every panel in reach, under its title, and no dead tab.
+  const problemsOf = (html) => manualPageProblems(html, product, { texts, distDir }).map((p) => p.replace('dist/gizmo/index.html: ', ''));
+  const outOfReach = (...ids) => ids.map((id) => `the ${id} panel is out of reach without JavaScript: no style of the page shows it (html:not([data-lang-shown]))`);
+  const withStyles = (css) => page().replace(styles, css);
+  const before283 = withStyles('').replace(/<h2 class="manual-title".*?<\/h2>/g, '');
+  assert.deepEqual(problemsOf(before283), [
+    'the overview panel has 0 title(s) [data-manual-title], expected 1: without JavaScript nothing else says which tab it is',
+    ...['setup', 'usage'].flatMap((id) => [...outOfReach(id), `the ${id} panel has 0 title(s) [data-manual-title], expected 1: without JavaScript nothing else says which tab it is`]),
+    'the tabs are shown without JavaScript, where they do nothing',
+  ], 'the page as it was before ticket #283');
+  assert.deepEqual(problemsOf(withStyles(styles.replace(`${bare}.manual-panel,`, ''))), outOfReach('setup', 'usage'), '`hidden`, and no style against it');
+  assert.deepEqual(problemsOf(withStyles(styles.replace(`${bare}.manual-panel,`, '') + `@media (width<720px){${bare}.manual-panel{display:block}}`)), outOfReach('setup', 'usage'), 'shown on phones only');
+  assert.deepEqual(problemsOf(withStyles(`${styles}@media (width<720px){${bare}.manual-panel{display:none}}`)), outOfReach('overview', 'setup', 'usage'), 'hidden on phones');
+  assert.deepEqual(problemsOf(withStyles(`${styles}${bare}.manual-panel[data-tab-panel=usage]{display:none}`)), outOfReach('usage'), 'one of them hidden');
+  assert.deepEqual(problemsOf(withStyles(styles.replace(`,${bare}.manual-title`, ''))), ['overview', 'setup', 'usage'].map((id) => `the ${id} panel's title is not shown without JavaScript`));
+  assert.deepEqual(problemsOf(withStyles(styles.replace(`${bare}.manual-tabs{display:none}`, ''))), ['the tabs are shown without JavaScript, where they do nothing']);
+  assert.deepEqual(problemsOf(page().replace(`data-manual-title>${titleOf('setup')}`, `data-manual-title>${titleOf('usage')}`)), ['the setup panel\'s title: says "Usage" in en, expected "Setup"', 'the setup panel\'s title: says "Utilisation" in fr, expected "Installation"']);
+  // The same styles in a stylesheet of dist/ the page loads.
+  writeFileSync(join(distDir, '_astro', 'm.css'), styles);
+  assert.deepEqual(problemsOf(page().replace(`<style>${styles}</style>`, '<link rel="stylesheet" href="/_astro/m.css">')), []);
+  assert.deepEqual(problemsOf(page().replace(`<style>${styles}</style>`, '')).filter((p) => /out of reach/.test(p)), outOfReach('setup', 'usage'), 'a stylesheet the page does not load');
   assert.match(manualPageProblems(page().replace('class="manual-text" lang="fr"', 'class="manual-text" lang="en"'), product, { texts, distDir }).join('\n'), /the usage text \(u\)'s lang is "en", expected "fr"/);
   // The words of each text are its file's: a text missing, or saying another file's words, fails.
   assert.match(manualPageProblems(page().replace('<p>x</p>', '<p>y</p>'), product, { texts, distDir }).join('\n'), /the usage text \(u\) does not say what its file says: "y"/);
@@ -849,6 +873,17 @@ test('8c. scripts/check-dist.mjs on the dist/ the build wrote: it passes as buil
     fails(basilisk, b.replace(/ data-lang-switch/, ''), /dist\/basilisk\/index\.html: 0 button\(s\) of the languages \[data-lang-switch\], expected 1/);
     fails(basilisk, b.replace(/<script>\(function \(win, cfg\)[\s\S]*?<\/script>/, '<script></script>'), /dist\/basilisk\/index\.html: 0 inline <script> of the mechanism of languages/);
     writeFileSync(basilisk, b);
+    // The built page without what shows its manual without JavaScript: `hidden` alone, as before ticket #283.
+    const styled = readdirSync(join(copy, '_astro')).map((f) => join(copy, '_astro', f)).filter((f) => f.endsWith('.css') && readFileSync(f, 'utf8').includes('.manual-panel'));
+    const reach = /html:not\(\[data-lang-shown\]\) \.manual-[^{}]*\{[^}]*\}/g;
+    const strip = (file) => {
+      const css = readFileSync(file, 'utf8');
+      writeFileSync(file, css.replace(reach, ''));
+      return () => writeFileSync(file, css);
+    };
+    const back = [...styled, basilisk].map(strip);
+    fails(basilisk, readFileSync(basilisk, 'utf8'), /dist\/basilisk\/index\.html: the setup panel is out of reach without JavaScript/);
+    back.forEach((restore) => restore());
     fails(kaiju, k.replace('<p class="pitch"', '<p class="pitch" data-en="Hello"'), /dist\/kaiju\/index\.html: 1 element\(s\) carry an attribute of the FR\/EN button of ticket #154/);
     writeFileSync(kaiju, k);
     fails(home, h.replace(/(<div class="lang-switch lang-switch-full"[^>]*) role="group"/, '$1'), /dist\/index\.html: a button of the languages has role null, expected "group"/);

@@ -357,6 +357,13 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   hors de l'ordre de tabulation, cachées aux lecteurs d'écran, qui atteignent tout sans elles ; elles
   n'ont donc aucun texte. La rangée est coupée au bord intérieur de la flèche, pas recouverte : la
   bande n'a pas de fond à elle quand elle n'est pas collée. `test/manual-band.test.mjs` le vérifie.
+- Sans JavaScript, le manuel est lu en entier : tous les panneaux à la suite, chacun sous le titre de son
+  onglet (`.manual-title`, le même texte que l'onglet, qui n'est montré que là), sans les onglets, qui ne
+  répondraient pas ; le nom du produit et le lien GitHub restent dans la bande. Seul le CSS le fait
+  (`ManualTabs.astro`), sous `html:not([data-lang-shown])` : le script des langues marque la racine dans
+  le `<head>`, avant la première peinture. Les panneaux restent donc écrits `hidden`, exprès : avec
+  JavaScript, aucun ne se montre pendant le chargement. `test/manual-tabs.test.mjs` et
+  `scripts/lib/check-manual.mjs` le vérifient.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
   manuscrite nue et droite, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et

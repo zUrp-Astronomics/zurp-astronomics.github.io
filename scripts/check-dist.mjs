@@ -62,7 +62,8 @@
 //     file of dist/ ending in `_bench.html` that is not a bench of the catalog;
 //   - for EVERY product (ticket #111, scripts/lib/check-manual.mjs): its page's manual is not what
 //     the built catalog says — without a manual: any tab, and no « About »; with one: its tabs and
-//     panels in the catalog's order, titled by content/site.yml and en.yml, the first one shown, a
+//     panels in the catalog's order, titled by content/site.yml and en.yml, the first one shown,
+//     every one of them without JavaScript, by the page's styles, under its title and without the tabs, a
 //     text for each file of a tab, in one group of the mechanism of languages (every language, the
 //     one not shown without JavaScript marked so), each saying its file's words in its
 //     language, the #install block in the Setup tab, the #fab block in the Assembly tab, « About » only without the tab

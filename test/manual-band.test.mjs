@@ -30,6 +30,7 @@ import { JSDOM, VirtualConsole } from 'jsdom';
 
 import { englishContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { readConfig } from '../zurp-o-matic/config.mjs';
+import { LANG_ATTRIBUTES } from '../zurp-o-matic/lang/page.mjs';
 import { BORDER_WIDTHS, ROOT_FONT, SIDES, barHeight, isLength, matches, mediaHolds, specificity, splitTop, styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -49,26 +50,29 @@ const WITH = productPages.filter((s) => /\sdata-manual[\s>]/.test(html(s)));
 const WITHOUT = productPages.filter((s) => !WITH.includes(s));
 const noDist = !WITH.length && 'no dist/ with a manual page: run the build first';
 
+/** The root's mark of a page whose scripts run (zurp-o-matic/lang/page.mjs): without it, the styles show every panel and no tab. */
+const MARK = LANG_ATTRIBUTES.root;
+
 /** How an assertion names a state of the band: its `data-stuck`, null without JavaScript. */
 const STATE_LABEL = { true: '', false: ', not stuck', null: ', without JavaScript' };
 
-/** What `fn` reads of the page's styles, the band's `data-stuck` set to `stuck` (null: no script ran). */
+/** What `fn` reads of the page's styles, the band's `data-stuck` set to `stuck` (null: no script ran, the root is not marked either). */
 function inState(doc, stuck, fn) {
-  const band = doc.querySelector('[data-manual-band]');
-  const was = band.getAttribute('data-stuck');
-  if (stuck === null) band.removeAttribute('data-stuck');
-  else band.setAttribute('data-stuck', stuck);
+  const states = [[doc.querySelector('[data-manual-band]'), 'data-stuck', stuck], [doc.documentElement, MARK, stuck === null ? null : 'en']];
+  const set = ([el, name, value]) => (value === null ? el.removeAttribute(name) : el.setAttribute(name, value));
+  const were = states.map(([el, name]) => [el, name, el.getAttribute(name)]);
+  states.forEach(set);
   try {
     return fn(styled(doc));
   } finally {
-    if (was === null) band.removeAttribute('data-stuck');
-    else band.setAttribute('data-stuck', was);
+    were.forEach(set);
   }
 }
 
-/** The page of `slug`, without JavaScript, and its styles. */
+/** The page of `slug` as built and its styles, with JavaScript: its root marked, as the script of the <head> does before the first paint. */
 function staticPage(slug) {
   const doc = new JSDOM(html(slug)).window.document;
+  doc.documentElement.setAttribute(MARK, 'en');
   return { doc, css: styled(doc) };
 }
 
@@ -117,14 +121,15 @@ const noErrors = (page) => assert.deepEqual(page.errors.map((e) => e.message), [
 const boxHeight = (css, el, width) =>
   ['border-top-width', 'padding-top', 'padding-bottom', 'border-bottom-width'].reduce((sum, p) => sum + css.px(el, p, width), css.line(el, width));
 
-/** The band's height at `width`, from the rules of its parts (ManualTabs.astro, V2Layout.astro, the page's link); the name counts only where it is shown. */
+/** The band's height at `width`, from the rules of its parts (ManualTabs.astro, V2Layout.astro, the page's link); the tabs and the name count only where they are shown. */
 function bandHeight({ doc, css }, width) {
   const band = doc.querySelector('[data-manual-band]');
   const row = band.querySelector('[data-manual-scroll]');
   const name = band.querySelector('.manual-name');
   const tabs = [...row.querySelectorAll('[role="tab"]')];
   const link = row.querySelector('[data-repo-link]');
-  const items = Math.max(...tabs.map((t) => boxHeight(css, t, width)), boxHeight(css, link, width));
+  const tabbed = css.value(row.querySelector('[role="tablist"]'), 'display', width) !== 'none';
+  const items = Math.max(...(tabbed ? tabs.map((t) => boxHeight(css, t, width)) : []), boxHeight(css, link, width));
   const rowHeight = css.px(row, 'padding-top', width) + items + css.px(row, 'padding-bottom', width);
   const nameHeight = css.value(name, 'display', width) === 'none' ? 0 : css.px(name, 'margin-top', width) + css.line(name, width) + css.px(name, 'margin-bottom', width);
   return ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'].reduce((sum, p) => sum + css.px(band, p, width), Math.max(rowHeight, nameHeight));
@@ -318,12 +323,7 @@ for (const slug of WITH) {
       assert.equal([...doc.querySelectorAll('h1')].filter((h) => !h.closest('[data-manual-text]')).length, 1, 'the page\'s one h1 (a manual\'s own titles aside)');
       for (const [w, width] of Object.entries(WIDTHS)) {
         // The name's display with the band's `data-stuck` as the script writes it (null: no script).
-        const display = (stuck) => {
-          if (stuck !== null) band.setAttribute('data-stuck', stuck);
-          const d = styled(doc).value(name, 'display', width);
-          band.removeAttribute('data-stuck');
-          return d;
-        };
+        const display = (stuck) => inState(doc, stuck, (c) => c.value(name, 'display', width));
         assert.notEqual(display('false'), 'none', `${w}: not stuck, the name is shown`);
         assert.notEqual(display('true'), 'none', `${w}: stuck, the name is shown`);
         assert.notEqual(display(null), 'none', `${w}: without JavaScript, the name is shown`);
@@ -377,7 +377,7 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('5. the anchors land 1 rem under the bar and the band, at both widths: the panels, #install, #fab and everything in a panel', () => {
+    await t.test('5. the anchors land 1 rem under the bar and the band, at both widths, with JavaScript and without: the panels, #install, #fab and everything in a panel', () => {
       const targets = [...manual.querySelectorAll('[role="tabpanel"], [role="tabpanel"] [id], [role="tabpanel"] h2, [role="tabpanel"] h3')];
       for (const id of ['install', 'fab']) if (doc.getElementById(id)) assert.ok(targets.includes(doc.getElementById(id)), `#${id} is a target of the manual`);
       for (const [w, width] of Object.entries(WIDTHS)) {
@@ -390,6 +390,13 @@ for (const slug of WITH) {
           const margin = css.px(target, 'scroll-margin-top', width);
           assert.ok(padding + margin >= barH + bandH + ROOT_FONT - 0.01, `${w}: ${target.id ? `#${target.id}` : target.tagName} lands ${padding + margin} px down, 1 rem under the bar and the band (${barH + bandH} px)`);
         }
+        inState(doc, null, (c) => {
+          const bare = bandHeight({ doc, css: c }, width);
+          for (const target of targets) {
+            const at = c.px(html_, 'scroll-padding-top', width) + c.px(target, 'scroll-margin-top', width);
+            assert.ok(at >= barH + bare + ROOT_FONT - 0.01, `${w}, without JavaScript: ${target.id ? `#${target.id}` : target.tagName} lands ${at} px down, 1 rem under the bar and the band (${barH + bare} px)`);
+          }
+        });
       }
     });
 
@@ -441,6 +448,7 @@ for (const slug of WITH) {
           }
           band.removeAttribute('data-more');
         }
+        for (const a of arrows) assert.equal(inState(doc, null, (c) => c.value(a, 'visibility', width)), 'hidden', `${width} px, without JavaScript: no arrow`);
       }
     });
 
@@ -475,18 +483,18 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('12. stuck, from a 1024 px window on (WebKit\'s classic scroll bar too), the band holds the name, every tab of the vocabulary and the GitHub link on one line, without scrolling: in French and in English, for every name', () => {
+    await t.test('12. from a 1024 px window on (WebKit\'s classic scroll bar too), the band holds the name, every tab of the vocabulary and the GitHub link on one line, without scrolling: in French and in English, for every name', () => {
       const texts = bandTexts();
       const names = [...CATALOGUE, doc.querySelector('h1').textContent.trim()];
       assert.ok(texts.fr.titles.length >= 4, 'the four tabs of the vocabulary, though this page may have fewer');
-      for (const stuck of ['true', null]) {
+      for (const stuck of ['true', 'false']) {
         inState(doc, stuck, (css) => {
           for (const [media, room] of [[1024, 1024], [1024, 1007], [1440, 1440], [1440, 1423]]) {
             const width = contentWidth(css, band, media, room);
             for (const [lang, { titles, link: linkText }] of Object.entries(texts)) {
               for (const n of names) {
                 const need = rowWidth(css, doc, media, { name: n, titles, link: linkText });
-                assert.ok(need.total <= width, `a ${room} px window${stuck ? '' : ', without JavaScript'}, ${lang}, ${n}: the row needs ${need.total.toFixed(1)} px (the name ${need.name.toFixed(1)}, the band's gap ${need.gap.toFixed(1)}, the rest ${need.row.toFixed(1)}), the band has ${width} px`);
+                assert.ok(need.total <= width, `a ${room} px window${STATE_LABEL[stuck]}, ${lang}, ${n}: the row needs ${need.total.toFixed(1)} px (the name ${need.name.toFixed(1)}, the band's gap ${need.gap.toFixed(1)}, the rest ${need.row.toFixed(1)}), the band has ${width} px`);
               }
             }
           }
@@ -494,7 +502,7 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('13. no scroll bar in the band, in any engine, the row still scrolling; the band as high stuck as not, at both widths; the name, stuck, centred on the tabs\' line', () => {
+    await t.test('13. no scroll bar in the band, in any engine, the row still scrolling; the band as high stuck as not, at both widths, and no higher without JavaScript, which has no tabs; the name, stuck, centred on the tabs\' line', () => {
       const hiders = css.rules.filter((r) => r.selectors.some((sel) => {
         const m = sel.match(/^(.*)::-webkit-scrollbar$/);
         return m && matches(row, m[1]);
@@ -505,9 +513,9 @@ for (const slug of WITH) {
       for (const [w, width] of Object.entries(WIDTHS)) {
         assert.equal(css.value(row, 'scrollbar-width', width), 'none', `${w}: Firefox and WebKit: no scroll bar (scrollbar-width)`);
         assert.ok(['auto', 'scroll'].includes(css.value(row, 'overflow-x', width)), `${w}: the row still scrolls`);
-        const states = { stuck: 'true', 'not stuck': 'false', 'without JavaScript': null };
-        const heights = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => bandHeight({ doc, css: c }, width))]);
-        for (const [what, h] of heights) near(h, heights[0][1], `${w}: the band's height ${what}`);
+        const [stuckH, freeH, bareH] = ['true', 'false', null].map((stuck) => inState(doc, stuck, (c) => bandHeight({ doc, css: c }, width)));
+        near(freeH, stuckH, `${w}: the band's height, not stuck`);
+        assert.ok(bareH <= stuckH + 0.01, `${w}: the band's height without JavaScript, ${bareH} px, ${stuckH} with`);
         inState(doc, 'true', (c) => {
           assert.equal(c.value(band, 'align-items', width), 'flex-end', `${w}: the name and the scroll box stand on the band's rule`);
           assert.equal(c.value(row, 'align-items', width), 'flex-end', `${w}: the tabs stand on the scroll box's bottom`);
@@ -518,7 +526,7 @@ for (const slug of WITH) {
       }
     });
 
-    await t.test('15. the tabs, the GitHub link and the gaps have one geometry and one place, stuck, not stuck and without JavaScript, from a 375 to a 1440 px window: the band\'s state changes none of it, it paints the ground and the shadow only', () => {
+    await t.test('15. the tabs, the GitHub link and the gaps have one geometry and one place, stuck and not stuck, from a 375 to a 1440 px window: the band\'s state changes none of it, it paints the ground and the shadow only', () => {
       const name = band.querySelector('.manual-name');
       const lengths = {
         tab: [...SIDES.map((s) => `padding-${s}`), ...SIDES.map((s) => `border-${s}-width`), 'font-size'],
@@ -570,7 +578,7 @@ for (const slug of WITH) {
         out.link = Math.max(afterTabs, rowEnd - linkWidth);
         return out;
       };
-      const states = { 'not stuck': 'false', stuck: 'true', 'without JavaScript': null };
+      const states = { 'not stuck': 'false', stuck: 'true' };
       for (const width of [375, 390, 640, 719, 720, 768, 1024, 1440]) {
         const seen = Object.entries(states).map(([what, stuck]) => [what, inState(doc, stuck, (c) => geometry(c, width))]);
         const [first, firstGeometry] = seen[0];

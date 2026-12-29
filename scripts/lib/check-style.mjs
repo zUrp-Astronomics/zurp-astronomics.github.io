@@ -74,9 +74,9 @@ function closing(css, open) {
 /**
  * The style rules of a stylesheet: each with its selectors and its declarations, through the
  * conditional at-rules (@media, @supports, @layer, @container); @keyframes and @font-face are not
- * rules of an element and are left out.
+ * rules of an element and are left out. `conditional`: the rule stands in such an at-rule, and may not hold.
  * @param {string} css
- * @returns {Array<{ selectors: string[], declarations: Array<{ property: string, value: string }> }>}
+ * @returns {Array<{ selectors: string[], declarations: Array<{ property: string, value: string }>, conditional: boolean }>}
  */
 export function cssRules(css) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
@@ -90,13 +90,13 @@ export function cssRules(css) {
     const end = closing(text, open);
     const body = text.slice(open + 1, end);
     if (prelude.startsWith('@')) {
-      if (/^@(media|supports|layer|container|scope|document)\b/i.test(prelude)) rules.push(...cssRules(body));
+      if (/^@(media|supports|layer|container|scope|document)\b/i.test(prelude)) rules.push(...cssRules(body).map((r) => ({ ...r, conditional: true })));
     } else {
       const declarations = splitTop(body, ';')
         .map((d) => d.match(/^([-\w]+)\s*:\s*([\s\S]*)$/))
         .filter(Boolean)
         .map(([, property, value]) => ({ property: property.toLowerCase(), value: value.replace(/\s*!important\s*$/i, '').trim() }));
-      rules.push({ selectors: splitTop(prelude, ','), declarations });
+      rules.push({ selectors: splitTop(prelude, ','), declarations, conditional: false });
     }
     i = end + 1;
   }

@@ -1,12 +1,5 @@
-# SOURCE: zurp-astronomics-site — short texts of the README kit, shared by its templates (*.md of this folder)
-# AUTHOR: engineer
-# DATE: 2026-10-06
-# STATUS: active — read by zurp-o-matic/readme-kit.mjs
-# REVISED: 2026-10-06 (ticket #53) — `header`: the texts of the product README header, pasted once
-# REVISED: 2026-10-06 (ticket #66) — no licence badge in the header any more (`header.licenceAlt` gone)
-# REVISED: 2026-10-06 (ticket #75) — the two licence badges drawn by the site (`header.softwareAlt`,
-#   `header.hardwareAlt`)
-# REVISED: 2026-10-20 (ticket #115) — `footer`: the texts of the product README footer, pasted once
+# Short texts of the README kit, shared by its templates (*.md of this folder). Read by
+# zurp-o-matic/readme-kit.mjs.
 
 # The notice at the top of the files the deployment overwrites (the org README, the guide). Not the
 # product headers: those are pasted once and never again (`header` below).

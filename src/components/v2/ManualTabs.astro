@@ -1,12 +1,8 @@
 ---
-// SOURCE: zurp-astronomics-site — the manual of a product page in tabs (Overview, Assembly, Setup, Usage), the Install block in the Setup tab; nothing but its slot without a manual
-// AUTHOR: engineer
-// DATE: 2026-10-20
-// STATUS: active — ticket #111
-// REVISED: 2026-10-21 (ticket #117) — the tabs and the manual's titles stand straight, a tab no longer
-//   moves under the pointer (the selected one stays raised: a state); the tab list in the row
-//   `.z2-tabrow` (src/layouts/V2Layout.astro), the page's GitHub link (the `link` slot) at its right
-//   end — a link beside the tab list, never in it: out of the arrow keys, in the Tab order
+// The manual of a product page in tabs (Overview, Assembly, Setup, Usage), the Install block in the
+// Setup tab; nothing but its slots without a manual. The tabs and the manual's titles stand straight,
+// and a tab does not move under the pointer (the selected one is raised: a state). The GitHub link is
+// beside the tab list, never in it: out of the arrow keys, in the Tab order.
 //
 // Used by src/pages/[slug]/index.astro around its #install block (the default slot) and its #fab
 // block (the `fab` slot: the fabrication files of the product's boards, ticket #156):

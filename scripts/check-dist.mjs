@@ -1,32 +1,8 @@
 #!/usr/bin/env node
-// SOURCE: zurp-astronomics-site — post-build guard on dist/: the rendering of zUrp Astronomics — image weight ceiling, what each product page offers to install, its manual, its GitHub link, the styles
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// REVISED: 2026-10-10 (ticket #79) — cut down to the external contracts: what the human cannot see by
-//   looking at the deployed site. Image dimensions and decoding, version and licence stamps, tile
-//   order and width are gone: they are visible on the site.
-// REVISED: 2026-10-12 (ticket #96) — the firmware TOML of each chip, at its stable URL, and every part
-//   it cites, in dist/ at the size the catalog gives
-// REVISED: 2026-10-12 (ticket #96, review) — what each product page shows of it: the « Flash » block
-//   when the catalog holds a firmware, none (and no firmware/ folder) when it does not
-//   (scripts/lib/check-firmware.mjs)
-// REVISED: 2026-10-12 (ticket #101) — the ESP Launchpad TOML checks are gone: for a product whose
-//   catalog holds an ESP Web Tools publication, its manifest and every file it names in dist/ at the
-//   size the catalog gives, and the page's button on that manifest; on every page, the #install block
-//   as the catalog says (scripts/lib/check-install.mjs)
-// REVISED: 2026-10-16 (ticket #107) — the web bench: its file in dist/<slug>/bench/ byte for byte
-//   the catalog's, its button, frame and « new tab » link in the #install block; none without one
-// REVISED: 2026-10-20 (ticket #111) — the manual: on every page, its tabs as the built catalog says
-//   (none without a manual), the #install block in the Setup tab, its images in dist/<slug>/manual/
-// REVISED: 2026-10-21 (ticket #119) — no file of dist/ holds the marker of the simulator's manual
-//   files that must not be published; « About » only without the tab that replaces it (site.yml)
-//   byte for byte (scripts/lib/check-manual.mjs)
-// REVISED: 2026-10-20 (ticket #115) — the two stable URLs of the product READMEs' footer block:
-//   brand/zurp-plate.webp (the enamel plate) and brand/signature.png (the signature)
-// REVISED: 2026-10-21 (ticket #117) — the GitHub link of every product page, on the row of its
-//   manual's tabs (scripts/lib/check-manual.mjs); the site's styles straight but for the exceptions
-//   scripts/lib/check-style.mjs names, still under the pointer, ↗ on every link opening a new tab
-// STATUS: active
+// Post-build guard on dist/, the rendering of zUrp Astronomics: image weight ceiling, what each product
+// page offers to install and to fabricate, its manual, its GitHub link, the styles, the languages, the
+// icons. It is for what breaks without the human seeing it on the deployed site: what shows there at
+// a glance, as the licence stamps or the order of the tiles, is not checked (ticket #79).
 //
 // Usage: node scripts/check-dist.mjs [distDir]   (default: dist/ at the repo root)
 // Runs after the build, in CI (.gitea/workflows/ci.yml) and in the deploy workflow

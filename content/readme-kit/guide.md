@@ -25,8 +25,9 @@ change la fiche du produit (`9_Assets/zurp.yml` de son dépôt).
 Le travail est fait par le workflow GitHub Actions `.github/workflows/deploy.yml` du dépôt du
 site : construction, déploiement, puis copie du kit ici (job « README de l'org »). Il tourne à chaque
 push sur `main` du site, à chaque signal `zurp-catalog` envoyé par un dépôt produit (release
-publiée, `9_Assets/` modifié… : son workflow de signal, § 8), ou à la main (onglet **Actions** du
-site → « Deploy to GitHub Pages » → **Run workflow**).
+publiée, `9_Assets/` modifié… : son workflow de signal, § 8), une fois chaque nuit (ce qui rattrape
+un signal manqué), ou à la main (onglet **Actions** du site → « Deploy to GitHub Pages » → **Run
+workflow**).
 
 ## 1. README de l'organisation
 
@@ -68,7 +69,8 @@ Dans l'ordre :
 Un dépôt sans `LICENSE`, ou sans `LICENSE-HARDWARE`, n'affiche rien à la place du badge
 correspondant : l'image existe, vide. Le badge apparaît au build du site qui suit l'arrivée du
 fichier, sans toucher au README. La page du produit sur le site porte les mêmes licences, en deux
-tampons « Software · … » et « Hardware · … ».
+tampons, « Logiciel · … » et « Matériel · … » en français, « Software · … » et « Hardware · … » en
+anglais.
 
 GitHub met en cache les images des README : après un build, un badge peut montrer l'ancienne valeur
 pendant quelques minutes.
@@ -473,8 +475,8 @@ Une image `.img.xz`, que l'utilisateur écrit sur une carte microSD avec Raspber
 
 Un produit peut joindre à sa release un **banc web** : une page HTML autonome (sans dépendance ni
 appel réseau) qui pilote la carte par Web Serial et parle le protocole du firmware de **cette**
-release. La page du produit l'ouvre, dans son bloc Install, par-dessus la page (bouton **Bench**) ou
-dans un nouvel onglet.
+release. La page du produit l'ouvre, dans son bloc Install, par-dessus la page (bouton
+**Banc** en français, **Bench** en anglais) ou dans un nouvel onglet.
 
 - **Son nom** : `<produit>_<version>_bench.html`, en minuscules (par exemple
   `basilisk_1.2.0_bench.html`). Le site le reconnaît au suffixe exact `_bench.html` ; un seul par

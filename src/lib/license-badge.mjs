@@ -1,7 +1,5 @@
-// SOURCE: zurp-astronomics-site — the licence badges of a product README: two SVG files per product, drawn by the site at each build, at stable URLs
-// AUTHOR: engineer
-// DATE: 2026-10-06
-// STATUS: active — ticket #75
+// The licence badges of a product README: two SVG files per product, drawn by the site at each build, at
+// stable URLs (ticket #75).
 //
 // WHY. The README header of a product repository (content/readme-kit/product-header.md) is pasted
 // ONCE and never again (ticket #53): it holds only URLs whose content is served, and kept up to date,

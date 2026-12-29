@@ -1,22 +1,5 @@
-# SOURCE: zurp-astronomics-site — the site's short texts: name, tagline, signature, titles, labels, alt texts
-# AUTHOR: engineer
-# DATE: 2026-10-06
-# STATUS: active — read by src/lib/content.mjs (site pages, layout, components, social cards) and by zurp-o-matic/readme-kit.mjs
-# REVISED: 2026-10-06 (ticket #66) — `product.licenseOther`, the stamp of a licence GitHub does not recognise
-# REVISED: 2026-10-06 (ticket #75) — `product.licenseOther` moved to licences.yml (`software.unrecognised`),
-#   with the other texts of the two licences
-# REVISED: 2026-10-12 (ticket #96) — `product.flash`: the « Flash » block of a product page, and the
-#   name ESP Launchpad shows for a firmware
-# REVISED: 2026-10-12 (ticket #101) — `product.flash` is gone with ESP Launchpad: `product.install`, the
-#   #install block (ESP Web Tools button, .hex and .img.xz links with their notice)
-# REVISED: 2026-10-20 (ticket #111) — `product.manual`: the tabs of a product's manual (their titles)
-# REVISED: 2026-10-20 (ticket #115) — `signature` and `header.subtitle` are also drawn on
-#   /brand/signature.png, the signature of the product READMEs' footer block
-# REVISED: 2026-10-21 (ticket #117) — the « Source » section is gone (`sourceTitle`): `product.repoLink`,
-#   the product's GitHub link on the row of its manual's tabs; `product.newTabArrow` for every link
-#   opening a new tab, `product.downloadArrow` (was `sourceArrow`) for the others
-# REVISED: 2026-10-21 (ticket #119) — `product.manual.tabs` is the VOCABULARY of the manuals, the one
-#   source of the tabs: a list of { id, title, holds } (was a map of titles)
+# The site's short texts: name, tagline, signature, titles, labels, alt texts. Read by
+# src/lib/content.mjs (site pages, layout, components, social cards) and by zurp-o-matic/readme-kit.mjs.
 #
 # Edit the texts freely: the code only places them. `{{product}}` / `{{basedOn}}` are markers the code
 # fills (the product's name, its upstream project). Prose (several sentences) is in the .md files of
@@ -123,9 +106,11 @@ product:
   manual:
     label: 'Manuel {{product}}'
     # THE VOCABULARY of the manuals (ticket #119): the tabs a product's manual may have, held by the
-    # agency, here and nowhere else — the site reads it for the files of 9_Assets/manual/, the order
-    # and the titles of the tabs, the schema of the catalog, and the table of § 7 of the README kit
-    # guide. Adding, removing or reordering a tab, for every product, is an edit of this list.
+    # agency — the site reads it for the files of 9_Assets/manual/, the order and the titles of the
+    # tabs, and the table of § 7 of the README kit guide shows it. The schema of the catalog is the
+    # engine's and takes a file of the manual under any name (src/content.config.ts). Adding, removing
+    # or reordering a tab, for every product, is an edit of this list, and of the same ids in the same
+    # order in zurp-o-matic.yml (`vocabulary.manualTabs`: test/engine.test.mjs keeps them equal).
     #   id      the file's name (`<id>.fr.md`, `<id>.en.md`) and the tab's anchor (`#<id>`): lower
     #           case letters, digits and `-`, starting with a letter; never `install` (the anchor of
     #           the Install block). `setup` must stay: the Install block is in its tab

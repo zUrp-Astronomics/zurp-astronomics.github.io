@@ -1,16 +1,8 @@
-// SOURCE: zurp-astronomics-site — the tests of a product's manual (ticket #111): the files read in both backends, the language and its fall-back, the Markdown delivered as written by the engine and rendered by the site (front matter, raw HTML, links), the images (delivered in their original bytes and shown in the site's variants, or left out and reported), the tabs of the page with the Install block in Setup, the report, the simulator's demo manuals, the guard of the pages
-// AUTHOR: engineer
-// DATE: 2026-10-20
-// STATUS: active
-// REVISED: 2026-10-21 (ticket #117) — test 9: the guard of the GitHub link, on the row of the tabs
-// REVISED: 2026-10-21 (ticket #119) — the tabs are the vocabulary of content/site.yml: test 1, the
-//   folder listed in both backends and every .md outside the vocabulary reported, never read; test
-//   5, the titles from the vocabulary; test 7, Basilisk's notes.en.md; tests 10 and 11, the
-//   vocabulary as the one source (a tab added, reordered, as data) and a malformed one failing
-// REVISED: 2026-10-21 (ticket #119, review) — test 7: Basilisk's api.en.md, Overview.md, notes.en.md
-//   (one report line each), its root image and drafts/ (nothing); test 8: the marker check of
-//   dist/; tests 10–11: `replacesAbout`; test 12: the closed schema of the collection; test 13: no
-//   tab named in the code but MANUAL_INSTALL_TAB
+// The tests of a product's manual (ticket #111): the files read in both backends, the languages, the
+// Markdown delivered as written by the engine and rendered by the site (front matter, raw HTML, links),
+// the images (delivered in their original bytes and shown in the site's variants, or left out and
+// reported), the tabs of the page — the vocabulary of content/site.yml — with the Install block in
+// Setup, the report, the simulator's demo manuals, the guard of the pages.
 //
 // Run with `npm test` (needs `npm ci`). The convention is the agency's (§ 7 of
 // content/readme-kit/guide.md): a project builds its manual on it, so every rule of it is tested
@@ -748,7 +740,7 @@ const textsOf = (...files) => {
   return `<div class="manual-texts" data-lang-group="${langs.join(' ')}">${files.map(([lang, html]) => `<div class="manual-text" lang="${lang}"${lang === shown ? '' : ' data-lang-off'} data-manual-text>${html}</div>`).join('')}</div>`;
 };
 
-test('8. the guard of the pages (scripts/check-manual.mjs): tabs as the catalog says, titled in every language of the site, the #install block in Setup, the texts in their language, their images the site\'s WebP variants, never an original in dist/; nothing of a manual without one', () => {
+test('8. the guard of the pages (scripts/lib/check-manual.mjs): tabs as the catalog says, titled in every language of the site, the #install block in Setup, the texts in their language, their images the site\'s WebP variants, never an original in dist/; nothing of a manual without one', () => {
   const texts = TEXTS;
   const distDir = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
   const original = Buffer.from('the original bytes');
@@ -902,7 +894,7 @@ test('8c. scripts/check-dist.mjs on the dist/ the build wrote: it passes as buil
   }
 });
 
-test('9. the guard of the GitHub link (scripts/check-manual.mjs, ticket #117): one link to the repository, « GitHub ↗ » in a new tab, on the row of the tabs beside the tab list — without a manual, alone under the pitch', () => {
+test('9. the guard of the GitHub link (scripts/lib/check-manual.mjs, ticket #117): one link to the repository, « GitHub ↗ » in a new tab, on the row of the tabs beside the tab list — without a manual, alone under the pitch', () => {
   const texts = TEXTS;
   const product0 = texts.fr.site.product;
   const repo = 'https://github.com/zUrp-Astronomics/gizmo';

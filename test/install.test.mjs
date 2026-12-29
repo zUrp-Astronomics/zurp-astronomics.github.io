@@ -1,16 +1,7 @@
-// SOURCE: zurp-astronomics-site — the tests of what a product publishes to install (ticket #101): the release selected, the ESP Web Tools manifest's validation, the downloads (GitHub: 200 and 302, the token kept off the storage host), the .hex / .img.xz links, the pinned ESP Web Tools, the report, what the product page and its firmware/ folder show
-// AUTHOR: engineer
-// DATE: 2026-10-12
-// REVISED: 2026-10-12 (ticket #96, review) — test 7: the « Flash » block of a product page and its
-//   firmware/ folder, as scripts/check-dist.mjs checks them on every build
-// REVISED: 2026-10-12 (ticket #101) — renamed from test/firmware.test.mjs and rewritten: ESP Launchpad
-//   and zurp-firmware.json are gone; ESP Web Tools manifest.json, .hex, .img.xz (src/lib/catalog/install.mjs)
-// REVISED: 2026-10-13 (ticket #101, review of PR #103) — test 1: the draft carries a `published_at`
-//   (the `draft` flag alone must leave it out); test 3b: the catalog report's three cases
-// REVISED: 2026-10-16 (ticket #107) — the web bench: tests 9 to 11 (the suffix, the release it is
-//   taken from, its problems through the real chain of the report, the page and dist/ checks); test 6
-//   publishes Basilisk's bench of v0.1.0, never the one of v0.2.0
-// STATUS: active
+// The tests of what a product publishes to install (ticket #101): the release selected, the ESP Web
+// Tools manifest's validation, the downloads (GitHub: 200 and 302, the token kept off the storage host),
+// the .hex / .img.xz links, the web bench (ticket #107), the pinned ESP Web Tools, the report, what the
+// product page and its firmware/ and bench/ folders show.
 //
 // Run with `npm test` (needs `npm ci`). The contract with the products is external: a product builds
 // its release workflow on it, so every rule of it is tested here, on the side where it lives — the

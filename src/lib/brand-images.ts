@@ -1,9 +1,4 @@
-// SOURCE: zurp-astronomics-site — stable-URL brand images for the GitHub READMEs: convention + renderer
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-20 (ticket #115) — the footer of the product READMEs: the enamel plate
-//   (brand/zurp-plate.webp) and the signature (brand/signature.png, src/lib/signature-image.mjs)
+// Stable-URL brand images for the GitHub READMEs: convention + renderer.
 //
 // WHY. Astro serves optimised images under /_astro/<name>.<hash>.webp: the address changes every
 // time the image does. The READMEs of the GitHub organisation and of the product repositories
@@ -67,8 +62,9 @@
 // as the browsers' files of the pages (src/assets/fonts/fonts.css), cut by alphabet, and not as a font
 // the site draws images with. The motto (content/en.yml, `header.subtitle`) is therefore frozen in it:
 // change the text, and the image has to be made again (test/social-card.test.mjs fails until it is).
-// The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs; it mirrors the paths
-// below — change both together, or never.
+// The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs: its templates,
+// content/readme-kit/*.md, write out in full those they cite — change a path below and there together,
+// or never.
 // The pixels go through Astro's own configured image service (sharp), the one the pages use.
 // zurp-o-matic/kit-urls.mjs, run after the build and the kit (CI and deployment), fails when a URL of
 // the site the README kit cites is not a file of dist/: a broken README link turns CI red. A file the

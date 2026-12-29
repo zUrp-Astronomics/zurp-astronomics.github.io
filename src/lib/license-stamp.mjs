@@ -1,10 +1,6 @@
-// SOURCE: zurp-astronomics-site — the two licences of a product, as its repository declares them: identified (software: GitHub's detection of LICENSE; hardware: the first line of LICENSE-HARDWARE), and their stamps on the product page
-// AUTHOR: engineer
-// DATE: 2026-10-06
-// STATUS: active — ticket #66, two licences since ticket #75
-// REVISED: 2026-10-06 (ticket #75) — two licences, two files: the software one (LICENSE, GitHub's
-//   detection, unchanged) and the hardware one (LICENSE-HARDWARE, its first line looked up in
-//   content/licences.yml); one stamp each, « Software · … » and « Hardware · … »
+// The two licences of a product, as its repository declares them: identified (software: GitHub's
+// detection of LICENSE; hardware: the first line of LICENSE-HARDWARE), and their stamps on the product
+// page, one each.
 //
 // THE RULES (the human's, 2026-10-06):
 //   - the software licence is `LICENSE` at the root of the product's repository, as GitHub detects it

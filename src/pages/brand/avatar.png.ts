@@ -1,7 +1,4 @@
-// SOURCE: zurp-astronomics-site — stable URL /brand/avatar.png: the complete drawing, 480 × 480 PNG — the GitHub organisation avatar
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
+// Stable URL /brand/avatar.png: the complete drawing, 480 × 480 PNG — the GitHub organisation avatar.
 //
 // Published at https://zurp-astronomics.github.io/brand/avatar.png, rendered at build time
 // (losslessly) from src/assets/brand/avatar.png. The human downloads it and uploads it in the

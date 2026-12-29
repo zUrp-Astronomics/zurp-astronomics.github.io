@@ -1,14 +1,10 @@
-// SOURCE: zurp-astronomics-site — reads content/: the texts and short data of the site and of the README kit (YAML, Markdown, Mustache markers)
-// AUTHOR: engineer
-// DATE: 2026-10-06
-// STATUS: active
-// REVISED: 2026-10-06 (ticket #66) — content/licences/ is gone: a product's licence is its repository's
-//   LICENSE, as GitHub detects it (src/lib/license-stamp.mjs); the site holds no licence rule of its own
-// REVISED: 2026-10-06 (ticket #72) — content/catalog.yml lists no products any more: the site
-//   publishes the products it discovers in the organisation's repositories (src/lib/catalog/)
-// REVISED: 2026-10-06 (ticket #75) — content/licences.yml (licenseContent): the vocabulary of the two
-//   licences of a product, software and hardware — stamps, badges, the titles of the hardware
-//   licences. Still no licence of a product here: each one is its repository's file
+// Reads content/: the texts and short data of the site (YAML, Markdown, Mustache markers).
+//
+// What is a product's own is not here: content/catalog.yml lists no product (the site publishes the
+// products it discovers in the organisation's repositories, zurp-o-matic/catalog/), and
+// content/licences.yml (licenseContent) is only the vocabulary of the two licences of a product,
+// software and hardware — stamps, badges, the titles of the hardware licences: each licence is its
+// repository's file (src/lib/license-stamp.mjs).
 //
 // THE RULE (the human's, ticket #49): a fixed structure on one side (src/, scripts/), the resources
 // on the other — content/, at the repository root. Every text meant for a reader (prose, titles, link
@@ -160,10 +156,10 @@ const MANUAL_RESERVED_IDS = new Set(['install', 'fab']);
  * may have, in the order of the page — each `{ id, title, holds }` — and `aboutTab`, the id of the
  * tab marked `replacesAbout: true` (at most one; null when none), which replaces the « About »
  * section of a page that has it. The site's source of the tabs: the order and titles of the page
- * (src/lib/manual.mjs) and the schema of the catalog (src/content.config.ts) come from it; the
- * titles and what each tab holds, for the table of § 7 of the README kit guide, too. The same ids,
- * in the same order, are in zurp-o-matic.yml (`vocabulary.manualTabs`, which the README kit reads —
- * the engine delivers every file of 9_Assets/manual/, whatever its name): test/engine.test.mjs keeps
+ * (src/lib/manual.mjs) come from it; the titles and what each tab holds, for the table of § 7 of the
+ * README kit guide, too. The schema of the catalog does not: it is the engine's, and takes a file of
+ * the manual under any name (src/content.config.ts). The same ids, in the same order, are in
+ * zurp-o-matic.yml (`vocabulary.manualTabs`, which the README kit reads — the engine delivers every file of 9_Assets/manual/, whatever its name): test/engine.test.mjs keeps
  * them equal.
  * A malformed vocabulary is the site's fault, not a project's: it fails, with the key named.
  * @param {unknown} site content/site.yml, parsed

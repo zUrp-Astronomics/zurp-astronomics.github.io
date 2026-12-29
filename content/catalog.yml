@@ -1,16 +1,12 @@
-# SOURCE: zurp-astronomics-site — the catalog's vocabulary: sections, status labels, status badge texts
-# AUTHOR: engineer
-# DATE: 2026-10-06
-# STATUS: active — read by src/lib/content.mjs (site, product sheet validation, README kit, status badge JSON)
-# REVISED: 2026-10-06 (ticket #53) — `statusBadge`: the texts of the status JSON (/brand/status/<slug>.json)
-# REVISED: 2026-10-06 (ticket #72) — no list of products here any more: the site publishes the
-#   products it discovers in the organisation's repositories (src/lib/catalog/)
+# The catalog's vocabulary: sections, status labels, status badge texts. Read by src/lib/content.mjs
+# (the pages, the status badge JSON). No list of products here: the site publishes the products it
+# discovers in the organisation's repositories (zurp-o-matic/catalog/).
 
 # Catalog sections, in display order (home page shelves; the README kit shows their English
 # titles, readme-kit/sections.yml). `id` is what a product sheet names in its `section:` field —
 # change an id only together with every sheet using it; `title` is free text. Inside a
 # section, the order of the products is not set here: the latest release first, then by name
-# (src/lib/catalog/assemble.mjs).
+# (zurp-o-matic/catalog/assemble.mjs).
 sections:
   - id: mounts
     title: Montures
@@ -21,8 +17,8 @@ sections:
   - id: future
     title: À venir
 
-# Status of a product: its label (product page badge, org README, status badge of the product
-# README) and the colour of that badge (a shields.io colour name).
+# Status of a product: its label (product page badge, status badge of the product README) and the
+# colour of that badge (a shields.io colour name).
 statuses:
   wip:
     label: En cours

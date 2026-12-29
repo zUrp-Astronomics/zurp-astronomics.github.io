@@ -1,7 +1,4 @@
-// SOURCE: zurp-astronomics-site — stable URLs /brand/social/<slug>.jpg: each product repository's GitHub social preview card
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
+// Stable URLs /brand/social/<slug>.jpg: each product repository's GitHub social preview card.
 //
 // Published at https://zurp-astronomics.github.io/brand/social/<slug>.jpg — one 1280 × 640 px JPEG
 // per product of the catalog (src/data/catalog.ts; <slug> = its `slug`), composed at build time from the

@@ -10,13 +10,13 @@
 // WHAT THE SITE READS IN IT. The engine knows no format: the site's interpretation
 // (src/lib/catalog-interpretation.mjs, the module zurp-o-matic.yml names) adds to each product what
 // zUrp Astronomics makes of its artifacts and of its files — `install` (the ESP Web Tools manifest,
-// the .hex / .img.xz links, the web bench: src/lib/install.mjs) and `hardwareLicense` — the same
-// function the engine called while reading, on the same product, the bytes read beside the snapshot.
+// the .hex / .img.xz links, the web bench: src/lib/install.mjs), `fab` (the fabrication files of its
+// boards: src/lib/fab.mjs) and `hardwareLicense` (src/lib/license-stamp.mjs) — the same function the
+// engine called while reading, on the same product, the bytes read beside the snapshot.
 //
-// Every page and endpoint that lists products reads `getCatalog()`: src/pages/index.astro,
-// src/pages/[slug]/index.astro, src/pages/brand/posters/[slug].webp.ts,
-// src/pages/brand/social/[slug].jpg.ts. The scripts that run after the build assemble the same
-// catalog from the same snapshot (zurp-o-matic/catalog/built.mjs), with the same function
+// Every page and endpoint of src/pages/ that lists products reads `getCatalog()`. The scripts that run
+// after the build assemble the same catalog from the same snapshot
+// (zurp-o-matic/catalog/built.mjs), with the same function
 // (zurp-o-matic/catalog/assemble.mjs) and the same order inside a section: the one the organisation's
 // interpretation declares (`compareInSection`, zurp-o-matic/catalog/interpretation.mjs, loaded as the
 // scripts load it), else the engine's default (the latest release first, then by name); the sections

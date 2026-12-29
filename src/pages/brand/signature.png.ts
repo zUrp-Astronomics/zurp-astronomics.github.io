@@ -1,7 +1,5 @@
-// SOURCE: zurp-astronomics-site — stable URL /brand/signature.png: the signature of the product READMEs' footer, drawn from content/site.yml
-// AUTHOR: engineer
-// DATE: 2026-10-20
-// STATUS: active — ticket #115
+// Stable URL /brand/signature.png: the signature of the product READMEs' footer, drawn from
+// content/site.yml (ticket #115).
 //
 // Published at https://zurp-astronomics.github.io/brand/signature.png — an opaque 800 px wide PNG,
 // rewritten at each build from content/site.yml (`signature`, `header.subtitle`): edit a text there,

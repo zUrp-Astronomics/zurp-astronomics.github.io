@@ -1,10 +1,5 @@
-# SOURCE: zurp-astronomics-site — build the site from the organisation's product repositories, deploy it to GitHub Pages, then publish the README kit to zUrp-Astronomics/.github
-# AUTHOR: engineer
-# DATE: 2026-10-06
-# STATUS: active
-# REVISED: 2026-10-06 (ticket #72) — full discovery: invalid repositories skipped, the catalog report in the job summary
-# REVISED: 2026-10-12 (ticket #96) — the firmware of the products: served from Pages for ESP Launchpad
-# REVISED: 2026-10-12 (ticket #101) — ESP Launchpad gone: ESP Web Tools manifest, .hex and .img.xz
+# Builds the site from the organisation's product repositories, deploys it to GitHub Pages, then
+# publishes the README kit to zUrp-Astronomics/.github.
 #
 # THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github, zurp-o-matic/catalog/): the sheets
 # 9_Assets/zurp.yml and the releases of the public repositories of zUrp-Astronomics, with this job's

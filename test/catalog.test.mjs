@@ -1,28 +1,7 @@
-// SOURCE: zurp-astronomics-site — the tests of the site: the catalog rules we wrote ourselves, and the README kit the organisation consumes
-// AUTHOR: engineer
-// DATE: 2026-10-06
-// REVISED: 2026-10-10 (ticket #79) — one test per rule of the list the human kept, nothing else: the
-//   site is a showcase the human looks at on every deployment; only what breaks invisibly is tested.
-// REVISED: 2026-10-10 (ticket #83) — the product header's poster is the relative 9_Assets/<slug>.webp,
-//   its block checked byte for byte; the org README keeps the absolute poster URLs
-// REVISED: 2026-10-10 (ticket #92) — the products folder of content/ is gone, and with it its rules
-//   (an invalid local sheet fails the build, the repository wins over the folder, the org as
-//   « Source » link); test 8: the offline build publishes the eight products, Cyclops and Wraith
-//   included
-// REVISED: 2026-10-12 (ticket #96) — test 7: the guide's workflow extract keeps its GitHub
-//   expressions `${{ … }}` (not Mustache markers); the firmware has its own file, test/firmware.test.mjs
-// REVISED: 2026-10-12 (ticket #101) — test 7: the guide's § 6 gives the README sentence of the
-//   contract word for word, and no ESP Launchpad link any more; what installs has its own file,
-//   test/install.test.mjs
-// REVISED: 2026-10-13 (ticket #101, review of PR #103) — test 4: the draft carries the latest
-//   `published_at`, so the `draft` flag alone is what leaves it out
-// REVISED: 2026-10-13 (ticket #102) — test 7: the ESP README sentence names Firefox, Chrome and Edge
-//   (ESP Web Tools' browsers), and no « (Chrome or Edge) » is left in the rendered guide
-// REVISED: 2026-10-21 (ticket #119) — test 7: the guide's § 7 table of the manual's tabs and their
-//   anchors, from the vocabulary of content/site.yml
-// REVISED: 2026-10-20 (ticket #115) — test 7: the footer block readme-kit/footer.md, byte for byte,
-//   and the guide naming it; test 9: the signature image follows content/site.yml
-// STATUS: active
+// The tests of the site: the catalog rules we wrote ourselves, and the README kit the organisation
+// consumes. One test per rule of the list the human kept, nothing else (ticket #79): the site is a
+// showcase the human looks at on every deployment; only what breaks invisibly is tested. What installs
+// has its own file, test/install.test.mjs.
 //
 // Run with `npm test` (needs `npm ci`). A case the simulator does not hold is built in a temporary
 // simulator (makeSim); a temporary site root (tempRoot) when the build's snapshot is needed: the

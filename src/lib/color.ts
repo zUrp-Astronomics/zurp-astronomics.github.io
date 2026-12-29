@@ -1,7 +1,4 @@
-// SOURCE: zurp-astronomics-site — text colour that stays readable on a product accent fill, and the accent fill nudged to reach WCAG AA
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
+// Text colour that stays readable on a product accent fill, and the accent fill nudged to reach WCAG AA.
 
 const INK = '#1a1714';
 const PAPER = '#f7eed6';

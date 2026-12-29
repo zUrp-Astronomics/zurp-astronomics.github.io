@@ -1,7 +1,5 @@
-// SOURCE: zurp-astronomics-site — stable URLs /brand/badges/<slug>/software.svg and hardware.svg: the licence badges of each product's README header
-// AUTHOR: engineer
-// DATE: 2026-10-06
-// STATUS: active — ticket #75
+// Stable URLs /brand/badges/<slug>/software.svg and hardware.svg: the licence badges of each product's
+// README header (ticket #75).
 //
 // Published at https://zurp-astronomics.github.io/brand/badges/<slug>/<kind>.svg — two per product of
 // the catalog (src/data/catalog.ts), `software` and `hardware`, rewritten at each build: the badge of

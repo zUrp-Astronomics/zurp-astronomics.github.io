@@ -1,7 +1,5 @@
-// SOURCE: zurp-astronomics-site — site icons (favicon, apple-touch-icon, 192 px icon) and the GitHub organisation avatar, rendered at build time from one drawing
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
+// Site icons (favicon, apple-touch-icon, 192 px icon) and the GitHub organisation avatar, rendered at
+// build time from one drawing.
 //
 // SOURCE DRAWING. src/assets/brand/avatar.png — the steampunk brass refractor on a starry blueprint,
 // in a worn cream frame with a red rule: 480 × 480 PNG, RGB, copied as is from the workshop

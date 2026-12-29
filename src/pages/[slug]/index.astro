@@ -1,36 +1,7 @@
 ---
-// SOURCE: zurp-astronomics-site — /<slug>/ product page of the main site (v2): series 2 poster on a riveted mount, worn plate sheet
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-06 (ticket #49) — the page's own texts (title, status labels, titles, « based on ») come from content/
-// REVISED: 2026-10-06 (ticket #66) — one licence stamp, the licence GitHub detects in the product's
-//   repository, only when there is one; the site's licence rule (two stamps, a sentence) is gone
-// REVISED: 2026-10-06 (ticket #75) — two stamps, each only when its licence exists: « Software · … »
-//   (LICENSE, as GitHub detects it) and « Hardware · … » (LICENSE-HARDWARE, its first line)
-// REVISED: 2026-10-12 (ticket #96) — the « Flash » block, only when the product's repository
-//   publishes a firmware: one ESP Launchpad link per chip, named by its chip, the version flashed,
-//   the whole flash erased (texts: content/site.yml, `product.flash`); `data-flash` on the block for
-//   scripts/check-dist.mjs (review of #96)
-// REVISED: 2026-10-12 (ticket #101) — the « Flash » block is gone with ESP Launchpad: the #install
-//   block, only when the release the product installs from carries a valid installable file — the
-//   ESP Web Tools button (src/components/v2/EspInstallButton.astro) on the manifest the site copies,
-//   the version installed, the .hex / .img.xz links with their notice (texts: content/site.yml,
-//   `product.install`); `id="install"` (a stable anchor) and `data-install` for scripts/check-dist.mjs
-// REVISED: 2026-10-16 (ticket #107) — the web bench, in the #install block when the catalog holds
-//   one: a button opening a near full-screen <dialog> on an <iframe allow="serial">, its `src` set
-//   only when the dialog opens, and an « open in a new tab » link to the same URL (texts:
-//   content/site.yml, `product.install.bench`)
-// REVISED: 2026-10-20 (ticket #111) — the manual: when the product's repository writes one
-//   (9_Assets/manual/), its tabs (src/components/v2/ManualTabs.astro, src/lib/manual.mjs), the
-//   #install block in the Setup tab, « About » replaced by the Overview tab when there is one; the
-//   tabs' behaviour in the page's script. Without a manual, the page is unchanged
-// REVISED: 2026-10-21 (ticket #117) — the stamps stand straight, the buttons and links no longer lift
-//   under the pointer; the « Source » section is gone: the product's GitHub link (`data-repo-link`,
-//   « GitHub ↗ », a new tab) at the right end of the row of the manual's tabs — without a manual, the
-//   same row with the link alone, under the pitch; the bench's « new tab » link takes ↗ too
-// REVISED: 2026-10-21 (ticket #119) — the tab that replaces « About » is the one the vocabulary of
-//   content/site.yml marks `replacesAbout` (Overview), no tab named here
+// /<slug>/, product page of the main site (v2): series 2 poster on a riveted mount, worn plate sheet.
+// The page's own texts come from content/. The stamps stand straight, and nothing moves under the
+// pointer.
 //
 // Content: tagline, category, badges (status, version of the latest release when there is one,
 // software and hardware licences, each when there is one, based on), the row of the manual's tabs

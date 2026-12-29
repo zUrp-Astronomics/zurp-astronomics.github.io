@@ -38,9 +38,10 @@ Le moteur livre son propre kit, en anglais : `zurp-o-matic/readme-kit/`. Une org
 déclare aucune clé de kit dans son `zurp-o-matic.yml` (ni `readmeKit`, ni `files.readmeKit*`)
 obtient un kit complet depuis ces gabarits. Une organisation en remplace un en écrivant un fichier
 **de même nom** dans le dossier que nomme `files.readmeKitTemplates` : ce gabarit-là, et lui seul,
-est le sien ; les autres restent ceux du moteur. Astronomics les remplace tous (`content/readme-kit/`), sauf
-`signal-workflow.md` et `member-check.md` : son workflow de signal et son étape de CI du contrôle sont
-ceux du moteur.
+est le sien ; les autres restent ceux du moteur. Astronomics en remplace cinq (`content/readme-kit/`) ;
+quatre restent ceux du moteur : `signal-workflow.md` (le workflow de signal), `member-check.md`
+(l'étape de CI du contrôle), `member-readme.md` (le squelette du README d'un membre) et
+`member-sheet.md` (l'exemple de fiche d'un membre).
 Une clé de fichier absente veut dire « défaut du moteur » : le kit ne lit aucun fichier du site que
 la configuration ne nomme pas.
 

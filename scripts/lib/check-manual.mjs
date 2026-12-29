@@ -1,15 +1,9 @@
-// SOURCE: zurp-astronomics-site — what a product's page must be in dist/ after the build: the manual's tabs as the catalog says, the Install block in the Setup tab, the images in place as the site's variants, never an original; nothing of a manual without one
-// AUTHOR: engineer
-// DATE: 2026-10-20
-// STATUS: active — ticket #111
-// REVISED: 2026-10-21 (ticket #117) — the product's GitHub link (repoLinkProblems), on every product
-//   page: on the row of the manual's tabs, beside the tab list and never in it; without a manual, the
-//   same row with the link alone, under the pitch. The guard of a page without a manual is unchanged:
-//   the link is no tab, its row no [data-manual]
-// REVISED: 2026-10-21 (ticket #119) — the Setup tab is MANUAL_INSTALL_TAB (src/lib/content.mjs), the
-//   tabs and their titles those of the vocabulary of content/site.yml, the tab that replaces « About »
-//   the one it marks `replacesAbout` (`texts.aboutTab`); unpublishedProblems: no file of dist/ holds
-//   the marker of the simulator's manual files that must not be published
+// What a product's page must be in dist/ after the build: the manual's tabs as the catalog says, the
+// Install block in the Setup tab (MANUAL_INSTALL_TAB, src/lib/content.mjs), the images in place as the
+// site's variants, never an original; nothing of a manual without one; the product's GitHub link on
+// every page. The tabs, their titles and the one that replaces « About » (`replacesAbout`) are the
+// vocabulary of content/site.yml. And no file of dist/ may hold the marker of the simulator's manual
+// files that must not be published (unpublishedProblems).
 //
 // Pure checks, called by scripts/check-dist.mjs on every product of the built catalog and tested by
 // test/manual.test.mjs. Each returns the list of its problems, empty when the product is as the

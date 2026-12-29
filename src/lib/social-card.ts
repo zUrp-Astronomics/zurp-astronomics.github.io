@@ -1,8 +1,5 @@
-// SOURCE: zurp-astronomics-site — GitHub "Social preview" card of a product repository: series 2 poster on the soot wall, with the product's name
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-06 (ticket #49) — the signature is passed in (the site's `name`, content/site.yml)
+// GitHub "Social preview" card of a product repository: series 2 poster on the soot wall, with the
+// product's name.
 //
 // Served at https://zurp-astronomics.github.io/brand/social/<slug>.jpg by
 // src/pages/brand/social/[slug].jpg.ts (convention: src/lib/brand-images.ts). The human downloads it

@@ -1,7 +1,6 @@
-# SOURCE: zurp-astronomics-site — the licences' vocabulary: the stamps of the product pages, the licence badges of the product READMEs, the titles of the hardware licences
-# AUTHOR: engineer
-# DATE: 2026-10-06
-# STATUS: active — read by src/lib/content.mjs (licenseContent), for src/lib/license-stamp.mjs and src/lib/license-badge.mjs — ticket #75
+# The licences' vocabulary: the stamps of the product pages, the licence badges of the product READMEs,
+# the titles of the hardware licences. Read by src/lib/content.mjs (licenseContent), for
+# src/lib/license-stamp.mjs and src/lib/license-badge.mjs.
 #
 # A product has two licences, each declared by its repository, in its own file (the human's rule,
 # ticket #75):

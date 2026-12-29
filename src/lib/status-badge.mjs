@@ -1,7 +1,5 @@
-// SOURCE: zurp-astronomics-site — the status badge of a product README: the shields.io « endpoint » JSON published by the site at each build, its stable URL
-// AUTHOR: engineer
-// DATE: 2026-10-06
-// STATUS: active — ticket #53
+// The status badge of a product README: the shields.io « endpoint » JSON published by the site at each
+// build, its stable URL (ticket #53).
 //
 // WHY. The README header of a product repository (content/readme-kit/product-header.md) is pasted
 // ONCE and never again: it holds only URLs whose content is served, and kept up to date, elsewhere.

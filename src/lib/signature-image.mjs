@@ -1,7 +1,5 @@
-// SOURCE: zurp-astronomics-site — the signature of the product READMEs' footer as an image: content/site.yml's `signature` and `header.subtitle`, drawn by the site at each build, at a stable URL
-// AUTHOR: engineer
-// DATE: 2026-10-20
-// STATUS: active — ticket #115
+// The signature of the product READMEs' footer as an image: content/site.yml's `signature` and
+// `header.subtitle`, drawn by the site at each build, at a stable URL (ticket #115).
 //
 // WHY. The footer block of a product README (content/readme-kit/product-footer.md) is pasted ONCE
 // and never again, like the header: it holds only URLs whose content the site serves and keeps up to

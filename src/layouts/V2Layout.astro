@@ -1,11 +1,6 @@
 ---
-// SOURCE: zurp-astronomics-site — layout of the main site (v2, at `/`: series 2 posters, worn plate look)
-// AUTHOR: engineer
-// DATE: 2026-10-03
-// STATUS: active
-// REVISED: 2026-10-06 (ticket #49) — default description and og:site_name from content/site.yml
-// REVISED: 2026-10-21 (ticket #117) — the title bands stand straight (the torn edge, the screen and the
-//   offset ghost stay); `.z2-tabrow`, the row of a product page's manual tabs and its GitHub link
+// Layout of the main site (v2, at `/`: series 2 posters, worn plate look). The default description (the
+// site's motto) and og:site_name are texts of content/ (site.yml, and its English en.yml).
 //
 // The site's only layout since the v1 archive (/alternate/, V1Layout.astro) was deleted (ticket #35).
 // Head contract: noindex, OG/Twitter, icons (favicon + apple-touch-icon, src/lib/site-icons.ts). Every global rule below is scoped under
@@ -306,7 +301,8 @@ const ogImageURL = new URL(ogImage, Astro.site ?? siteUrl).toString();
   /*
    * The red name block on a black band, its edges torn — the posters' signature move. Straight
    * (ticket #117: the site measures, a crooked page says otherwise).
-   * Red letters on black: large display text only (≈ 4.5:1), with a misregistered cream ghost.
+   * Red letters on black: large display text only (≈ 4.0:1, enough for a large title), with a
+   * misregistered cream ghost.
    */
   html.z2 .z2-band {
     display: block;

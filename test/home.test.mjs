@@ -526,7 +526,7 @@ test('15. the rocket\'s sheet hangs the right way up, and its arrow points down 
   assert.match(declared(css, '.home-plan:before').transform ?? declared(css, '.home-plan::before').transform, /^translate\(\d+px,\s*\d+px\)$/);
 });
 
-test('16. the line chalked on the wall in the big header, under the subtitle: its words, in each language, once on the page, a text every reader gets; in the hand and the white of the sketches, 22 px, 0.05em between its letters, at every width; cut after its comma and nowhere else where it takes two lines; at -1.5 degrees, on purpose; still under the pointer; nothing of it beside the poster nor in the compact bar', { skip }, () => {
+test('16. the line chalked on the wall in the big header, under the subtitle: its words, in each language, once on the page, a text every reader gets; in the hand and the white of the sketches, 22 px, 0.05em between its letters, smaller on phones (test/header.test.mjs, test 6b); cut after its comma and nowhere else where it takes two lines; at -1.5 degrees, on purpose; still under the pointer; nothing of it beside the poster nor in the compact bar', { skip }, () => {
   const { doc, css, styleOf } = home;
   const LINE = { en: 'Low-tech by conviction, over-engineered by principle.', fr: 'Low-tech par conviction, surdimensionné par principe.' };
   const line = doc.querySelector('.site-head-full .site-head-subtitle + .chalk-line');
@@ -547,15 +547,17 @@ test('16. the line chalked on the wall in the big header, under the subtitle: it
   assert.deepEqual([...doc.querySelector('.display').children].map((el) => el.className), ['affiche', 'aside'], 'the poster and its label, nothing under them');
 
   const rules = cssRules(css).filter((r) => r.selectors.some((s) => /\.chalk-line(?![-\w])/.test(s)));
-  assert.equal(rules.length, 1, 'one rule, at every width and in every state');
+  assert.equal(rules.length, 2, 'one rule, and one for phones, in every state');
+  assert.deepEqual(Object.keys(declared(inMedia(css, PHONE), '.chalk-line')).sort(), ['--tracking', 'font-size', 'margin-bottom', 'margin-inline'], 'on phones, its size and its place only');
   const rule = declared(outOfMedia(css), '.chalk-line');
   assert.equal(rule['font-family'], 'var(--z2-font-hand)');
   assert.deepEqual(colours(rule.color), colours(declared(css, 'html.z2.home .home-chalk text').fill), 'the white of the sketches');
   assert.deepEqual(colours(rule.color), [[0xea, 0xf2, 0xff, 1]]);
   assert.equal(rule['font-size'], '22px');
-  for (const property of ['letter-spacing', 'padding-left']) assert.match(rule[property], /^0?\.05em$/, 'the last letter\'s spacing balanced on the left');
+  assert.match(rule['--tracking'], /^0?\.05em$/);
+  for (const property of ['letter-spacing', 'padding-left']) assert.equal(rule[property], 'var(--tracking)', 'the last letter\'s spacing balanced on the left');
   assert.equal(rule['text-align'], 'center');
-  assert.match(rule.margin, /^11px 0 0$/, 'in the flow, as wide as the content');
+  assert.equal(rule.margin, 'var(--head-chalk-gap) 0 0', 'in the flow, as wide as the content, where the big header puts it');
   for (const property of ['position', 'width', 'left', 'top']) assert.equal(rule[property], undefined, property);
   assert.equal(styleOf(line).transform, 'rotate(-1.5deg)');
 });
@@ -639,11 +641,18 @@ test('18. under 720 px, one column of 480 px at most, in the middle, the poster 
  * places): from each inside width of the label, in px, how many.
  */
 const PITCH_LINES = [[0, 8], [190, 7], [217, 6]];
+/** The height of the label in a window `width` px wide, `inside` px of it for its text. */
+function labelHeight(css, doc, width, inside) {
+  const [label, tagline, pitch] = ['.cartel', '.cartel .tagline', '.cartel .pitch'].map((s) => doc.querySelector(s));
+  const px = (el, p) => css.px(el, p, width);
+  const lines = PITCH_LINES.findLast(([from]) => inside >= from)[1];
+  return px(label, 'padding-top') + 2 * css.line(tagline, width) + px(tagline, 'padding-bottom') + px(tagline, 'border-bottom-width') + px(tagline, 'margin-bottom') + lines * css.line(pitch, width) + px(label, 'padding-bottom');
+}
 
 test('19. the « => GitHub » stamp, hung under the label out of the flow, ends 24 px at least over the red band of the manifesto, tilt included, at every width from 720 px on, a classic scroll bar in the window or not; no room is kept under the poster for a line that is no longer there', { skip }, () => {
   const { doc } = home;
   const css = styled(doc);
-  const [hero, display, label, tagline, pitch, hook, stamp, manifesto, title] = ['.hero', '.display', '.cartel', '.cartel .tagline', '.cartel .pitch', '.stamp-hook', '.stamp', '.manifesto', '.manifesto .section-title'].map((s) => doc.querySelector(s));
+  const [hero, display, hook, stamp, manifesto, title] = ['.hero', '.display', '.stamp-hook', '.stamp', '.manifesto', '.manifesto .section-title'].map((s) => doc.querySelector(s));
   assert.equal(css.value(hook, 'position', 1440), 'absolute');
   assert.equal(css.value(hook, 'top', 1440), '100%', 'from the bottom of the label');
   assert.equal(css.value(display, 'align-items', 1440), 'center', 'the label centred on the poster');
@@ -651,9 +660,9 @@ test('19. the « => GitHub » stamp, hung under the label out of the flow, ends 
     for (let width = 720; width <= 1440; width++) {
       const px = (el, p) => css.px(el, p, width);
       const at = layout(css, doc, width, width - bar);
-      const lines = PITCH_LINES.findLast(([from]) => at.label >= from)[1];
-      const card = px(label, 'padding-top') + 2 * css.line(tagline, width) + px(tagline, 'padding-bottom') + px(tagline, 'border-bottom-width') + px(tagline, 'margin-bottom') + lines * css.line(pitch, width) + px(label, 'padding-bottom');
-      const row = Math.max((at.poster * 2) / 3, card);
+      const card = labelHeight(css, doc, width, at.label);
+      // As high as the poster (test 22).
+      const row = (at.poster * 2) / 3;
       const own = ['padding-top', 'padding-bottom', 'border-top-width', 'border-bottom-width'].reduce((sum, p) => sum + px(stamp, p), 0) + css.line(stamp, width);
       const ends = (row + card) / 2 + px(hook, 'padding-top') + own;
       // The title's `em` is its own size; the band turns on its bottom left corner: its right end rises.
@@ -749,6 +758,59 @@ test('21. the notes beside the poster from 720 to 1440 px, a classic scroll bar 
       const rise = (at.aside / 2 + 60 - start) * Math.sin((-angle(cat.querySelector('.note-words'), width) * Math.PI) / 180);
       assert.ok(line - rise - INK.over - under >= 6, `${where}: ${(line - rise - INK.over - under).toFixed(1)} px between the stamp and the words`);
       assert.ok(line + INK.under - under <= 33, `${where}: the words, ${(line + INK.under - under).toFixed(1)} px down to the band, no more`);
+    }
+  }
+});
+
+test('22. from 720 px on the poster starts at the top of its row, 365 px from the top of the page (test/header.test.mjs, test 1), in both languages, a classic scroll bar in the window or not: where the label is higher than the poster, it stands out of the row by as much on both sides; on phones, nothing of that', { skip }, () => {
+  const { doc } = home;
+  const css = styled(doc);
+  const [display, affiche, aside] = ['.display', '.affiche', '.aside'].map((s) => doc.querySelector(s));
+  let higher = 0;
+  for (const bar of [0, SCROLL_BAR]) {
+    for (let width = 720; width <= 1440; width++) {
+      const where = `a window of ${width} px, ${width - bar} for the page`;
+      assert.equal(css.value(display, 'align-items', width), 'center', where);
+      for (const [el, p] of [[display, 'margin-top'], [display, 'padding-top'], [affiche, 'margin-top'], [affiche, 'margin-bottom']]) assert.equal(css.px(el, p, width), 0, `${where}: ${p}`);
+      const at = layout(css, doc, width, width - bar);
+      const [poster, label] = [(at.poster * 2) / 3, labelHeight(css, doc, width, at.label)];
+      if (label > poster) higher++;
+      const out = ['margin-top', 'margin-bottom'].map((p) => css.px(aside, p, width));
+      assert.equal(out[0], out[1], `${where}: the label centred on the poster`);
+      const row = Math.max(poster, label + out[0] + out[1]);
+      assert.ok(row - poster < 0.01, `${where}: the poster ${((row - poster) / 2).toFixed(1)} px under the top of its row, the label ${label.toFixed(1)} px high for ${poster.toFixed(1)}`);
+    }
+  }
+  assert.ok(higher > 0, 'the label is higher than the poster somewhere');
+  for (const width of [320, 390, 719]) for (const p of ['margin-top', 'margin-bottom']) assert.equal(css.px(aside, p, width), 0, `${width} px: ${p}`);
+});
+
+test('23. on phones, from 320 to 719 px, a classic scroll bar in the window or not: the tape of the poster starts 20 to 28 px over the poster\'s top, its tilt not counted, so between 235 and 245 px from the top of the page where the poster is at 265 (test/header.test.mjs, test 6b)', { skip }, () => {
+  const { doc } = home;
+  const css = styled(doc);
+  const affiche = doc.querySelector('.affiche');
+  const turned = ([x, y], degrees) => {
+    const a = (degrees * Math.PI) / 180;
+    return [x * Math.cos(a) - y * Math.sin(a), x * Math.sin(a) + y * Math.cos(a)];
+  };
+  const angle = (el, width) => Number(css.value(el, 'transform', width).match(/rotate\((-?[\d.]+)deg\)/)[1]);
+  for (const bar of [0, SCROLL_BAR]) {
+    for (let width = 320; width < 720; width++) {
+      const { poster } = layout(css, doc, width, width - bar);
+      const high = (poster * 2) / 3;
+      let top = Infinity;
+      for (const [corner, x] of [['tl', 0], ['tr', 1]]) {
+        const tape = doc.querySelector(`.tape.${corner}`);
+        const [w, h] = ['width', 'height'].map((p) => css.length(tape, css.value(tape, p, width), width, poster));
+        const [, dx, dy] = css.value(tape, 'transform', width).match(/translate\((-?[\d.]+)%,\s*(-?[\d.]+)%\)/).map(Number);
+        // Its centre, from the poster's, then its corners, turned with it, then with the poster.
+        const centre = [x * (poster - w) + w / 2 + (dx / 100) * w - poster / 2, h / 2 + (dy / 100) * h - high / 2];
+        for (const sx of [-1, 1]) for (const sy of [-1, 1]) {
+          const [u, v] = turned([(sx * w) / 2, (sy * h) / 2], angle(tape, width));
+          top = Math.min(top, high / 2 + turned([centre[0] + u, centre[1] + v], angle(affiche, width))[1]);
+        }
+      }
+      assert.ok(top >= -28 && top <= -20, `a window of ${width} px, ${width - bar} for the page: the tape starts ${(-top).toFixed(1)} px over the poster`);
     }
   }
 });

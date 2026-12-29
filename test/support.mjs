@@ -1,8 +1,9 @@
 // What the tests of the site's geometry share: a small reader of the CSS the build wrote, and the
 // height of the compact bar computed with it. jsdom lays nothing out: every stylesheet of a page of
 // dist/, inline or in dist/_astro/, is cascaded on the page's elements (media queries at a width,
-// specificity, source order, the inheritance of what inherits, custom properties, calc(), min(),
-// max() and clamp()), and the tests recompute the sizes from the rules.
+// container queries and `cqw` where the container is as wide as the page, specificity, source order, the
+// inheritance of what inherits, custom properties, calc(), min(), max() and clamp()), and the tests
+// recompute the sizes from the rules.
 
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -117,8 +118,8 @@ function declarationsOf(body) {
     });
 }
 
-/** The style rules of a stylesheet, each with the media it holds under (null: all). */
-function rulesOf(css, media = null, out = []) {
+/** The style rules of a stylesheet, each with the media and the container query it holds under (null: all). */
+function rulesOf(css, media = null, out = [], container = null) {
   const text = css.replace(/\/\*[\s\S]*?\*\//g, '');
   let i = 0;
   while (i < text.length) {
@@ -129,10 +130,12 @@ function rulesOf(css, media = null, out = []) {
     const body = text.slice(open + 1, end);
     if (prelude.startsWith('@')) {
       const m = prelude.match(/^@media\s+([\s\S]*)$/i);
-      if (m) rulesOf(body, media ? `${media} and ${m[1]}` : m[1], out);
-      else if (/^@(supports|layer|container|scope)\b/i.test(prelude)) rulesOf(body, media, out);
+      const c = prelude.match(/^@container\s*([\s\S]*)$/i);
+      if (m) rulesOf(body, media ? `${media} and ${m[1]}` : m[1], out, container);
+      else if (c) rulesOf(body, media, out, container ? `${container} and ${c[1]}` : c[1]);
+      else if (/^@(supports|layer|scope)\b/i.test(prelude)) rulesOf(body, media, out, container);
     } else {
-      out.push({ selectors: splitTop(prelude, ','), declarations: declarationsOf(body), media, order: out.length });
+      out.push({ selectors: splitTop(prelude, ','), declarations: declarationsOf(body), media, container, order: out.length });
     }
     i = end + 1;
   }
@@ -187,8 +190,8 @@ export const matches = (el, selector) => {
   }
 };
 
-/** The styles of a page, as its elements get them. */
-export function styled(doc) {
+/** The styles of a page, as its elements get them, `scrollBar` px of the window taken by a classic scroll bar. */
+export function styled(doc, { scrollBar = 0 } = {}) {
   const sheets = [...doc.querySelectorAll('style, link[rel~="stylesheet"]')].flatMap((n) => {
     if (n.tagName === 'STYLE') return [n.textContent];
     const href = n.getAttribute('href') ?? '';
@@ -198,6 +201,14 @@ export function styled(doc) {
   for (const css of sheets) rulesOf(css, null, rules);
   rules.forEach((r, i) => (r.order = i));
   const cache = new Map();
+
+  /** The width of the container of `el` in a window of `width`: the page's, of the one kind read here. */
+  const containerWidth = (el, width) => {
+    let up = el.parentElement;
+    while (up && !['inline-size', 'size'].includes(declared(up, width).get('container-type'))) up = up.parentElement;
+    assert.ok(up?.matches('.hero > .site-head-full'), `${el.className || el.tagName}, ${width} px: its container, ${up?.className ?? 'none'}, is not known to be as wide as the page`);
+    return width - scrollBar;
+  };
 
   /** The declared values of `el` at `width`, the cascade applied. */
   const declared = (el, width) => {
@@ -219,6 +230,7 @@ export function styled(doc) {
       if (!mediaHolds(rule.media, width)) continue;
       const specs = rule.selectors.filter((s) => matches(el, s)).map(specificity);
       if (!specs.length) continue;
+      if (rule.container && !mediaHolds(rule.container, containerWidth(el, width))) continue;
       const spec = Math.max(...specs);
       for (const d of rule.declarations) offer(d, spec, rule.order);
     }
@@ -266,11 +278,12 @@ export function styled(doc) {
       rem: () => ROOT_FONT,
       em: () => px(el.parentElement ?? el, 'font-size', width) || ROOT_FONT,
       vw: () => width / 100,
+      cqw: () => containerWidth(el, width) / 100,
       '%': () => (of === undefined ? NaN : of / 100),
     };
     const expr = v
       .replace(/calc\(/g, '(')
-      .replace(/(\d+\.?\d*|\.\d+)(rem|px|em|vw|%)?/g, (_, n, u = '') => {
+      .replace(/(\d+\.?\d*|\.\d+)(rem|px|em|vw|cqw|%)?/g, (_, n, u = '') => {
         const by = unit[u]();
         assert.ok(!Number.isNaN(by), `a percentage of ${el.className || el.tagName}, of nothing known: ${raw}`);
         return `(${n}*${by})`;
@@ -278,7 +291,13 @@ export function styled(doc) {
     assert.match(expr.replace(/\b(min|max|clamp)\(/g, '('), /^[\d.\s+\-*/(),e]+$/, `a length of ${el.className || el.tagName}: ${raw}`);
     return Function('min', 'max', 'clamp', `return ${expr}`)(Math.min, Math.max, (lo, v, hi) => Math.max(lo, Math.min(v, hi)));
   };
-  const px = (el, property, width) => length(el, value(el, property, width), width);
+  /** A property of `el` at `width`, in px: its `em` is the size of its own text, but in `font-size` itself. */
+  const px = (el, property, width) => {
+    const raw = value(el, property, width);
+    if (raw === undefined || property === 'font-size') return length(el, raw, width);
+    const v = substitute(el, raw, width);
+    return length(el, /[\d.]em\b/.test(v) ? v.replace(/(\d+\.?\d*|\.\d+)em\b/g, (_, n) => `${n * px(el, 'font-size', width)}px`) : v, width);
+  };
   /** The height of the line of `el` (font-size × a unitless line-height, or a length). */
   const line = (el, width) => {
     const lh = value(el, 'line-height', width);

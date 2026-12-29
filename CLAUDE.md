@@ -279,8 +279,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   case libre des trois colonnes, la feuille passe sur sa propre rangée faute de case ; sous 720 px, la
   Lune n'est pas dessinée et la feuille a toujours sa rangée. Dans le grand en-tête, sous la
   devise, une phrase est écrite à la craie sur le mur (`.chalk-line`, `home.chalkLine` de `content/`),
-  coupée après sa virgule quand elle prend deux lignes, sur téléphone : un vrai texte, penché exprès de
-  -1,5 degré ; `SiteHeader.astro` lui laisse sa place (un `slot`), l'accueil l'écrit et le penche,
+  coupée après sa virgule quand elle prend deux lignes, sur un petit téléphone : un vrai texte, penché
+  exprès de -1,5 degré ; `SiteHeader.astro` lui laisse sa place (un `slot`), l'accueil l'écrit et le penche,
   parce que les styles de l'en-tête sont aussi chargés par les pages produit. À 720 px et plus, deux
   notes à la craie accompagnent l'affiche, chacune avec sa flèche (`PosterNote.astro`, même dossier,
   mots dans `home.sketches.poster`), décoratives elles aussi : l'une, au-dessus du papier punaisé,
@@ -309,16 +309,29 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   source de la hauteur de la barre, galon compris. Un galon ferme la barre réduite sur toute la largeur
   de la fenêtre : le noir à points du pied de page (`--z2-soot-dots`) et un filet de son rouge
   (`--z2-red`), des valeurs communes, jamais recopiées. Le grand en-tête n'a ni galon ni filet, exprès.
-  À 720 px et plus il fait 275 px dans les deux langues : la plaque, la devise à 22 px sur une ligne
-  (la taille de celle de la barre en grande fenêtre, exprès), la phrase à la craie, et la marge basse
-  (`padding-bottom`) qui complète. La grille de la barre réduite part de son haut
+  À 720 px et plus, il suit le gabarit commun, compté depuis le haut de la page, dans les deux
+  langues : 450 px visibles de plaque, son haut à 50 ; le milieu de la devise, à 22 px sur une
+  ligne (la taille de celle de la barre en grande fenêtre, exprès), à 225 ; celui de la phrase à la
+  craie à 270 ; le haut de l'affiche, sans son angle, à 365 (le scotch dépasse au-dessus, exprès).
+  En dessous de 720 px, le gabarit commun est : 300 px visibles de plaque, son haut à 30 ; le milieu
+  de la première ligne de la devise à 150, celui de la phrase à la craie à 185 ; le haut de l'affiche à
+  265, exprès et non aux 240 des deux autres sites : ici, c'est le scotch qui commence vers 240. Page
+  plus étroite que 374 px : la plaque rétrécit autour de son milieu, les textes ne bougent pas. Un texte
+  qui passe sur deux lignes, coupé après sa virgule, fait descendre d'autant ce qui le suit. Le bouton
+  est centré en hauteur sur la plaque, à 6 px d'elle ; la plaque est au milieu de la page si le bouton
+  tient à sa droite (page de 425 px et plus), sinon l'ensemble des deux l'est : le saut est exprès. Les
+  tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas celle de la fenêtre.
+  Dans la barre, 170 px visibles de plaque. Une plaque se mesure sur ce qu'on voit : l'image, plus
+  grande, moins sa découpe. Quand l'étiquette est plus haute que l'affiche (fenêtre étroite, en
+  français), elle dépasse de sa rangée des deux côtés (`.aside`, `src/pages/index.astro`) : elle ne
+  fait pas descendre l'affiche. La grille de la barre réduite part de son haut
   (`SiteHeader.astro`) ; aucune de ses lignes n'est à moins de 4 px au-dessus du galon. À 720 px et
-  plus, la plaque, la devise et le bouton de la barre ont le même milieu, à 46 px du haut, et la devise
-  est centrée entre la plaque et le bouton, exprès : pas dans la fenêtre. Sa taille est la même dans
-  les deux langues, réglée sur la française, la plus longue ; sous 990 px environ, taille et espacement des
-  lettres diminuent ensemble avec la fenêtre, et elle tient ainsi sur une ligne dès 720 px. La photo de
-  la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste entier, les README le
-  lisent aussi. `test/header.test.mjs` le vérifie.
+  plus, la plaque, la devise et le bouton de la barre ont le même milieu, à 46 px du haut, et la
+  devise est centrée entre la plaque et le bouton, exprès : pas dans la fenêtre. Sa taille est la
+  même dans les deux langues, réglée sur la française, la plus longue ; sous 1000 px environ, taille
+  et espacement des lettres diminuent ensemble avec la fenêtre, et elle tient ainsi sur une ligne dès
+  720 px. La photo de la plaque a un pourtour brun, que son `clip-path` retire ; le fichier reste
+  entier, les README le lisent aussi. `test/header.test.mjs` et `test/home.test.mjs` le vérifient.
 - Le pied de page (`src/components/v2/Footer.astro`) est le même sur toutes les pages, à la lettre :
   aucune propriété, aucune variante, aucune ligne propre à un produit. Il finit par une ligne
   manuscrite nue et droite, « zurp-o-matic · date · rév. révision », sans phrase ni cadre : le tampon encadré et

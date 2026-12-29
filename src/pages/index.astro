@@ -256,18 +256,19 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   }
 
   /* The line chalked on the wall under the subtitle, in the hand and the white of the sketches
-     (.home-chalk), at the same size at every width: on one line where it holds, always from 720 px
-     on, else on two. Written by hand: a slight angle, on purpose. Its margin and its line are counted
-     in the height of the big header (SiteHeader.astro, `.site-head-full`). */
+     (.home-chalk), on one line from 720 px on; smaller on phones, at the end. Written by hand: a slight
+     angle, on purpose. Its place is the big header's (`--head-chalk-gap`: SiteHeader.astro,
+     `.site-head-full`). */
   .chalk-line {
-    margin: 11px 0 0;
+    --tracking: 0.05em;
+    margin: var(--head-chalk-gap) 0 0;
     /* The trailing tracking, balanced on the left. */
-    padding-left: 0.05em;
+    padding-left: var(--tracking);
     color: #eaf2ff;
     font-family: var(--z2-font-hand);
     font-size: 22px;
     line-height: 1.05;
-    letter-spacing: 0.05em;
+    letter-spacing: var(--tracking);
     text-align: center;
     transform: rotate(-1.5deg);
   }
@@ -277,7 +278,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     white-space: nowrap;
   }
 
-  /* The top padding is the wide gap under the header (ticket #20). */
+  /* The top padding is the wide gap under the header (ticket #20). It ends 365 px from the top of the
+     page, 265 on phones where each text of the header holds on its line: there the poster starts, its
+     tilt not counted (SiteHeader.astro, `.site-head-full`). */
   .hero-body {
     padding-top: 4rem;
   }
@@ -297,9 +300,12 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
   }
 
   /* Holds the label; the stamp hangs from its bottom edge, out of the flow, so the label alone is
-     what gets centred. */
+     what gets centred. In a narrow window the label can be the higher of the two, by 17 px at most (the
+     French): its margins let it stand out of the row by as much on both sides, so that the row is as high
+     as the poster, and the poster always starts at the row's top. */
   .aside {
     position: relative;
+    margin-block: -1rem;
   }
 
   .affiche {
@@ -558,6 +564,17 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     .hero {
       padding-bottom: 1.5rem;
     }
+    /* Smaller than on a wide screen: 18 px from a page of 417 px on, 16 at 373 (a window of
+       390 with a classic scroll bar), 15 at least, its letters a little closer there. Its box ends 12 px
+       from both edges of the page: from 338 px on, or so — 351 where the letters are rounded to the pixel
+       (Linux) —, the longer one, the French, holds in it on one line; narrower, it takes two. 100cqw is
+       the page's width (`.site-head-full`). */
+    .chalk-line {
+      --tracking: clamp(0.035em, (100cqw - 382px) / 54, 0.05em);
+      margin-inline: -4px;
+      margin-bottom: calc(11.5px - 0.525em);
+      font-size: clamp(15px, (100cqw - 24px) / 21.8, 18px);
+    }
     .hero-body {
       padding-top: 2.75rem;
     }
@@ -581,6 +598,9 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
     .cartel {
       margin: 0 0.25rem;
       transform: rotate(0.6deg);
+    }
+    .aside {
+      margin-block: 0;
     }
     /* Back in the flow: poster, then label, then stamp. */
     .stamp-hook {

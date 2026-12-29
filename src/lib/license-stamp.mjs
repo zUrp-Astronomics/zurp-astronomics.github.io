@@ -25,8 +25,8 @@
 //     Nothing here sorts licence ids into kinds.
 //
 // Plain JavaScript, so that the product page (src/pages/[slug]/index.astro), the licence badges
-// (src/lib/license-badge.mjs), the post-build guard (scripts/check-dist.mjs) and the tests compute
-// the same stamps from the same catalog.
+// (src/lib/license-badge.mjs) and the tests compute the same stamps from the same catalog. No check of
+// dist/ reads the stamps: test/catalog.test.mjs tests them.
 
 import { fill, licenseTitleKey } from './content.mjs';
 

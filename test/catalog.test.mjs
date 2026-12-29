@@ -46,6 +46,7 @@ import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { ENGLISH_MARKDOWN, LICENSE_KINDS, catalogContent, englishContent, licenseContent, manualContent, siteContent } from '../src/lib/content.mjs';
 import { fixedOf, productLangs, sheetValue, versionsOf } from '../src/lib/languages.mjs';
+import { shelfId } from '../src/lib/home.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
@@ -584,12 +585,13 @@ test('13. a product without a poster (the simulator\'s Berserker), in the dist/ 
 test('14. the products out of the baseline (the simulator\'s Chimera, Golem and Hydra), in the dist/ the build wrote: each has its page; Chimera\'s section, none of content/catalog.yml, has its shelf on the home page after the known ones, titled by its identifier; Golem\'s status, none of content/catalog.yml, is shown by its identifier, on its page and in its status badge; Hydra, without a field of the site, has its page all the same', { skip: !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first' }, () => {
   for (const slug of ['chimera', 'golem', 'hydra']) assert.ok(existsSync(join(DIST, slug, 'index.html')), `${slug}: its page`);
   const home = readFileSync(join(DIST, 'index.html'), 'utf8');
-  const shelves = [...home.matchAll(/<section class="shelf"[^>]*aria-labelledby="shelf-([^"]+)"/g)].map((m) => m[1]);
-  const known = catalogContent(ROOT).sections.map((s) => s.id);
-  assert.equal(shelves.at(-1), 'observatories', `the section out of the vocabulary, last: ${shelves.join(', ')}`);
+  const shelves = [...home.matchAll(/<section class="shelf"[^>]*aria-labelledby="([^"]+)"/g)].map((m) => m[1]);
+  const known = catalogContent(ROOT).sections.map((s) => shelfId(s.id));
+  const last = shelfId('observatories');
+  assert.equal(shelves.at(-1), last, `the section out of the vocabulary, last: ${shelves.join(', ')}`);
   assert.deepEqual(shelves.slice(0, -1), known.filter((id) => shelves.includes(id)), 'the known sections before it, in their order');
-  const shelf = home.slice(home.indexOf('aria-labelledby="shelf-observatories"'));
-  assert.match(shelf, /<h3 id="shelf-observatories"[^>]*>\s*<span[^>]*>observatories<\/span>/, 'titled by its identifier');
+  const shelf = home.slice(home.indexOf(`aria-labelledby="${last}"`));
+  assert.match(shelf, new RegExp(`<h3 id="${last}"[^>]*>\\s*<span[^>]*>observatories</span>`), 'titled by its identifier');
   assert.match(shelf, /href="\/chimera\/"/, 'Chimera on its shelf');
   const golem = readFileSync(join(DIST, 'golem', 'index.html'), 'utf8');
   assert.match(golem, /class="badge badge-retired"[^>]*>retired<\/span>/, 'Golem\'s status, by its identifier');

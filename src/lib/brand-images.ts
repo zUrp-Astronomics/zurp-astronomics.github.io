@@ -70,8 +70,9 @@
 // The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs; it mirrors the paths
 // below — change both together, or never.
 // The pixels go through Astro's own configured image service (sharp), the one the pages use.
-// scripts/check-dist.mjs fails the build when one of these files is missing from dist/, with the
-// slugs of the full catalog built (zurp-o-matic/catalog/built.mjs): a broken README link turns CI red.
+// zurp-o-matic/kit-urls.mjs, run after the build and the kit (CI and deployment), fails when a URL of
+// the site the README kit cites is not a file of dist/: a broken README link turns CI red. A file the
+// kit does not cite is not checked there.
 // A poster read from a product repository is a local file too (.zurp-catalog/posters/<slug>.<ext>,
 // imported by the content layer's image()): it has the same `fsPath`, and the same rule holds.
 

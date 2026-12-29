@@ -19,8 +19,10 @@
 //   - large sizes (≥ 48 px: apple-touch-icon 180 px, icon 192 px, the avatar itself): the COMPLETE
 //     drawing, frame included.
 //
-// PUBLISHED FILES (static endpoints, src/pages/…; scripts/check-dist.mjs mirrors this list — change
-// both together, or never):
+// PUBLISHED FILES (static endpoints, src/pages/…). scripts/check-dist.mjs fails when an icon the <head>
+// of a page declares is not a file of dist/, or when /favicon.ico is missing; it keeps no copy of this
+// list. No page declares the avatar: the README kit's guide cites it, and zurp-o-matic/kit-urls.mjs
+// checks that URL.
 //   /favicon.ico            16 + 32 px, crop     the file browsers and tools request on their own
 //   /favicon-16.png         16 × 16, crop        <link rel="icon" sizes="16x16">
 //   /favicon-32.png         32 × 32, crop        <link rel="icon" sizes="32x32">
@@ -30,7 +32,7 @@
 //   /brand/avatar.png       480 × 480, complete  STABLE URL, the GitHub organisation avatar (uploaded
 //                                                by hand: readme-kit/README.md says where). Never
 //                                                move or rename it.
-// Declared in the <head> of every page by src/layouts/V2Layout.astro.
+// The <link>s are in the <head> of every page, written by src/layouts/V2Layout.astro.
 //
 // HOW. sharp (the image library Astro uses, declared in package.json; see src/lib/social-card.ts),
 // reading the source through the import's `fsPath` only — reading any other property of an image

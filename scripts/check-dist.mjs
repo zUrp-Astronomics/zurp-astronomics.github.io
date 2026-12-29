@@ -4,7 +4,7 @@
 // DATE: 2026-10-03
 // REVISED: 2026-10-10 (ticket #79) — cut down to the external contracts: what the human cannot see by
 //   looking at the deployed site. Image dimensions and decoding, version and licence stamps, tile
-//   order and width, icon declarations on each page are gone: they are visible on the site.
+//   order and width are gone: they are visible on the site.
 // REVISED: 2026-10-12 (ticket #96) — the firmware TOML of each chip, at its stable URL, and every part
 //   it cites, in dist/ at the size the catalog gives
 // REVISED: 2026-10-12 (ticket #96, review) — what each product page shows of it: the « Flash » block
@@ -92,7 +92,10 @@
 //     or a <source> of the site, its og:image) is not a file of dist/: a product the engine publishes
 //     without a poster (`posterPath` null, zurp-o-matic/catalog/read.mjs) shows none, never a broken
 //     one; such a product has a file at brand/posters/<slug>.webp, or no social card at
-//     brand/social/<slug>.jpg (its og:image).
+//     brand/social/<slug>.jpg (its og:image);
+//   - (scripts/lib/check-icons.mjs) an icon the <head> of a page of dist/ declares is not a file of
+//     dist/ — one written in the page (`data:`) is none, and the benches are not read —, or
+//     /favicon.ico, which no page declares, is missing.
 
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve, sep } from 'node:path';
@@ -104,6 +107,7 @@ import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { installArtifactProblems, installBlockProblems, installDistProblems } from './lib/check-install.mjs';
 import { fabBlockProblems } from './lib/check-fab.mjs';
+import { iconProblems, readsIcons } from './lib/check-icons.mjs';
 import { fabArtifactProblems } from '../src/lib/fab.mjs';
 import { manualOriginalProblems, manualPageProblems, repoLinkProblems, unpublishedProblems, UNPUBLISHED_MARKER } from './lib/check-manual.mjs';
 import { pageLanguageProblems, scriptLanguageProblems } from './lib/check-languages.mjs';
@@ -282,10 +286,16 @@ for (const slug of posterless) {
 }
 console.log(`Images shown: ${shown} on ${pages.length} page(s), each a file of dist/; without a poster: ${posterless.join(', ') || 'no product'}`);
 
+// --- 8. The icons the pages declare, and /favicon.ico: each a file of dist/ ------------------------------
+const iconPages = files.filter((f) => readsIcons(f.rel)).map((f) => ({ rel: f.rel, html: readFileSync(f.abs, 'utf8') }));
+const icons = iconProblems(iconPages, { distDir, site: readConfig(repoRoot).site });
+errors.push(...icons.problems);
+console.log(`Icons: ${icons.declared} declared on ${iconPages.length} page(s), and /favicon.ico`);
+
 // --- Verdict ---------------------------------------------------------------------------------------
 if (errors.length) {
   console.error(`\nFAIL: ${errors.length} problem(s)`);
   for (const e of errors) console.error(`  - ${e}`);
   process.exit(1);
 }
-console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every #fab block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the mechanism of languages and its button on every page, every style straight and still but for the chosen exceptions, every image a page shows a file of dist/.');
+console.log('\nOK: every image ≤ 600 KB, every ESP manifest and its files in place, every bench in place, every #install block as the catalog says, every #fab block as the catalog says, every manual as the catalog says, no file of dist/ holding the marker of an unpublished manual file, every GitHub link on its row, the mechanism of languages and its button on every page, every style straight and still but for the chosen exceptions, every image a page shows and every icon it declares a file of dist/, /favicon.ico in place.');

@@ -43,10 +43,8 @@
 // the first line of LICENSE-HARDWARE), stamped by src/lib/license-stamp.mjs with the texts of
 // content/licences.yml: « Software · <label> », « Hardware · <label> », each only when its licence
 // exists. Both keep exactly the `.badge-license` style (the « => GitHub » stamp of the home page
-// copies it): they differ by an attribute, `data-licence`, which scripts/check-dist.mjs reads — no CSS
-// rule of their own. A <span>, not a link: the repository is linked on the row of the tabs, and a link
-// would take the underline of the global link style. scripts/check-dist.mjs checks both stamps
-// against the catalog of the build.
+// copies it), no CSS rule of their own. A <span>, not a link: the repository is linked on the row of
+// the tabs, and a link would take the underline of the global link style.
 //
 // Ticket #27: no breadcrumb any more. The site's common header (src/components/v2/SiteHeader.astro,
 // drawn by V2Layout, compact and sticky on this page) carries the zUrp plate, a link to `/`, and
@@ -230,8 +228,8 @@ const tint = [
         <div class="badges">
           <span class={`badge badge-${product.status}`}><Lang value={statusLabel} /></span>
           {product.release && <span class="badge badge-version">{product.release.tag}</span>}
-          {licenses.software && <span class="badge badge-license" data-licence="software" title={licenses.software.title ?? undefined}><Lang value={licenseText('software')} /></span>}
-          {licenses.hardware && <span class="badge badge-license" data-licence="hardware" title={licenses.hardware.title ?? undefined}><Lang value={licenseText('hardware')} /></span>}
+          {licenses.software && <span class="badge badge-license" title={licenses.software.title ?? undefined}><Lang value={licenseText('software')} /></span>}
+          {licenses.hardware && <span class="badge badge-license" title={licenses.hardware.title ?? undefined}><Lang value={licenseText('hardware')} /></span>}
           {basedOn && <span class="badge badge-based"><Lang value={t((x, lang) => fill(x.site.product.basedOn, { basedOn: valueIn(basedOn, lang) }))} /></span>}
         </div>
       </div>

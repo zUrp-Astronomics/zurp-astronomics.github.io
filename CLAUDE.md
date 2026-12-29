@@ -8,7 +8,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 
 ## Stack
 
-- Astro (Node 24, `engines` de `package.json`), ESM. Une structure fixe d'un côté (`src/`,
+- Astro (Node 24, `engines` de `package.json` ; la version exacte est dans `.node-version`, sa seule
+  source, que lisent la CI et `deploy.yml`), ESM. Une structure fixe d'un côté (`src/`,
   `scripts/` : structure et logique), les ressources de l'autre : **`content/`**, à la racine, porte
   tout texte destiné au lecteur (YAML pour les données courtes, Markdown pour la prose et les
   gabarits, marqueurs Mustache). `content/README.md` dit ce qui est où ; `src/lib/content.mjs` le lit.
@@ -151,7 +152,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - `ZURP_CATALOG=simulator npm run build` — build du site dans `dist/` ; `ZURP_CATALOG=github` lit
   l'organisation sur GitHub (jeton facultatif dans `ZURP_GITHUB_TOKEN`).
 - `node scripts/check-dist.mjs` — après un build : contrôle le rendu dans `dist/` (poids des images,
-  bloc Install, bloc des fichiers de fabrication, onglets du manuel, lien GitHub, styles).
+  bloc Install, bloc des fichiers de fabrication, onglets du manuel, lien GitHub, styles, icônes
+  déclarées par les pages et `/favicon.ico`).
 - `npm run readme-kit` (`node zurp-o-matic/readme-kit.mjs`) — après un build : écrit le kit README
   dans `.zurp-catalog/readme-kit/` depuis le catalogue construit et ses gabarits (ceux de l'org,
   sinon ceux du moteur) ; échoue sans rien écrire si un gabarit nomme une valeur absente de sa vue
@@ -398,5 +400,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

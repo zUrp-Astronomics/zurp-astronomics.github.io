@@ -51,7 +51,7 @@ import RocketSheet from '../components/v2/home/RocketSheet.astro';
 import { getCatalog } from '../data/catalog';
 import { catalogSections } from '../../zurp-o-matic/catalog/assemble.mjs';
 import { catalogContent } from '../lib/content.mjs';
-import { sketchOf } from '../lib/home.mjs';
+import { shelfId, sketchOf } from '../lib/home.mjs';
 import { attributesOf, fixedOf, inSiteLangs, pageLangsOf, sheetValue, siteTexts } from '../lib/languages.mjs';
 import lowTechPoster from '../assets/header/low-tech-diy-poster.webp';
 
@@ -172,8 +172,8 @@ const langs = pageLangsOf(shelves.flatMap((shelf) => shelf.tiles.flatMap((tile) 
       <div class="shelves">
         {
           shelves.map((shelf) => (
-            <section class="shelf" aria-labelledby={`shelf-${shelf.id}`}>
-              <h3 id={`shelf-${shelf.id}`} class="z2-signature shelf-title">
+            <section class="shelf" aria-labelledby={shelfId(shelf.id)}>
+              <h3 id={shelfId(shelf.id)} class="z2-signature shelf-title">
                 <span><Lang value={shelf.title} /></span>
               </h3>
               <div class="grid">

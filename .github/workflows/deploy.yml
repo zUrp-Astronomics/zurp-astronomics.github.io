@@ -103,9 +103,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
-          # The same Node as the CI (.gitea/workflows/ci.yml) and package.json `engines`: the CI's
-          # green must predict this build.
-          node-version: 24
+          # The same Node as the CI (.gitea/workflows/ci.yml), to the patch: both read .node-version,
+          # its only source. The CI's green must predict this build.
+          node-version-file: .node-version
           cache: npm
 
       # The engine's folder is the version installed, untouched (zurp-o-matic/integrity.mjs, against

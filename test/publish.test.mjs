@@ -1,6 +1,6 @@
 // The tests of this site's deployment around the publication gate (zurp-o-matic/publish-gate.mjs):
 // deploy.yml runs it before the Pages artifact and the README kit artifact are sent, and every job
-// is inert outside the organisation. The gate itself — only a snapshot read on GitHub is published;
+// is inert outside the organisation; and it builds with the Node of .node-version, the CI's. The gate itself — only a snapshot read on GitHub is published;
 // one of the simulator, none, an unreadable one or one of another contract is refused, by the
 // function and by the command — is proved by the engine's own suite (zurp-o-matic/test/, `node --test zurp-o-matic/test/*.test.mjs`).
 //
@@ -48,3 +48,20 @@ test('4. every job of deploy.yml is inert outside the organisation: each carries
   }
 });
 
+
+// 5 -------------------------------------------------------------------------------------------------
+test('5. deploy.yml builds with the version of Node .node-version holds, an exact one, the one the CI runs: it names the file, after the checkout, and writes no version itself', () => {
+  const text = readFileSync(join(ROOT, '.github', 'workflows', 'deploy.yml'), 'utf8');
+  const { jobs } = yaml.load(text);
+  const setups = Object.values(jobs).flatMap((job) => job.steps.filter((s) => (s.uses ?? '').startsWith('actions/setup-node@')));
+  assert.equal(setups.length, 1, 'one step sets Node');
+  assert.equal(setups[0].with['node-version-file'], '.node-version');
+  // Given both, actions/setup-node takes `node-version`.
+  assert.equal(setups[0].with['node-version'], undefined);
+  const steps = jobs.build.steps;
+  const checkout = steps.findIndex((s) => (s.uses ?? '').startsWith('actions/checkout@'));
+  assert.ok(checkout > -1 && checkout < steps.indexOf(setups[0]), 'the file is there when the step reads it');
+  const version = readFileSync(join(ROOT, '.node-version'), 'utf8').trim();
+  assert.match(version, /^\d+\.\d+\.\d+$/, 'an exact version, not a range');
+  assert.ok(!text.includes(version), 'the version is written in .node-version only');
+});

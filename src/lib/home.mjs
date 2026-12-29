@@ -1,6 +1,17 @@
-// Where the home page's two chalk sketches of the catalog fit on its shelves (the notes beside the
-// poster are placed by their styles, src/components/v2/home/PosterNote.astro). Pure functions, read by
-// src/pages/index.astro and tested by test/home.test.mjs.
+// The shelves of the home page's catalog: the `id` of each one's title, and where the page's two chalk
+// sketches fit on them (the notes beside the poster are placed by their styles,
+// src/components/v2/home/PosterNote.astro). Pure functions, read by src/pages/index.astro and tested by
+// test/home.test.mjs.
+
+/**
+ * The `id` of the title of a section's shelf, which its `aria-labelledby` names. A section out of the
+ * vocabulary is any text a member writes: as it is, a space would make the `id` invalid and cut
+ * `aria-labelledby` in two. Letters without accent, digits and hyphens are kept (`shelf-mounts`);
+ * every other character is written as its code between underscores (`deep sky`: `shelf-deep_20_sky`).
+ * The underscore is one of those others: two different sections never have the same `id`.
+ * @param {string} section
+ */
+export const shelfId = (section) => `shelf-${section.replace(/[^A-Za-z0-9-]/gu, (c) => `_${c.codePointAt(0).toString(16)}_`)}`;
 
 /** The cells the last row of a shelf leaves free: `count` products on `columns` columns. */
 export const freeCells = (count, columns) => (columns - (count % columns)) % columns;

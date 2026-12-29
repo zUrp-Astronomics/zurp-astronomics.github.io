@@ -4,6 +4,7 @@
 // plate, the titles of its shelves on one line, its tiles without the dark margin of the poster files,
 // the line chalked in the header of every page, its two notes chalked beside the poster, their arrows on what they
 // point at, its two chalk sketches where the products leave room and nowhere else, what tilts, the stamp clear of the red band under it, and nothing of its own on a product page;
+// the titles of its shelves naming them whatever a member writes for a section;
 // and the footer, the same on every page. The arithmetic of the sketches
 // (src/lib/home.mjs) is tested on every count of products, the built page on the simulator's catalog.
 //
@@ -13,16 +14,19 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
+import { catalogSections } from '../zurp-o-matic/catalog/assemble.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { TILTED_EVERYWHERE, TILTED_HOME, cssRules } from '../scripts/lib/check-style.mjs';
 import { catalogContent } from '../src/lib/content.mjs';
-import { MOON_SECTION, ROCKET_SECTION, freeCells, sketchOf } from '../src/lib/home.mjs';
+import { MOON_SECTION, ROCKET_SECTION, freeCells, shelfId, sketchOf } from '../src/lib/home.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
 import { splitTop, styled } from './support.mjs';
 
@@ -407,9 +411,11 @@ test('12. where the sketches fit, for every count of products: the moon only whe
 test('13. the sketches on the page: each after the last product of its shelf, as sketchOf says of its products, with its words (content/) in French and in English, hidden from screen readers; from 720 px on, beside the products of three columns; under it, no moon, and the rocket\'s sheet on a row of its own', { skip }, async () => {
   const { doc, css } = home;
   const { products } = await loadBuiltCatalog({ root: ROOT });
+  const sections = catalogSections(catalogContent(ROOT).sections, products).map((s) => s.id);
   const drawn = [];
   for (const shelf of doc.querySelectorAll('.shelf')) {
-    const id = shelf.getAttribute('aria-labelledby').replace(/^shelf-/, '');
+    const id = sections.find((s) => shelfId(s) === shelf.getAttribute('aria-labelledby'));
+    assert.ok(id, `${shelf.getAttribute('aria-labelledby')}: the shelf of a section of the catalog`);
     const cells = [...shelf.querySelector('.grid').children];
     const count = products.filter((p) => p.section === id).length;
     const sketch = sketchOf(id, count);
@@ -824,5 +830,48 @@ test('23. on phones, from 320 to 719 px, a classic scroll bar in the window or n
       }
       assert.ok(top >= -28 && top <= -20, `a window of ${width} px, ${width - bar} for the page: the tape starts ${(-top).toFixed(1)} px over the poster`);
     }
+  }
+});
+
+/** Sections as a member may write them: spaces, accents, punctuation, and values one step from each other. */
+const FREE_SECTIONS = ['deep sky', 'ciel profond & co', 'deep-sky', 'deep_sky', 'Deep sky', 'deep  sky', 'deep_20_sky', 'été', 'ete', '"><b>', '星', '🔭', '#1.a:b/c'];
+
+test('24. the `id` of a shelf\'s title, for any section: a word of plain characters, never the same for two sections; the site\'s own sections keep a readable one', () => {
+  const sections = [...catalogContent(ROOT).sections.map((s) => s.id), ...FREE_SECTIONS];
+  const ids = sections.map(shelfId);
+  for (const [i, id] of ids.entries()) assert.match(id, /^shelf-[\w-]+$/, sections[i]);
+  assert.equal(new Set(ids).size, sections.length, ids.join(' '));
+  assert.equal(shelfId('mounts'), 'shelf-mounts');
+});
+
+test('24b. the home page built from a catalog whose members write such sections: one shelf each, in the engine\'s order, titled as written; its `aria-labelledby` names its own title, the one element with that `id`', () => {
+  const root = mkdtempSync(join(tmpdir(), 'zurp-shelves-'));
+  try {
+    for (const path of ['src', 'content', 'public', 'zurp-o-matic', 'zurp-o-matic.yml', 'astro.config.mjs', 'package.json']) cpSync(join(ROOT, path), join(root, path), { recursive: true });
+    symlinkSync(join(ROOT, 'node_modules'), join(root, 'node_modules'));
+    const sections = ['mounts', ...FREE_SECTIONS];
+    for (const [i, section] of sections.entries()) {
+      const sheet = join(root, 'catalog-simulator', 'repos', `product-${i}`, '9_Assets');
+      mkdirSync(sheet, { recursive: true });
+      // JSON is YAML: the section is written with no escape to get wrong.
+      writeFileSync(join(sheet, 'zurp.yml'), JSON.stringify({ name: `Product ${i}`, section, status: 'wip' }));
+    }
+    execFileSync(process.execPath, [join(ROOT, 'node_modules', 'astro', 'bin', 'astro.mjs'), 'build'], { cwd: root, env: { ...process.env, ZURP_CATALOG: 'simulator', ASTRO_TELEMETRY_DISABLED: '1' }, stdio: 'pipe' });
+    const doc = new JSDOM(readFileSync(join(root, 'dist', 'index.html'), 'utf8'), { virtualConsole: new VirtualConsole() }).window.document;
+    const ids = [...doc.querySelectorAll('[id]')].map((el) => el.id);
+    const shelves = [...doc.querySelectorAll('.shelf')];
+    const expected = catalogSections(catalogContent(ROOT).sections, sections.map((section) => ({ section }))).map((s) => s.id).filter((id) => sections.includes(id));
+    assert.equal(shelves.length, sections.length);
+    for (const [i, shelf] of shelves.entries()) {
+      const section = expected[i];
+      const title = shelf.querySelector('h3');
+      assert.match(title.id, /^\S+$/, `${section}: a valid id`);
+      assert.equal(shelf.getAttribute('aria-labelledby'), title.id, `${section}: named by its own title`);
+      assert.equal(ids.filter((id) => id === title.id).length, 1, `${section}: ${title.id}, once in the page`);
+      if (section !== 'mounts') assert.equal(title.querySelector('span').textContent, section, 'the name as the member writes it');
+      assert.equal(shelf.querySelector('a.tile').getAttribute('href'), `/product-${sections.indexOf(section)}/`, `${section}: its product`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

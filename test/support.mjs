@@ -202,11 +202,11 @@ export function styled(doc, { scrollBar = 0 } = {}) {
   rules.forEach((r, i) => (r.order = i));
   const cache = new Map();
 
-  /** The width of the container of `el` in a window of `width`: the page's, of the one kind read here. */
+  /** The width of the container of `el` in a window of `width`: the page's, of the two read here. */
   const containerWidth = (el, width) => {
     let up = el.parentElement;
     while (up && !['inline-size', 'size'].includes(declared(up, width).get('container-type'))) up = up.parentElement;
-    assert.ok(up?.matches('.hero > .site-head-full'), `${el.className || el.tagName}, ${width} px: its container, ${up?.className ?? 'none'}, is not known to be as wide as the page`);
+    assert.ok(up?.matches('.hero > .site-head-full, body > .site-bar'), `${el.className || el.tagName}, ${width} px: its container, ${up?.className ?? 'none'}, is not known to be as wide as the page`);
     return width - scrollBar;
   };
 

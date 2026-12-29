@@ -27,7 +27,7 @@
 //     content, the button of the languages at the right, the subtitle in large type in the middle of
 //     what they leave (not of the window, on purpose), all three on one axis, 46 px from the top —
 //     closed by a braid of 20 px across the whole window, the footer's dotted black with a red line in
-//     it, and a soft drop shadow. On phones, 89 px high: the plate, 120 px, over a small subtitle, its
+//     it, and a soft drop shadow. On phones, 89 px high: the plate, 120 px, over the subtitle, 10 px, its
 //     middle 64 px from the top, and a braid of 8 px, from 81 px on. Its plate is a link to `/` (on the
 //     home page, the way back to the top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
@@ -457,9 +457,6 @@ const Bar = home ? 'div' : 'header';
       --site-bar-h: 89px;
       scroll-padding-top: calc(var(--site-bar-h) + 17px);
     }
-    html.z2 .site-bar .site-head-subtitle {
-      --tracking: 0.14em;
-    }
 
     /* A container: 100cqw is the width of the page, a classic scroll bar taken off, which `vw` counts.
        From the top of the page, in px: the image starts at 28.6 and is 303.5 wide, 101.2 high; less
@@ -511,8 +508,9 @@ const Bar = home ? 'div' : 'header';
     /* The plate over the subtitle. From the top of the bar, in px: the image from 7.2 to 47.2, the
        middle of the subtitle's line at 64, whatever its size (0.675em is half of it), the braid from 81
        to 89, in the bottom padding, its red line of 2 px in the middle. The plate is not in the middle of
-       the blue, on purpose. */
+       the blue, on purpose. A container, as the big header is: 100cqw is the width of the page. */
     html.z2 .site-bar {
+      container-type: inline-size;
       --site-braid-h: 8px;
       --site-braid-line: 2px;
       --site-braid-over: 3px;
@@ -530,10 +528,15 @@ const Bar = home ? 'div' : 'header';
       margin-left: auto;
       margin-right: max(104px, calc((100% - 120px) / 2));
     }
+    /* 10 px in both languages at every width, the size of the bar of zUrp Embedded, on purpose. On one
+       line, 12 px at least from both edges of the page: its box takes 4 of the container's 16 on each
+       side, and its tracking is 0.14em from a page of 316 px on; narrower, what the longer, the French
+       (24.5em, and 33 times its tracking), leaves in that box: 0.1em at 303, a window of 320 with a
+       classic scroll bar. */
     html.z2 .site-bar .site-head-subtitle {
-      margin-top: calc(16.8px - 0.675em);
-      margin-bottom: calc(17px - 0.675em);
-      font-size: 0.56rem;
+      --tracking: clamp(0.05em, (100cqw - 269.5px) / 33, 0.14em);
+      margin: calc(16.8px - 0.675em) -4px calc(17px - 0.675em);
+      font-size: 10px;
       line-height: 1.35;
     }
   }

@@ -102,9 +102,10 @@ function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) 
   const [rw, rh = 1] = css.value(plate, 'aspect-ratio', width).split('/').map(Number);
   const h = (w * rh) / rw;
   const bar = root === '.site-bar';
-  /** The subtitle in one language on one line, centred between `from` and `to`, its middle at `axis`. */
-  const mottoOf = (text, from, to, axis) => {
-    for (const p of ['margin-left', 'margin-right']) assert.ok([null, 0].includes(len(subtitle, p)), `the subtitle's ${p}`);
+  /** The subtitle in one language on one line, centred between `start` and `end` less its margins, its middle at `axis`. */
+  const mottoOf = (text, start, end, axis) => {
+    // `auto`, on a box as wide as what holds it: nothing.
+    const [from, to] = [start + (len(subtitle, 'margin-left') ?? 0), end - (len(subtitle, 'margin-right') ?? 0)];
     assert.equal(px(subtitle, 'padding-right'), 0);
     assert.equal(css.value(subtitle, 'text-align', width), 'center');
     assert.equal(css.value(subtitle, 'white-space', width), 'nowrap', `${root}, ${width} px: on one line`);
@@ -292,7 +293,7 @@ test('4. the button never touches the plate, in either header, at any width from
   }
 });
 
-test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phones, where its braid starts 81 px from its top, the middle of the subtitle, on one line in each language, is at 64, the plate, 120 px wide, starts at 7.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
+test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phones, where its braid starts 81 px from its top, the middle of the subtitle, on one line in each language, is at 64, 10 px in both, the plate, 120 px wide, starts at 7.2, and the button is 10 px from its top and 20 px from the right edge, side by side; `--site-bar-h` is its height, the one source of it', { skip }, () => {
   for (const file of pages) {
     const page = open(file);
     for (const width of WIDTHS) {
@@ -307,8 +308,7 @@ test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phone
         assert.deepEqual(Object.keys(mottos).sort(), ['en', 'fr']);
         for (const [lang, motto] of Object.entries(mottos)) {
           near(middle(motto), 64, `${where}, ${lang}: the middle of the subtitle`, 0.05);
-          near(motto.size, 8.96, `${where}, ${lang}: its size`);
-          near(motto.tracking, 0.14 * 8.96, `${where}, ${lang}: between its letters`);
+          near(motto.size, 10, `${where}, ${lang}: its size`);
           assert.ok(motto.top > bar.plate.bottom && motto.bottom < bar.braid.top, `${where}, ${lang}: between the plate and the braid`);
         }
       }
@@ -320,6 +320,34 @@ test('5. the compact bar, on every page: 100 px high from 720 px on, 89 on phone
       if (width >= 360) near(bar.plate.left, (width - 120) / 2, `${where}: the plate centred`);
     }
   }
+});
+
+for (const file of ['index.html', ...pages.filter((f) => f !== 'index.html').slice(0, 1)]) test(`5a. the subtitle of the compact bar on phones, ${file === 'index.html' ? 'home page' : 'product page'}, at every width from 320 to 719 px, a classic scroll bar in the window or not: 10 px in both languages, centred in the page, 12 px at least from its edges, 0.14em between its letters wherever that leaves those 12 px, else what does, 0.05em at least`, { skip }, () => {
+  const page = open(file);
+  let tight = 0;
+  for (let width = 320; width < 720; width++) {
+    for (const room of [width, width - SCROLL_BAR]) {
+      const { mottos } = boxes(page, '.site-bar', width, { room });
+      const { fr } = mottos;
+      // What the longest, the French, would take at 0.14em: one tracking for the two languages.
+      const loose = fr.right - fr.left + (MOTTO.fr.length + 1) * (1.4 - fr.tracking);
+      for (const [lang, motto] of Object.entries(mottos)) {
+        const where = `${file}, a window of ${width} px, ${room} for the page, ${lang}`;
+        near(motto.size, 10, `${where}: its size`);
+        near((motto.left + motto.right) / 2, room / 2, `${where}: its middle`);
+        assert.ok(motto.left >= 12 && room - motto.right >= 12, `${where}: from ${motto.left} to ${motto.right} px`);
+        near(motto.tracking, fr.tracking, `${where}: one tracking`);
+        // To the pixel: the page where 0.14em starts to hold.
+        if (loose <= room - 25) near(motto.tracking, 1.4, `${where}: between its letters`);
+        assert.ok(motto.tracking >= 0.5 && motto.tracking <= 1.401, `${where}: between its letters, ${motto.tracking} px`);
+      }
+      if (fr.tracking < 1.399) {
+        tight++;
+        assert.ok(fr.left <= 13, `${file}, a window of ${width} px, ${room} for the page: tightened with ${fr.left} px at its left`);
+      }
+    }
+  }
+  assert.ok(tight > 0, 'tightened on the smallest phones');
 });
 
 test('5b. on the home page, what an anchor or the focus brings to the screen lands under the bar, with 16 px of air at least on phones, the scroll rounded to the pixel, 12 from 720 px on (`scroll-padding-top`); the bar is over the page there, on a product page in it', { skip }, () => {

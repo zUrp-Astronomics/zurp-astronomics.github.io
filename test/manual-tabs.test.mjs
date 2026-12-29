@@ -10,6 +10,10 @@
 // (src/lib/languages.mjs) shows each tab in the reader's language when the tab has it, else in a
 // language it has — played the same way (test/languages.test.mjs plays the rest of the mechanism).
 //
+// The links to a section of a manual (src/lib/manual.mjs, THE SECTIONS): no manual of the simulator has
+// one, so the texts of a built page are replaced by the site's own rendering of others, tab for tab and
+// language for language.
+//
 // The page without JavaScript, last, read from its CSS (test/support.mjs): every panel shown under its
 // tab's title, no tab, the GitHub link; and, with JavaScript, nothing of it, from the first paint on.
 //
@@ -36,7 +40,7 @@ import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { artifactFile } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB } from '../src/lib/content.mjs';
-import { manualTabs, manualWords } from '../src/lib/manual.mjs';
+import { manualTabs, manualWords, renderManualText } from '../src/lib/manual.mjs';
 import { inSiteLangs, siteTexts } from '../src/lib/languages.mjs';
 import { styled } from './support.mjs';
 
@@ -54,8 +58,9 @@ const manualPages = () =>
         .sort()
     : [];
 
-// The page of `slug` loaded at `hash`, its inline scripts run; `languages`, the browser's.
-function openPage(slug, hash = '', { languages = ['en-US', 'en'] } = {}) {
+// The page of `slug` loaded at `hash`, its inline scripts run; `languages`, the browser's; `texts`, the
+// HTML put in place of each text of its manual.
+function openPage(slug, hash = '', { languages = ['en-US', 'en'], texts = null } = {}) {
   const errors = [];
   const virtualConsole = new VirtualConsole();
   virtualConsole.on('jsdomError', (e) => errors.push(e));
@@ -66,6 +71,7 @@ function openPage(slug, hash = '', { languages = ['en-US', 'en'] } = {}) {
     virtualConsole,
   });
   const { window } = dom;
+  if (texts) putTexts(window.document, texts);
   Object.defineProperty(window.navigator, 'languages', { configurable: true, get: () => Object.freeze([...languages]) });
   const scrolled = [];
   window.Element.prototype.scrollIntoView = function () {
@@ -83,6 +89,12 @@ function openPage(slug, hash = '', { languages = ['en-US', 'en'] } = {}) {
   const tabs = [...manual.querySelectorAll('[role="tab"]')];
   const panels = tabs.map((t) => doc.getElementById(t.getAttribute('aria-controls')));
   return { dom, window, doc, manual, tabs, panels, scrolled, errors };
+}
+
+function putTexts(doc, texts) {
+  const places = [...doc.querySelectorAll('[data-manual-text]')];
+  assert.equal(places.length, texts.length, 'one text per text of the page');
+  places.forEach((el, i) => (el.innerHTML = texts[i]));
 }
 
 // What a visitor sees of the tabs: the selected ones, the shown panels, the tabs in the Tab order.
@@ -367,6 +379,99 @@ test('L2. #install and #fab are once on a page, each in its tab, whatever the la
   }
 });
 
+// --- The links to a section --------------------------------------------------------------------------
+
+/** The texts of the manual of `slug` had its files said `write(tab, lang)`: the same tabs, the same languages. */
+const textsWritten = (slug, write) => {
+  const p = PRODUCTS[slug];
+  const tabs = p.manual.tabs.map((t) => ({ ...t, files: t.files.map((f) => ({ ...f, markdown: write(t.id, f.lang), images: [] })) }));
+  const product = { ...p, manual: { tabs, images: [] } };
+  return manualTabs(product).flatMap((t) => t.files.map((f) => renderManualText(product, f, { variants: new Map() })));
+};
+/** Basilisk's files: Overview in English and in French, Setup in French, Usage in English. */
+const SECTIONS = {
+  'overview.en': '## In the box\n\n## Step\n\n[own](#step) [french](overview.fr.md#étape-1--la-boîte)',
+  'overview.fr': '## Step\n\n## Étape 1 : la boîte\n\n## `idf.py` flash\n\n## Step\n\n[own](#étape-1--la-boîte) [code](#idfpy-flash) [second](#step-1) [setup](setup.fr.md#étalonnage)',
+  'setup.fr': '## Étalonnage\n\n[english](overview.en.md#step)',
+  'usage.en': '## Focus\n\n[french](overview.fr.md#étape-1--la-boîte) [setup](setup.fr.md#étalonnage) [absent](#gone)',
+};
+const sections = (slug = 'basilisk') => textsWritten(slug, (tab, lang) => SECTIONS[`${tab}.${lang}`] ?? '');
+/** Follows, as a visitor does, the link `words` of the text shown of tab `tab`, and gives what was scrolled to. */
+async function follow(page, tab, words) {
+  const panel = page.panels.find((p) => p.id === tab);
+  if (panel.hidden) page.tabs[page.panels.indexOf(panel)].click();
+  const link = [...panel.querySelectorAll('[data-manual-text] a')].find((a) => a.textContent === words && shownByLang(a));
+  assert.ok(link, `a link « ${words} » shown in ${tab}`);
+  page.scrolled.length = 0;
+  const changed = hashChange(page);
+  link.click();
+  await changed;
+  return page.scrolled.at(-1) ?? null;
+}
+
+test('S1. a link to a section opens its tab, at its title, which the reader sees: in the same text, in another tab; a title with accents, with code, the second of two that say the same; the French text to the French title, the English one to the English; at load too', { skip: noDist }, async () => {
+  const texts = sections();
+  for (const [lang, tab, words, to, title, id] of [
+    ['fr', 'overview', 'own', 'overview', 'Étape 1 : la boîte', 'overview.fr.étape-1--la-boîte'],
+    ['fr', 'overview', 'code', 'overview', 'idf.py flash', 'overview.fr.idfpy-flash'],
+    ['fr', 'overview', 'second', 'overview', 'Step', 'overview.fr.step-1'],
+    ['fr', 'overview', 'setup', 'setup', 'Étalonnage', 'setup.fr.étalonnage'],
+    ['fr', 'usage', 'french', 'overview', 'Étape 1 : la boîte', 'overview.fr.étape-1--la-boîte'],
+    ['en', 'overview', 'own', 'overview', 'Step', 'overview.en.step'],
+    ['en', 'usage', 'setup', 'setup', 'Étalonnage', 'setup.fr.étalonnage'],
+    ['en', 'setup', 'english', 'overview', 'Step', 'overview.en.step'],
+  ]) {
+    const what = `a reader of ${lang}, « ${words} » in ${tab}`;
+    const page = openPage('basilisk', '', { languages: [lang], texts });
+    const check = (seen, on, when) => {
+      assert.deepEqual(state(on), only(on.panels.findIndex((p) => p.id === to)), `${what}${when}: ${to} open`);
+      assert.equal(seen?.id, id, `${what}${when}: its title`);
+      assert.equal(textOf(seen), title);
+      assert.ok(shown(seen) && shownByLang(seen), `${what}${when}: the title seen`);
+      noErrors(on);
+    };
+    check(await follow(page, tab, words), page, '');
+    const loaded = openPage('basilisk', page.window.location.hash, { languages: [lang], texts });
+    check(loaded.scrolled.at(-1), loaded, ', at load');
+  }
+});
+
+test('S2. a link to a section of a text the reader does not see opens its tab at its start, never nothing: from another tab, from the tab itself, followed twice, at load', { skip: noDist }, async () => {
+  const texts = sections();
+  for (const tab of ['usage', 'overview']) {
+    const page = openPage('basilisk', '', { languages: ['en'], texts });
+    for (const time of ['once', 'twice']) {
+      assert.equal(await follow(page, tab, 'french'), page.manual, `from ${tab}, ${time}: the start of the manual`);
+      assert.deepEqual(state(page), only(0), `from ${tab}, ${time}: Overview open`);
+      assert.equal(page.window.location.hash, '#overview', 'the address: the tab\'s');
+    }
+    noErrors(page);
+  }
+  const loaded = openPage('basilisk', `#${encodeURIComponent('overview.fr.étape-1--la-boîte')}`, { languages: ['en'], texts });
+  assert.equal(loaded.scrolled.at(-1), loaded.manual, 'at load');
+  assert.deepEqual(state(loaded), only(0));
+});
+
+test('S3. titles named like the anchors of the page — Install, Setup, Usage, Fab, Overview, Assembly —, in every text: no id twice, and every anchor of the page leads where it led, with JavaScript and without', { skip: noDist }, () => {
+  const names = ['Install', 'Setup', 'Usage', 'Fab', 'Overview', 'Assembly'];
+  for (const [slug, held] of [['basilisk', ['install', 'setup', 'usage', 'overview']], ['kraken', ['fab', 'assembly', 'overview']]]) {
+    const texts = textsWritten(slug, () => names.map((n) => `## ${n}\n\n## ${n}`).join('\n\n'));
+    for (const anchor of held) {
+      for (const languages of [['fr'], ['en']]) {
+        const [before, after] = [openPage(slug, `#${anchor}`, { languages }), openPage(slug, `#${anchor}`, { languages, texts })];
+        assert.equal(after.doc.querySelectorAll('[data-manual-text] h2').length, texts.length * 12);
+        const ids = [...after.doc.querySelectorAll('[id]')].map((el) => el.id);
+        assert.deepEqual(ids.filter((id, i) => ids.indexOf(id) !== i), [], `${slug}: no id twice`);
+        assert.deepEqual(state(after), state(before), `${slug}, #${anchor}: the same tab`);
+        const [was, is] = [before, after].map((p) => p.scrolled.at(-1));
+        assert.equal(is.cloneNode().outerHTML, was.cloneNode().outerHTML, `${slug}, #${anchor}: the same place`);
+        assert.equal(after.doc.getElementById(anchor).closest('[data-manual-text]'), null, `${slug}, #${anchor}: no title of the manual`);
+        noErrors(after);
+      }
+    }
+  }
+});
+
 // --- Without JavaScript --------------------------------------------------------------------------------
 
 const PHONE_AND_DESKTOP = [390, 1280];
@@ -429,3 +534,25 @@ for (const slug of SLUGS) {
     }
   });
 }
+
+test('N3. without JavaScript, every link of a text shown to a section leads to something shown: its title, or its tab when the text of that title is not', { skip: noDist }, () => {
+  const doc = pageOf('basilisk');
+  putTexts(doc, sections());
+  const css = styled(doc);
+  const to = {};
+  for (const width of PHONE_AND_DESKTOP) {
+    for (const link of [...doc.querySelectorAll('[data-manual-text] a')].filter((a) => drawn(css, a, width) && a.textContent !== 'absent')) {
+      const target = doc.getElementById(decodeURIComponent(link.getAttribute('href').slice(1)));
+      const from = link.closest('[role="tabpanel"]').id;
+      assert.ok(target && drawn(css, target, width), `${width} px, « ${link.textContent} » in ${from}: ${link.getAttribute('href')}`);
+      to[`${from} ${link.textContent}`] = target.id;
+    }
+  }
+  assert.deepEqual(to, {
+    'overview own': 'overview.en.step',
+    'overview french': 'overview',
+    'setup english': 'overview.en.step',
+    'usage french': 'overview',
+    'usage setup': 'setup.fr.étalonnage',
+  });
+});

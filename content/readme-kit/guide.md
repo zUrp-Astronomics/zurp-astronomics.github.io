@@ -574,6 +574,8 @@ Il en va de même d'un champ de la fiche écrit par langue (§ 9).
 - **Les liens** : un lien vers un autre fichier du manuel (`[Setup](setup.en.md)`) mène à son onglet
   sur la page ; un lien relatif vers un autre fichier du dépôt (`[schéma](../../1_Board/…pdf)`, relatif
   au fichier `.md`) mène à ce fichier sur GitHub ; un lien absolu (`https://…`) est inchangé.
+  Un lien vers une section marche aussi, avec l'ancre que GitHub donne à son titre : `[…](#calibration)`
+  dans le même fichier, `[…](setup.en.md#calibration)` vers un autre onglet.
 
 ### Les images
 
@@ -620,6 +622,8 @@ nommant le dépôt et le fichier :
   onglet (voir « Demander un onglet »), ou qui n'est pas nommé `<nom>.<langue>.md` ;
 - une image écartée : absente, hors de `9_Assets/`, d'un autre format ou illisible ;
 - un titre de niveau 1 (`# …`) ;
+- un lien vers une section absente (`#calibration` sans titre de ce nom dans le fichier visé), avec
+  l'ancre écrite : le lien est publié, mais il ne mène à aucune section ;
 - un fichier illisible (pas du texte UTF-8).
 
 Aucun de ces problèmes ne retire le produit du site ni n'interrompt le build : le site publie, le

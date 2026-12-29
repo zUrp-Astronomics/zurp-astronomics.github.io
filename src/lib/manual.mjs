@@ -49,7 +49,7 @@
 //   - a link to another file of the manual (`assembly.en.md`) goes to the anchor of its tab when the
 //     page has that tab, whatever the language of the file named; a relative link to any other file goes to that file in the
 //     repository, on GitHub, and one that climbs out of the repository to the repository; an
-//     absolute link (a scheme, or `//`) and an in-page `#anchor` are left as they are;
+//     absolute link (a scheme, or `//`) is left as it is; a link to a section, below;
 //   - an image the engine delivered is shown in its variant, one per image, whichever text shows it (manualImageOptions: WebP, never wider
 //     than MANUAL_IMAGE_WIDTH, never enlarged — Astro's getImage on the page); one it did not deliver
 //     (absent, outside the assets, of another format, undecodable: the engine reported it) is not
@@ -58,14 +58,37 @@
 //     never shown and never reported, it would be lost in silence. It means the engine's reader and
 //     markdown-it disagree on what an image is: a program error, named with the repository, the
 //     file and the image.
+//
+// THE SECTIONS. A member writes a link to a section once, with the anchor GitHub gives its title
+// (`#calibration`, `setup.fr.md#calibration`), and it leads there on GitHub and on the page:
+//   - the anchor is GitHub's (github-slugger: the title in lower case, without its punctuation, `-`
+//     for each space, `-1`, `-2`… on the titles of a file that say the same). GitHub reads the raw HTML of a
+//     title, which the page shows as text: the anchor is computed without its tags;
+//   - the `id` of a title on the page is `<tab>.<lang>.<anchor>` (`setup.fr.calibration`): the page
+//     holds every language of a tab, and its own anchors (`#setup`, `#install`…) hold no `.`, so that
+//     no title takes the place of another nor of an anchor of the page;
+//   - a link leads to the section of the file it names, or of its own file. Without a section of that
+//     name, an anchor of the page keeps its meaning: in a link without a file as written (`#setup`,
+//     `#install`), in a link to a file when it is in the tab of that file (`setup.en.md#install`) —
+//     else that link goes to the tab;
+//   - the section may be in a text the reader does not see, their language being another: the link
+//     then goes to the tab. The page's script sees to it (src/pages/[slug]/index.astro, `open`).
+//     Without JavaScript the language of each tab is known here: a link shown then, to a text that is
+//     not, has the tab for `href`, and the section in `data-manual-section`, which the script puts in
+//     its place;
+//   - an anchor that is neither a section of the file nor an anchor of the page is reported
+//     (manualProblems); the link stays as written, or goes to the tab of the file it names.
 // Why markdown-it and not Astro's Markdown pipeline: the same text, the same HTML as before the
 // engine stopped rendering — Astro's (remark) turns quotes into typographic ones, links bare URLs
 // and lets raw HTML through, three rules of the site it would take three plugins to undo.
 
 import { posix } from 'node:path';
+import GithubSlugger from 'github-slugger';
 import MarkdownIt from 'markdown-it';
 import { imageTarget, isAbsoluteRef, manualFileOf, resolveInRepo, splitRef } from '../../zurp-o-matic/catalog/manual.mjs';
+import { shownLang } from '../../zurp-o-matic/lang/page.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, manualContentOf, manualTabIds } from './content.mjs';
+import { SITE_LANG } from './languages.mjs';
 
 /** Widest variant of an image of a manual: the manual's column is under 700 px, twice that covers dense screens (§ 7 of the guide). */
 export const MANUAL_IMAGE_WIDTH = 1600;
@@ -120,19 +143,100 @@ const markdown = new MarkdownIt({ html: false, linkify: false, typographer: fals
  */
 export const manualWords = (text) => markdown.render(text);
 
+/** Reads a title as GitHub does, its raw HTML as HTML. */
+const githubMarkdown = new MarkdownIt({ html: true });
+
+/** The anchor GitHub gives each title of a text parsed (`tokens`, `env`), by the title's token ('' for a title that leaves none). */
+function anchorsOf(tokens, env) {
+  const slugger = new GithubSlugger();
+  const anchors = new Map();
+  tokens.forEach((t, i) => {
+    if (t.type !== 'heading_open') return;
+    const [title] = githubMarkdown.parseInline(tokens[i + 1].content, env);
+    const words = title.children.map((c) => (c.type === 'text' || c.type === 'code_inline' ? c.content : c.type.endsWith('break') ? '\n' : ''));
+    anchors.set(t, slugger.slug(words.join('')));
+  });
+  return anchors;
+}
+
+/** The `id`, on the page, of the section `anchor` of a file of a tab. */
+const sectionId = ({ id, lang }, anchor) => `${id}.${lang}.${anchor}`;
+
+/**
+ * The `id` of each section of a file of a tab on its page, in order (THE SECTIONS, above).
+ * @param {{ id: string, lang: string, markdown: string }} file one of manualFilesShown
+ * @returns {string[]}
+ */
+export function manualSectionIds(file) {
+  const env = {};
+  return [...anchorsOf(markdown.parse(file.markdown, env), env).values()].filter(Boolean).map((anchor) => sectionId(file, anchor));
+}
+
+/**
+ * What the links of a manual may name on the page of `product`: `files`, each file shown by its path,
+ * with the `id` of its sections and whether it is shown without JavaScript (`bare`); `anchors`, each
+ * anchor of the page with the tab it is in (`top`, every browser's own, in none).
+ */
+function linkable(product, tabIds) {
+  const files = new Map();
+  const anchors = new Map([['top', null]]);
+  for (const tab of manualTabs(product, tabIds) ?? []) {
+    anchors.set(tab.id, tab.id);
+    if (tab.install) anchors.set('install', tab.id);
+    if (tab.fab) anchors.set('fab', tab.id);
+    const bare = shownLang(tab.files.map((f) => f.lang), SITE_LANG);
+    for (const f of tab.files) files.set(f.file, { ...f, sections: new Set(manualSectionIds(f)), bare: f.lang === bare });
+  }
+  return { files, anchors, tabs: new Set([...files.values()].map((f) => f.id)) };
+}
+
+/**
+ * Where a link of the file `from` leads on the page (THE SECTIONS, above): null for one that does not
+ * lead to the page, else its `href`; `section`, the one the script gives it, when the `href` cannot
+ * be it without JavaScript; `missing`, the file and the anchor it names, when there is no such section.
+ * @param {ReturnType<typeof linkable>} page
+ * @param {string} from the path of the file, one of `page.files`
+ * @param {string} href as markdown-it writes it
+ * @returns {null | { href: string, section?: string, missing?: { file: string, anchor: string } }}
+ */
+function linkOnPage(page, from, href) {
+  if (!href || href.startsWith('?') || isAbsoluteRef(href)) return null;
+  const manualDir = posix.dirname(from);
+  const { path, suffix } = splitRef(href);
+  const file = path ? resolveInRepo(path, manualDir) : from;
+  const name = file?.startsWith(`${manualDir}/`) ? file.slice(manualDir.length + 1) : null;
+  const tab = name !== null && manualFileOf(name)?.name;
+  if (!tab || !page.tabs.has(tab)) return null;
+  const toTab = path ? `#${tab}` : href;
+  const anchor = suffix.includes('#') ? decoded(suffix.slice(suffix.indexOf('#') + 1)) : '';
+  if (!anchor) return { href: toTab };
+  const named = page.files.get(file);
+  const id = named && sectionId(named, anchor);
+  if (named?.sections.has(id)) {
+    const section = markdown.normalizeLink(`#${id}`);
+    return page.files.get(from).bare && !named.bare ? { href: `#${tab}`, section } : { href: section };
+  }
+  if (page.anchors.has(anchor)) return { href: page.anchors.get(anchor) === tab ? `#${anchor}` : toTab };
+  return { href: toTab, missing: { file, anchor } };
+}
+
 /**
  * What the site reports of a product's manual (the rules above), as problems of its interpretation
  * (zurp-o-matic/catalog/interpretation.mjs), in the order of the manual: a file whose name is no tab
  * of the vocabulary (`org-notice`: shown nowhere, the page loses nothing), an H1 of a file it shows
- * (`org-notice`, one per heading, as markdown-it — the site's renderer — reads it). A file is never
+ * (`org-notice`, one per heading, as markdown-it — the site's renderer — reads it), then its links to
+ * a section that does not exist (`org-notice`, one per section named). A file is never
  * reported for its language: every language is shown.
- * @param {{ origin: string, manual?: Parameters<typeof manualFilesShown>[0] } & Record<string, unknown>} product
+ * @param {{ origin: string, manual?: Parameters<typeof manualFilesShown>[0], install?: unknown, fab?: unknown } & Record<string, unknown>} product
+ *   with what the page shows of its release (`install`, `fab`): `#install` and `#fab` are anchors of
+ *   the page only then
  * @param {readonly string[]} [order] the ids of the vocabulary (default: content/site.yml's)
  * @returns {Array<{ kind: 'org-notice', release: null, file: string, field: null, message: string }>}
  */
 export function manualProblems(product, order) {
   const tabIds = order ?? manualTabIds();
   const problems = [];
+  const page = linkable(product, tabIds);
   for (const tab of product.manual?.tabs ?? []) {
     if (!tabIds.includes(tab.id)) {
       for (const f of tab.files) {
@@ -146,6 +250,12 @@ export function manualProblems(product, order) {
         if (t.type !== 'heading_open' || t.tag !== 'h1') return;
         problems.push({ kind: 'org-notice', release: null, file: f.file, field: null, message: `${product.origin}, ${f.file}: a level-1 heading (# ${tokens[i + 1].content}) — the sections of a manual start at ##; rendered as written` });
       });
+      const missing = new Set();
+      for (const { token } of inlineTokens(tokens)) {
+        const to = token.type === 'link_open' && linkOnPage(page, f.file, token.attrGet('href') ?? '')?.missing;
+        if (to) missing.add(`a link to ${JSON.stringify(`#${to.anchor}`)}${to.file === f.file ? ': no section of this file' : ` of ${to.file}: no section of that file`} has this anchor, nor does the page — the link leads to no section`);
+      }
+      for (const why of missing) problems.push({ kind: 'org-notice', release: null, file: f.file, field: null, message: `${product.origin}, ${f.file}: ${why}` });
     }
   }
   return problems;
@@ -167,7 +277,7 @@ const decoded = (ref) => {
 };
 
 /**
- * The text of a tab parsed, its links rewritten, and each of its images with what the engine says
+ * The text of a tab parsed, its titles given their `id`, its links rewritten, and each of its images with what the engine says
  * of it: `source` the path of the image delivered, null for one it reported. Throws on an image the
  * engine did not read.
  */
@@ -176,22 +286,26 @@ function parsed(product, tab, order) {
   const manualDir = posix.dirname(tab.file);
   const read = product.manual.tabs.find((t) => t.id === tab.id)?.files.find((f) => f.file === tab.file);
   if (!read) throw new Error(`manual of ${product.origin}: ${tab.file} is no file of its ${tab.id} tab the engine delivered`);
-  const tabsShown = new Set(tabIds.filter((id) => manualFilesShown(product.manual, id).length));
+  const page = linkable(product, tabIds);
   const repoUrl = product.repo.replace(/\/+$/, '');
   const blob = (path) => `${repoUrl}${path ? `/blob/HEAD/${path.split('/').map(encodeURIComponent).join('/')}` : ''}`;
   const env = {};
   const tokens = markdown.parse(tab.markdown, env);
+  for (const [title, anchor] of anchorsOf(tokens, env)) if (anchor) title.attrSet('id', sectionId(tab, anchor));
   const images = [];
   for (const { token, list } of inlineTokens(tokens)) {
     if (token.type === 'link_open') {
       const href = token.attrGet('href') ?? '';
+      const onPage = linkOnPage(page, tab.file, href);
+      if (onPage) {
+        token.attrSet('href', onPage.href);
+        if (onPage.section) token.attrSet('data-manual-section', onPage.section);
+        continue;
+      }
       if (!href || href.startsWith('#') || href.startsWith('?') || isAbsoluteRef(href)) continue;
       const { path, suffix } = splitRef(href);
       const target = resolveInRepo(path, manualDir);
-      const name = target !== null && target.startsWith(`${manualDir}/`) ? target.slice(manualDir.length + 1) : null;
-      const toTab = name !== null && manualFileOf(name)?.name;
-      if (toTab && tabsShown.has(toTab)) token.attrSet('href', `#${toTab}`);
-      else token.attrSet('href', target === null ? repoUrl : `${blob(target)}${suffix.startsWith('#') ? suffix : ''}`);
+      token.attrSet('href', target === null ? repoUrl : `${blob(target)}${suffix.startsWith('#') ? suffix : ''}`);
     } else if (token.type === 'image') {
       const src = token.attrGet('src') ?? '';
       const target = imageTarget(src, manualDir);

@@ -15,7 +15,7 @@
 // And what the site says of a product's manual, which the engine delivers whatever the name of each
 // file and in every language it is written in (src/lib/manual.mjs, manualProblems): a file whose
 // name is no tab of the site, not shown (a notice); an H1 of a file it shows, against the norm of
-// § 7 of the guide. Every language of a tab is shown: no file is left out for it.
+// § 7 of the guide; a link to a section that does not exist. Every language of a tab is shown: no file is left out for it.
 // The engine calls `interpret` during the read of the catalog, for its problems (they join the
 // catalog's list: the report, the strict mode for what it leaves out) and for the artifacts it publishes; the site calls it
 // again on the snapshot's products when it renders (src/data/catalog.ts, scripts/check-dist.mjs:
@@ -41,7 +41,7 @@ export function interpret(product, { bytes }) {
   const fab = readFab(product);
   return {
     fields: { hardwareLicense: hardwareLicenseOf(product.repoFiles?.[HARDWARE_LICENSE_FILE]), install: installed.install, fab: fab.fab },
-    problems: [...installed.problems, ...fab.problems, ...manualProblems(product)],
+    problems: [...installed.problems, ...fab.problems, ...manualProblems({ ...product, install: installed.install, fab: fab.fab })],
     published: [...installed.published, ...fab.published],
   };
 }

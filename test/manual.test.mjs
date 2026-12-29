@@ -34,7 +34,7 @@ import { manualFileOf, manualPath, manualText, markdownImages } from '../zurp-o-
 import { artifactFile, readAndSnapshot, readSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
-import { MANUAL_IMAGE_WIDTH, manualFilesShown, manualImageOptions, manualImagesShown, manualProblems, manualTabs, manualTexts, renderManualText } from '../src/lib/manual.mjs';
+import { MANUAL_IMAGE_WIDTH, manualFilesShown, manualImageOptions, manualImagesShown, manualProblems, manualSectionIds, manualTabs, manualTexts, renderManualText } from '../src/lib/manual.mjs';
 import { fill, manualContent, manualContentOf, manualTabIds, siteContent } from '../src/lib/content.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
@@ -155,6 +155,8 @@ const variantsOf = (p) =>
   );
 /** The HTML of the text of tab `id` of product `p`, as the site renders it (src/lib/manual.mjs). */
 const rendered = (p, id, order) => renderManualText(p, tab(p, id), { variants: variantsOf(p), order });
+/** That HTML without the `id` of its titles. */
+const withoutIds = (html) => html.replace(/(<h[1-6]) id="[^"]*"/g, '$1');
 const TABS = manualTabIds(ROOT);
 /** The engine's message for a .md of 9_Assets/manual/ that is not named <name>.<lang>.md (`file`: its name). */
 const unknown = (r, file) =>
@@ -375,8 +377,8 @@ test('3. the Markdown: delivered as written by the engine, without its front mat
   const html = rendered(p, 'overview');
   assert.doesNotMatch(html, /Date: 2026|Status: test/, 'no front matter');
   assert.doesNotMatch(rendered(p, 'usage'), /title: no blank line|<hr/, 'no front matter, even right before the text');
-  assert.match(rendered(p, 'usage'), /^<h2>Usage<\/h2>/);
-  assert.match(html, /<h1>Big title<\/h1>/, 'the H1 is rendered as written');
+  assert.match(rendered(p, 'usage'), /^<h2 id="usage\.en\.usage">Usage<\/h2>/);
+  assert.match(html, /<h1 id="overview\.en\.big-title">Big title<\/h1>/, 'the H1 is rendered as written');
   assert.match(html, /Some &lt;b&gt;bold&lt;\/b&gt; and &lt;script&gt;alert\(1\)&lt;\/script&gt;\./, 'raw inline HTML is text');
   assert.match(html, /&lt;div class=&quot;x&quot;&gt;block&lt;\/div&gt;/, 'a raw HTML block is text');
   assert.doesNotMatch(html, /<b>|<script|<div/);
@@ -392,8 +394,10 @@ test('3. the Markdown: delivered as written by the engine, without its front mat
   const report = catalogReport({ read: 'test', products, problems });
   assert.deepEqual(
     report.warnings,
-    ['notice of the organisation — repository alpha, 9_Assets/manual/overview.en.md: a level-1 heading (# Big title) — the sections of a manual start at ##; rendered as written'],
-    'the norm of the site, reported by its interpretation',
+    ['notice of the organisation — repository alpha, 9_Assets/manual/overview.en.md: a level-1 heading (# Big title) — the sections of a manual start at ##; rendered as written',
+      'notice of the organisation — repository alpha, 9_Assets/manual/overview.en.md: a link to "#x" of 9_Assets/manual/usage.fr.md: no section of that file has this anchor, nor does the page — the link leads to no section',
+      'notice of the organisation — repository alpha, 9_Assets/manual/overview.en.md: a link to "#setup": no section of this file has this anchor, nor does the page — the link leads to no section'],
+    'the norm of the site, reported by its interpretation; the links to a section: usage.fr.md is not written, the product has no Setup tab',
   );
 });
 
@@ -662,7 +666,7 @@ test('7. the simulator: Basilisk’s demo manual (an absent tab, a tab in .fr an
   for (const [slug, tabs] of Object.entries(BEFORE)) {
     assert.deepEqual(manualTabs(by[slug]).filter((t) => t.files.length).map((t) => t.id), Object.keys(tabs), `${slug}: the same tabs with a text`);
     for (const [id, html] of Object.entries(tabs)) {
-      assert.equal(rendered(by[slug], id), html.replace(BEFORE_IMAGE, variant.src), `${slug} ${id}: the same text`);
+      assert.equal(withoutIds(rendered(by[slug], id)), html.replace(BEFORE_IMAGE, variant.src), `${slug} ${id}: the same text, but for the id of its titles`);
     }
   }
   const warnings = kindByRepo(catalog.problems, ...MANUAL_KINDS).flatMap((r) => r.problems);
@@ -818,6 +822,12 @@ test('8. the guard of the pages (scripts/check-manual.mjs): tabs as the catalog 
   assert.match(manualPageProblems(page().replace('>Usage<', '>Use<'), product, { texts, distDir }).join('\n'), /the usage tab's title: says "Use" in en, expected "Usage"/);
   assert.match(manualPageProblems(page().replace(titleOf('usage'), 'Utilisation'), product, { texts, distDir }).join('\n'), /the usage tab's title: not one group of the mechanism of languages/, 'the French title alone');
   assert.match(manualPageProblems(page().replace(/ data-lang-attrs="[^"]*"/, ''), product, { texts, distDir }).join('\n'), /the tab list's aria-label by language null/, 'the tab list named in English only');
+  // The titles: each with the id of its section, and no id twice on the page.
+  const titled = { ...product, manual: { ...product.manual, tabs: [product.manual.tabs[0], { id: 'usage', files: [{ lang: 'fr', file: 'u', markdown: '## Été', images: [] }] }] } };
+  const withTitle = (id) => manualPageProblems(page().replace('<p>x</p>', `<h2${id}>Été</h2>`), titled, { texts, distDir }).map((x) => x.replace('dist/gizmo/index.html: ', ''));
+  assert.deepEqual(withTitle(' id="usage.fr.été"'), []);
+  assert.deepEqual(withTitle(''), ['the usage text (u)\'s titles have the ids [], expected ["usage.fr.été"]']);
+  assert.deepEqual(withTitle(' id="install"'), ['the usage text (u)\'s titles have the ids ["install"], expected ["usage.fr.été"]', 'the id "install" is on several elements']);
   // The originals: never in dist/, byte for byte; no dist/<slug>/manual/ any more.
   const files = () => readdirSync(join(distDir, '_astro')).map((f) => ({ rel: `_astro/${f}`, abs: join(distDir, '_astro', f) }));
   assert.deepEqual(manualOriginalProblems(files(), product, distDir), []);
@@ -1119,7 +1129,7 @@ test('15. the engine’s reader (markdownImages) sees every image markdown-it se
     const at = 'repository x, 9_Assets/manual/overview.en.md: a level-1 heading (# ';
     const end = ') — the sections of a manual start at ##; rendered as written';
     const product = { origin: 'repository x', manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: '9_Assets/manual/overview.en.md', markdown: text, images: [] }] }], images: [] } };
-    return manualProblems(product).map((p) => {
+    return manualProblems(product).filter((p) => !p.message.includes(': a link to ')).map((p) => {
       assert.ok(p.kind === 'org-notice' && p.file === '9_Assets/manual/overview.en.md' && p.message.startsWith(at) && p.message.endsWith(end), p.message);
       return p.message.slice(at.length, -end.length);
     });
@@ -1257,4 +1267,94 @@ test('18. scripts/check-dist.mjs, on any dist/, built or not: every text file of
   assert.ok(!clean.stderr.includes(UNPUBLISHED_MARKER), clean.stderr);
   assert.match(clean.stdout, new RegExp(`Manual files not published: no file of dist/ hold ${UNPUBLISHED_MARKER}`), clean.stdout);
   rmSync(distDir, { recursive: true, force: true });
+});
+
+// 19 ------------------------------------------------------------------------------------------------
+test('19. a link to a section, written with the anchor GitHub gives its title: accents, punctuation, code, raw HTML, titles that say the same; in the same file, in another tab, in another language; an anchor of the page keeps its meaning where the file has no such title; one that is neither is reported — repository, file, anchor —, the manual published', () => {
+  /** A product whose manual is `files`: { '<tab>.<lang>': Markdown }. */
+  const gizmo = (files, more = {}) => {
+    const tabs = [];
+    for (const [name, markdown] of Object.entries(files)) {
+      const [id, lang] = name.split('.');
+      if (!tabs.some((t) => t.id === id)) tabs.push({ id, files: [] });
+      tabs.find((t) => t.id === id).files.push({ lang, file: `9_Assets/manual/${name}.md`, markdown, images: [] });
+    }
+    return { origin: 'repository x', repo: 'https://github.com/o/x', manual: { tabs, images: [] }, ...more };
+  };
+  const html = (p, name) => renderManualText(p, tab(p, ...name.split('.')), { variants: new Map() });
+  /** The links of a text, by their words: the `href`, decoded, then the section the script gives it, if any. */
+  const links = (p, name) => Object.fromEntries([...html(p, name).matchAll(/<a href="([^"]*)"(?: data-manual-section="([^"]*)")?>(.*?)<\/a>/g)].map(([, href, section, words]) => [words, [href, section].filter(Boolean).map(decodeURIComponent).join(' then ')]));
+  const reported = (p) => manualProblems(p).map((x) => [x.kind, x.file.replace('9_Assets/manual/', ''), x.message]);
+
+  // GitHub's anchors.
+  const titles = [
+    ['## Calibration', 'calibration'],
+    ['## Dans la boîte', 'dans-la-boîte'],
+    ["### L'étalonnage : mise à zéro (1/2)", 'létalonnage--mise-à-zéro-12'],
+    ['## `idf.py flash` & *co*', 'idfpy-flash--co'],
+    ['## A <b>bold</b> [link](https://example.com) &amp; `<b>`', 'a-bold-link--b'],
+    ['## 🚀 Launch', '-launch'],
+    ['## snake_case\\_too', 'snake_case_too'],
+    ['> ## Quoted', 'quoted'],
+    ['## Calibration', 'calibration-1'],
+    ['# CALIBRATION', 'calibration-2'],
+    ['## !!!', null],
+  ];
+  const all = gizmo({ 'usage.fr': `${titles.map(([t]) => t).join('\n\n')}\n\n${titles.map(([, a], i) => `[l${i}](#${a ?? 'usage'})`).join(' ')}` });
+  const ids = titles.flatMap(([, a]) => (a ? [`usage.fr.${a}`] : []));
+  assert.deepEqual(manualSectionIds(tab(all, 'usage')), ids);
+  assert.deepEqual([...html(all, 'usage.fr').matchAll(/<h[1-6](?: id="([^"]*)")?>/g)].map((m) => m[1] ?? null), titles.map(([, a]) => a && `usage.fr.${a}`), 'each title its id, none for one that leaves no anchor');
+  const { link, ...toTitles } = links(all, 'usage.fr');
+  assert.equal(link, 'https://example.com', 'the link of a title, its own');
+  assert.deepEqual(Object.values(toTitles), titles.map(([, a]) => (a ? `#usage.fr.${a}` : '#usage')), 'each link leads to its title');
+  assert.deepEqual(reported(all).filter(([, , m]) => m.includes('a link to')), []);
+
+  // Two languages, two tabs. Without JavaScript a tab shows its English, else its first language.
+  const both = gizmo({
+    'overview.en': '## Box\n\n[own](#box) [fr](overview.fr.md#boîte) [setup](setup.fr.md#calibration)',
+    'overview.fr': '## Boîte\n\n## Box\n\n[own](#box) [self](overview.fr.md#boîte) [en](overview.en.md#box) [setup](./setup.fr.md?plain=1#calibration) [encoded](#bo%C3%AEte)',
+    'setup.fr': '## Calibration\n\n[fr](overview.fr.md#boîte) [en](overview.en.md#box) [tab](overview.fr.md) [empty](overview.fr.md#)',
+  });
+  assert.deepEqual(links(both, 'overview.en'), { own: '#overview.en.box', fr: '#overview then #overview.fr.boîte', setup: '#setup.fr.calibration' }, 'to a text not shown without JavaScript: its tab, then the section');
+  assert.deepEqual(links(both, 'overview.fr'), { own: '#overview.fr.box', self: '#overview.fr.boîte', en: '#overview.en.box', setup: '#setup.fr.calibration', encoded: '#overview.fr.boîte' }, 'the French text to the French titles');
+  assert.deepEqual(links(both, 'setup.fr'), { fr: '#overview then #overview.fr.boîte', en: '#overview.en.box', tab: '#overview', empty: '#overview' });
+  assert.deepEqual(reported(both), []);
+
+  // The anchors of the page: a title of the file wins, for the links of its own file only.
+  const page = { install: {}, fab: {} };
+  const anchors = '[s](#setup) [u](#usage) [i](#install) [f](#fab) [a](#assembly) [t](#top) [si](setup.en.md#install) [ui](usage.en.md#install)';
+  const plain = { s: '#setup', u: '#usage', i: '#install', f: '#fab', a: '#assembly', t: '#top', si: '#install', ui: '#usage' };
+  const without = gizmo({ 'setup.en': 'x', 'usage.en': anchors }, page);
+  assert.deepEqual(links(without, 'usage.en'), plain);
+  assert.deepEqual(reported(without), []);
+  const named = gizmo({ 'setup.en': '## Install\n\n## Setup\n\n## Usage\n\n## Fab', 'usage.en': anchors }, page);
+  assert.deepEqual(links(named, 'usage.en'), { ...plain, si: '#setup.en.install' });
+  const own = gizmo({ 'setup.en': 'x', 'usage.en': `## Install\n\n## Setup\n\n## Usage\n\n## Fab\n\n${anchors}` }, page);
+  assert.deepEqual(links(own, 'usage.en'), { ...plain, s: '#usage.en.setup', u: '#usage.en.usage', i: '#usage.en.install', f: '#usage.en.fab', ui: '#usage.en.install' });
+
+  // Neither: reported once per anchor and file named, the rest of the manual as it is.
+  const dead = gizmo({
+    'overview.en': '[a](#gone) [again](#gone) [b](setup.fr.md#boîte) [c](setup.en.md#calibration) [i](#install) [f](#fab) [case](#Here) [out](../../README.md#x) [api](api.en.md#x) [web](https://example.com/#x)\n\n## Here',
+    'setup.fr': '## Calibration',
+    'api.en': '[x](#nowhere)',
+  });
+  assert.deepEqual(links(dead, 'overview.en'), {
+    a: '#gone', again: '#gone', b: '#setup', c: '#setup', i: '#install', f: '#fab', case: '#Here',
+    out: 'https://github.com/o/x/blob/HEAD/README.md#x', api: 'https://github.com/o/x/blob/HEAD/9_Assets/manual/api.en.md#x', web: 'https://example.com/#x',
+  }, 'as written, or to the tab of the file named; a file that is no tab, on GitHub');
+  const why = (anchor, of) => ['org-notice', 'overview.en.md', `repository x, 9_Assets/manual/overview.en.md: a link to "#${anchor}"${of ? ` of 9_Assets/manual/${of}: no section of that file` : ': no section of this file'} has this anchor, nor does the page — the link leads to no section`];
+  assert.deepEqual(reported(dead).filter(([, file]) => file !== 'api.en.md'), [why('gone'), why('boîte', 'setup.fr.md'), why('calibration', 'setup.en.md'), why('install'), why('fab'), why('Here')], 'without an Install block nor fabrication files, #install and #fab are no anchors of the page');
+  assert.deepEqual(reported(dead).filter(([, file]) => file === 'api.en.md').length, 1, 'a file not shown: its name only');
+});
+
+test('19b. a link to an absent section, through the real chain: a notice of the report, the product published with its manual, the build not failed; a link to #install is reported only where the product installs nothing', async () => {
+  const usage = md('## Focus\n\n[gone](#gone) [install](#install)');
+  const sim = makeSim(
+    { lima: repo({ '9_Assets/manual/usage.en.md': usage }), mike: repo({ '9_Assets/manual/usage.en.md': usage }) },
+    { mike: [{ ...rel('v1', '2026-09-01T00:00:00Z'), files: { 'gizmo_1.0.0_stm32f411.hex': 'hex' } }] },
+  );
+  const { products, problems } = await read(simulatorBackend(sim, { org }));
+  assert.deepEqual(products.map((p) => [p.slug, langsOf(p)]).sort(), [['lima', [['usage', ['en']]]], ['mike', [['usage', ['en']]]]]);
+  const line = (r, anchor) => ['org-notice', 'notice', r, '9_Assets/manual/usage.en.md', `repository ${r}, 9_Assets/manual/usage.en.md: a link to "#${anchor}": no section of this file has this anchor, nor does the page — the link leads to no section`];
+  assert.deepEqual(problems.map((p) => [p.kind, p.severity, p.repo, p.file, p.message]).sort(), [line('lima', 'gone'), line('lima', 'install'), line('mike', 'gone')]);
 });

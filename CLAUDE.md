@@ -107,7 +107,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   images dans leurs octets d'origine (`.zurp-catalog/manual/<sha256>.<ext>`) ; le site le rend
   (`src/lib/manual.mjs`, markdown-it, sur la page produit) et sert de chaque image une variante
   WebP d'Astro (`getImage`, `_astro/`, 1600 px de large au plus), sous le plafond de 600 Ko de
-  `scripts/check-dist.mjs`.
+  `scripts/check-dist.mjs`. Un titre du manuel a pour `id` `<onglet>.<langue>.<ancre de GitHub>`
+  (`setup.fr.calibration`), et les liens écrits avec l'ancre de GitHub y sont ramenés ; une section
+  absente est signalée (`org-notice`).
 - **Les langues** : le mécanisme est au moteur (`zurp-o-matic/lang/page.mjs`), le site le branche
   par `src/lib/languages.mjs` (`SITE_LANG = 'en'`, la langue par défaut, décision de l'humain du
   2026-12-04). Chaque page porte chaque contenu dans toutes ses langues — les textes du site en

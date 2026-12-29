@@ -356,10 +356,13 @@ const tint = [
   // with automatic activation — a click or an arrow key shows its panel; Left / Right move between
   // the tabs (wrapping), Home / End go to the first / last; only the selected tab is in the Tab order.
   // An anchor opens the panel that holds it: a tab's own (`#setup`), or anything inside a panel
-  // (`#install`, in Setup), at load and at every change of the anchor (a manual's link to another
-  // tab is one, « back » another); without one, the first tab. Choosing a tab writes its anchor in the
-  // address, so that it can be shared, without scrolling — but from the band stuck under the bar, past
-  // the top of the panel: then the chosen panel is brought back to its start, under the band (ticket #180).
+  // (`#install`, in Setup; a section of the manual), at load and at every change of the anchor (a
+  // manual's link to another tab is one, « back » another); without one, the first tab. A section of a
+  // text in a language the reader does not see (src/lib/manual.mjs, THE SECTIONS) opens its tab at its
+  // start, and the address becomes the tab's, so that the same link, followed again, is a change again.
+  // Choosing a tab writes its anchor in the address, so that it can be shared, without scrolling — but
+  // from the band stuck under the bar, past the top of the panel: then the chosen panel is brought back
+  // to its start, under the band (ticket #180).
   // The band (ticket #180, ManualTabs.astro): `data-stuck` says whether it is stuck — drawn lower
   // than its place in the flow, below the top of the panel that follows it —, which gives it the
   // plate's ground and its shadow; the selected tab is brought into the visible part of the row, which
@@ -376,6 +379,8 @@ const tint = [
     const band = manual.querySelector<HTMLElement>('[data-manual-band]');
     const row = manual.querySelector<HTMLElement>('[data-manual-scroll]');
     let current = 0;
+    // The links whose `href` is a tab without JavaScript only.
+    for (const a of manual.querySelectorAll<HTMLElement>('a[data-manual-section]')) a.setAttribute('href', a.dataset.manualSection!);
     const arrow = (side: string) => manual.querySelector<HTMLElement>(`[data-manual-arrow="${side}"]`);
     const [toLeft, toRight] = [arrow('left'), arrow('right')];
     if (!band || !row || !toLeft || !toRight) continue;
@@ -461,7 +466,10 @@ const tint = [
       const i = target ? panels.findIndex((p) => p!.contains(target)) : -1;
       if (i < 0) return false;
       select(i);
-      (target === panels[i] ? manual : target)!.scrollIntoView();
+      const text = target!.closest('[data-manual-text]');
+      const unseen = text !== null && getComputedStyle(text).display === 'none';
+      if (unseen) history.replaceState(null, '', `#${panels[i]!.id}`);
+      (unseen || target === panels[i] ? manual : target)!.scrollIntoView();
       return true;
     };
     tabs.forEach((tab, i) => tab.addEventListener('click', () => choose(i)));

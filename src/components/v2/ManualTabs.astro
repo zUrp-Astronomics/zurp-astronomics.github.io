@@ -43,7 +43,7 @@
 // the tab list, never in it.
 // Without JavaScript the tabs could do nothing: they are not shown, and every panel is, one after the
 // other, under its title (`.manual-title`, the tab's own text), so that the whole manual is read and
-// every anchor (`#setup`, `#install`, `#fab`) lands on its content by the browser alone. The rest of
+// every anchor (`#setup`, `#install`, `#fab`, a section of a text shown) lands on its content by the browser alone. The rest of
 // the band stays, with the GitHub link, which works. The styles alone do it, on the root the mechanism
 // of languages has not marked (`html:not([data-lang-shown])`, as LanguageSwitch.astro does): its script
 // marks it in the <head>, before the first paint, so that with JavaScript no other panel ever shows,
@@ -57,7 +57,7 @@
 // pages without a manual.
 //
 // The panels' text is the manual's Markdown, rendered by the page with src/lib/manual.mjs (raw HTML
-// escaped, images and links rewritten), set as HTML: its elements carry no scope attribute, hence
+// escaped, images and links rewritten, each title with its `id`), set as HTML: its elements carry no scope attribute, hence
 // the :global() of the styles below. A panel holds its text in every language the tab is written in:
 // the group of the engine's mechanism of languages (`.manual-texts`, src/lib/languages.mjs), one text
 // per file ([data-manual-text]), each with its `lang` — the reader sees one; a tab written in one

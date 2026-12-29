@@ -33,7 +33,8 @@
 //     tab's files, in order) and in it one text ([data-manual-text]) per file of the tab
 //     (src/lib/manual.mjs, manualTabs), in order, each the words of its file, in its language
 //     (`lang`), all but the one shown without JavaScript (the site's default language, else the
-//     first the tab has) `data-lang-off`; the Install block ([data-install]),
+//     first the tab has) `data-lang-off`, each title with the `id` of its section
+//     (manualSectionIds), and no `id` twice on the page; the Install block ([data-install]),
 //     when the product has one, inside the Setup panel; the block of the fabrication files
 //     ([data-fab], ticket #156), when the product has one, inside the Assembly panel; no « About » section when there is an
 //     Overview tab, one when there is none; every image of a panel a file of dist/, those of its
@@ -52,7 +53,7 @@
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { MANUAL_IMAGE_WIDTH, manualTabs, manualTexts, manualWords } from '../../src/lib/manual.mjs';
+import { MANUAL_IMAGE_WIDTH, manualSectionIds, manualTabs, manualTexts, manualWords } from '../../src/lib/manual.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, fill } from '../../src/lib/content.mjs';
 import { SITE_LANG, inSiteLangs } from '../../src/lib/languages.mjs';
 import { LANG_ATTRIBUTES, shownLang } from '../../zurp-o-matic/lang/page.mjs';
@@ -213,10 +214,17 @@ export function manualPageProblems(html, product, { texts, distDir }) {
       if (('data-lang-off' in attrs) !== off) problems.push(`${where}: the ${which} is ${off ? 'shown' : 'hidden'} without JavaScript, expected ${off ? `hidden (the tab shows ${shown})` : 'shown'}`);
       // Its words: the text of the block, up to its end (a text of the manual holds no <div>: raw HTML is text).
       const start = segment.indexOf('>', at) + 1;
-      const words = textOf(segment.slice(start, segment.indexOf('</div>', start)));
+      const inner = segment.slice(start, segment.indexOf('</div>', start));
+      const words = textOf(inner);
       if (words !== textOf(manualWords(x.markdown))) problems.push(`${where}: the ${which} does not say what its file says: ${JSON.stringify(words.slice(0, 80))}`);
+      const sections = [...inner.matchAll(/<h[1-6]\b([^>]*)>/gi)].map((m) => attributesOf(m[1]).id).filter(Boolean);
+      const wanted = manualSectionIds(x);
+      if (JSON.stringify(sections) !== JSON.stringify(wanted)) problems.push(`${where}: the ${which}'s titles have the ids ${JSON.stringify(sections)}, expected ${JSON.stringify(wanted)}`);
     });
   });
+
+  const seen = markedAt(html, 'id').map((x) => x.attrs.id);
+  for (const id of new Set(seen.filter((x, i) => seen.indexOf(x) !== i))) problems.push(`${where}: the id ${JSON.stringify(id)} is on several elements`);
 
   // The Install block, in the Setup panel and in no other.
   const install = markedAt(html, 'data-install');

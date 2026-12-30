@@ -1,21 +1,19 @@
 // Site icons (favicon, apple-touch-icon, 192 px icon) and the GitHub organisation avatar, rendered at
 // build time from one drawing.
 //
-// SOURCE DRAWING. src/assets/brand/avatar.png — the steampunk brass refractor on a starry blueprint,
-// in a worn cream frame with a red rule: 480 × 480 PNG, RGB, copied as is from the workshop
-// (ready-room/avatar_favicon.png, ticket #37). Every file below is derived from it at build time:
-// nothing is cropped or resized by hand, so a new drawing is one file to replace.
+// SOURCE DRAWING. src/assets/brand/avatar.png — the Z of the enamel plate, in red, alone on the site's
+// gridded blue wall, lightened: 480 × 480 PNG, RGB, copied as is from the workshop
+// (sources/logo-z/avatar-z.png). Every file below is derived from it at build time: nothing is cropped
+// or resized by hand, so a new drawing is one file to replace, and the crop to measure again.
 //
-// TWO TREATMENTS OF THE SAME DRAWING (architect's decision, approved by the human):
-//   - small sizes (16 and 32 px, the browser tab): a TIGHT SQUARE CROP on the telescope, without the
-//     cream and red frame — at 16 px the frame would eat a third of the icon and the silhouette
-//     would be lost. TELESCOPE_CROP below keeps the whole tube, the eyepiece, the lens rim and its
-//     glint, and most of the mount; only the bottom of the base is cut. Measured on the 480 px
-//     source: the blueprint field runs from x ≈ 26 to 454 and y ≈ 28 to 449, the red rule sits at
-//     x 12–19 / 460–467 and y 16–22 / 454–461. The crop (x 54–449, y 30–425) stays inside the field.
-//     If the source drawing changes, re-measure: these numbers belong to THIS drawing;
+// TWO TREATMENTS OF THE SAME DRAWING:
+//   - small sizes (16 and 32 px, the browser tab): a SQUARE CROP of 400 px, 40 px from each edge — at
+//     16 px, the Z of the complete drawing would be too small. Measured on the 480 px source, the Z runs
+//     from x = 51 to 419 and y = 127 to 352: TAB_CROP below (x and y from 40 to 439) keeps it whole,
+//     with blue all around, 11 px of it at the tightest, on the left. These numbers belong to THIS
+//     drawing;
 //   - large sizes (≥ 48 px: apple-touch-icon 180 px, icon 192 px, the avatar itself): the COMPLETE
-//     drawing, frame included.
+//     drawing.
 //
 // PUBLISHED FILES (static endpoints, src/pages/…). scripts/check-dist.mjs fails when an icon the <head>
 // of a page declares is not a file of dist/, or when /favicon.ico is missing; it keeps no copy of this
@@ -33,8 +31,8 @@
 // The <link>s are in the <head> of every page, written by src/layouts/V2Layout.astro.
 //
 // HOW. sharp (the image library Astro uses, declared in package.json; see src/lib/social-card.ts),
-// reading the source through the import's `fsPath` only — reading any other property of an image
-// import would make Astro copy the original into dist/_astro (src/lib/brand-images.ts explains why).
+// reading the source through the import's `fsPath`. Astro still writes a copy of the source, which no
+// page uses, into dist/_astro: it removes only the originals it has transformed itself, never this one.
 // No web app manifest: nothing on this site is installable, the 192 px icon is declared directly.
 
 import sharp from 'sharp';
@@ -44,8 +42,8 @@ import avatar from '../assets/brand/avatar.png';
 /** Size of the source drawing, checked at build time (the crop below is measured on it). */
 export const AVATAR_SIZE = 480;
 
-/** Tight square crop on the telescope, in source pixels (see the header). */
-export const TELESCOPE_CROP = { left: 54, top: 30, width: 396, height: 396 } as const;
+/** Square crop of the small icons, in source pixels (see the header). */
+export const TAB_CROP = { left: 40, top: 40, width: 400, height: 400 } as const;
 
 function avatarPath(): string {
   const fsPath = (avatar as ImageMetadata & { fsPath?: string }).fsPath;
@@ -61,7 +59,7 @@ async function source(): Promise<sharp.Sharp> {
   const { width, height } = await sharp(path).metadata();
   if (width !== AVATAR_SIZE || height !== AVATAR_SIZE) {
     throw new Error(
-      `site icons: src/assets/brand/avatar.png is ${width} × ${height}, expected ${AVATAR_SIZE} × ${AVATAR_SIZE} — re-measure TELESCOPE_CROP`,
+      `site icons: src/assets/brand/avatar.png is ${width} × ${height}, expected ${AVATAR_SIZE} × ${AVATAR_SIZE} — re-measure TAB_CROP`,
     );
   }
   return sharp(path);
@@ -69,17 +67,17 @@ async function source(): Promise<sharp.Sharp> {
 
 const PNG_OPTIONS = { compressionLevel: 9, adaptiveFiltering: true } as const;
 
-/** Small icon: the telescope crop at `size` px, as PNG bytes (RGBA, as ICO containers expect). */
-export async function telescopeIcon(size: number): Promise<Buffer> {
+/** Small icon: the crop at `size` px, as PNG bytes (RGBA, as ICO containers expect). */
+export async function tabIcon(size: number): Promise<Buffer> {
   return (await source())
-    .extract(TELESCOPE_CROP)
+    .extract(TAB_CROP)
     .resize(size, size, { kernel: 'lanczos3' })
     .ensureAlpha()
     .png(PNG_OPTIONS)
     .toBuffer();
 }
 
-/** Large icon: the complete drawing (frame included) at `size` px, as PNG bytes. */
+/** Large icon: the complete drawing at `size` px, as PNG bytes. */
 export async function fullIcon(size: number): Promise<Buffer> {
   const pipeline = await source();
   return (size === AVATAR_SIZE ? pipeline : pipeline.resize(size, size, { kernel: 'lanczos3' }))

@@ -252,7 +252,7 @@ site déployé.
 
 ## 4. Avatar de l'organisation
 
-L'avatar (le télescope steampunk, dessin complet, 480 × 480 px, PNG) est servi par le site à
+L'avatar (un Z rouge sur un fond bleu quadrillé, 480 × 480 px, PNG) est servi par le site à
 {{{siteUrl}}}/brand/avatar.png : enregistre l'image, puis téléverse-la dans les **Settings** de l'organisation
 ({{{orgSettingsUrl}}}), rubrique **Profile picture** (**Edit → Upload a photo…**). Il est produit
 par le build du site : en ligne une fois le site déployé.

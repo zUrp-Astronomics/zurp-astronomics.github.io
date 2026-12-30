@@ -1,7 +1,8 @@
 // The icons of the site: every icon a page declares is a file of dist/, and /favicon.ico, which
-// browsers request on their own, is there (scripts/lib/check-icons.mjs, run by scripts/check-dist.mjs).
+// browsers request on their own, is there (scripts/lib/check-icons.mjs, run by scripts/check-dist.mjs);
+// each one shows the drawing of src/assets/brand/avatar.png, whole or cropped (src/lib/site-icons.ts).
 //
-// Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): 2 reads dist/.
+// Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): 2 and 3 read dist/.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,6 +10,8 @@ import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+
+import sharp from 'sharp';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
 import { iconProblems, iconsOf, readsIcons } from '../scripts/lib/check-icons.mjs';
@@ -65,5 +68,32 @@ test('2. scripts/check-dist.mjs on the dist/ the build wrote: it passes as built
     fails('missing file: dist/favicon.ico');
   } finally {
     rmSync(copy, { recursive: true, force: true });
+  }
+});
+
+test('3. what the published icons show: the avatar and the large icons, the complete drawing; the tab icons, both images of /favicon.ico included, its square of 400 px at 40 px from each edge', { skip }, async () => {
+  const drawing = join(ROOT, 'src', 'assets', 'brand', 'avatar.png');
+  const pixels = (image) => image.ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+  const shows = async (name, png, size, part) => {
+    const shown = await pixels(sharp(png));
+    assert.deepEqual([shown.info.width, shown.info.height], [size, size], `${name}: its size`);
+    const expected = await pixels(sharp(drawing).extract(part).resize(size, size, { kernel: 'lanczos3' }));
+    assert.ok(shown.data.equals(expected.data), `${name}: not the part of the drawing it should show`);
+  };
+  const whole = { left: 0, top: 0, width: 480, height: 480 };
+  const cropped = { left: 40, top: 40, width: 400, height: 400 };
+  const file = (name) => readFileSync(join(DIST, name));
+
+  await shows('/brand/avatar.png', file('brand/avatar.png'), 480, whole);
+  await shows('/icon-192.png', file('icon-192.png'), 192, whole);
+  await shows('/apple-touch-icon.png', file('apple-touch-icon.png'), 180, whole);
+  await shows('/favicon-16.png', file('favicon-16.png'), 16, cropped);
+  await shows('/favicon-32.png', file('favicon-32.png'), 32, cropped);
+  // An ICO: 6 bytes, the count of images in the last two, then 16 per image, its length and its offset at 8 and 12.
+  const ico = file('favicon.ico');
+  assert.equal(ico.readUInt16LE(4), 2, '/favicon.ico: two images');
+  for (const [i, size] of [16, 32].entries()) {
+    const [length, offset] = [8, 12].map((at) => ico.readUInt32LE(6 + 16 * i + at));
+    await shows(`/favicon.ico, ${size} px`, ico.subarray(offset, offset + length), size, cropped);
   }
 });

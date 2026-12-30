@@ -1,4 +1,4 @@
-// /icon-192.png: the complete drawing (frame included), 192 × 192 px — Android and other large-icon
+// /icon-192.png: the complete drawing, 192 × 192 px — Android and other large-icon
 // contexts.
 //
 // Rendered at build time from src/assets/brand/avatar.png. Conventions: src/lib/site-icons.ts.

@@ -10,7 +10,8 @@
 // CI that fetches and runs them — played on member repositories, the kit served on 127.0.0.1. The
 // start of a project: the example of a sheet, drawn from the schema of the organisation, refused by
 // the build and the check while it is not filled, published once it is, never read as it is; the
-// skeleton of a README, the organisation's when it gives one; the guide that says how to start.
+// skeleton of a README, the organisation's when it gives one; the guide that says how to start. The
+// guide is sound Markdown whatever the configuration, a `|` of a value read as written.
 //
 // The kits are written in temporary site roots: Acme-Tools' (the data set) and Gizmo-Works'
 // (support.mjs); their dist/ is written by the test. The signal workflow's names are the engine's
@@ -26,6 +27,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import yaml from 'js-yaml';
+import MarkdownIt from 'markdown-it';
 
 import { CONFIG_FILE, parseConfig, readConfig } from '../config.mjs';
 import { SNAPSHOT_DIR, SNAPSHOT_FILE, readAndSnapshot } from '../catalog/loader.mjs';
@@ -471,59 +473,65 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   const guide = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
   const has = (text) => assert.ok(guide.includes(text), `${text}\n---\n${guide}`);
   // Where the sheet is (`members`).
-  has('holds its sheet, `Assets/card.yml`. What the site reads of it is in `Assets/`');
+  has('holds its sheet, `Assets/card.yml`. The site reads these elements in `Assets/`:\n\n| Element | Place | Required |\n');
+  has('| Sheet (§ 2) | `Assets/card.yml` | Yes |\n');
   // Every field, the engine's base then the organisation's, in order.
   const fields = [
-    '- **`name`** — required; text.',
-    '- **`section`** — required; text: one of `tools`, `toys`.',
-    '- **`status`** — required; text: one of `draft`, `done`.',
-    '- **`poster`** — optional; text: the path of the poster in `Assets/` (§ 3).',
-    '- **`readmeImage`** — optional; text: the image the header of its README shows in place of the poster, by its path in `Assets/`, a file of one of the formats of the poster.',
+    '| `name` | Yes | No | text |',
+    '| `section` | Yes | No | text: one of `tools`, `toys` |',
+    '| `status` | Yes | No | text: one of `draft`, `done` |',
+    '| `poster` | No | No | text: path of the poster in `Assets/` (§ 3) |',
+    '| `readmeImage` | No | No | text: the image the header of its README shows in place of the poster, by its path in `Assets/`, a file of one of the formats of the poster |',
     // The natures of the base (catalog/natures.mjs), optional, the natures the configuration resolves named.
-    '- **`kinds`** — optional; list of text: the natures of the project, each one of `hardware`, `firmware`, `software`, `web`, `custom` — an empty list declares none.',
-    '- **`custom`** — optional; text: what the project is, the label of the nature `custom`: written when `kinds` holds `custom`, and only then.',
-    '- **`url`** — optional; text: an https:// URL, the page of the project.',
-    '- **`docs`** — optional; text: an https:// URL, the documentation of the project where it lives.',
-    '- **`pages`** — required; number.',
-    '- **`tags`** — optional; list of text.',
-    '- **`code`** — required; text: a part number GW-nnnn — it matches the regular expression `^GW-[0-9]{4}$`.',
+    '| `kinds` | No | No | list of text: the natures of the project, each one of `hardware`, `firmware`, `software`, `web`, `custom` — an empty list declares none |',
+    '| `custom` | No | No | text: what the project is, the label of the nature `custom`: written when `kinds` holds `custom`, and only then |',
+    '| `url` | No | No | text: an https:// URL, the page of the project |',
+    '| `docs` | No | No | text: an https:// URL, the documentation of the project where it lives |',
+    '| `pages` | Yes | Yes | number |',
+    '| `tags` | No | Yes | list of text |',
+    '| `code` | Yes | Yes | text: a part number GW-nnnn; matches the regular expression `^GW-[0-9]{4}$` |',
   ];
-  has(`${fields.join('\n')}\n\n`);
+  has(`| Field | Required | By language | Value |\n|---|---|---|---|\n${fields.join('\n')}\n\n`);
   has('```yaml\nname: …\nsection: …\nstatus: …\nposter: …  # optional\nreadmeImage: …  # optional\nkinds: …  # optional\ncustom: …  # optional\nurl: …  # optional\ndocs: …  # optional\npages: …\ntags: …  # optional\ncode: …\n```');
   // The sections, in their order, and the statuses.
-  has('- `tools`\n- `toys`\n');
-  has('`status:` is one of `draft`, `done`.');
+  has('| `section:` | `tools`, `toys` |\n| `status:` | `draft`, `done` |\n\nThe sections are in the order of the catalog.');
   // What is not listed yet: the four conditions a section, a tab or a field is admitted on, who judges,
   // and what the person responsible for the organisation decides; the sections and the tabs lead to it.
-  has('A typo is corrected in the sheet; a section or a status the\nproject wants is asked for, as below.\n\n### Asking for a section, a tab or a field\n');
-  has('A section, a tab of the manual (§ 4) or a field of the sheet the project needs and this guide does\nnot list is asked of Gizmo-Works, which keeps the site. It judges the three alike, on four conditions:\n\n');
+  has('| Typo | Correct the sheet |\n| Section or status the project wants | Ask for it, as below |\n\n### Asking for a section, a tab or a field\n');
+  has('Ask Gizmo-Works, which keeps the site, for a section, a tab of the manual (§ 4) or a field of the sheet\nthat this guide does not list. The three are judged alike, on four conditions:\n\n| Condition | Meaning |\n|---|---|\n');
   for (const condition of [
-    '- it does not exist already under another name — if it does, the answer is to use that one;\n',
-    '- its name is general: it can serve other products than the one that asks;\n',
-    '- its titles, those the site shows it under, exist in every language of the site;\n',
-    '- its place is fixed once and for all, the same everywhere.\n',
+    '| New | It does not exist already under another name. If it does, use that one |\n',
+    '| General name | It can serve other products than the one that asks |\n',
+    '| Titles | The titles the site shows it under exist in every language of the site |\n',
+    '| Fixed place | Its place is fixed once and for all, the same everywhere |\n',
   ]) has(condition);
-  has('The rest is decided by the person responsible for Gizmo-Works: a new status, the section a product is\nplaced in — its sheet writes it, that person has the last word —, and a refusal the project contests.\n');
-  has('A tab the project needs beyond these is asked for (§ 2).\n');
+  for (const decided of [
+    '| New section, tab or field | Gizmo-Works, on the four conditions |\n',
+    '| New status | The person responsible for Gizmo-Works |\n',
+    '| Section a product is placed in | Its sheet. The person responsible for Gizmo-Works has the last word |\n',
+    '| Refusal the project contests | The person responsible for Gizmo-Works |\n',
+  ]) has(decided);
+  has('To have another tab, ask for it (§ 2).\n');
   // The poster's formats: those the engine accepts (catalog/schema.mjs).
-  const formats = guide.match(/of one of these formats: ([^\n]+)\./)[1].split(', ').map((f) => f.replace(/^`\.|`$/g, ''));
+  const formats = guide.match(/^\| Formats \| ([^\n]+) \|$/m)[1].split(', ').map((f) => f.replace(/^`\.|`$/g, ''));
   assert.deepEqual(formats, ['png', 'jpg', 'jpeg', 'webp', 'avif']);
   for (const f of formats) assert.ok(POSTER_EXT.test(`poster.${f}`), f);
   // The image of the README header: its use, its fallback, and when the header is pasted again.
-  has('`readmeImage:` names another image for the header of the product\'s README');
-  has('the header falls back to the poster — to no image when there is no\nposter —');
-  has('**Paste the header again (§ 6) when `readmeImage:` is added, changed or removed**');
-  has('the header does in one case, when the sheet names another image for it — `readmeImage:` added,\nchanged or removed, or, without it, `poster:` (§ 3).');
+  has("| `readmeImage:` | Shown by the header of the product's README in place of the poster, and larger");
+  has('The header shows the poster, or no image without a poster |');
+  has('| `readmeImage:` added, changed or removed | Paste it again | Nothing to do |\n');
+  has('| `poster:` added, changed or removed, in a sheet without `readmeImage:` | Paste it again | Nothing to do |\n');
   // The manual: the name of a file, every name delivered; the tabs the site shows, in order.
-  has('holds Markdown files named `Assets/docs/<name>.<lang>.md`, one\nper name and per language. Every file of that form is read and given to the site, whatever its\nname.');
-  has('in this order:\n\n- `Assets/docs/intro.<lang>.md`\n- `Assets/docs/howto.<lang>.md`\n');
-  has('A file of another name is\ndelivered to the site all the same');
-  has('A `.md` file of\n`Assets/docs/` that is not named `<name>.<lang>.md` is left out, and the report of the\nbuild says so.');
+  has('holds Markdown files named `Assets/docs/<name>.<lang>.md`, one per\nname and per language.');
+  has('in this order:\n\n| File | Tab |\n|---|---|\n| `Assets/docs/intro.<lang>.md` | `intro` |\n| `Assets/docs/howto.<lang>.md` | `howto` |\n\n');
+  has('| File of `Assets/docs/` | Result |\n');
+  has('| `<name>.<lang>.md`, any other name | Given to the site, which chooses what it does with it |\n');
+  has('| Any other `.md` file | Left out. The report of the build says so |\n');
   assert.doesNotMatch(guide, /named otherwise is left out/, 'a file of another name is no longer said to be left out');
   // The header and the footer, how to paste them: each product's header file, the footer block as written.
-  has('[Anvil](repos/anvil.md) · [Widget](repos/widget.md) · [Sprocket](repos/sprocket.md).');
+  has('| Anvil | [`repos/anvil.md`](repos/anvil.md) |\n| Widget | [`repos/widget.md`](repos/widget.md) |\n| Sprocket | [`repos/sprocket.md`](repos/sprocket.md) |\n\n');
   has(`\`\`\`\`markdown\n${readFileSync(join(root, KIT_DIR, 'readme-kit', 'footer.md'), 'utf8').trim()}\n\`\`\`\`\n`);
-  assert.doesNotMatch(guide, /release a file of a kind|LICENSE-HARDWARE/, 'no artifacts nor root files declared: none said');
+  assert.doesNotMatch(guide, /Files attached to a release|Selects the release|Files of the root/, 'no artifacts nor root files declared: none said');
 
   // A field added to the configuration (optional: the products read stay valid) is in the guide.
   assert.ok(!guide.includes('`weight`'));
@@ -543,9 +551,9 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   const withRobot = fields.map((f) => f.replace('`web`, `custom`', '`web`, `custom`, `robot`'));
   assert.notDeepEqual(withRobot, fields);
   // A list at any depth: every level of its items said, the fourth one too.
-  assert.ok(after.includes(`${withRobot.join('\n')}\n- **\`weight\`** — optional; number.\n- **\`layers\`** — optional; list of list of list of text.\n\n`), after);
-  assert.ok(after.includes('- `*.crate` — read by the site; selects the release\n- `NOTES.txt` — linked where GitHub serves it\n'), after);
-  assert.ok(after.includes('when they are there:\n`CHANGELOG.md`.'), after);
+  assert.ok(after.includes(`${withRobot.join('\n')}\n| \`weight\` | No | Yes | number |\n| \`layers\` | No | Yes | list of list of list of text |\n\n`), after);
+  assert.ok(after.includes('| File | Handling | Selects the release |\n|---|---|---|\n| `*.crate` | Read by the site | Yes |\n| `NOTES.txt` | Linked where GitHub serves it | No |\n'), after);
+  assert.ok(after.includes('### Files of the root\n\n| File at the root of the repository | Handling |\n|---|---|\n| `CHANGELOG.md` | Read by the site, when it is there |\n'), after);
   assert.doesNotMatch(after, /To be installable/, 'the install tool not declared: its section not said');
 
   // The kinds of the install tool declared (install/install.mjs, INSTALL_ARTIFACTS): the guide says
@@ -558,11 +566,12 @@ test('6. the engine\'s guide is the contract of a member, from the configuration
   assert.equal(installRun.status, 0, installRun.stderr);
   const installable = readFileSync(join(root, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
   const says = (text) => assert.ok(installable.includes(text), `${text}\n---\n${installable}`);
-  says('### To be installable\n\nA product is installable from the site when the release read carries at least one of these files:\n`manifest.json` (ESP), a `*.hex` (STM32) or an `*.img.xz` (Raspberry Pi).');
-  says(`format of [ESP Web Tools](https://github.com/esphome/esp-web-tools) ${ESP_WEB_TOOLS_VERSION}, the\n  version the site loads`);
-  says(`one of ${ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', ')}, its`);
-  says('- **A web bench**, optional — one `*_bench.html`');
-  says('- `manifest.json` — read by the site; selects the release\n');
+  says('### To be installable\n\nA product is installable from the site when the release read carries at least one of `manifest.json`,\n`*.hex` and `*.img.xz`.');
+  for (const row of ['| ESP | `manifest.json`, and one merged image per chip, `*.bin`', '| STM32 | `*.hex` |', '| Raspberry Pi | `*.img.xz` |']) says(row);
+  says(`format of [ESP Web Tools](https://github.com/esphome/esp-web-tools) ${ESP_WEB_TOOLS_VERSION}, the version the site loads`);
+  says(`| \`chipFamily\` of a build | One of ${ESP_CHIP_FAMILIES.map((f) => `\`${f}\``).join(', ')} |\n`);
+  says('| Web bench, optional | One `*_bench.html`');
+  says('| `manifest.json` | Read by the site | Yes |\n');
   // Some of its kinds declared otherwise than the tool reads them: the kit fails, naming each.
   config.artifacts.kinds.bench = { match: '*.html', fetch: 'download' };
   config.artifacts.kinds.img = { match: '*.img.xz', fetch: 'download' };
@@ -654,14 +663,14 @@ test(`8. the signal workflow: written from the engine's template when the site's
   assert.deepEqual(siteUrlsIn(workflow, 'https://gizmo-works.github.io').map((u) => u.path), ['index.html']);
   // The guide says to copy it, where, and what the build checks.
   let guide = kit.get('readme-kit/README.md');
-  assert.ok(guide.includes(`- [\`${FILE}\`](${FILE}) — the workflow of every product repository that signals the site (§ 7).\n`), guide);
-  assert.ok(guide.includes(`Copy [\`${FILE}\`](${FILE}), as is, to \`${WORKFLOW}\` in the product repository`), guide);
-  assert.ok(guide.includes(`it sends the event \`${EVENT}\` to [Gizmo-Works/gizmo-works.github.io](https://github.com/Gizmo-Works/gizmo-works.github.io)`), guide);
-  assert.ok(guide.includes(`- \`${WORKFLOW}\` absent, or different from [\`${FILE}\`](${FILE}).\n`), guide);
+  assert.ok(guide.includes(`| [\`${FILE}\`](${FILE}) | Signal workflow of every product repository (§ 7) |\n`), guide);
+  assert.ok(guide.includes(`Copy [\`${FILE}\`](${FILE}) once, as is, to \`${WORKFLOW}\` in the product repository`), guide);
+  assert.ok(guide.includes(`| Event sent | \`${EVENT}\` |\n| Sent to | [Gizmo-Works/gizmo-works.github.io](https://github.com/Gizmo-Works/gizmo-works.github.io) |\n| Organisation secret | \`${SECRET}\`,`), guide);
+  assert.ok(guide.includes(`| \`${WORKFLOW}\` | Absent, or different from [\`${FILE}\`](${FILE}) |\n`), guide);
   // What a push must change to send it: the paths of the workflow, each one, in its order, in § 7.
   const s7 = guide.slice(guide.indexOf('## 7. '), guide.indexOf('\n## 8. '));
-  assert.ok(s7.includes(`changes a file of one of these paths, as GitHub Actions matches the \`paths\`\nof a workflow`), s7);
-  assert.ok(s7.includes(`listed):\n\n${paths.map((p) => `- \`${p}\`\n`).join('')}\n`), s7);
+  assert.ok(s7.includes('| Sent at a push to `main` | When it changes a file of one of the paths below') && s7.includes('| In a path, as in the `paths` of a workflow of GitHub Actions | Matches |\n'), s7);
+  assert.ok(s7.includes(`| Paths | ${paths.map((p) => `\`${p}\``).join(', ')} |\n`), s7);
   rmSync(root, { recursive: true, force: true });
 
   // Declared: a site served elsewhere, its repository in the configuration; with the files of the
@@ -676,7 +685,7 @@ test(`8. the signal workflow: written from the engine's template when the site's
   assert.deepEqual(declared, ['Assets/**', 'CHANGELOG.md', ...LICENSE_PATHS, 'README.md', WORKFLOW, MEMBER_CI]);
   assert.equal(pushPasses(declared, ['CHANGELOG.md']), true, 'a file of the root the organisation reads signals');
   assert.equal(pushPasses(declared, ['docs/CHANGELOG.md']), false, 'the same name in a folder does not');
-  assert.ok(kit.get('readme-kit/README.md').includes(declared.map((p) => `- \`${p}\`\n`).join('')), 'the guide says them');
+  assert.ok(kit.get('readme-kit/README.md').includes(`| Paths | ${declared.map((p) => `\`${p}\``).join(', ')} |\n`), 'the guide says them');
   rmSync(root, { recursive: true, force: true });
 
   // Unknown: a site served elsewhere, nothing declared — no workflow, the kit says so, the guide too.
@@ -932,14 +941,14 @@ test('11. the kit publishes the check of a member — the file member-check/bund
   // The guide: the step to paste, where, what it does, and the 5 minutes.
   const guide = readFileSync(join(out, 'readme-kit', 'README.md'), 'utf8');
   for (const said of [
-    `- [\`${STEP}\`](${STEP}) — the step of CI of every product repository that runs the\n  check of a member (§ 8).\n`,
+    `| [\`${STEP}\`](${STEP}) | Step of CI of every product repository, which runs the check of a member (§ 8) |\n`,
     '## 8. The check in the CI of a member\n',
-    `Paste the step of [\`${STEP}\`](${STEP}) **once** in \`${MEMBER_CI}\``,
+    `1. In \`${MEMBER_CI}\`, choose a job that has checked the repository out and has \`node\`.\n2. Paste the step of [\`${STEP}\`](${STEP}) once, under the \`steps:\` of that job:\n`,
     `\`\`\`yaml\n${step.trim()}\n\`\`\`\n`,
-    `from <${source}> (GitHub's raw files, never\nits API)`,
-    'it warns that **no check ran**,\n  and passes.',
-    '**A change of the rules takes up to 5 minutes** to reach the CI of the members',
-    `- \`${MEMBER_CI}\` absent, or without the line of [\`${STEP}\`](${STEP}) (§ 8).\n`,
+    `from <${source}>, GitHub's raw files, never its API.\n`,
+    '| Check not fetched: no network, GitHub unreachable | Passes | Warning `NO CHECK RAN` |\n',
+    'A change of the rules reaches the CI of the members within 5 minutes',
+    `| \`${MEMBER_CI}\` | Absent, or without the line of [\`${STEP}\`](${STEP}) (§ 8) |\n`,
   ]) assert.ok(guide.includes(said), `${said}\n---\n${guide}`);
 
   // The organisation replaces the step's template: its text, the engine's line; without the line, refused, nothing written.
@@ -1243,23 +1252,23 @@ test('15. the skeleton of a member\'s README says where the header block of its 
   // The guide: the two files listed, and how to start a project, before § 1.
   let guide = kit.get('readme-kit/README.md');
   for (const said of [
-    '- [`hardware/product.yml.example`](hardware/product.yml.example) — the example of a sheet, every field said by a comment.\n',
-    "- [`member-readme.md`](member-readme.md) — the skeleton of a product's README.\n",
+    '| [`hardware/product.yml.example`](hardware/product.yml.example) | Example of a sheet. A comment gives the rule of each field |\n',
+    "| [`member-readme.md`](member-readme.md) | Skeleton of a product's README |\n",
     '## Starting a project\n',
-    '1. **Its sheet.** Copy [`hardware/product.yml.example`](hardware/product.yml.example) to `hardware/product.yml` in the\n   repository, then fill it',
-    'The site never\n   reads the `.example` file.',
-    '2. **Its README.** Copy [`member-readme.md`](member-readme.md) to `README.md`: it says where\n   to paste the header of the project',
-    `3. **Its signal workflow.** Copy [\`${FILE}\`](${FILE}), as is, to \`${WORKFLOW}\` (§ 7).\n`,
-    `4. **Its check in CI.** Paste the step of [\`${STEP}\`](${STEP}) in \`${MEMBER_CI}\`\n   (§ 8).\n`,
+    '1. Copy [`hardware/product.yml.example`](hardware/product.yml.example) to `hardware/product.yml` in the repository.\n2. Fill the sheet.',
+    '| The `.example` file itself | Never read by the site |\n',
+    '4. Copy [`member-readme.md`](member-readme.md) to `README.md`. It shows where the header and the footer go.\n',
+    `7. Copy [\`${FILE}\`](${FILE}), as is, to \`${WORKFLOW}\` (§ 7).\n`,
+    `8. Paste the step of [\`${STEP}\`](${STEP}) in \`${MEMBER_CI}\` (§ 8).\n9. Once the site has published the project, paste its header`,
   ]) assert.ok(guide.includes(said), `${said}\n---\n${guide}`);
   assert.ok(guide.indexOf('## Starting a project\n') < guide.indexOf('## 1. A member repository\n'));
-  // Without a signal workflow (the site's repository unknown): the check is the third step.
+  // Without a signal workflow (the site's repository unknown): the check takes its place in the list.
   const gizmo = await gizmoRoot();
   assert.equal((await kitOf(gizmo)).status, 0);
   guide = readFileSync(join(gizmo, KIT_DIR, 'readme-kit', 'README.md'), 'utf8');
-  assert.ok(guide.includes(`3. **Its check in CI.** Paste the step of [\`${STEP}\`](${STEP}) in \`${MEMBER_CI}\`\n   (§ 8).\n`), guide);
-  assert.ok(guide.includes('1. **Its sheet.** Copy [`Assets/card.yml.example`](Assets/card.yml.example) to `Assets/card.yml` in the'), guide);
-  assert.doesNotMatch(guide, /Its signal workflow/);
+  assert.ok(guide.includes(`7. Paste the step of [\`${STEP}\`](${STEP}) in \`${MEMBER_CI}\` (§ 8).\n8. Once the site has published the project, paste its header`), guide);
+  assert.ok(guide.includes('1. Copy [`Assets/card.yml.example`](Assets/card.yml.example) to `Assets/card.yml` in the repository.\n'), guide);
+  assert.doesNotMatch(guide, /Signal workflow of every|, as is, to/);
   rmSync(gizmo, { recursive: true, force: true });
 
   // The organisation's skeleton: its own, the rest of the kit the engine's.
@@ -1304,16 +1313,16 @@ test('16. every template is given the natures a sheet may declare, resolved — 
   let guide = guideOf(root);
   const has = (text) => assert.ok(guide.includes(text), `${text}\n---\n${guide}`);
   const natures = [
-    '- `hardware` requires a file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough).',
-    '- `firmware` requires a file of the manual, `hardware/manual/setup.<lang>.md`, not empty (one language is enough).',
-    '- `software` requires one of: a file of the manual, `hardware/manual/docs.<lang>.md`, not empty (one language is enough); or the field `docs` in the sheet.',
-    '- `web` requires the field `url` in the sheet.',
-    '- `custom` requires nothing but its label: `custom:` in the sheet, what the project is, written when `kinds:` holds `custom`, and only then.',
+    '| `hardware` | A file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough) |',
+    '| `firmware` | A file of the manual, `hardware/manual/setup.<lang>.md`, not empty (one language is enough) |',
+    '| `software` | One of: a file of the manual, `hardware/manual/docs.<lang>.md`, not empty (one language is enough); or the field `docs` in the sheet |',
+    '| `web` | The field `url` in the sheet |',
+    '| `custom` | Its label only: `custom:` in the sheet, what the project is. Written when `kinds:` holds `custom`, and only then |',
   ];
-  has(`declares none. What each nature requires is what Acme-Tools declares of it — nothing\nwhen it declares nothing —, read by the site of the project:\n\n${natures.join('\n')}\n\n`);
-  has('- a fault of the declaration — a nature that is none of these, one listed twice,\n  `custom` without its label (`custom:`) or that label without `custom` —\n  is a warning, whatever the status;\n');
-  has('- a requirement not met is a warning, whatever the status — at `done`, the\n  status Acme-Tools publishes, the report of the build lists it apart.\n');
-  has('None of them fails the check. The build of the site publishes the project whatever its natures, the\nstrict mode included: a fault of the declaration and a requirement not met are each a notice of its\nreport, in the words of the check, never a reason to leave the project out.\n');
+  has(`Acme-Tools declares what each nature requires. A nature\nwith several rows requires all of them.\n\n| Nature | Requires |\n|---|---|\n${natures.join('\n')}\n\n`);
+  has('| Nature out of this table, or listed twice | Warning, whatever the status | Notice |\n| `custom` without its label, or the label without `custom` | Warning, whatever the status | Notice |\n');
+  has('| Requirement not met | Warning, whatever the status | Notice, listed apart at `done`, the status Acme-Tools publishes |\n');
+  has('None of them fails the check. The build publishes the project whatever its natures, the strict mode\nincluded. Its report uses the words of the check.\n');
   assert.ok(!/the check fails|blocking|blocks/.test(guide.slice(guide.indexOf('### Natures'), guide.indexOf('## 3.'))), 'nothing of the natures said to fail or block the check');
   rmSync(root, { recursive: true, force: true });
 
@@ -1331,12 +1340,14 @@ test('16. every template is given the natures a sheet may declare, resolved — 
   guide = guideOf(root);
   const resolved = [
     natures[0],
-    '- `firmware` requires one of: the file `NOTICE.txt` at the root of the repository; or one of: the field `url` in the sheet; or a file of the manual named `build` (`build.<lang>.md`, readable and not empty); and the field `tagline` in the sheet.',
+    '| `firmware` | One of: the file `NOTICE.txt` at the root of the repository; or one of: the field `url` in the sheet; or a file of the manual named `build` (`build.<lang>.md`, readable and not empty) |',
+    '| `firmware` | The field `tagline` in the sheet |',
     ...natures.slice(2),
-    '- `robot` requires a file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough); and the file `NOTICE.txt` at the root of the repository.',
-    '- `toy` requires nothing.',
+    '| `robot` | A file of the manual, `hardware/manual/assembly.<lang>.md`, not empty (one language is enough) |',
+    '| `robot` | The file `NOTICE.txt` at the root of the repository |',
+    '| `toy` | Nothing |',
   ];
-  has(`declares none. What each nature requires is what Acme-Tools declares of it — nothing\nwhen it declares nothing —, read by the site of the project:\n\n${resolved.join('\n')}\n\n`);
+  has(`Acme-Tools declares what each nature requires. A nature\nwith several rows requires all of them.\n\n| Nature | Requires |\n|---|---|\n${resolved.join('\n')}\n\n`);
   rmSync(root, { recursive: true, force: true });
 
   // An organisation that publishes no status (Gizmo-Works, no `readmeKit`): no status named. It
@@ -1344,11 +1355,12 @@ test('16. every template is given the natures a sheet may declare, resolved — 
   root = await gizmoRoot();
   assert.equal((await kitOf(root)).status, 0);
   guide = guideOf(root);
-  has('- a requirement not met is a warning, whatever the status.\n');
-  has('in the words of the check, never a reason to leave the project out.\n');
-  assert.ok(!guide.includes('lists it apart'), 'no status published: none said apart');
-  has('What each nature requires is what Gizmo-Works declares of it — nothing\nwhen it declares nothing —, read by the site of the project:\n\n- `hardware` requires nothing.\n- `firmware` requires nothing.\n- `software` requires nothing.\n- `web` requires nothing.\n- `custom` requires nothing but its label');
-  assert.ok(!/requires (a file|the field|the file|one of)/.test(guide.slice(guide.indexOf('### Natures'), guide.indexOf('## 3.'))), 'no requirement promised that the organisation does not declare');
+  has('| Requirement not met | Warning, whatever the status | Notice |\n');
+  has('The build publishes the project whatever its natures, the strict mode\nincluded.');
+  assert.ok(!guide.includes('listed apart'), 'no status published: none said apart');
+  has('Gizmo-Works declares what each nature requires.');
+  has('| Nature | Requires |\n|---|---|\n| `hardware` | Nothing |\n| `firmware` | Nothing |\n| `software` | Nothing |\n| `web` | Nothing |\n| `custom` | Its label only');
+  assert.ok(!/\| (A file|The field|The file|One of)/.test(guide.slice(guide.indexOf('### Natures'), guide.indexOf('## 3.'))), 'no requirement promised that the organisation does not declare');
   rmSync(root, { recursive: true, force: true });
 
   // The view itself, in every template of the organisation: each nature, its requirements and their
@@ -1554,9 +1566,10 @@ test('19. every product is in the organisation README, the sections out of the v
   assert.ok(!under('## optics').includes('https://github.com/Acme-Tools/Beacon'), 'Beacon not under Compass\'s section');
   // The guide: the rule of the sections is the vocabulary's, each titled or not; the tabs the same.
   const guide = readKit(join(root, KIT_DIR)).get('readme-kit/README.md');
-  assert.ok(guide.includes('- `tools` — The tools\n- `lamps` — The lamps\n- `future`\n'), guide);
+  assert.ok(guide.includes('| `section:` | `tools` (The tools), `lamps` (The lamps), `future` |\n'), guide);
+  assert.ok(guide.includes('| `hardware/manual/intro.<lang>.md` | Introduction: what it is |\n| `hardware/manual/build.<lang>.md` | Building: how to build it |\n| `hardware/manual/setup.<lang>.md` | `setup` |\n'), guide);
   for (const id of ['optics', 'relays']) assert.ok(!guide.includes(`\`${id}\``), `${id}: a section out of the vocabulary is no rule of the guide`);
-  assert.ok(guide.includes('it is published as written, never replaced'), 'the guide says a section or a status out of the vocabulary is published as written');
+  assert.ok(guide.includes('| Text out of the list | Published as written, never replaced.'), 'the guide says a section or a status out of the vocabulary is published as written');
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -1602,7 +1615,7 @@ test('20. a product whose sheet writes its section or its status in another case
     "released Bancs d'essai: proper",
   ]);
   assert.ok(kit.get(EXAMPLE).includes("\n# section — required; text: one of `tools`, `Bancs d'essai`, `future`, `two lines`.\nsection:\n"), kit.get(EXAMPLE));
-  assert.ok(kit.get('readme-kit/README.md').includes('Upper and lower case make no difference: a `section:` or a `status:`'), 'the guide says it');
+  assert.ok(kit.get('readme-kit/README.md').includes('| One of these, in another case | Accepted. Published as written above |\n'), 'the guide says it');
   rmSync(root, { recursive: true, force: true });
 });
 
@@ -1662,5 +1675,134 @@ test('21. the image of a README header: the header block shows it in place of th
     assert.equal(header(kit, 'Widget'), block('Widget', POSTER), readmeImage);
     assert.equal(header(kit, 'Anvil'), block('Anvil', ''), readmeImage);
   }
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 22 -----------------------------------------------------------------------------------------------
+/**
+ * What is wrong in the Markdown of a guide, one line each: a line that starts with a `|` and is in no
+ * table (a table cut by a blank line or a line break), a line of a table that is no whole row (its
+ * cells, counted on its text, are not those of the header: a reader pads or cuts them in silence), an
+ * empty cell, a table without a row, a numbered list whose numbers do not follow, a tag of a template.
+ */
+function guideProblems(guide) {
+  const problems = [];
+  const lines = guide.split('\n');
+  const inTable = new Set();
+  const inFence = new Set();
+  const tokens = new MarkdownIt({ html: true }).parse(guide, {});
+  for (const t of tokens) {
+    if (t.type === 'fence') for (let i = t.map[0]; i < t.map[1]; i++) inFence.add(i);
+    if (t.type !== 'table_open') continue;
+    const [from, to] = t.map;
+    const cells = (line) => line.replace(/\\\|/g, '').split('|').slice(1, -1);
+    for (let i = from; i < to; i++) {
+      inTable.add(i);
+      const own = cells(lines[i]);
+      if (!/^\|.*\|$/.test(lines[i]) || own.length !== cells(lines[from]).length) problems.push(`not a row of its table: ${lines[i]}`);
+      if (own.some((c) => c.trim() === '')) problems.push(`an empty cell: ${lines[i]}`);
+    }
+    if (to - from < 3) problems.push(`a table without a row: ${lines[from]}`);
+  }
+  let number = 0;
+  lines.forEach((line, i) => {
+    if (inFence.has(i)) return;
+    if (line.startsWith('|') && !inTable.has(i)) problems.push(`a row in no table: ${line}`);
+    if (/\{\{|\}\}/.test(line)) problems.push(`a tag: ${line}`);
+    const step = line.match(/^(\d+)\. /);
+    if (step && Number(step[1]) !== number + 1) problems.push(`a number out of its order: ${line}`);
+    number = step ? Number(step[1]) : 0;
+  });
+  return problems;
+}
+
+/** The cells of the tables of a guide, as its reader sees them: each row a list of texts, a code span between ` `. */
+function guideRows(guide) {
+  const rows = [];
+  let inCell = false;
+  for (const t of new MarkdownIt({ html: true }).parse(guide, {})) {
+    if (t.type === 'tr_open') rows.push([]);
+    if (/^t[hd]_(open|close)$/.test(t.type)) inCell = t.type.endsWith('open');
+    if (inCell && t.type === 'inline') rows.at(-1).push(t.children.map((c) => (c.type === 'code_inline' ? `\`${c.content}\`` : c.content)).join(''));
+  }
+  return rows;
+}
+
+test('22. the guide is sound Markdown whatever the configuration — with and without a signal workflow, artifacts, the install tool, files of the root, a status published, titles, fields of the organisation —: no table without a row, no row cut; a value of the configuration that holds a `|` or a line break keeps its row whole, and a `|` is read as written; an organisation\'s guide.md is given the values as the configuration writes them, and `tableCell`', async () => {
+  const install = (c) => (c.artifacts = { kinds: { ...c.artifacts?.kinds, ...INSTALL_ARTIFACTS.kinds }, select: [...(c.artifacts?.select ?? []), ...INSTALL_ARTIFACTS.select] });
+  const bare = (c) => {
+    for (const k of ['artifacts', 'repoFiles', 'readmeKit', 'natures']) delete c[k];
+    c.sheetFields = {};
+    c.site = 'https://tools.example.org';
+  };
+  const heads = ['Starting a project', ...['1. A member repository', '2. The sheet', "3. The poster and the image of the README header", '4. The manual', "5. Releases and the files of the repository's root", "6. The header and the footer of a product's README", '7. The signal workflow, and what the build checks', '8. The check in the CI of a member']];
+  for (const [what, edit, there] of [
+    ['everything but the install tool', () => {}, { signal: true, artifacts: true, install: false, root: true }],
+    ['everything', install, { signal: true, artifacts: true, install: true, root: true }],
+    ['nothing', bare, { signal: false, artifacts: false, install: false, root: false }],
+    ['the install tool alone', (c) => (bare(c), install(c)), { signal: false, artifacts: true, install: true, root: false }],
+    ['files of the root alone', (c) => (bare(c), (c.repoFiles = ['NOTICE.txt'])), { signal: false, artifacts: false, install: false, root: true }],
+    ['the signal alone', (c) => (bare(c), (c.siteRepo = 'Acme-Tools/www')), { signal: true, artifacts: false, install: false, root: false }],
+  ]) {
+    const { root, kit } = await acmeKit(edit);
+    const guide = kit.get('readme-kit/README.md');
+    assert.deepEqual(guideProblems(guide), [], what);
+    assert.deepEqual([...guide.matchAll(/^## (.*)$/gm)].map((m) => m[1]), heads, what);
+    assert.deepEqual({ signal: guide.includes('| Event sent |'), artifacts: guide.includes('\n### Files attached to a release\n'), install: guide.includes('\n### To be installable\n'), root: guide.includes('\n### Files of the root\n') }, there, what);
+    rmSync(root, { recursive: true, force: true });
+  }
+
+  // Texts of the configuration that would cut a table, everywhere one is free.
+  const PATTERN = '^(a|b)$';
+  const ESCAPED = '^a\\|b|c$'; // a `|` the expression itself escapes, and one it does not
+  const edit = (c) => {
+    c.vocabulary.sections = ['tools', 'lamps', 'future', 'this | that', 'two\nlines'];
+    c.vocabulary.statuses = ['draft', 'future', 'done', 'on | off'];
+    c.readmeKit.releasedStatus = 'on | off';
+    c.sheetFields.side = { type: 'text', optional: true, pattern: PATTERN, means: 'left | right\nor\n\nboth' };
+    c.sheetFields.odd = { type: 'text', optional: true, pattern: ESCAPED };
+    c.artifacts.kinds.pair = { match: 'a|b-*.txt', fetch: 'link' };
+    c.repoFiles = ['NOTICE.txt', 'A|B.txt'];
+    c.natures = { ...c.natures, robot: { requires: [{ repoFile: 'A|B.txt' }, { anyOf: [{ manual: 'x|y' }, { field: 'docs' }] }] } };
+    Object.assign(c.files, { readmeKitSections: 'texts/catalog.yml', readmeKitSiteTexts: 'texts/site.yml' });
+  };
+  const texts = (root) => {
+    put(join(root, 'texts', 'catalog.yml'), yaml.dump({ sections: [{ id: 'tools', title: 'Tools | all\nof them' }] }));
+    put(join(root, 'texts', 'site.yml'), yaml.dump({ name: 'Acme-Tools', tagline: 'Tools.', product: { manual: { tabs: [{ id: 'intro', title: 'What | why', holds: 'one\n\ntwo | three' }] } } }));
+  };
+  const root = acmeRoot(edit, (sim) => {
+    const sheet = join(sim, 'repos', 'Anvil', 'hardware', 'product.yml');
+    writeFileSync(sheet, readFileSync(sheet, 'utf8').replace(/^name: .*$/m, 'name: "Anvil | one"'));
+  });
+  texts(root);
+  await readAndSnapshot({ root, env: SIMULATOR });
+  let run = await kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  const guide = guideOf(root);
+  assert.deepEqual(guideProblems(guide), []);
+  const rows = guideRows(guide);
+  for (const row of [
+    ['`side`', 'No', 'Yes', `text: left | right or both; matches the regular expression \`${PATTERN}\``],
+    ['`odd`', 'No', 'Yes', `text; matches the regular expression \`${ESCAPED}\``],
+    ['`section:`', '`tools` (Tools | all of them), `lamps`, `future`, `this | that`, `two lines`'],
+    ['`status:`', '`draft`, `future`, `done`, `on | off`'],
+    ['Requirement not met', 'Warning, whatever the status', 'Notice, listed apart at `on | off`, the status Acme-Tools publishes'],
+    ['`robot`', 'The file `A|B.txt` at the root of the repository'],
+    ['`robot`', 'One of: a file of the manual, `hardware/manual/x|y.<lang>.md`, not empty (one language is enough); or the field `docs` in the sheet'],
+    ['`hardware/manual/intro.<lang>.md`', 'What | why: one two | three'],
+    ['`a|b-*.txt`', 'Linked where GitHub serves it', 'No'],
+    ['`A|B.txt`', 'Read by the site, when it is there'],
+  ]) assert.ok(rows.some((r) => JSON.stringify(r) === JSON.stringify(row)), `${row.join(' / ')}\n---\n${rows.map((r) => r.join(' / ')).join('\n')}`);
+  assert.ok(rows.some((r) => r[0] === 'Anvil | one'), 'the name of a product');
+  assert.ok(rows.some((r) => r[0] === 'Paths' && r[1].includes('`A|B.txt`')), 'the paths of the signal');
+
+  // A guide.md of the organisation: the values as written, the helper to put one in a table.
+  put(join(root, 'kit', 'guide.md'), '---\nTemplate: ours\n---\n\n{{#sheetFields}}{{#pattern}}{{{name}}} {{{pattern}}} {{#tableCell}}{{{pattern}}}{{/tableCell}}\n{{/pattern}}{{/sheetFields}}');
+  const config = yaml.load(readFileSync(join(root, CONFIG_FILE), 'utf8'));
+  config.files.readmeKitTemplates = 'kit';
+  writeFileSync(join(root, CONFIG_FILE), yaml.dump(config));
+  run = await kitOf(root);
+  assert.equal(run.status, 0, run.stderr);
+  assert.ok(guideOf(root).includes(`side ${PATTERN} ^(a\\|b)$\nodd ${ESCAPED} ^a\\\\|b\\|c$\n`), guideOf(root));
   rmSync(root, { recursive: true, force: true });
 });

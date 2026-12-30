@@ -87,7 +87,7 @@ test('4. a file of the manual the engine did not deliver — absent, or left out
 });
 
 // 5 -------------------------------------------------------------------------------------------------
-test('5. any other file or folder of the repository: its path and its address on GitHub, the query and the fragment kept, nothing said of its existence', () => {
+test('5. any other file or folder of the repository: its path and its address on GitHub, the query and the fragment kept, nothing said of its existence; the root has one answer however it is written, a folder the same with a trailing slash or without', () => {
   for (const [href, path, address] of [
     ['../../README.md?plain=1#L3', 'README.md', `${BLOB}/README.md?plain=1#L3`],
     ['../../ABSENT.md', 'ABSENT.md', `${BLOB}/ABSENT.md`],
@@ -101,6 +101,15 @@ test('5. any other file or folder of the repository: its path and its address on
     ['/?tab=readme#usage', '', `${product.repo}?tab=readme#usage`],
     ['../a%20b%3F/ç.step#é', 'hardware/a b?/ç.step', `${BLOB}/hardware/a%20b%3F/%C3%A7.step#%C3%A9`],
   ]) assert.deepEqual(link(href), { kind: 'repository', path, url: address }, href);
+
+  for (const root of ['/', '/.', '/./', '../..', '../../', '../../.', '.././../', '%2E%2E/../']) {
+    for (const suffix of ['', '?tab=readme', '#usage', '?tab=readme#usage']) {
+      assert.deepEqual(link(`${root}${suffix}`), { kind: 'repository', path: '', url: `${product.repo}${suffix}` }, `${root}${suffix}`);
+    }
+  }
+  for (const [folder, path] of [['..', 'hardware'], ['.', DIR], ['../cad', 'hardware/cad'], ['/docs', 'docs']]) {
+    for (const href of [folder, `${folder}/`]) assert.deepEqual(link(href), { kind: 'repository', path, url: `${BLOB}/${path}` }, href);
+  }
 });
 
 // 6 -------------------------------------------------------------------------------------------------

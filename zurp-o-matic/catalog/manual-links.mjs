@@ -22,8 +22,12 @@
 // is none: null. A second one in the file has `-1`, as github-slugger counts.
 //
 // THE LINKS. A link is read as GitHub reads it: relative to the folder of its file, `/` being the root
-// of the repository. It is given as the Markdown writes it or as markdown-it does (percent-encoded):
-// the answer is the same. A malformed escape is taken as written, `%` included; no link throws.
+// of the repository. It may be given as the Markdown writes it or as markdown-it does
+// (percent-encoded): the answer is the same as a rule, not always. No link throws.
+//   - A malformed escape leaves the whole path, or the whole section, that holds it as given, `%`
+//     included: the answer may then depend on the spelling. `#é%E0%A4` asks for the section
+//     `é%E0%A4`; encoded, `#%C3%A9%E0%A4`, for `%C3%A9%E0%A4`.
+//   - An absolute address is given back unchanged, in the spelling it came in.
 //   - Without a path — empty, `#`, `?…`, `#section` — it designates the file it is written in.
 //   - Only a file of the manual can be said absent: the folder of the manual is the one the engine
 //     lists. Of any other path of the repository, nothing says whether it exists.
@@ -110,8 +114,10 @@ export function manualLink(product, from, href) {
 
   const { path: ref, suffix } = splitRef(href);
   const manualDir = posix.dirname(from);
-  const path = ref ? resolveInRepo(ref, manualDir) : from;
-  if (path === null) return { kind: 'outside' };
+  const target = ref ? resolveInRepo(ref, manualDir) : from;
+  if (target === null) return { kind: 'outside' };
+  // The root written with a trailing slash (`../../`, `/./`) resolves to `.`: the root is ''.
+  const path = target === '.' ? '' : target;
 
   const named = posix.dirname(path) === manualDir ? manualFileOf(posix.basename(path)) : null;
   if (!named) return { kind: 'repository', path, url: addressOf(product.repo, path, encodeRef(suffix)) };

@@ -1,118 +1,101 @@
 ---
 Template: the guide of the members, readme-kit/README.md, regenerated at each deployment of the site: the contract a member repository keeps, from the configuration (zurp-o-matic.yml), and how to paste the header and the footer of its README. The engine's default, in English; an organisation replaces it with a guide.md of its own in its folder of templates.
-View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), typeSaid (the type in words, every level of its items said, as `list of list of text`), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml.
+View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), typeSaid (the type in words, every level of its items said, as `list of list of text`), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml. tableCell — a helper for a value put in a cell of a Markdown table, `{{#tableCell}}…{{/tableCell}}`: its content, rendered, on one line, each `|` written `\|` (a `|` would end the cell, a line break the table; the reader sees the `|`). The values themselves are as the configuration writes them: a template that shows them in a table goes through it.
 ---
 
 <!-- Generated by zurp-o-matic at each deployment of the site, from its catalog: do not edit it by hand, the next deployment overwrites it. -->
 
 # The guide of a member of {{{org}}}
 
-This folder and the organisation README (`profile/README.md`) of
-[{{{orgReadmeRepo}}}](https://github.com/{{{orgReadmeRepo}}}) are regenerated at each deployment of
-the site, <{{{siteUrl}}}/>, from the catalog it was just built with. Do not edit them: the next
-deployment overwrites them.
+Each deployment of the site, <{{{siteUrl}}}/>, regenerates this folder and the organisation README in
+[{{{orgReadmeRepo}}}](https://github.com/{{{orgReadmeRepo}}}), from the catalog of the site. Do not edit
+them: the next deployment overwrites them.
 
-- `profile/README.md` — the organisation README, shown on [the page of {{{org}}}]({{{orgUrl}}}).
-- `README.md` — this guide: how to start a project; what a member repository holds, and how (§ 1
-  to § 5); the header and the footer of its README (§ 6); the workflow that signals the site, and
-  what the build checks (§ 7); the check of a member in its CI (§ 8).
-- [`{{{sheetExample}}}`]({{{sheetExample}}}) — the example of a sheet, every field said by a comment.
-- [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) — the skeleton of a product's README.
-- [`repos/`](repos/) — the header of each product's README, one file per product.
-- [`footer.md`](footer.md) — the footer of every product's README.
+| File | Contents |
+|---|---|
+| `profile/README.md`, at the root of the repository | Organisation README, shown on [the page of {{{org}}}]({{{orgUrl}}}) |
+| `README.md` | This guide: start of a project, contents of a member repository (§ 1 to § 5), header and footer of its README (§ 6), signal workflow and gaps with the kit (§ 7), check in its CI (§ 8) |
+| {{#tableCell}}[`{{{sheetExample}}}`]({{{sheetExample}}}){{/tableCell}} | Example of a sheet. A comment gives the rule of each field |
+| [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) | Skeleton of a product's README |
+| [`repos/`](repos/) | Header of each product's README, one file per product |
+| [`footer.md`](footer.md) | Footer of every product's README |
 {{#signal}}
-- [`{{{file}}}`]({{{file}}}) — the workflow of every product repository that signals the site (§ 7).
+| [`{{{file}}}`]({{{file}}}) | Signal workflow of every product repository (§ 7) |
 {{/signal}}
-- [`{{{check.file}}}`]({{{check.file}}}) — the step of CI of every product repository that runs the
-  check of a member (§ 8).
-- [`check/`](check/) — the check of a member and the configuration of {{{org}}} it reads, which that
-  step fetches (§ 8).
+| [`{{{check.file}}}`]({{{check.file}}}) | Step of CI of every product repository, which runs the check of a member (§ 8) |
+| [`check/`](check/) | Check of a member and configuration of {{{org}}}, fetched by that step (§ 8) |
 
 ## Starting a project
 
-A new project of {{{org}}} starts from this folder; each file is copied **once**, then it is the
-project's:
+Each file is copied once. The copy belongs to the project.
 
-1. **Its sheet.** Copy [`{{{sheetExample}}}`]({{{sheetExample}}}) to `{{{members.sheet}}}` in the
-   repository, then fill it: each field is under a comment that says what it must be (§ 2). A
-   required field is empty until it is filled: the site leaves the project out of its catalog until
-   its `name`, `section` and `status` are, and publishes it without each other one, its report
-   naming each field; an optional field is commented out, to uncomment when it is written. Put the
-   images it names, if any, in `{{{members.assets}}}/` (§ 3). The site never
-   reads the `.example` file.
-2. **Its README.** Copy [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) to `README.md`: it says where
-   to paste the header of the project — its file in [`repos/`](repos/), there once the site has
-   published the project — and the footer, [`footer.md`](footer.md) (§ 6). The rest of the README,
-   and the licence of the project, are the project's to choose.
+1. Copy [`{{{sheetExample}}}`]({{{sheetExample}}}) to `{{{members.sheet}}}` in the repository.
+2. Fill the sheet. The comment above each field gives its rule (§ 2).
+3. Put the images the sheet names, if any, in `{{{members.assets}}}/` (§ 3).
+4. Copy [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) to `README.md`. It shows where the header and the footer go.
+5. Write the text of the README, and choose the licence of the project.
+6. Paste the footer, [`footer.md`](footer.md), in the README (§ 6).
 {{#signal}}
-3. **Its signal workflow.** Copy [`{{{file}}}`]({{{file}}}), as is, to `{{{workflow}}}` (§ 7).
-4. **Its check in CI.** Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in `{{{check.ci}}}`
-   (§ 8).
+7. Copy [`{{{file}}}`]({{{file}}}), as is, to `{{{workflow}}}` (§ 7).
+8. Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in `{{{check.ci}}}` (§ 8).
+9. Once the site has published the project, paste its header, its file in [`repos/`](repos/), in the README (§ 6).
 {{/signal}}
 {{^signal}}
-3. **Its check in CI.** Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in `{{{check.ci}}}`
-   (§ 8).
+7. Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in `{{{check.ci}}}` (§ 8).
+8. Once the site has published the project, paste its header, its file in [`repos/`](repos/), in the README (§ 6).
 {{/signal}}
+
+| In the example of a sheet | Handling |
+|---|---|
+| `name`, `section` or `status` left empty | Project left out of the catalog. The report of the site's build names the field |
+| Another required field left empty | Project published without it. The report names the field |
+| Optional field | Commented out. Uncomment it to write it |
+| The `.example` file itself | Never read by the site |
 
 ## 1. A member repository
 
-A public repository of [{{{org}}}]({{{orgUrl}}}) is a member — a product of the catalog — when it
-holds its sheet, `{{{members.sheet}}}`. What the site reads of it is in `{{{members.assets}}}/`:
+A public repository of [{{{org}}}]({{{orgUrl}}}) is a member, and a product of the catalog, when it
+holds its sheet, `{{{members.sheet}}}`. The site reads these elements in `{{{members.assets}}}/`:
 
-- `{{{members.sheet}}}`, the sheet (§ 2);
-- the poster, the image the sheet names, if it names one (§ 3);
-- the image of the README header, if the sheet names one of its own (§ 3);
-- `{{{members.manual}}}/`, the manual, if it has one (§ 4).
+| Element | Place | Required |
+|---|---|---|
+| Sheet (§ 2) | {{#tableCell}}`{{{members.sheet}}}`{{/tableCell}} | Yes |
+| Poster (§ 3) | File named by `poster:` in the sheet | No |
+| Image of the README header (§ 3) | File named by `readmeImage:` in the sheet | No |
+| Manual (§ 4) | {{#tableCell}}`{{{members.manual}}}/`{{/tableCell}} | No |
 
-The product's slug — the name of its header file — is the name of its repository, in lower case.
-A sheet without its `name`, its `section` or its `status`, or with one of them that is not a text
-(§ 2), leaves the product out of the catalog: the report of the site's build names the repository
-and the field. What else the sheet gets wrong is published without, or as written, and said — a
-poster missing, an image that is not one (§ 3) included.
+The slug of the product, which names its header file, is the name of the repository in lower case.
+
+| Case | Result |
+|---|---|
+| Sheet that is not valid YAML, or not a mapping of fields | Product left out of the catalog |
+| `name`, `section` or `status` missing, empty or not a text | Product left out of the catalog |
+| Slug with a character other than `a` to `z`, `0` to `9`, `-` and `_`, or that starts with `-` or `_` | Product left out of the catalog |
+| Slug reserved by the site | Product left out of the catalog |
+| Any other fault of the sheet or of its images | Product published (§ 2, § 3) |
+
+The report of the site's build names the repository and the fault.
 
 ## 2. The sheet
 
-`{{{members.sheet}}}` is a YAML file. It holds these fields:
+`{{{members.sheet}}}` is a YAML file.
 
-- `name`, `section` or `status` missing, or not a text, leaves the product out of the catalog;
-- another **required** field missing is said: the product is published without it;
-- a field not of its type (a wrong type, an empty text, a text out of its pattern, an empty list,
-  an address that is not `https://`) is left out: the product is published without it;
-- a field that is none of these — a typo, a field of another organisation, a field the site
-  deduces — is ignored: the product is published without it.
+### Fields
 
-Each is named, with its field, by the report of the site's build and by the check of a member
-(§ 8): a field left out, missing or ignored is a warning there.
-
+| Field | Required | By language | Value |
+|---|---|---|---|
 {{#sheetFields}}
-- **`{{{name}}}`** — {{#required}}required{{/required}}{{^required}}optional{{/required}}; {{{typeSaid}}}{{#means}}: {{{means}}}{{/means}}{{#pattern}} — it matches the regular expression `{{{pattern}}}`{{/pattern}}{{#values}}: one of {{#ids}}`{{{id}}}`{{^last}}, {{/last}}{{/ids}}{{/values}}{{#poster}}: the path of the poster in `{{{members.assets}}}/` (§ 3){{/poster}}.
+| `{{{name}}}` | {{#required}}Yes{{/required}}{{^required}}No{{/required}} | {{#base}}No{{/base}}{{^base}}Yes{{/base}} | {{#tableCell}}{{{typeSaid}}}{{#means}}: {{{means}}}{{/means}}{{#pattern}}; matches the regular expression `{{{pattern}}}`{{/pattern}}{{#values}}: one of {{#ids}}`{{{id}}}`{{^last}}, {{/last}}{{/ids}}{{/values}}{{#poster}}: path of the poster in `{{{members.assets}}}/` (§ 3){{/poster}}{{/tableCell}} |
 {{/sheetFields}}
 
-A `text` is a non-empty text; a `number`, a number; a `list`, a non-empty list of items of its
-type; an `opaque` value is any YAML value, which the site reads as it is written.
+| Type | Value |
+|---|---|
+| `text` | Non-empty text |
+| `number` | Number |
+| `list` | Non-empty list, each item of the type given. Only `kinds` may be empty |
+| `opaque` | Any YAML value, read as written |
 
-### A field in several languages
-
-A field of the organisation —{{#sheetFields}}{{^base}} `{{{name}}}`{{/base}}{{/sheetFields}} — is written once, or once per
-language: a mapping of language tags (the tags of the manual, `{{{manualLangTag}}}`) to its value,
-each of the field's type, in the order you choose:
-
-```yaml
-tagline:
-  en: The sentence in one language.
-  fr: La phrase dans une autre.
-```
-
-A page of the site shows each reader the language they read when the field has it, else a
-language it has; the organisation README writes every language. A field written once is shown to
-every reader, whatever their language — the site never guesses its language. A field in one
-language only is no fault: nothing says a translation is missing. A mapping with a key that is not
-a language tag, or a value not of the field's type, leaves the field out, said like any field not
-of its type. For an `opaque` field, a mapping is read by language only when every key is a
-language tag: any other mapping is the value, as written. The fields of the engine
-({{#sheetFields}}{{#base}}`{{{name}}}` {{/base}}{{/sheetFields}}) are written once.
-
-Its skeleton:
+Skeleton of the sheet:
 
 ```yaml
 {{#sheetFields}}
@@ -120,253 +103,358 @@ Its skeleton:
 {{/sheetFields}}
 ```
 
-What the site deduces is never written in the sheet — written, it is ignored, the site keeps its
-own: the slug, the repository, the latest release, the licence (the one GitHub detects in the
-repository's `LICENSE`), the manual, the paths of its images.
+### Faults in a field
+
+| Fault | Result | Check of a member (§ 8) |
+|---|---|---|
+| `name`, `section` or `status` missing, empty or not a text | Product left out of the catalog | Error |
+| Another required field missing | Product published without it | Warning |
+| Field not of its type: wrong type, empty text, text out of its pattern, empty list, address that is not `https://` | Field left out, product published without it | Warning |
+| Field not listed above: typo, field of another organisation | Field ignored, product published without it | Warning |
+| Field deduced by the site, below | Field ignored, the site keeps its own value | Warning |
+
+The report of the site's build and the check of a member name each fault and its field.
+
+### What the site deduces
+
+| Element | Source |
+|---|---|
+| Slug | Name of the repository, in lower case |
+| Repository | Its address on GitHub |
+| Latest release | Releases of the repository (§ 5) |
+| Licence | Licence GitHub detects in the `LICENSE` file of the repository |
+| Manual | Files of the manual (§ 4) |
+| Paths of the images | `poster:` and `readmeImage:` (§ 3) |
+
+Do not write these elements in the sheet.
+
+### A field in several languages
+
+A field marked « Yes » under « By language » is written once, or once per language. By language, it is
+a mapping of language tags to its value. The tags are those of the manual, `{{{manualLangTag}}}`. Each
+value is of the type of the field. The order is free.
+
+```yaml
+tagline:
+  en: The sentence in one language.
+  fr: La phrase dans une autre.
+```
+
+| Case | Result |
+|---|---|
+| Page of the site, field written in the reader's language | Shown in that language |
+| Page of the site, field not written in the reader's language | Shown in a language the field has |
+| Organisation README, when it shows the field | Shown in every language |
+| Field written once | Shown to every reader. The site does not guess its language |
+| Field in one language only | Accepted. Nothing says a translation is missing |
+| Key that is not a language tag, or value not of the type of the field | Field left out, as any field not of its type |
+| `opaque` field, every key a language tag | Mapping read by language |
+| `opaque` field, any other mapping | Mapping taken as the value, as written |
 
 ### Sections and statuses
 
-`section:` is one of the sections of the catalog, in their order:
+| Field | Values |
+|---|---|
+| `section:` | {{#tableCell}}{{#sections}}`{{{id}}}`{{#titled}} ({{{title}}}){{/titled}}{{^last}}, {{/last}}{{/sections}}{{/tableCell}} |
+| `status:` | {{#tableCell}}{{#statuses}}`{{{id}}}`{{^last}}, {{/last}}{{/statuses}}{{/tableCell}} |
 
-{{#sections}}
-- `{{{id}}}`{{#titled}} — {{{title}}}{{/titled}}
-{{/sections}}
+The sections are in the order of the catalog. The status is written by hand. The site does not deduce
+it from the releases.
 
-`status:` is one of {{#statuses}}`{{{id}}}`{{^last}}, {{/last}}{{/statuses}}. The status is written
-by hand, never deduced from the releases.
+| Value written in the sheet | Result |
+|---|---|
+| One of these, in another case | Accepted. Published as written above |
+| One of these, with another accent or another space | Another value, out of the list |
+| Text out of the list | Published as written, never replaced. The report of the build and the check of a member (§ 8) give the value and the values expected. The site of {{{org}}} shows it as it chooses |
+| No value, or not a text | Product left out of the catalog |
 
-Upper and lower case make no difference: a `section:` or a `status:` written in another case than
-above is the one above, and the project is published with it as written above. An accent or a space
-does make one.
-
-A `section:` or a `status:` missing, or that is not a text, leaves the product out. Written as a
-text that is none of these, it is published as written, never replaced: the report of the build
-and the check of a member (§ 8) say the value written and the values expected, and the site of
-{{{org}}} shows it as it chooses. A typo is corrected in the sheet; a section or a status the
-project wants is asked for, as below.
+| Cause of a value out of the list | Action |
+|---|---|
+| Typo | Correct the sheet |
+| Section or status the project wants | Ask for it, as below |
 
 ### Asking for a section, a tab or a field
 
-A section, a tab of the manual (§ 4) or a field of the sheet the project needs and this guide does
-not list is asked of {{{org}}}, which keeps the site. It judges the three alike, on four conditions:
+Ask {{{org}}}, which keeps the site, for a section, a tab of the manual (§ 4) or a field of the sheet
+that this guide does not list. The three are judged alike, on four conditions:
 
-- it does not exist already under another name — if it does, the answer is to use that one;
-- its name is general: it can serve other products than the one that asks;
-- its titles, those the site shows it under, exist in every language of the site;
-- its place is fixed once and for all, the same everywhere.
+| Condition | Meaning |
+|---|---|
+| New | It does not exist already under another name. If it does, use that one |
+| General name | It can serve other products than the one that asks |
+| Titles | The titles the site shows it under exist in every language of the site |
+| Fixed place | Its place is fixed once and for all, the same everywhere |
 
-The rest is decided by the person responsible for {{{org}}}: a new status, the section a product is
-placed in — its sheet writes it, that person has the last word —, and a refusal the project contests.
+| Subject | Decided by |
+|---|---|
+| New section, tab or field | {{{org}}}, on the four conditions |
+| New status | The person responsible for {{{org}}} |
+| Section a product is placed in | Its sheet. The person responsible for {{{org}}} has the last word |
+| Refusal the project contests | The person responsible for {{{org}}} |
 
 ### Natures
 
-`kinds:` says what the project is: its natures, each one of those below — an empty list, or no
-`kinds:`, declares none. What each nature requires is what {{{org}}} declares of it — nothing
-when it declares nothing —, read by the site of the project:
+`kinds:` lists the natures of the project. {{{org}}} declares what each nature requires. A nature
+with several rows requires all of them.
 
+| Nature | Requires |
+|---|---|
 {{#natures}}
-- `{{{id}}}` requires {{#custom}}nothing but its label: `{{{field}}}:` in the sheet, what the project is, written when `kinds:` holds `{{{id}}}`, and only then{{/custom}}{{^custom}}{{^requires}}nothing{{/requires}}{{#requires}}{{#manual}}a file of the manual, `{{{manualFile}}}`, not empty (one language is enough){{/manual}}{{#field}}the field `{{{field}}}` in the sheet{{/field}}{{#repoFile}}the file `{{{repoFile}}}` at the root of the repository{{/repoFile}}{{#anyOf}}one of: {{#requires}}{{#manual}}a file of the manual, `{{{manualFile}}}`, not empty (one language is enough){{/manual}}{{#field}}the field `{{{field}}}` in the sheet{{/field}}{{#repoFile}}the file `{{{repoFile}}}` at the root of the repository{{/repoFile}}{{#anyOf}}{{{said}}}{{/anyOf}}{{^last}}; or {{/last}}{{/requires}}{{/anyOf}}{{^last}}; and {{/last}}{{/requires}}{{/custom}}.
+{{#custom}}
+| `{{{id}}}` | Its label only: `{{{field}}}:` in the sheet, what the project is. Written when `kinds:` holds `{{{id}}}`, and only then |
+{{/custom}}
+{{^custom}}
+{{^requires}}
+| `{{{id}}}` | Nothing |
+{{/requires}}
+{{#requires}}
+| `{{{id}}}` | {{#tableCell}}{{#manual}}A file of the manual, `{{{manualFile}}}`, not empty (one language is enough){{/manual}}{{#field}}The field `{{{field}}}` in the sheet{{/field}}{{#repoFile}}The file `{{{repoFile}}}` at the root of the repository{{/repoFile}}{{#anyOf}}One of: {{#requires}}{{#manual}}a file of the manual, `{{{manualFile}}}`, not empty (one language is enough){{/manual}}{{#field}}the field `{{{field}}}` in the sheet{{/field}}{{#repoFile}}the file `{{{repoFile}}}` at the root of the repository{{/repoFile}}{{#anyOf}}{{{said}}}{{/anyOf}}{{^last}}; or {{/last}}{{/requires}}{{/anyOf}}{{/tableCell}} |
+{{/requires}}
+{{/custom}}
 {{/natures}}
 
-The check of a member, in the repository's CI (§ 8), says what the declaration of its natures gets
-wrong and what they require that the repository does not hold:
+| Finding | Check of a member (§ 8) | Report of the build |
+|---|---|---|
+| No nature declared: `kinds:` absent, or an empty list | Warning | Nothing |
+| Nature out of this table, or listed twice | Warning, whatever the status | Notice |
+| `custom` without its label, or the label without `custom` | Warning, whatever the status | Notice |
+| Requirement not met | Warning, whatever the status | {{#tableCell}}Notice{{#releasedStatus}}, listed apart at `{{{releasedStatus}}}`, the status {{{org}}} publishes{{/releasedStatus}}{{/tableCell}} |
 
-- a fault of the declaration — a nature that is none of these, one listed twice{{#natures}}{{#custom}},
-  `{{{id}}}` without its label (`{{{field}}}:`) or that label without `{{{id}}}`{{/custom}}{{/natures}} —
-  is a warning, whatever the status;
-- no nature declared is a warning;
-- a requirement not met is a warning, whatever the status{{#releasedStatus}} — at `{{{releasedStatus}}}`, the
-  status {{{org}}} publishes, the report of the build lists it apart{{/releasedStatus}}.
-
-None of them fails the check. The build of the site publishes the project whatever its natures, the
-strict mode included: a fault of the declaration and a requirement not met are each a notice of its
-report, in the words of the check, never a reason to leave the project out.
+None of them fails the check. The build publishes the project whatever its natures, the strict mode
+included. Its report uses the words of the check.
 
 ## 3. The poster and the image of the README header
 
-`poster:` names a file of `{{{members.assets}}}/`, by its path inside that folder (no leading `/`,
-no `..`), of one of these formats: {{#posterFormats}}`.{{{ext}}}`{{^last}}, {{/last}}{{/posterFormats}}.
-Its bytes must be an image of that format. The header of the product's README shows it by its path
-in the repository, unless the sheet names a `readmeImage` (below).
+Both are optional.
 
-The poster is optional. A sheet without one — or whose poster is absent from the repository, out
-of `{{{members.assets}}}/`, of another format, or whose bytes are not an image — publishes the
-product without a poster: the site shows none, the header of its README neither, and the report of
-the site's build and the check of a member each say it, naming the field. A path out of
-`{{{members.assets}}}/` is never read.
+| Field | Use |
+|---|---|
+| `poster:` | Shown by the site, and by the header of the product's README when no `readmeImage:` replaces it |
+| `readmeImage:` | Shown by the header of the product's README in place of the poster, and larger: a screenshot of its interface, for instance. The site keeps the poster |
 
-### The image of the README header
+| Rule of both | Value |
+|---|---|
+| File | {{#tableCell}}In `{{{members.assets}}}/`, named by its path inside that folder: no leading `/`, no `..`{{/tableCell}} |
+| Formats | {{#posterFormats}}`.{{{ext}}}`{{^last}}, {{/last}}{{/posterFormats}} |
+| Contents | An image of the format its extension names |
 
-`readmeImage:` names another image for the header of the product's README, a screenshot of its
-interface for instance: the header shows it in place of the poster, and larger. The site keeps the
-poster. Its rules are the poster's: a file of `{{{members.assets}}}/`, by its path inside that
-folder, of one of the formats above, whose bytes are an image of that format.
+| Case | Result | Report of the build and check of a member (§ 8) |
+|---|---|---|
+| No `poster:` in the sheet | Product published without a poster. The header shows the image of `readmeImage:`, or none | Said, with the field |
+| {{#tableCell}}File of `poster:` absent, out of `{{{members.assets}}}/`, of another format, or not an image{{/tableCell}} | Product published without a poster. The header shows the image of `readmeImage:`, or none | Said, with the field |
+| No `readmeImage:` in the sheet | The header shows the poster | Nothing |
+| {{#tableCell}}File of `readmeImage:` absent, out of `{{{members.assets}}}/`, of another format, or not an image{{/tableCell}} | Product published without it. The header shows the poster, or no image without a poster | Said, with the field and the file |
+| Image of one of the formats, under the extension of another | Image published | Warning of the check only |
 
-It is optional: without it, the header shows the poster, and nothing is said. When its file is
-absent from the repository, out of `{{{members.assets}}}/`, of another format, or not an image, the
-product is published without it: the header falls back to the poster — to no image when there is no
-poster —, and the report of the site's build and the check of a member each say it, naming the field
-and the file.
-
-**Paste the header again (§ 6) when `readmeImage:` is added, changed or removed**: the block holds the
-path of the image it shows. A new version of the image under the same name needs nothing.
+A path out of `{{{members.assets}}}/` is never read. A change of image may ask to paste the header
+again (§ 6).
 
 ## 4. The manual
 
-The manual is optional. `{{{members.manual}}}/` holds Markdown files named `{{{manualFile}}}`, one
-per name and per language. Every file of that form is read and given to the site, whatever its
-name. The site shows these as the tabs of a product page, in this order:
+The manual is optional. `{{{members.manual}}}/` holds Markdown files named `{{{manualFile}}}`, one per
+name and per language. The site shows these as the tabs of a product page, in this order:
 
+| File | Tab |
+|---|---|
 {{#manualTabs}}
-- `{{{file}}}`{{#titled}} — {{{title}}}{{#holds}}: {{{holds}}}{{/holds}}{{/titled}}
+| {{#tableCell}}`{{{file}}}`{{/tableCell}} | {{#tableCell}}{{#titled}}{{{title}}}{{#holds}}: {{{holds}}}{{/holds}}{{/titled}}{{^titled}}`{{{id}}}`{{/titled}}{{/tableCell}} |
 {{/manualTabs}}
 
-A tab the project needs beyond these is asked for (§ 2).
+To have another tab, ask for it (§ 2).
 
-`<lang>` is a language tag: a language in lower case, then optionally a script and a region
-(`{{{manualLangTag}}}`); the site chooses which language it shows. A file of another name is
-delivered to the site all the same, which chooses what it does with it. A `.md` file of
-`{{{members.manual}}}/` that is not named `<name>.<lang>.md` is left out, and the report of the
-build says so. The images a page of the manual shows are files of `{{{members.assets}}}/`, by a
-relative path.
+| Element | Rule |
+|---|---|
+| `<name>` | Any name without a `.` |
+| `<lang>` | {{#tableCell}}Language tag: a language in lower case, then optionally a script and a region (`{{{manualLangTag}}}`). The site chooses which language it shows{{/tableCell}} |
+| Image shown by a page | {{#tableCell}}File of `{{{members.assets}}}/`, by a relative path{{/tableCell}} |
+
+| {{#tableCell}}File of `{{{members.manual}}}/`{{/tableCell}} | Result |
+|---|---|
+| `<name>.<lang>.md`, a tab above | Given to the site, which shows it as a tab |
+| `<name>.<lang>.md`, any other name | Given to the site, which chooses what it does with it |
+| Any other `.md` file | Left out. The report of the build says so |
 
 ## 5. Releases and the files of the repository's root
 
-The latest release of the repository (a prerelease counts, a draft does not) gives the version the
-site shows.
+The latest release of the repository gives the version the site shows.
+
+| Release | Counted |
+|---|---|
+| Prerelease | Yes |
+| Draft | No |
 {{#artifacts}}
 
-The site reads the files attached to ONE release: the latest one that carries a file of a kind
-marked *selects* below. Of that release, it reads the files of these kinds, by their name (`*`
-stands for one character or more):
+### Files attached to a release
 
+The site reads the files of one release: the latest that carries a file marked « Yes » under « Selects
+the release ». Of that release, it reads only the files below. `*` stands for one character or more.
+
+| File | Handling | Selects the release |
+|---|---|---|
 {{#kinds}}
-- `{{{match}}}` — {{#download}}read by the site{{/download}}{{^download}}linked where GitHub serves it{{/download}}{{#selects}}; selects the release{{/selects}}
+| {{#tableCell}}`{{{match}}}`{{/tableCell}} | {{#download}}Read by the site{{/download}}{{^download}}Linked where GitHub serves it{{/download}} | {{#selects}}Yes{{/selects}}{{^selects}}No{{/selects}} |
 {{/kinds}}
 {{/artifacts}}
 {{#install}}
 
 ### To be installable
 
-A product is installable from the site when the release read carries at least one of these files:
-`{{{manifest}}}` (ESP), a `{{{hex}}}` (STM32) or an `{{{img}}}` (Raspberry Pi). Each file is named
-`<product>_<version>_<target>.<ext>`, in lower case; `{{{manifest}}}` keeps that exact name. The
-version installed is the release's tag.
+A product is installable from the site when the release read carries at least one of `{{{manifest}}}`,
+`{{{hex}}}` and `{{{img}}}`. The version installed is the tag of the release.
 
-- **ESP** — one merged image per chip, a `{{{image}}}` written at offset 0, and `{{{manifest}}}` in the
-  format of [ESP Web Tools](https://github.com/esphome/esp-web-tools) {{{espWebToolsVersion}}}, the
-  version the site loads: `name` and `version` non-empty texts; `builds` a non-empty list, each build
-  with its `chipFamily`, one of {{#chipFamilies}}`{{{id}}}`{{^last}}, {{/last}}{{/chipFamilies}}, its
-  `serialType` when written, one of {{#serialTypes}}`{{{id}}}`{{^last}}, {{/last}}{{/serialTypes}} (a
-  `chipFamily` and a `serialType` once together), and `parts`, a non-empty list, each part a `path` —
-  the bare name of a file attached to the same release, of a kind the site reads: no `/`, no URL —
-  and an `offset`, an integer ≥ 0. Every other field of ESP Web Tools passes as is. The site serves
-  the manifest and the files it names, as they are; a manifest that does not hold to this is not
-  published — never an older one —, the rest of the release is, and the report of the build names
-  the release, the manifest and the field.
-- **STM32** — a `{{{hex}}}`, linked where GitHub serves it, never copied.
-- **Raspberry Pi** — an `{{{img}}}`, linked where GitHub serves it, never copied.
-- **A web bench**, optional — one `{{{bench}}}`, a self-contained page that drives the board over Web
-  Serial and speaks the protocol of the firmware of that same release. The site serves it as is,
-  from its own origin, beside an install only: a release that carries two, or nothing else to
-  install, publishes none, and the report of the build names each one.
+| Target | Files to attach | Handling |
+|---|---|---|
+| ESP | `{{{manifest}}}`, and one merged image per chip, `{{{image}}}`, written at offset 0 | Manifest and files it names served by the site, as they are |
+| STM32 | `{{{hex}}}` | Linked where GitHub serves it, never copied |
+| Raspberry Pi | `{{{img}}}` | Linked where GitHub serves it, never copied |
+| Web bench, optional | One `{{{bench}}}`: a self-contained page that drives the board over Web Serial, with the protocol of the firmware of the same release | Served by the site, as is, from its own origin, beside an install only |
+
+Each file is named `<product>_<version>_<target>.<ext>`, in lower case. `{{{manifest}}}` keeps that
+exact name.
+
+`{{{manifest}}}` is in the format of [ESP Web Tools](https://github.com/esphome/esp-web-tools) {{{espWebToolsVersion}}}, the version the site loads:
+
+| Field | Rule |
+|---|---|
+| `name`, `version` | Non-empty texts |
+| `builds` | Non-empty list |
+| `chipFamily` of a build | One of {{#chipFamilies}}`{{{id}}}`{{^last}}, {{/last}}{{/chipFamilies}} |
+| `serialType` of a build, optional | One of {{#serialTypes}}`{{{id}}}`{{^last}}, {{/last}}{{/serialTypes}} |
+| `chipFamily` and `serialType` together | Each pair once in the manifest |
+| `parts` of a build | Non-empty list |
+| `path` of a part | Bare name of a file attached to the same release and marked « Read by the site » above: no `/`, no URL |
+| `offset` of a part | Integer ≥ 0 |
+| Any other field of ESP Web Tools | Passed as is |
+
+| Case | Result | Named in the report of the build |
+|---|---|---|
+| Manifest that breaks a rule | Manifest not published, nor an older one. The rest of the release is published | Release, manifest and field |
+| Two benches or more in the release | No bench published | Each bench |
+| Bench without a published install in the release read | Bench not published | The bench |
 {{/install}}
 {{#repoFiles}}
 
-The site also reads these files at the root of the repository, when they are there:
-{{#paths}}`{{{path}}}`{{^last}}, {{/last}}{{/paths}}.
+### Files of the root
+
+| File at the root of the repository | Handling |
+|---|---|
+{{#paths}}
+| {{#tableCell}}`{{{path}}}`{{/tableCell}} | Read by the site, when it is there |
+{{/paths}}
 {{/repoFiles}}
 
 ## 6. The header and the footer of a product's README
 
-Each product's README starts with its header and ends with the footer, each pasted **once**: they
-hold only addresses whose content is kept up to date elsewhere. The footer never needs pasting again;
-the header does in one case, when the sheet names another image for it — `readmeImage:` added,
-changed or removed, or, without it, `poster:` (§ 3). Its file in [`repos/`](repos/) then follows at
-the next deployment of the site: paste it again, in place of the old block — the one exception to the
-« never again » of its opening comment.
-Paste each block whole, from its opening comment to its closing one, and do not edit it; the text of
-the README is written by hand between them.
+1. Paste the header of the product, its file below, at the very top of `README.md`.
+2. Paste the footer, [`footer.md`](footer.md), at the very end.
+3. Write the text of the README by hand between them.
 
-- **The header**, at the very top of the README: the file of its product in [`repos/`](repos/) —
-  {{#products}}[{{{name}}}](repos/{{{slug}}}.md){{^last}} · {{/last}}{{/products}}.
-- **The footer**, at the very end of the README: [`footer.md`](footer.md), the same for every
-  product:
+Paste each block once and whole, from its opening comment to its closing one. Do not edit it. It holds
+only addresses whose content is kept up to date elsewhere.
+
+| Product | Header |
+|---|---|
+{{#products}}
+| {{#tableCell}}{{{name}}}{{/tableCell}} | [`repos/{{{slug}}}.md`](repos/{{{slug}}}.md) |
+{{/products}}
+
+The footer, the same for every product:
 
 ````markdown
 {{{footerBlock}}}
 ````
 
+| Change | Header | Footer |
+|---|---|---|
+| `readmeImage:` added, changed or removed | Paste it again | Nothing to do |
+| `poster:` added, changed or removed, in a sheet without `readmeImage:` | Paste it again | Nothing to do |
+| New version of an image, under the same name | Nothing to do | Nothing to do |
+| Any other change of the sheet | Nothing to do | Nothing to do |
+
+To paste the header again, despite the « never again » of its opening comment:
+
+1. Wait for the next deployment of the site: it updates the file in [`repos/`](repos/).
+2. Paste the file in place of the old block.
+
 ## 7. The signal workflow, and what the build checks
 
 {{#signal}}
-The site reads its members again at each of its deployments; a member says it changed by sending it
-a signal. Copy [`{{{file}}}`]({{{file}}}), as is, to `{{{workflow}}}` in the product repository: at
-each release published, unpublished or deleted, and at each push to `main` that changes a file the
-site reads of the repository, it sends the event `{{{event}}}` to [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}),
-with the organisation secret `{{{secret}}}` (a token allowed to dispatch an event to that repository).
-Copy it once and do not edit it: the kit keeps it up to date here.
+The site reads its members again at each of its deployments. The signal workflow tells it that a member
+changed. Copy [`{{{file}}}`]({{{file}}}) once, as is, to `{{{workflow}}}` in the product repository. Do
+not edit it: the kit keeps it up to date here.
 
-A push sends it when it changes a file of one of these paths, as GitHub Actions matches the `paths`
-of a workflow (`*`: any characters but `/`; `**`: any characters; `[…]`: one of the characters
-listed):
+| Element | Value |
+|---|---|
+| Event sent | `{{{event}}}` |
+| Sent to | [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}) |
+| Organisation secret | `{{{secret}}}`, a token allowed to dispatch an event to that repository |
+| Sent at a release | Published, unpublished or deleted |
+| Sent at a push to `main` | When it changes a file of one of the paths below, those the site reads |
+| Paths | {{#tableCell}}{{#watched}}`{{{path}}}`{{^last}}, {{/last}}{{/watched}}{{/tableCell}} |
 
-{{#watched}}
-- `{{{path}}}`
-{{/watched}}
+| In a path, as in the `paths` of a workflow of GitHub Actions | Matches |
+|---|---|
+| `*` | Any characters but `/` |
+| `**` | Any characters |
+| `[…]` | One of the characters listed |
 {{/signal}}
 {{^signal}}
 The kit writes no signal workflow: the repository of the site, <{{{siteUrl}}}/>, is not known to it.
 {{/signal}}
 
-At each build, the site compares each product repository with this kit, and its report says every
-gap, naming the repository and what is out of step — never a failure, the product is published all
-the same:
+### Gaps with the kit
 
-- `README.md` absent, or without the header block of its product, or with that block edited;
-- the same for the footer block;
+At each build, the site compares each product repository with this kit.
+
+| File of the repository | Gap |
+|---|---|
+| `README.md` | Absent, without the header block of its product, or with that block edited |
+| `README.md` | Absent, without the footer block, or with that block edited |
 {{#signal}}
-- `{{{workflow}}}` absent, or different from [`{{{file}}}`]({{{file}}}).
+| `{{{workflow}}}` | Absent, or different from [`{{{file}}}`]({{{file}}}) |
 {{/signal}}
-- `{{{check.ci}}}` absent, or without the line of [`{{{check.file}}}`]({{{check.file}}}) (§ 8).
+| `{{{check.ci}}}` | Absent, or without the line of [`{{{check.file}}}`]({{{check.file}}}) (§ 8) |
 
-Compared as is: a difference is a gap, even in a comment. Paste the block, or copy the workflow, again.
-The check of a member says the same gaps, in the same words, in the repository's own CI (§ 8):
-there is no need to wait for the site's report to see them.
+The comparison is exact: a difference in a comment is a gap. To close a gap, paste the block or the
+step again, or copy the workflow again.
+
+| Place | Contents |
+|---|---|
+| Report of the build | Every gap, with its repository. The product is published all the same |
+| CI of the repository, by the check of a member (§ 8) | The gaps of this repository, in the same words, without waiting for the report |
 
 ## 8. The check in the CI of a member
 
-The check of a member says, in the repository's own CI, what the build of the site will make of it:
-the sheet, the images it names, the manual, the natures the sheet declares and their requirements,
-and the gaps of the repository with this kit (§ 7). It is not copied into the repository: each
-deployment of the site publishes it in [`check/`](check/), with the configuration of {{{org}}} it
-reads, and the CI fetches both at each run.
+The check of a member says, in the repository's own CI, what the build of the site will make of the
+repository. Each deployment of the site publishes it in [`check/`](check/), with the configuration of
+{{{org}}}. It is not copied into the repository.
 
-Paste the step of [`{{{check.file}}}`]({{{check.file}}}) **once** in `{{{check.ci}}}`, under the
-`steps:` of a job that has checked the repository out (it needs `node`):
+1. In `{{{check.ci}}}`, choose a job that has checked the repository out and has `node`.
+2. Paste the step of [`{{{check.file}}}`]({{{check.file}}}) once, under the `steps:` of that job:
 
 ```yaml
 {{{check.step}}}
 ```
 
-Its line is the same for every product repository, and never changes. At each run, it fetches
-`{{{check.script}}}` and `{{{check.config}}}` from <{{{check.source}}}> (GitHub's raw files, never
-its API), then checks the repository:
+The line of the step is the same for every product repository. Do not edit it: the build looks for it,
+as is (§ 7).
 
-- the step fails when the check finds an error — what the build would leave out of the catalog —,
-  its log naming the file and the field;
-- it passes otherwise, the warnings in its log: what the build publishes without, or under another
-  value (§ 2), a poster missing, an image of the sheet unreadable or whose extension is not the
-  format of its bytes (§ 3), and what the natures get wrong or lack, at any status;
-- the gaps with this kit — the signal workflow, the header and the footer blocks of the README, the
-  line of the check in `{{{check.ci}}}` — are warnings, never a failure, each in the words of the
-  site's report (§ 7). The check reads the blocks and the workflow it compares with here, in this
-  kit as published; when it cannot read one (no network, a file not in the kit yet — the header of
-  a project the site does not publish yet), it says `kit comparison not run`, naming it, and checks
-  the rest;
-- when the check cannot be fetched (no network, GitHub unreachable), it warns that **no check ran**,
-  and passes.
+At each run, the step does this:
 
-**A change of the rules takes up to 5 minutes** to reach the CI of the members: GitHub keeps a raw
-file in its cache for 5 minutes. Nothing changes in the repository: the next run fetches them again.
-Do not edit the line: the build of the site looks for it, as is, in `{{{check.ci}}}` (§ 7).
+1. It fetches `{{{check.script}}}` and `{{{check.config}}}` from <{{{check.source}}}>, GitHub's raw files, never its API.
+2. It checks the sheet, the images it names, the manual, the natures and their requirements.
+3. It compares the repository with this kit, as published (§ 7).
+
+| Finding | Step | Log |
+|---|---|---|
+| Product the build would leave out of the catalog (§ 1) | Fails | Error, with the file and the field |
+| Any other fault of the sheet (§ 2) | Passes | Warning |
+| No poster, image of the sheet unreadable, or whose extension is not the format of its bytes (§ 3) | Passes | Warning |
+| File or image of the manual left out (§ 4) | Passes | Warning |
+| Natures: fault of the declaration, or requirement not met, at any status (§ 2) | Passes | Warning |
+| Gap with the kit (§ 7) | Passes | Warning, in the words of the site's report |
+| File of the kit not read: no network, or header of a project not published yet | Passes | `kit comparison not run`, with the file. The rest is checked |
+| Check not fetched: no network, GitHub unreachable | Passes | Warning `NO CHECK RAN` |
+
+A change of the rules reaches the CI of the members within 5 minutes, the time GitHub keeps a raw file
+in its cache. Nothing changes in the repository: the next run fetches the check again.

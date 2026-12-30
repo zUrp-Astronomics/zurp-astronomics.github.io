@@ -78,7 +78,8 @@
 // workflow of a member, and provides three helpers, `{{#badge}}label|message|colour{{/badge}}`: a shields.io
 // static badge, `{{#urlencode}}…{{/urlencode}}`: its content URL-encoded (a URL given to another
 // one), and `{{#inLang}}<lang>|…{{/inLang}}`: its content in one language (« Fields written by
-// language » below). `{{x}}` is HTML-escaped (for HTML tags), `{{{x}}}` is inserted as is (for
+// language » below); the guide has a fourth, `{{#tableCell}}…{{/tableCell}}`: its content as a cell of a
+// Markdown table. `{{x}}` is HTML-escaped (for HTML tags), `{{{x}}}` is inserted as is (for
 // Markdown).
 // What each view holds is said in the front matter of the engine's template of that name, and in
 // readme-kit/README.md of the site.
@@ -492,9 +493,19 @@ export async function main(argv, { log = console.log, error = console.error, env
     kitUrl: `https://github.com/${config.orgReadmeRepo}/tree/HEAD/readme-kit`,
   });
 
+  /**
+   * `{{#tableCell}}…{{/tableCell}}`, a helper of the guide: its content, rendered, as a cell of a
+   * Markdown table holds it — on one line, each `|` written `\|`, which GitHub reads as a `|`, in a
+   * code span too, a `\` before it included. The configuration's texts are free (a `pattern`
+   * `^(a|b)$`, a section on two lines): as they are, one would end the cell or the table. The values
+   * of the view stay as written, for a template that shows them out of a table.
+   */
+  const tableCell = () => (text, render) => render(text).replace(/\s*[\r\n\u2028\u2029]\s*/g, ' ').replace(/\|/g, '\\|');
+
   function guide() {
     const values = {
       ...common,
+      tableCell,
       orgReadmeRepo: config.orgReadmeRepo,
       orgSettingsUrl: `${common.orgUrl.replace('github.com/', 'github.com/organizations/')}/settings/profile`,
       // The site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages

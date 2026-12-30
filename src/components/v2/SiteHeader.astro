@@ -16,12 +16,12 @@
 //     No line closes it, on purpose: one as wide as the content reads as a stray pixel.
 //     It fades out (opacity 1 → 0) as the compact bar fades in, see below.
 //   - part="bar" (default) — the compact bar, drawn by V2Layout.astro on EVERY v2 page: a slightly
-//     darker band of the wall — the plate at the left of the content, the button of the languages at
-//     the right, both on one axis; in the middle of what they leave (not of the window, on purpose), the
-//     subtitle over that axis and the line in chalk under it — closed by a braid across the whole
-//     window, the footer's dotted black with a red line in it, and a soft drop shadow. On phones, the
-//     plate over the subtitle alone. Its plate is a link to `/` (on the home page, the way back to the
-//     top) and NEVER a heading.
+//     darker band of the wall — the plate at the left, the button of the languages at the right, as far
+//     from the edges of the page as one another, both on one axis; in the middle of what they leave (not
+//     of the window, on purpose), the subtitle over that axis and the line in chalk under it — closed by
+//     a braid across the whole window, the footer's dotted black with a red line in it, and a soft drop
+//     shadow. On phones, the plate over the subtitle alone. Its plate is a link to `/` (on the home
+//     page, the way back to the top) and NEVER a heading.
 //       · product pages: sticky at the top from the start, in the flow (nothing hidden under it on
 //         load), always visible, no script involved; the page's h1 is the product name;
 //       · home page (`home`): fixed at the top of the screen and invisible at first. A progress p
@@ -460,17 +460,20 @@ const Bar = home ? 'div' : 'header';
     pointer-events: none;
   }
 
-  /* Two columns: the plate at the left edge of the content, and all that is left up to the button of
-     the languages, the subtitle and the line in chalk in its middle. The button is positioned on the bar
-     (LanguageSwitch.astro), so the right padding keeps its place: its width, and what is at its right in
-     the container — its distance from the edge of a narrow page, nothing once both end on the same column
-     (the percentage is of the bar's width). */
+  /* Two columns: the plate, and all that is left up to the button of the languages, the subtitle and the
+     line in chalk in its middle. The plate is as far from the left edge of the page as the button is from
+     the right one (`--site-bar-edge`, the `right` of LanguageSwitch.astro), out of the content's column on
+     purpose: hence a container as wide as the page, whose percentages are of the bar's width. What is
+     shown of the plate starts there: its image, 1 px before, which its cut takes. The button is positioned
+     on the bar, so the right padding keeps its place: its width, 94 px, and what is at its right. */
   html.z2 .site-bar .site-head-inner {
     display: grid;
     grid-template-columns: auto 1fr;
     align-items: center;
     height: 100%;
-    padding-right: calc(94px + clamp(0px, 590px - 50%, 20px));
+    --site-bar-edge: max(20px, (100% - 1140px) / 2);
+    max-width: none;
+    padding-inline: calc(var(--site-bar-edge) - 1px) calc(var(--site-bar-edge) + 94px);
   }
 
   /* 170 px of the plate are shown. */
@@ -483,8 +486,8 @@ const Bar = home ? 'div' : 'header';
   /* On one line between the plate and the button, the same size in every language: the longest one,
      the French, sets it (24.5em wide, and 33 times its tracking). Its size and its tracking grow
      together with the window, from 14.7 px and 0.02em at 720 px to 22 px at 982 and 0.12em at 999,
-     slower than the room does (the window less 310 px, and a classic scroll bar): the air at its ends
-     stays over 16 px, 10 with that scroll bar, letters rounded to the pixel (Linux) included, which
+     slower than the room does (the window less 305 px, and a classic scroll bar): the air at its ends
+     stays over 20 px, 12 with that scroll bar, letters rounded to the pixel (Linux) included, which
      widens the line the most at 723 px: hence the tracking at its least up to there.
      test/header.test.mjs (test 13) holds those 10 px, from the advances of its font.
      Its margin and that of the line in chalk, in the same cell, put them on both sides of the axis of
@@ -589,7 +592,7 @@ const Bar = home ? 'div' : 'header';
     html.z2 .site-bar .site-head-inner {
       display: block;
       height: auto;
-      padding-right: 1rem;
+      padding-inline: 1rem;
     }
     /* Centred from a 360 px width on; narrower, the plate moves left, to stay clear of the button of the
        languages. */

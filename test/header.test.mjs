@@ -118,10 +118,11 @@ function boxes({ doc, css: whole, narrow }, root, width, { room = width } = {}) 
   measured(css, subtitle, head.querySelector('.chalk-line'), width);
 
   // The plate: in the container, as its margins say, centred between two `auto`.
-  const outer = Math.min(room, len(inner, 'max-width'));
+  const outer = css.value(inner, 'max-width', width) === 'none' ? room : Math.min(room, len(inner, 'max-width'));
   // A percentage of the container's padding is of the width of the header, the page's.
-  const content = outer - px(inner, 'padding-left') - len(inner, 'padding-right', room);
-  const start = (room - outer) / 2 + px(inner, 'padding-left');
+  const [before, after] = ['padding-left', 'padding-right'].map((p) => len(inner, p, room));
+  const content = outer - before - after;
+  const start = (room - outer) / 2 + before;
   const w = len(home, 'width', content);
   const [ml, mr] = ['margin-left', 'margin-right'].map((p) => len(home, p, content));
   const left = start + (ml ?? (mr === null ? (content - w) / 2 : content - w - mr));
@@ -458,13 +459,13 @@ test('6b. the texts of the big header on phones, in both languages, at the same 
   assert.ok(two.motto > 0 && two.chalk > 0, 'both take two lines on the smallest phones');
 });
 
-test('7. without JavaScript there is no button, and the plate is centred, in the big header and, from 360 px on, in the bar of phones; from 720 px on the bar\'s plate stays at the left', { skip }, () => {
+test('7. without JavaScript there is no button, and the plate is centred, in the big header and, from 360 px on, in the bar of phones; from 720 px on the bar\'s plate stays where it is with it, as far from the left edge of the page as the button would be from the right one', { skip }, () => {
   const page = open('index.html', { js: false });
   for (const width of WIDTHS) {
     for (const root of ['.site-head-full', '.site-bar']) {
-      const { plate, display } = boxes(page, root, width);
+      const { plate, shown, display } = boxes(page, root, width);
       assert.equal(display, 'none', `${root}, ${width} px`);
-      if (root === '.site-bar' && width >= 720) near(plate.left, Math.max(0, (width - 1140) / 2) + 24, `${root}, ${width} px: the plate at the left`);
+      if (root === '.site-bar' && width >= 720) near(shown.left, Math.max(20, (width - 1140) / 2), `${root}, ${width} px: the plate at the left`, 0.1);
       else if (root === '.site-head-full' || width >= 360) near(plate.left, width - plate.right, `${root}, ${width} px: the plate centred`);
     }
   }
@@ -538,7 +539,7 @@ test('12. the button of the languages is read in both states, in both headers: t
   }
 });
 
-test('13. the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: the plate, 170 px of it shown, at the left edge of the content; the middles of the plate and of the button 46 px from the top; nothing on the braid; the subtitle on one line between the plate and the button, 10 px of air at each end at least, its letters rounded to the pixel or not; one size for every language, 14 px at least, never smaller in a wider window and without a jump', { skip }, () => {
+test('13. the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: the plate, 170 px of it shown, as far from the left edge of the page as the button is from the right one, 20 px, or the edge of a centred column of 1140; the middles of the plate and of the button 46 px from the top; nothing on the braid; the subtitle on one line in the middle of what the plate and the button leave, 10 px of air at each end at least, its letters rounded to the pixel or not; one size for every language, 14 px at least, never smaller in a wider window and without a jump', { skip }, () => {
   assert.deepEqual(Object.keys(MOTTO).sort(), ['en', 'fr']);
   for (const file of pages) {
     const page = open(file);
@@ -549,7 +550,8 @@ test('13. the compact bar from 720 px on, on every page, a classic scroll bar in
         const { plate, shown, button, braid, mottos } = boxes(page, '.site-bar', width, { room });
         const where = `${file}, a window of ${width} px, ${room} for the page`;
         near(shown.width, 170, `${where}: the width shown of the plate`, 0.1);
-        near(plate.left, Math.max(0, (room - 1140) / 2) + 24, `${where}: the plate at the left edge of the content`);
+        near(shown.left, Math.max(20, (room - 1140) / 2), `${where}: from the left edge of the page to the plate`, 0.1);
+        near(shown.left, room - button.right, `${where}: the plate and the button, from the edges of the page`, 0.1);
         for (const [name, b] of Object.entries({ plate, button, ...mottos })) {
           if (!(name in mottos)) near(middle(b), 46, `${where}: the middle of the ${name}`, 1);
           assert.ok(b.top > 0 && b.bottom < braid.top, `${where}: the ${name} ends ${b.bottom} px down, the braid starts at ${braid.top}`);
@@ -557,6 +559,7 @@ test('13. the compact bar from 720 px on, on every page, a classic scroll bar in
         for (const [lang, motto] of Object.entries(mottos)) {
           const [before, after] = [motto.left - plate.right, button.left - motto.right];
           assert.ok(Math.min(before, after) >= 10, `${where}, ${lang}: ${before} and ${after} px of air`);
+          near((motto.left + motto.right) / 2, (shown.right + button.left) / 2, `${where}, ${lang}: the middle of the subtitle`, 1);
         }
         if (width === ROUNDED.window && room !== width) {
           const { tracking } = mottos.fr;
@@ -569,11 +572,12 @@ test('13. the compact bar from 720 px on, on every page, a classic scroll bar in
         if (room !== width) last[width] = size;
       }
     }
+    for (const [width, edge] of [[720, 20], [1280, 70], [1920, 390]]) near(boxes(page, '.site-bar', width).shown.left, edge, `${file}, ${width} px: the plate`, 0.1);
     for (const width of WIDTHS) assert.notEqual(page.css.value(page.doc.querySelector('.site-bar .site-head-subtitle'), 'display', width), 'none', `${file}, ${width} px: the subtitle shown`);
   }
 });
 
-test('13b. the line in chalk of the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: shown, on one line in each language; 15 px at least, never smaller in a wider window; its angle counted, 2 px at least under the letters of the subtitle, 3 over the braid, 10 from the plate and from the button, its letters rounded to the pixel or not', { skip }, () => {
+test('13b. the line in chalk of the compact bar from 720 px on, on every page, a classic scroll bar in the window or not: shown, on one line in each language, in the middle of what the plate and the button leave; 15 px at least, never smaller in a wider window; its angle counted, 2 px at least under the letters of the subtitle, 3 over the braid, 10 from the plate and from the button, its letters rounded to the pixel or not', { skip }, () => {
   assert.deepEqual(Object.keys(CHALK).sort(), Object.keys(MOTTO).sort());
   for (const file of pages) {
     const page = open(file);
@@ -593,6 +597,7 @@ test('13b. the line in chalk of the compact bar from 720 px on, on every page, a
           last = line.size;
           const wide = Math.max(line.right - line.left, line.rounded);
           const x = (line.left + line.right) / 2;
+          near(x, (shown.right + button.left) / 2, `${where}: its middle`, 1);
           for (const [name, air] of Object.entries({
             plate: x - wide / 2 - shown.right,
             button: button.left - x - wide / 2,

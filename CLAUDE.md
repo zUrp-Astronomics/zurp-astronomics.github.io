@@ -339,9 +339,11 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
     saut est exprès. Un texte qui passe sur deux lignes, coupé après sa virgule, fait descendre d'autant
     ce qui le suit. Les tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas
     celle de la fenêtre ;
-  - la barre : à 720 px et plus, la devise et, dessous, la phrase à la craie sont de part et d'autre du
-    milieu commun de la plaque et du bouton, centrées entre les deux, pas dans la fenêtre. En dessous,
-    elle n'a que la devise, sous la plaque, qui n'est pas au milieu du bleu ;
+  - la barre : à 720 px et plus, la plaque est aussi loin du bord gauche de la page que le bouton l'est
+    du bord droit, donc à gauche du contenu, pas alignée sur lui ; la devise et, dessous, la phrase à la
+    craie sont de part et d'autre du milieu commun de la plaque et du bouton, centrées entre les deux,
+    pas dans la fenêtre. En dessous, elle n'a que la devise, sous la plaque, qui n'est pas au milieu du
+    bleu ;
   - la devise et la phrase à la craie ont chacune la même taille dans les deux langues, réglée sur la
     française, la plus longue. La devise du grand en-tête a, sur grand écran, la taille de celle de la
     barre ; celle de la barre des téléphones, la taille de celle de zUrp Embedded.

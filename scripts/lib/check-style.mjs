@@ -1,7 +1,7 @@
 // What the built styles of dist/ must hold: nothing tilted but the line chalked in the header of every
 // page and, on the home page, its poster, its tape, its label, the words of the notes beside it, its
 // title bands and its rocket's sheet; nothing moving under the pointer; every link opening a new tab
-// marked ↗, no other.
+// marked ↗, no other but in a text of a manual.
 //
 // Pure checks, called by scripts/check-dist.mjs on the CSS and the pages of dist/ and tested by
 // test/style.test.mjs. Each returns the list of its problems, empty when the build keeps the rules.
@@ -18,10 +18,13 @@
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,
 //     scale). A state is not a hover: the selected tab stays raised;
 //   - ↗ FOR A NEW TAB: every link of a page opening a new tab (`target="_blank"`) shows
-//     content/site.yml `product.newTabArrow`; no other link does (the downloads keep their ⟶).
+//     content/site.yml `product.newTabArrow`; no other link does (the downloads keep their ⟶), but in
+//     a text of a manual ([data-manual-text]), where the words of a link are its project's.
 // The CSS is read as Astro writes it (dist/_astro/*.css, the <style> of each page, minified, the
 // scope attribute on each selector): the exceptions are found by their class, the one thing the
 // styles name them by.
+
+import { attributesOf } from './check-install.mjs';
 
 /** The classes allowed to tilt on every page, the product pages included: the line chalked in the header, and it alone. */
 export const TILTED_EVERYWHERE = ['chalk-line'];
@@ -148,8 +151,20 @@ export function inlineStyles(html) {
   return [...blocks, ...attrs].join('\n');
 }
 
+/** Where the texts of the manual stand in a page: the offsets of each <div data-manual-text>, up to its own </div>. */
+function manualTextsAt(html) {
+  const divs = [...html.matchAll(/<(\/?)div\b([^>]*)>/gi)];
+  return divs.flatMap((open, i) => {
+    if (open[1] || !('data-manual-text' in attributesOf(open[2]))) return [];
+    let depth = 0;
+    const close = divs.slice(i).find((d) => (depth += d[1] ? -1 : 1) === 0);
+    return close ? [[open.index, close.index]] : [];
+  });
+}
+
 /**
- * The problems of the links of a page that open a new tab: each shows `arrow`, no other link does.
+ * The problems of the links of a page that open a new tab: each shows `arrow`, no other link does —
+ * but in a text of a manual, where the words of a link are its project's.
  * @param {string} html
  * @param {string} where the page, for the messages
  * @param {string} arrow content/site.yml `product.newTabArrow`
@@ -157,12 +172,14 @@ export function inlineStyles(html) {
  */
 export function newTabProblems(html, where, arrow) {
   const problems = [];
+  const manual = manualTextsAt(html);
   for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
     const blank = /\btarget\s*=\s*["']?_blank\b/i.test(m[1]);
     const shows = m[2].replace(/<[^>]*>/g, '').includes(arrow);
     const href = (m[1].match(/\bhref\s*=\s*"([^"]*)"/i) ?? [])[1] ?? '';
     if (blank && !shows) problems.push(`${where}: the link to ${JSON.stringify(href)} opens a new tab without ${arrow}`);
-    if (!blank && shows) problems.push(`${where}: the link to ${JSON.stringify(href)} shows ${arrow}, it does not open a new tab`);
+    const projects = manual.some(([from, to]) => from < m.index && m.index < to);
+    if (!blank && shows && !projects) problems.push(`${where}: the link to ${JSON.stringify(href)} shows ${arrow}, it does not open a new tab`);
     if (blank && !/\brel\s*=\s*["'][^"']*\bnoopener\b/i.test(m[1])) problems.push(`${where}: the link to ${JSON.stringify(href)} opens a new tab without rel="noopener"`);
   }
   return problems;

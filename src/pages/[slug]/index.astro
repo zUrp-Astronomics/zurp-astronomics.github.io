@@ -32,6 +32,7 @@ import { licenseStamps } from '../../lib/license-stamp.mjs';
 import { installPage } from '../../lib/install.mjs';
 import { fabPage } from '../../lib/fab.mjs';
 import { brandSocialPath } from '../../lib/brand-images';
+import { lightImage } from '../../lib/poster-images';
 import EspInstallButton from '../../components/v2/EspInstallButton.astro';
 import ManualTabs from '../../components/v2/ManualTabs.astro';
 import Lang from '../../components/v2/Lang.astro';
@@ -108,15 +109,16 @@ const fab = fabView && {
 // marked `replacesAbout` in the vocabulary (content/site.yml: Overview) replaces « About ». The
 // engine delivers the Markdown as written and the images in their original bytes: the page renders
 // each file of each tab, in every language it is written in (src/lib/manual.mjs, renderManualText),
-// and produces the variant of each image a file shows with Astro's getImage — its `image` is given to
-// getImage only, never read (a property read copies the original into dist/). An image two files
+// and produces the variant of each image a file shows with Astro's getImage, lighter when it would be
+// over the weight ceiling (src/lib/poster-images.ts) — its `image` is given to getImage and lightImage
+// only, never read (a property read copies the original into dist/). An image two files
 // show has one variant.
 const manualTabsRead = manualTabs(product);
 const shownImages = new Set(manualTabsRead?.flatMap((tab) => tab.files.flatMap((f) => manualImagesShown(product, f))) ?? []);
 const variants = new Map();
 for (const image of product.manual?.images ?? []) {
   if (!shownImages.has(image.source)) continue;
-  const variant = await getImage({ src: image.image, ...manualImageOptions(image) });
+  const variant = await getImage({ src: image.image, ...(await lightImage(image.image, manualImageOptions(image))) });
   variants.set(image.source, { src: variant.src, width: Number(variant.attributes.width), height: Number(variant.attributes.height) });
 }
 const tabs =
@@ -135,11 +137,19 @@ const about = !tabs?.some((tab) => tab.id === aboutTab);
 const langs = productLangs(product, manualTabsRead);
 
 // Social cards: the series 2 poster as a JPEG. The grainy, worn print weighs more than a flat
-// drawing at the same settings, hence 1000 px / q78 to stay well under the 600 KB per-image ceiling.
+// drawing at the same settings, hence 1000 px / q78. That one and the poster at the top of the page
+// are lighter when they would be over the 600 KB per-image ceiling (src/lib/poster-images.ts); the top
+// one has no `width`: its fallback src is as wide as the original.
 // A product the engine publishes without a poster (`poster` null): its own social card, served for
 // every product (src/pages/brand/social/[slug].jpg.ts), and no mount on the page — its name, shown,
 // is the page's title. The minimal rendering: the site's to dress.
-const ogImage = product.poster ? (await getImage({ src: product.poster, width: 1000, format: 'jpg', quality: 78 })).src : `/${brandSocialPath(product.slug)}`;
+const [ogSettings, topImage] = product.poster
+  ? await Promise.all([
+      lightImage(product.poster, { width: 1000, format: 'jpg', quality: 78 }),
+      lightImage(product.poster, { widths: [400, 640, 960, 1254], format: 'webp', quality: 76 }),
+    ])
+  : [];
+const ogImage = product.poster ? (await getImage({ src: product.poster, ...ogSettings })).src : `/${brandSocialPath(product.slug)}`;
 
 // A product out of the site's baseline: the engine publishes it as its sheet writes it (the human's
 // principle of 2026-12-03) — a field of the organisation absent, a section or a status none of the
@@ -186,10 +196,8 @@ const tint = [
           <Image
             src={product.poster}
             {...attributesOf({ alt: posterAlt })}
-            widths={[400, 640, 960, 1254]}
+            {...topImage}
             sizes="(min-width: 720px) 660px, min(100vw - 3.5rem, 676px)"
-            format="webp"
-            quality={76}
             loading="eager"
             class="poster"
           />

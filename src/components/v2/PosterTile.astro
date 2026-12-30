@@ -13,6 +13,7 @@ import { Image } from 'astro:assets';
 import type { ImageMetadata } from 'astro';
 import Lang from './Lang.astro';
 import { attributesOf } from '../../lib/languages.mjs';
+import { lightImage } from '../../lib/poster-images';
 
 interface Props {
   name: string;
@@ -24,23 +25,22 @@ interface Props {
 }
 
 const { name, tagline, href, poster, posterAlt, accent } = Astro.props;
+// 600 px at the widest, `width` too: the fallback src.
+const image = poster && (await lightImage(poster, { width: 600, widths: [320, 480, 600], format: 'webp', quality: 78 }));
 ---
 
 <a class="tile" href={href} style={`--tile-accent: ${accent}`}>
   <!-- The poster files carry an opaque near-black margin around their rounded plate, which would show
        on the blue wall: the frame crops it, and nothing of the plate (`.frame` below); it draws the
        ring too, which is never cropped.
-       Weight budget: no variant wider than 600 px, `width` pins the fallback src at 600 too (no check
-       holds that width; scripts/check-dist.mjs weighs every image). `sizes`: a column of the home page's
-       grid, 104.7 % of it; under 720 px, the widest of one or two columns. -->
+       Weight budget: no variant wider than 600 px (no check holds that width), and each under the
+       ceiling of scripts/check-dist.mjs, whatever the poster (src/lib/poster-images.ts). `sizes`: a
+       column of the home page's grid, 104.7 % of it; under 720 px, the widest of one or two columns. -->
   {poster && <span class="frame"><Image
     src={poster}
     {...attributesOf({ alt: posterAlt ?? name })}
-    width={600}
-    widths={[320, 480, 600]}
+    {...image}
     sizes="(min-width: 720px) min(33.2vw - 1rem, 360px), min(105vw - 2rem, 445px)"
-    format="webp"
-    quality={78}
     class="poster"
     data-catalog-tile
   /></span>}

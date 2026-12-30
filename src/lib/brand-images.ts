@@ -46,7 +46,8 @@
 //                                                                     1200 × 630 px JPEG
 //
 // Panel and posters are WebP; the social cards are JPEG (GitHub's upload form takes PNG, JPG or
-// GIF). All well under the 614 400-byte ceiling of scripts/check-dist.mjs.
+// GIF). All under the 614 400-byte ceiling of scripts/check-dist.mjs: a poster too heavy at its size
+// is served lighter, then narrower (brandPoster, src/lib/poster-images.ts).
 //
 // HOW. Static endpoints write them at build time, from the SAME sources as the site, so they
 // follow the next poster change on their own (nothing is copied by hand, but the site's card):
@@ -86,31 +87,48 @@ export const BRAND_PANEL_WIDTH = 800;
 /** The README footer's plate (2172 × 724 source): ~400 px displayed, at double density. */
 export const BRAND_PLATE_WIDTH = 800;
 
+/** The original file of an imported image: `fsPath` is the one property to read (encodeWebp says why). */
+export function sourcePath(image: ImageMetadata): string {
+  const fsPath = (image as ImageMetadata & { fsPath?: string }).fsPath;
+  if (!fsPath) {
+    throw new Error('brand image: no fsPath on the imported image — Astro internals changed?');
+  }
+  return fsPath;
+}
+
+/** Astro's configured image service, the one the pages' images go through. */
+export async function localImageService() {
+  const service = await getConfiguredImageService();
+  if (!('transform' in service) || typeof service.transform !== 'function') {
+    throw new Error('brand image: the configured image service cannot transform local images');
+  }
+  return service;
+}
+
 /**
- * Re-encodes an imported image (src/assets/…) as a WebP of the given width, as an endpoint
- * Response. Reads the original file through the import's `fsPath`, which Astro exposes on image
- * imports evaluated server-side (static endpoints are). No fallback: if it is ever missing, the
- * build fails here rather than publishing a wrong or empty file.
+ * Re-encodes an imported image (src/assets/…, a poster) as a WebP of the given width. Reads the
+ * original file through the import's `fsPath`, which Astro exposes on image imports evaluated
+ * server-side (static endpoints are). No fallback: if it is ever missing, the build fails here rather
+ * than publishing a wrong or empty file.
  *
  * ⚠ Touch nothing else on `image` (not even `image.src`): on a static build, reading a property of
  * an image import marks the ORIGINAL file as used, and Astro then copies it to dist/_astro as is
  * (the 1536 px panel source is ~840 KB, over the weight ceiling). `fsPath` is the one property
  * that does not.
  */
-export async function brandWebp(image: ImageMetadata, width: number, quality: number): Promise<Response> {
-  const fsPath = (image as ImageMetadata & { fsPath?: string }).fsPath;
-  if (!fsPath) {
-    throw new Error('brand image: no fsPath on the imported image — Astro internals changed?');
-  }
-  const service = await getConfiguredImageService();
-  if (!('transform' in service) || typeof service.transform !== 'function') {
-    throw new Error('brand image: the configured image service cannot transform local images');
-  }
+export async function encodeWebp(image: ImageMetadata, width: number, quality: number) {
+  const fsPath = sourcePath(image);
+  const service = await localImageService();
   const source = await readFile(fsPath);
   const { data } = await service.transform(
     new Uint8Array(source),
     { src: fsPath, width, format: 'webp', quality },
     imageConfig,
   );
-  return new Response(data, { headers: { 'Content-Type': 'image/webp' } });
+  return data;
+}
+
+/** That WebP as an endpoint Response. */
+export async function brandWebp(image: ImageMetadata, width: number, quality: number): Promise<Response> {
+  return new Response(await encodeWebp(image, width, quality), { headers: { 'Content-Type': 'image/webp' } });
 }

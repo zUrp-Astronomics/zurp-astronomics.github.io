@@ -94,3 +94,17 @@ test('5. ↗ for a new tab: every link with target="_blank" shows content/site.y
   assert.match(newTabProblems(`<a href="/x">x ${newTabArrow}</a>`, 'p', newTabArrow).join('\n'), /shows ↗, it does not open a new tab/);
   assert.match(newTabProblems(`<a href="/x" target="_blank">x ${newTabArrow}</a>`, 'p', newTabArrow).join('\n'), /without rel="noopener"/);
 });
+
+test('6. in a text of a manual, the words of a link are its project\'s: « ↗ » is one of them; a new tab still shows it and has rel="noopener"; around the texts, the rule holds', () => {
+  const { newTabArrow: arrow } = siteContent(ROOT).product;
+  const link = `<a href="https://example.org">Datasheet ${arrow}</a>`;
+  const text = (inner) => `<div class="manual-texts"><div class="manual-text" lang="en" data-manual-text><p>${inner}</p></div></div>`;
+  const found = (html) => newTabProblems(html, 'p', arrow);
+  assert.deepEqual(found(text(link)), []);
+  assert.deepEqual(found(text(`<div><p>x</p></div>${link}`)), [], 'a block in the text does not end it');
+  for (const html of [text('x') + link, link + text('x'), text('x') + link + text('x'), `<div title="data-manual-text">${link}</div>`]) {
+    assert.deepEqual(found(html), ['p: the link to "https://example.org" shows ↗, it does not open a new tab']);
+  }
+  assert.deepEqual(found(text('<a href="/x" target="_blank" rel="noopener">x</a>')), ['p: the link to "/x" opens a new tab without ↗']);
+  assert.deepEqual(found(text(`<a href="/x" target="_blank">x ${arrow}</a>`)), ['p: the link to "/x" opens a new tab without rel="noopener"']);
+});

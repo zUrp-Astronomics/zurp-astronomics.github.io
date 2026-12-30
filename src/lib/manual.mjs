@@ -95,7 +95,8 @@ export const MANUAL_IMAGE_WIDTH = 1600;
 
 /**
  * The variant of an image of a manual, as Astro's getImage takes it (beside its `src`): WebP, at most
- * MANUAL_IMAGE_WIDTH wide, never enlarged. Its width is the one the engine read: a property of the
+ * MANUAL_IMAGE_WIDTH wide, never enlarged; the page makes it lighter when it would be over the weight
+ * ceiling (src/lib/poster-images.ts). Its width is the one the engine read: a property of the
  * imported image itself is never read outside getImage (it would copy the original into dist/).
  * @param {{ width: number }} image an image of the manual, as delivered
  */

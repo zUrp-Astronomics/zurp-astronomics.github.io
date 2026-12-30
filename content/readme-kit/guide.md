@@ -584,8 +584,9 @@ Il en va de même d'un champ de la fiche écrit par langue (§ 9).
 - **Relatives au fichier `.md`** (`![légende](images/vue.png)`, depuis `9_Assets/manual/`), et
   **seulement sous `9_Assets/`** : une image ailleurs dans le dépôt, ou en ligne, n'est pas affichée.
 - **PNG, JPEG, WebP ou AVIF.** Le site les décode et les sert lui-même, réencodées en WebP : aucune
-  image de plus de 600 Ko dans le site construit. Une source plus lourde passe, mais elle alourdit le
-  dépôt : vise moins de 1 Mo, 1600 px de large au plus (le site ne sert pas plus large).
+  image de plus de 600 Ko dans le site construit. Une source plus lourde passe — une image qui
+  dépasserait encore, une fois réencodée, est servie moins fine, puis moins large —, mais elle
+  alourdit le dépôt : vise moins de 1 Mo, 1600 px de large au plus (le site ne sert pas plus large).
 - **Une image absente, hors de `9_Assets/` ou illisible n'est pas affichée**, et elle est signalée.
   Le reste du manuel est publié.
 

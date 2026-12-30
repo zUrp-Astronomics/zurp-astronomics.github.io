@@ -16,7 +16,8 @@
 //
 // Fails (exit 1) when:
 //   - the built catalog cannot be read, or holds no product (the checks that do not need it still run);
-//   - an image file in dist/ weighs more than 600 KB (614 400 bytes);
+//   - an image file in dist/ weighs more than 600 KB (614 400 bytes): the net under
+//     src/lib/poster-images.ts, which makes the images of a project's poster and manual hold;
 //   - for a product whose built catalog holds an ESP Web Tools publication (ticket #101,
 //     src/lib/install.mjs): its manifest <slug>/firmware/<id>/manifest.json is missing, not of the
 //     size the catalog gives, or not JSON; a file it names is missing beside it or not of the size
@@ -55,7 +56,8 @@
 //   - (ticket #117, scripts/lib/check-style.mjs) a rule of the site's CSS (dist/_astro/*.css, the
 //     <style> and style="" of the pages) tilts anything but the elements it names, all of
 //     the home page — no style a product page loads may tilt anything —, or moves anything under the
-//     pointer (:hover); a link of a page opens a new tab without ↗, or shows ↗ without opening one. The
+//     pointer (:hover); a link of a page opens a new tab without ↗, or shows ↗ without opening one
+//     elsewhere than in a text of a manual, whose words are its project's. The
 //     benches (*_bench.html) are the product repositories' pages, served as they are: not read;
 //   - (scripts/lib/check-languages.mjs) the home page or a product page has not the engine's
 //     mechanism of languages as the site gives it — <html lang> its default language, the <style> and

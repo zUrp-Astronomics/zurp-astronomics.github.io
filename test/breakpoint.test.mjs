@@ -2,7 +2,8 @@
 // (src/layouts/V2Layout.astro). Read in every style the build wrote, on every page: a width of window
 // commands a layout nowhere else, and no width, a fraction of a pixel included (a zoomed window), gets
 // both layouts or neither. What follows the room left — container queries and units, `auto-fill`,
-// clamp() — is no breakpoint, and is not looked at.
+// clamp() — is no breakpoint, and is not looked at. And the one height: under 480 px, a phone on its side,
+// the manual's band of tabs does not stick (src/components/v2/ManualTabs.astro).
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/.
 
@@ -23,19 +24,22 @@ const PREFERENCE = /^\(prefers-[\w-]+(:[\w-]+)?\)$/;
 const UNDER = ['(width<720px)', 'not(min-width:720px)', 'notalland(min-width:720px)'];
 const FROM = ['(width>=720px)', '(min-width:720px)'];
 
+/** « Under 480 px high », exactly, the one height. */
+const LOW = ['(height<480px)', 'not(min-height:480px)', 'notalland(min-height:480px)'];
+
 /** The conditions of the media queries of `css`, without their spaces. */
 const conditions = (css) => [...css.replace(/\/\*[\s\S]*?\*\//g, '').matchAll(/@media\b([^{]+)\{/gi)].map(([, q]) => q.replace(/\s+/g, '').toLowerCase());
-/** Those that are neither a preference nor one side of the breakpoint. */
-const strangers = (css) => conditions(css).filter((c) => !PREFERENCE.test(c) && !UNDER.includes(c) && !FROM.includes(c));
+/** Those that are neither a preference, nor one side of the breakpoint, nor the low window. */
+const strangers = (css) => conditions(css).filter((c) => !PREFERENCE.test(c) && !UNDER.includes(c) && !FROM.includes(c) && !LOW.includes(c));
 
-test('1. what this file reads: a range that leaves a gap or an overlap, another width, a height, two conditions are found; the two sides of 720 px and a preference are not', () => {
-  for (const q of ['(max-width: 720px)', '(max-width: 719px)', '(max-width:719.98px)', '(width<=720px)', '(width > 720px)', '(min-width: 721px)', '(width<640px)', '(max-height:500px)', 'screen and (width<720px) and (min-width:400px)', '(orientation: portrait)']) {
+test('1. what this file reads: a range that leaves a gap or an overlap, another width, another height, two conditions are found; the two sides of 720 px, « under 480 px high » and a preference are not', () => {
+  for (const q of ['(max-width: 720px)', '(max-width: 719px)', '(max-width:719.98px)', '(width<=720px)', '(width > 720px)', '(min-width: 721px)', '(width<640px)', '(max-height:500px)', '(max-height:480px)', '(height<=480px)', '(height < 481px)', '(min-height:480px)', '(height>=480px)', '(width<480px)', '(height<720px)', '(width<720px) and (height<480px)', 'screen and (width<720px) and (min-width:400px)', '(orientation: portrait)']) {
     assert.equal(strangers(`a{color:red}@media ${q}{a{color:blue}}`).length, 1, q);
   }
-  for (const q of ['(width < 720px)', '(width>=720px)', '(min-width: 720px)', '(prefers-reduced-motion: reduce)']) assert.deepEqual(strangers(`@media ${q}{a{color:blue}}`), [], q);
+  for (const q of ['(width < 720px)', '(width>=720px)', '(min-width: 720px)', '(height < 480px)', '(prefers-reduced-motion: reduce)']) assert.deepEqual(strangers(`@media ${q}{a{color:blue}}`), [], q);
 });
 
-test('2. in the styles of every page of dist/, stylesheets, <style> elements and style attributes, 720 px is the one width of window a rule depends on, with nothing between « under 720 » and « 720 and more »', { skip }, () => {
+test('2. in the styles of every page of dist/, stylesheets, <style> elements and style attributes, 720 px is the one width of window a rule depends on, with nothing between « under 720 » and « 720 and more », and « under 480 » the one height', { skip }, () => {
   const files = readdirSync(DIST, { recursive: true }).map(String);
   const pages = files.filter((f) => f.endsWith('.html'));
   assert.ok(pages.length > 5);

@@ -105,6 +105,11 @@ product:
   # names the row of tabs for screen readers ({{product}}: the product's name).
   manual:
     label: 'Manuel {{product}}'
+    # The names, for screen readers only, of a block of code and of a table of a manual: each is a stop
+    # of the keyboard, so that it scrolls sideways when it is too wide (src/lib/manual.mjs).
+    frames:
+      code: Bloc de code
+      table: Tableau
     # THE VOCABULARY of the manuals (ticket #119): the tabs a product's manual may have, held by the
     # agency — the site reads it for the files of 9_Assets/manual/, the order and the titles of the
     # tabs, and the table of § 7 of the README kit guide shows it. The schema of the catalog is the

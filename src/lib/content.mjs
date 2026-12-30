@@ -285,7 +285,7 @@ const ENGLISH_KEYS = [
   'home.sketches.poster.tape', 'home.sketches.poster.cat',
   ...['first', 'second', 'third', 'almost'].map((k) => `home.sketches.moon.${k}`),
   ...['number', 'thrust', 'brakes', 'up', 'author'].map((k) => `home.sketches.rocket.${k}`),
-  'product.basedOn', 'product.aboutTitle', 'product.repoLink', 'product.manual.label',
+  'product.basedOn', 'product.aboutTitle', 'product.repoLink', 'product.manual.label', 'product.manual.frames.code', 'product.manual.frames.table',
   'product.install.title', 'product.install.version', 'product.install.esp.intro', 'product.install.esp.button',
   'product.install.download', 'product.install.hex', 'product.install.img',
   'product.install.bench.intro', 'product.install.bench.button', 'product.install.bench.tab', 'product.install.bench.close', 'product.install.bench.frame',

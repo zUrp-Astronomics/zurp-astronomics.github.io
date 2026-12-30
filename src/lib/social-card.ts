@@ -6,9 +6,10 @@
 // and uploads it in the repository's Settings → Social preview (readme-kit/README.md says which).
 //
 // LAYOUT (1280 × 640, GitHub's recommended size). Left: the whole series 2 poster, never cropped,
-// 576 px square, upright as its file says (the EXIF orientation of a photo, which the pages' images
-// apply too) — its near-black corners are the card's own ground (--z2-soot), so the worn plate
-// sits on it with no visible edge. Right: the name in a red block (the posters' and the
+// in a square of 576 px (one that is not square is centred in it, the wall showing on what it leaves),
+// upright as its file says (the EXIF orientation of a photo, which the pages' images apply too) — its
+// near-black corners are the card's own ground (--z2-soot), so the worn plate sits on it with no visible
+// edge. Right: the name in a red block (the posters' and the
 // site's red name band), the poster's slogan in wide-tracked capitals, and the site's name as a
 // signature between two red rules, as on the posters ("zUrp Astronomics": `name` in
 // content/site.yml, passed in by the endpoint). Wall: soot, faint blueprint grid, two water
@@ -92,7 +93,9 @@ export async function socialCard(poster: ImageMetadata | null, name: string, slo
     throw new Error('social card: no fsPath on the imported poster — Astro internals changed?');
   }
 
-  const posterPng = fsPath ? await sharp(fsPath).autoOrient().resize(POSTER, POSTER).png().toBuffer() : null;
+  const posterPng = fsPath
+    ? await sharp(fsPath).autoOrient().resize(POSTER, POSTER, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } }).png().toBuffer()
+    : null;
 
   // Name in its red block; slogan and signature below, each centred on the right column.
   const nameText = await textLine(

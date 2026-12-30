@@ -16,6 +16,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { JSDOM } from 'jsdom';
 import sharp from 'sharp';
 import yaml from 'js-yaml';
 
@@ -26,7 +27,7 @@ import { manualFileOf, manualPath, manualText, markdownImages } from '../zurp-o-
 import { artifactFile, readAndSnapshot, readSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
 import { withInterpretation } from '../src/lib/catalog-interpretation.mjs';
 import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
-import { MANUAL_IMAGE_WIDTH, manualFilesShown, manualImageOptions, manualImagesShown, manualProblems, manualSectionIds, manualTabs, manualTexts, renderManualText } from '../src/lib/manual.mjs';
+import { MANUAL_IMAGE_WIDTH, manualFilesShown, manualImageOptions, manualImagesShown, manualProblems, manualSectionIds, manualTabs, manualTexts, manualWords, renderManualText } from '../src/lib/manual.mjs';
 import { fill, manualContent, manualContentOf, manualTabIds, siteContent } from '../src/lib/content.mjs';
 import { loadBuiltCatalog } from '../zurp-o-matic/catalog/built.mjs';
 import { siteTexts } from '../src/lib/languages.mjs';
@@ -476,6 +477,85 @@ test('4. the images: relative to the .md, under 9_Assets/, PNG / JPEG / WebP / A
   assert.deepEqual(problems.slice(0, 4), expected, 'one problem per image left out, in the order of the file');
   assert.match(problems[4], /^repository alpha, 9_Assets\/manual\/assembly\.en\.md: image "images\/broken\.webp" \(9_Assets\/manual\/images\/broken\.webp\) (does not decode|is not a PNG).* — not shown$/);
   assert.equal(problems.length, 5);
+});
+
+// 4b ------------------------------------------------------------------------------------------------
+test('4b. a link that held nothing but images left out goes with them, their emphasis too, and the paragraph left empty; a link that has a text or an image shown stays, and so does one the member wrote empty', async () => {
+  const cases = {
+    alone: ['[![view](absent.png)](https://example.org/a)', ''],
+    several: ['[![view](absent.png) ![view](gone.png)\n![view](absent.png)](https://example.org/a)', ''],
+    'emphasis in the link': ['[**![view](absent.png)** *![view](gone.png)*](https://example.org/a)', ''],
+    'the link in emphasis': ['***[![view](absent.png)](https://example.org/a)***', ''],
+    'two links': ['[![view](absent.png)](https://example.org/a) [![view](gone.png)](https://example.org/b)', ''],
+    'an image in emphasis, no link': ['**![view](absent.png)**', ''],
+    'beside a text': ['Before [![view](absent.png)](https://example.org/a) after.', '<p>Before  after.</p>'],
+    'a text in the link': ['[![view](absent.png) The view](https://example.org/a)', '<p><a href="https://example.org/a"> The view</a></p>'],
+    'code in the link': ['[![view](absent.png)`x`](https://example.org/a)', '<p><a href="https://example.org/a"><code>x</code></a></p>'],
+    'an image shown in the link': ['[![view](absent.png)![small](../small.jpg)](https://example.org/a)', /^<p><a href="https:\/\/example\.org\/a"><img [^>]*alt="small"[^>]*><\/a><\/p>$/],
+    'written empty': ['[](https://example.org/a)', '<p><a href="https://example.org/a"></a></p>'],
+    'written empty, beside an image left out': ['[](https://example.org/a)![view](absent.png)', '<p><a href="https://example.org/a"></a></p>'],
+  };
+  const texts = Object.values(cases).map(([text]) => text);
+  const sim = makeSim({ alpha: repo({ '9_Assets/manual/assembly.en.md': md(texts.join('\n\n---\n\n')), '9_Assets/small.jpg': SMALL }) });
+  const { products: [p], problems } = await read(simulatorBackend(sim, { org }));
+  const parts = rendered(p, 'assembly').split('<hr>').map((x) => x.trim());
+  assert.equal(parts.length, texts.length);
+  Object.entries(cases).forEach(([name, [, want]], i) => (want instanceof RegExp ? assert.match(parts[i], want, name) : assert.equal(parts[i], want, name)));
+  assert.equal(kindByRepo(problems, ...MANUAL_KINDS)[0].problems.length, texts.join().match(/absent\.png|gone\.png/g).length, 'each image left out reported, as before');
+});
+
+// 4c ------------------------------------------------------------------------------------------------
+test('4c. a block of code and a table, which scroll sideways when they are too wide: each a stop of the keyboard, a group named for screen readers in the reader\'s language, French and English, nothing more to see; the guard of the pages reads the text to its end, and the images after them', async () => {
+  const text = [
+    'Before.',
+    '```sh\nmake <all> && echo "a long line"\n```',
+    '    indented code',
+    '| Pin | Signal |\n| --- | --- |\n| 1 | `GND` |',
+    '- in a list\n\n  ```\n  x\n  ```',
+    'After.',
+    '![small](../small.jpg)',
+    'The end.',
+  ].join('\n\n');
+  const sim = makeSim({ alpha: repo({ '9_Assets/manual/overview.fr.md': md(text), '9_Assets/small.jpg': SMALL }) });
+  const { products: [p] } = await read(simulatorBackend(sim, { org }));
+  const html = rendered(p, 'overview');
+  const { document: doc } = new JSDOM(html).window;
+  const NAMES = { PRE: { en: 'Code block', fr: 'Bloc de code' }, FIGURE: { en: 'Table', fr: 'Tableau' } };
+  const frames = [...doc.querySelectorAll('pre, table')].map((el) => (el.tagName === 'TABLE' ? el.parentElement : el));
+  assert.deepEqual(frames.map((el) => el.tagName), ['PRE', 'PRE', 'FIGURE', 'PRE']);
+  assert.deepEqual([...doc.querySelectorAll('[tabindex]')], frames, 'nothing else is made a stop');
+  for (const el of frames) {
+    const name = NAMES[el.tagName];
+    assert.deepEqual(['tabindex', 'role', 'aria-label', 'lang'].map((a) => el.getAttribute(a)), ['0', 'group', name.en, 'en'], 'without JavaScript, the site\'s default language');
+    assert.deepEqual(JSON.parse(el.getAttribute('data-lang-attrs')), { 'aria-label': name, lang: { en: 'en', fr: 'fr' } }, 'the reader\'s, by the mechanism of languages');
+    assert.equal(el.children.length, 1);
+    assert.equal(el.firstElementChild.lang, 'fr', 'what it holds, in the language of its file');
+  }
+  assert.equal(doc.querySelector('pre code').className, 'language-sh');
+  // Nothing more to see: the words, and the elements but for the frame of the table, are the Markdown's.
+  const plain = new JSDOM(manualWords(text)).window.document;
+  const words = (d) => d.body.textContent.replace(/\s+/g, ' ').trim();
+  assert.equal(words(doc), words(plain));
+  assert.deepEqual([...doc.body.querySelectorAll(':not(figure)')].map((el) => el.tagName), [...plain.body.querySelectorAll('*')].map((el) => el.tagName));
+
+  // The guard of dist/ on a page that shows it: its words to the last, its image, which it judges.
+  const distDir = mkdtempSync(join(tmpdir(), 'zurp-dist-'));
+  try {
+    mkdirSync(join(distDir, '_astro'));
+    const [{ src }] = variantsOf(p).values();
+    writeFileSync(join(distDir, src), 'a variant');
+    writeFileSync(join(distDir, '_astro', 'v.png'), 'no variant');
+    const styles = 'html:not([data-lang-shown]) .manual-tabs{display:none}html:not([data-lang-shown]) .manual-panel,html:not([data-lang-shown]) .manual-title{display:block}';
+    const page = (inner) =>
+      `<style>${styles}</style><div data-manual><div class="manual-tabs" role="tablist" ${labelOf(p.name)}><button type="button" role="tab" id="tab-overview" aria-controls="overview" aria-selected="true" tabindex="0">${titleOf('overview')}</button></div>` +
+      `<div class="manual-panel" role="tabpanel" id="overview" aria-labelledby="tab-overview" tabindex="0"><h2 class="manual-title" data-manual-title>${titleOf('overview')}</h2>${textsOf(['fr', inner])}</div></div>`;
+    const problemsOf = (inner) => manualPageProblems(page(inner), p, { texts: TEXTS, distDir });
+    assert.deepEqual(problemsOf(html), []);
+    assert.match(problemsOf(html.replace('The end.', 'Another end.')).join('\n'), /does not say what its file says/, 'the text after the frames is read');
+    assert.match(problemsOf(html.replace(src, '/_astro/v.png')).join('\n'), /"\/_astro\/v\.png", is not a WebP variant of the site/, 'the image after the frames is judged');
+  } finally {
+    rmSync(distDir, { recursive: true, force: true });
+  }
 });
 
 // 5 -------------------------------------------------------------------------------------------------

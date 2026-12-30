@@ -53,7 +53,15 @@
 //   - an image the engine delivered is shown in its variant, one per image, whichever text shows it (manualImageOptions: WebP, never wider
 //     than MANUAL_IMAGE_WIDTH, never enlarged — Astro's getImage on the page); one it did not deliver
 //     (absent, outside the assets, of another format, undecodable: the engine reported it) is not
-//     shown, and a paragraph left empty by its removal is dropped;
+//     shown, and what its removal leaves empty is dropped with it: the link that held nothing else (a
+//     stop of the keyboard without a name), its emphasis, the paragraph. A link the member wrote empty
+//     stays as written;
+//   - a block of code and a table scroll sideways when they are too wide (ManualTabs.astro): each is a
+//     stop of the keyboard, since no browser is sure to make it one, a group named by the site
+//     (content/site.yml and en.yml, `product.manual.frames`) in the reader's language — the name says
+//     it is in that language (`lang`), what it holds that it is in its file's. The frame of a table is a
+//     <figure> around it: the table stays one for screen readers. No <div>: scripts/lib/check-manual.mjs
+//     reads a text up to the first `</div>`;
 //   - an image the engine did not read at all — neither delivered nor reported — FAILS THE BUILD:
 //     never shown and never reported, it would be lost in silence. It means the engine's reader and
 //     markdown-it disagree on what an image is: a program error, named with the repository, the
@@ -88,7 +96,7 @@ import MarkdownIt from 'markdown-it';
 import { imageTarget, isAbsoluteRef, manualFileOf, resolveInRepo, splitRef } from '../../zurp-o-matic/catalog/manual.mjs';
 import { shownLang } from '../../zurp-o-matic/lang/page.mjs';
 import { MANUAL_FAB_TAB, MANUAL_INSTALL_TAB, manualContentOf, manualTabIds } from './content.mjs';
-import { SITE_LANG } from './languages.mjs';
+import { SITE_LANG, SITE_TEXT_LANGS, attributesOf, inSiteLangs, siteTexts } from './languages.mjs';
 
 /** Widest variant of an image of a manual: the manual's column is under 700 px, twice that covers dense screens (§ 7 of the guide). */
 export const MANUAL_IMAGE_WIDTH = 1600;
@@ -135,6 +143,34 @@ export function manualTabs(product, order) {
 }
 
 const markdown = new MarkdownIt({ html: false, linkify: false, typographer: false });
+
+/**
+ * The attributes, as HTML, of a frame that scrolls sideways (THE TEXT OF A TAB, above).
+ * @param {ReturnType<typeof siteTexts>} texts
+ * @param {'code' | 'table'} kind content/site.yml `product.manual.frames`
+ */
+function frameAttributes(texts, kind) {
+  const name = inSiteLangs(texts, (x) => x.site.product.manual.frames[kind]);
+  const lang = Object.fromEntries(SITE_TEXT_LANGS.map((l) => [l, l]));
+  return Object.entries({ tabindex: '0', role: 'group', ...attributesOf({ 'aria-label': name, lang }) })
+    .map(([key, value]) => ` ${key}="${markdown.utils.escapeHtml(value)}"`)
+    .join('');
+}
+
+// The frames, on the page only: `env.frames`, set by renderManualText (the attributes of each, the language of the file).
+for (const rule of ['fence', 'code_block']) {
+  const written = markdown.renderer.rules[rule];
+  markdown.renderer.rules[rule] = (tokens, i, options, env, self) => {
+    const html = written(tokens, i, options, env, self);
+    return env.frames ? html.replace(/^<pre><code/, () => `<pre${env.frames.code}><code lang="${env.frames.lang}"`) : html;
+  };
+}
+markdown.renderer.rules.table_open = (tokens, i, options, env, self) => {
+  if (!env.frames) return self.renderToken(tokens, i, options);
+  tokens[i].attrSet('lang', env.frames.lang);
+  return `<figure${env.frames.table}>\n${self.renderToken(tokens, i, options)}`;
+};
+markdown.renderer.rules.table_close = (tokens, i, options, env, self) => `${self.renderToken(tokens, i, options)}${env.frames ? '</figure>\n' : ''}`;
 
 /**
  * The HTML the site's renderer makes of `text`, its links and images as written: the words a text of
@@ -339,21 +375,50 @@ export function manualImagesShown(product, tab, { order } = {}) {
   return [...new Set(parsed(product, tab, order).images.map((i) => i.source).filter((s) => s !== null))];
 }
 
+/** Whether an inline token shows nothing: a line break, a blank text. */
+const blankToken = (t) => t.type.endsWith('break') || (t.type === 'text' && !t.content.trim());
+
+/**
+ * The inline tokens `list` without the images `dropped`, nor what held one of them and nothing else —
+ * a link, a mark of emphasis, one in another —, its blanks kept. What was empty as written stays.
+ */
+function withoutImages(list, dropped) {
+  const out = [];
+  const open = []; // each element open: where it starts in `out`, whether it lost an image
+  for (const t of list) {
+    if (dropped.has(t)) {
+      for (const o of open) o.lost = true;
+      continue;
+    }
+    if (t.nesting === 1) open.push({ at: out.length, lost: false });
+    out.push(t);
+    if (t.nesting !== -1) continue;
+    const { at, lost } = open.pop();
+    const held = out.slice(at + 1, -1);
+    if (lost && held.every(blankToken)) out.splice(at, Infinity, ...held);
+  }
+  return out;
+}
+
 /**
  * The HTML of a text of a tab of a product's page, from its Markdown (the rules above). `variants`: each image
  * shown, by its path in the repository, as the page produced it ({ src, width, height } of its
- * <img>). Throws, naming it, on an image the engine did not read, or one without its variant.
+ * <img>). `texts`: the site's texts, for the names of the frames (default: content/'s). Throws, naming
+ * it, on an image the engine did not read, or one without its variant.
  * @param {any} product a product of the catalog, with its manual
  * @param {{ id: string, file: string, markdown: string }} tab a file of a tab of manualTabs (one of its `files`), with the tab's id
- * @param {{ variants: Map<string, { src: string, width: number, height: number }>, order?: readonly string[] }} options
+ * @param {{ variants: Map<string, { src: string, width: number, height: number }>, order?: readonly string[], texts?: ReturnType<typeof siteTexts> }} options
  * @returns {string}
  */
-export function renderManualText(product, tab, { variants, order }) {
+export function renderManualText(product, tab, { variants, order, texts = siteTexts() }) {
   const { tokens, env, images } = parsed(product, tab, order);
-  const drop = [];
+  env.frames = { code: frameAttributes(texts, 'code'), table: frameAttributes(texts, 'table'), lang: tab.lang };
+  const dropped = new Set();
+  const lists = new Set(); // the inline lists that lost an image
   for (const { token, list, source } of images) {
     if (source === null) {
-      drop.push({ token, list });
+      dropped.add(token);
+      lists.add(list);
       continue;
     }
     const variant = variants.get(source);
@@ -364,11 +429,10 @@ export function renderManualText(product, tab, { variants, order }) {
     token.attrSet('loading', 'lazy');
     token.attrSet('decoding', 'async');
   }
-  for (const { token, list } of drop) list.splice(list.indexOf(token), 1);
+  for (const list of lists) list.splice(0, Infinity, ...withoutImages(list, dropped));
   // A paragraph left with nothing but blanks once its images are dropped is dropped too.
-  const lists = new Set(drop.map((d) => d.list));
   const kept = tokens.filter((t, i, all) => {
-    const blank = (inline) => inline?.type === 'inline' && lists.has(inline.children) && inline.children.every((c) => c.type.endsWith('break') || (c.type === 'text' && !c.content.trim()));
+    const blank = (inline) => inline?.type === 'inline' && lists.has(inline.children) && inline.children.every(blankToken);
     if (t.type === 'paragraph_open') return !blank(all[i + 1]);
     if (t.type === 'inline') return !(all[i - 1]?.type === 'paragraph_open' && blank(t));
     if (t.type === 'paragraph_close') return !(all[i - 2]?.type === 'paragraph_open' && blank(all[i - 1]));

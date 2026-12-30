@@ -86,6 +86,9 @@ product:
   repoLink: GitHub
   manual:
     label: '{{product}} manual'
+    frames:
+      code: Code block
+      table: Table
     # The title of each tab of the vocabulary (site.yml `product.manual.tabs`), by its id.
     tabs:
       overview: The beast

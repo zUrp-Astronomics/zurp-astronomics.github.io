@@ -117,8 +117,8 @@ test('3. the focus ring of everything the keyboard reaches on the plate, with a 
   const seen = new Set();
   for (const [slug, html] of pages) {
     const { document: doc } = new JSDOM(html).window;
-    // No manual of the simulator has one: a link in a title.
-    doc.querySelector('[data-manual-text]')?.insertAdjacentHTML('beforeend', '<h2><a class="in-title" href="#x">x</a></h2>');
+    // No manual of the simulator has one: a link in a title, a frame that scrolls sideways.
+    doc.querySelector('[data-manual-text]')?.insertAdjacentHTML('beforeend', '<h2><a class="in-title" href="#x">x</a></h2><pre class="of-code" tabindex="0"><code>x</code></pre><figure class="of-table" tabindex="0"><table><tbody><tr><td>x</td></tr></tbody></table></figure>');
     const reached = [...doc.querySelectorAll('.sheet :is(a[href], button, iframe, [tabindex]):not([tabindex="-1"]), .sheet [role="tab"]')];
     for (const el of reached) el.setAttribute('data-focused', '');
     const css = styled(doc);
@@ -126,6 +126,10 @@ test('3. the focus ring of everything the keyboard reaches on the plate, with a 
     for (const el of reached) {
       const what = BUTTONS.find((b) => el.matches(b)) ?? el.classList[0] ?? el.tagName.toLowerCase();
       for (const width of WIDTHS) {
+        if (/^of-/.test(what)) {
+          assert.ok(css.px(el, 'outline-width', width) >= 2 && !['none', 'hidden', undefined].includes(css.value(el, 'outline-style', width)), `${slug}, ${what}: a ring of the site's own`);
+          assert.ok(css.px(el, 'outline-offset', width) >= 0, `${slug}, ${what}: the ring around the frame, on the plate`);
+        }
         const ring = colour(css, el, 'outline-color', width);
         for (const ground of under(css, el, width)) {
           const ratio = contrast(ring, ground);
@@ -135,5 +139,5 @@ test('3. the focus ring of everything the keyboard reaches on the plate, with a 
       seen.add(what);
     }
   }
-  for (const what of ['repo-tab', 'fab-file', 'repo-link', 'manual-tab', 'manual-panel', ...BUTTONS, 'a', 'in-title']) assert.ok(seen.has(what), `${what}: on a page at least`);
+  for (const what of ['repo-tab', 'fab-file', 'repo-link', 'manual-tab', 'manual-panel', ...BUTTONS, 'a', 'in-title', 'of-code', 'of-table']) assert.ok(seen.has(what), `${what}: on a page at least`);
 });

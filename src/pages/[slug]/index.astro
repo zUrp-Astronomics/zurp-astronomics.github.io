@@ -126,7 +126,7 @@ const tabs =
     id: tab.id,
     install: tab.install,
     fab: tab.fab,
-    files: tab.files.map((f) => ({ lang: f.lang, html: renderManualText(product, f, { variants }) })),
+    files: tab.files.map((f) => ({ lang: f.lang, html: renderManualText(product, f, { variants, texts }) })),
   })) ?? null;
 const manual = tabs && {
   label: t((x) => fill(x.site.product.manual.label, { product: product.name })),
@@ -550,12 +550,15 @@ const tint = [
   .rivet.bl { bottom: 6px; left: 6px; }
   .rivet.br { bottom: 6px; right: 6px; }
 
-  /* Square, whole poster — never cropped. The 5 % radius only trims its dark outer margin. */
+  /* A square frame, the whole poster in it — never cropped nor stretched: one that is not square is
+     centred, the mount's black on what it leaves. The 5 % radius only trims the dark outer margin of a
+     square one. */
   .poster {
     display: block;
     width: 100%;
     height: auto;
     aspect-ratio: 1 / 1;
+    object-fit: contain;
     border-radius: 5%;
   }
 
@@ -567,6 +570,7 @@ const tint = [
     letter-spacing: 0.3em;
     color: var(--z2-cream);
     margin-bottom: 1.1rem;
+    overflow-wrap: anywhere;
   }
 
   .badges {
@@ -576,7 +580,9 @@ const tint = [
     justify-content: center;
   }
 
-  /* Rubber stamps, inked unevenly; straight (ticket #117). */
+  /* Rubber stamps, inked unevenly; straight (ticket #117). A word longer than the page is cut
+     (`anywhere`, here and on every text of a project on the page): `break-word` would leave a badge, a
+     flex item, as wide as its longest word. */
   .badge {
     position: relative;
     font-family: var(--z2-font-type);
@@ -586,6 +592,7 @@ const tint = [
     text-transform: uppercase;
     border: 2px solid currentColor;
     border-radius: 4px;
+    overflow-wrap: anywhere;
   }
 
   /* The status. This look is that of « to come » (`future`, which has no rule of its own), and of
@@ -705,6 +712,7 @@ const tint = [
     max-width: 680px;
     font-weight: 700;
     color: var(--z2-ink);
+    overflow-wrap: anywhere;
   }
 
   .description p {
@@ -713,6 +721,7 @@ const tint = [
     line-height: 1.7;
     margin-bottom: 1.2rem;
     max-width: 680px;
+    overflow-wrap: anywhere;
   }
 
   .install p,
@@ -727,6 +736,7 @@ const tint = [
   .fab .fab-version {
     font-family: var(--z2-font-type);
     letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
   }
 
   /* The #fab block (ticket #156): per board, its zip as the download button of the page, then its
@@ -741,6 +751,7 @@ const tint = [
     font-family: var(--z2-font-type);
     font-size: 1.3rem;
     letter-spacing: 0.04em;
+    overflow-wrap: anywhere;
   }
 
   .fab .fab-all {

@@ -1,6 +1,6 @@
 // What the tests of the site's geometry share: a small reader of the CSS the build wrote, and the
 // height of the compact bar computed with it. jsdom lays nothing out: every stylesheet of a page of
-// dist/, inline or in dist/_astro/, is cascaded on the page's elements (media queries at a width,
+// dist/, inline or in dist/_astro/, is cascaded on the page's elements (media queries at a width and a height,
 // container queries and `cqw` where the container is as wide as the page, specificity, source order, the
 // inheritance of what inherits, custom properties, calc(), min(), max() and clamp()), and the tests
 // recompute the sizes from the rules.
@@ -106,8 +106,11 @@ function rulesOf(css, media = null, out = [], container = null) {
   return out;
 }
 
-/** Whether a media query holds at `width` px, on a screen that has no preference and a mouse. */
-export function mediaHolds(media, width) {
+/** The height of a window that is not low, in px: what the styles are read in, unless a test says otherwise. */
+const TALL = 900;
+
+/** Whether a media query holds in a window of `width` × `height` px, on a screen that has no preference and a mouse. */
+export function mediaHolds(media, width, height = TALL) {
   if (!media) return true;
   return media.split(/\s+and\s+(?![^(]*\))/).every((part) =>
     splitTop(part, ',').some((q) => {
@@ -119,6 +122,8 @@ export function mediaHolds(media, width) {
       if (m) return width >= Number(m[1]);
       m = c.match(/^\(width<(\d+\.?\d*)px\)$/);
       if (m) return width < Number(m[1]);
+      m = c.match(/^\(height<(\d+\.?\d*)px\)$/);
+      if (m) return height < Number(m[1]);
       return false;
     }),
   );
@@ -154,8 +159,8 @@ export const matches = (el, selector) => {
   }
 };
 
-/** The styles of a page, as its elements get them, `scrollBar` px of the window taken by a classic scroll bar. */
-export function styled(doc, { scrollBar = 0 } = {}) {
+/** The styles of a page, as its elements get them, in a window `height` px high, `scrollBar` px of its width taken by a classic scroll bar. */
+export function styled(doc, { scrollBar = 0, height = TALL } = {}) {
   const sheets = [...doc.querySelectorAll('style, link[rel~="stylesheet"]')].flatMap((n) => {
     if (n.tagName === 'STYLE') return [n.textContent];
     const href = n.getAttribute('href') ?? '';
@@ -191,7 +196,7 @@ export function styled(doc, { scrollBar = 0 } = {}) {
       }
     };
     for (const rule of rules) {
-      if (!mediaHolds(rule.media, width)) continue;
+      if (!mediaHolds(rule.media, width, height)) continue;
       const specs = rule.selectors.filter((s) => matches(el, s)).map(specificity);
       if (!specs.length) continue;
       if (rule.container && !mediaHolds(rule.container, containerWidth(el, width))) continue;
@@ -204,7 +209,7 @@ export function styled(doc, { scrollBar = 0 } = {}) {
     return won;
   };
 
-  const INHERITED = new Set(['line-height', 'font-size', 'font-family', 'white-space', 'color', 'visibility', 'letter-spacing', 'text-transform']);
+  const INHERITED = new Set(['line-height', 'font-size', 'font-family', 'white-space', 'color', 'visibility', 'letter-spacing', 'text-transform', 'overflow-wrap', 'word-break']);
   /** The value of `property` on `el` at `width`, inherited where it inherits; undefined if nothing sets it. */
   const value = (el, property, width) => {
     const own = declared(el, width).get(property);

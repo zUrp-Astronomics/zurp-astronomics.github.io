@@ -1,6 +1,6 @@
 // The band of the manual's tabs, in what scrolling a product page does not show at once: it sticks right
-// under the site's bar at every width, the manual's anchors land under the two, with JavaScript or
-// without; it never wraps, scrolls sideways without a scroll bar, clips no focus ring, holds on one line
+// under the site's bar at every width, but in a window less than 480 px high, where the bar alone is stuck;
+// the manual's anchors land under what is stuck, with JavaScript or without; it never wraps, scrolls sideways without a scroll bar, clips no focus ring, holds on one line
 // from a 1024 px window on whatever the product's name, shows that name whole, and is the same size stuck
 // or not; stuck, nothing of the page shows through or beside it. Where the row does not fit, an arrow
 // stands at each end past which something is left to see, for the pointer alone, and never covers the tab
@@ -308,6 +308,24 @@ test('the band in the built CSS, the same on every page', { skip: noDist }, asyn
     }
   });
 
+  await t.test('22. in a window less than 480 px high, at every width, the band scrolls with the page, at its place in the flow, and only the bar sticks; at 480 px, it sticks as in a higher one', () => {
+    const may = css.rules.filter((r) => r.declarations.some((d) => d.property === 'position' && /sticky|fixed/.test(d.value))).flatMap((r) => r.selectors).filter((s) => !s.includes('::'));
+    const candidates = [...doc.querySelectorAll('body *')].filter((el) => may.some((s) => matches(el, s)));
+    for (const width of [320, 568, 719, 720, 740, 844, 1024, 1440]) {
+      for (const height of [320, 479, 480, 481]) {
+        const where = `${width} × ${height} px`;
+        const c = styled(doc, { height });
+        const stuck = candidates.filter((el) => ['sticky', 'fixed'].includes(c.value(el, 'position', width)));
+        assert.deepEqual(stuck, height < 480 ? [bar] : [bar, band], `${where}: what sticks`);
+        if (height < 480) {
+          // Still what its ground, its rule and its arrows are placed against, and moved by nothing.
+          assert.equal(c.value(band, 'position', width), 'relative', where);
+          for (const side of SIDES) assert.ok([undefined, 'auto', '0'].includes(c.value(band, side, width)), `${where}: ${side}: ${c.value(band, side, width)}`);
+        } else assert.deepEqual(css.rules.filter((r) => mediaHolds(r.media, width, height)), css.rules.filter((r) => mediaHolds(r.media, width)), `${where}: the rules of a higher window`);
+      }
+    }
+  });
+
   await t.test('3. one line: nothing wraps, the tab list and the link in a box that scrolls sideways, never centred', () => {
     assert.ok(row && row.contains(list) && row.contains(link), 'the tab list and the link in the scroll box');
     const room = row.parentElement;
@@ -534,6 +552,28 @@ for (const slug of WITH) {
             assert.ok(at >= barH + bare + ROOT_FONT - 0.01, `${w}, without JavaScript: ${target.id ? `#${target.id}` : target.tagName} lands ${at} px down, 1 rem under the bar and the band (${barH + bare} px)`);
           }
         });
+      }
+    });
+
+    await t.test('23. in a window less than 480 px high, the anchors land 1 rem under the bar — a panel, whose padding is its air, right under it —, the place of the band not kept, with JavaScript and without; at 480 px, 1 rem under the band too', () => {
+      const targets = [...manual.querySelectorAll('[role="tabpanel"], [role="tabpanel"] [id], [role="tabpanel"] h2, [role="tabpanel"] h3')];
+      for (const width of [568, 844]) {
+        const barH = barHeight(page, width);
+        for (const [height, bandH] of [[479, 0], [480, bandHeight(page, width)]]) {
+          for (const mark of ['en', null]) {
+            if (mark) html_.setAttribute(MARK, mark);
+            else html_.removeAttribute(MARK);
+            const c = styled(doc, { height });
+            for (const target of targets) {
+              const panel = height < 480 && target.matches('[role="tabpanel"]');
+              if (panel) assert.ok(c.px(target, 'padding-top', width) >= ROOT_FONT, `#${target.id}: its own air`);
+              near(c.px(html_, 'scroll-padding-top', width) + c.px(target, 'scroll-margin-top', width), barH + bandH + (panel ? 0 : ROOT_FONT), `${width} × ${height} px, ${mark ? 'with' : 'without'} JavaScript: ${target.id ? `#${target.id}` : target.tagName}`);
+            }
+          }
+          html_.setAttribute(MARK, 'en');
+        }
+        // A tab's own anchor, with JavaScript, brings the manual itself: under the bar, the band in it.
+        near(styled(doc, { height: 479 }).px(manual, 'scroll-margin-top', width), 0, `${width} px: the manual, right under the bar`);
       }
     });
   });

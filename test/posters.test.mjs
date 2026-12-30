@@ -2,16 +2,17 @@
 // site: an image too heavy is served lighter (src/lib/poster-images.ts, in the order of
 // src/lib/poster-weight.mjs), a « ↗ » in a link of a manual or in a text of a sheet is a word like
 // another (scripts/lib/check-style.mjs). And a poster whose file says its orientation is upright on its
-// social card (src/lib/social-card.ts).
+// social card (src/lib/social-card.ts); one that is not square is whole, in its proportions and centred in
+// the same square as the others, on the card, on its page and on its tile.
 //
 // Every picture here is made by this file. Test 3 builds a site of its own, from a catalog of such
-// pictures, in a temporary root: it reads no dist/.
+// pictures, in a temporary root; test 2c, the only one to read dist/, is run after a build.
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -19,6 +20,8 @@ import { JSDOM } from 'jsdom';
 import sharp from 'sharp';
 
 import { socialCard } from '../src/lib/social-card.ts';
+import { readConfig } from '../zurp-o-matic/config.mjs';
+import { styled } from './support.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const MAX_BYTES = 614_400; // scripts/check-dist.mjs
@@ -58,6 +61,73 @@ test('2. the social card shows a poster upright, whatever orientation its file s
   }
 });
 
+/** A poster of `w` × `h` px: a red rim, a blue middle. */
+const RIM = 40;
+const rimmed = (w, h) => sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}"><rect width="${w}" height="${h}" fill="#ff0000"/><rect x="${RIM}" y="${RIM}" width="${w - 2 * RIM}" height="${h - 2 * RIM}" fill="#0000ff"/></svg>`)).png().toBuffer();
+
+test('2b. the social card shows a poster twice as wide as high, or as high as wide, whole, in its proportions, in the middle of the square of the others, the card\'s wall on what it leaves; a square one fills it', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'zurp-card-'));
+  try {
+    for (const [w, h] of [[1200, 600], [600, 1200], [900, 900]]) {
+      const fsPath = join(dir, `${w}x${h}.png`);
+      writeFileSync(fsPath, await rimmed(w, h));
+      const card = Buffer.from(await (await socialCard({ fsPath }, 'Gizmo', 'Any poster', 'zUrp')).arrayBuffer());
+      const { data, info } = await sharp(card).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      const seen = (x, y) => {
+        const [r, , b] = data.subarray((Math.round(y) * info.width + Math.round(x)) * 3);
+        return r > 128 && b < 100 ? 'red' : b > 128 && r < 100 ? 'blue' : Math.max(r, b) < 80 ? 'wall' : `${r}, ${b}`;
+      };
+      const scale = 576 / Math.max(w, h);
+      const [dw, dh] = [w * scale, h * scale];
+      const [left, top] = [32 + (576 - dw) / 2, 32 + (576 - dh) / 2];
+      const rim = (RIM * scale) / 2;
+      const where = `${w} × ${h}`;
+      // Each side: the wall just out of the poster, then its rim, then its middle.
+      for (const [side, at] of Object.entries({
+        left: (d) => [left + d, 320],
+        right: (d) => [left + dw - 1 - d, 320],
+        top: (d) => [320, top + d],
+        bottom: (d) => [320, top + dh - 1 - d],
+      })) assert.deepEqual([-8, rim, 3 * rim].map((d) => seen(...at(d))), ['wall', 'red', 'blue'], `${where}: its ${side}`);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+const DIST = readConfig(ROOT).files.dist;
+test('2c. the page of a product and its tile show any poster whole, in its proportions, in the middle of a square, the black of the posters on what it leaves, never the wall; the tile takes 2.6 % at most off each side', { skip: !existsSync(join(DIST, 'index.html')) && 'no dist/: run the build first' }, () => {
+  const read = (file) => new JSDOM(readFileSync(join(DIST, file), 'utf8')).window.document;
+  const square = (ratio) => /^1(\s*\/\s*1)?$/.test(ratio);
+  const percent = (v) => Number(v.match(/^(-?[\d.]+)%$/)[1]);
+  const places = { page: read('basilisk/index.html').querySelector('.mount img'), tile: read('index.html').querySelector('.tile img[data-catalog-tile]') };
+  for (const [place, img] of Object.entries(places)) {
+    const css = styled(img.ownerDocument);
+    for (const width of [320, 719, 720, 1440]) {
+      const where = `${place}, ${width} px`;
+      const get = (p, el = img) => css.value(el, p, width);
+      assert.equal(get('object-fit'), 'contain', `${where}: whole, in its proportions`);
+      assert.ok([undefined, 'center', '50%', '50% 50%'].includes(get('object-position')), `${where}: in the middle`);
+      // The image's box, square; on the tile, that of its frame but for the margin it cuts.
+      if (place === 'page') assert.deepEqual([get('width'), get('height'), square(get('aspect-ratio'))], ['100%', 'auto', true], where);
+      else {
+        const frame = img.parentElement;
+        assert.ok(square(get('aspect-ratio', frame)), `${where}: a square frame`);
+        const [w, h, top, left] = ['width', 'height', 'top', 'left'].map((p) => percent(get(p)));
+        assert.equal(w, h, `${where}: a square image`);
+        for (const cut of [-top, h + top - 100, -left, w + left - 100]) assert.ok(cut >= 0 && cut <= 2.61, `${where}: ${cut} % cut`);
+      }
+      // What lies right under the image: its own ground, else that of the nearest element that has one.
+      let on = img;
+      const groundOf = (el) => get('background', el) ?? get('background-color', el);
+      while (groundOf(on) === undefined) on = on.parentElement;
+      assert.ok(img.closest('.mount, .frame').contains(on), `${where}: a ground of the poster's own frame`);
+      const black = ['--z2-soot', '--z2-soot-deep'].map((v) => css.resolved(img, v, width));
+      assert.ok(black.includes(css.substitute(on, groundOf(on), width).trim()), `${where}: ${groundOf(on)}`);
+    }
+  }
+});
+
 // 3 -------------------------------------------------------------------------------------------------
 /** A noise of squares of `grain` px, each channel `amplitude` around the middle, by a generator of fixed seed. */
 async function noise(width, height, { grain = 2, amplitude = 127 } = {}) {
@@ -90,7 +160,7 @@ const TEXTS = {
   'wide-heavy': { slogan: 'Up ↗', category: 'Rocket ↗', basedOn: 'Another ↗', description: { fr: ['Un ↗', 'Deux'], en: ['One ↗', 'Two'] } },
 };
 
-test('3. a site whose products have too heavy a poster or image of a manual, and a « ↗ » in a link of a manual and in every text of a sheet, is built and passes scripts/check-dist.mjs: every image under the ceiling; what holds at the settings of the page keeps them; nothing published but what a page shows', async (t) => {
+test('3. a site whose products have too heavy a poster or image of a manual, and a « ↗ » in a link of a manual and in every text of a sheet, a block of code, a table and the link of an absent image in a manual, is built and passes scripts/check-dist.mjs: every image under the ceiling; what holds at the settings of the page keeps them; nothing published but what a page shows', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'zurp-posters-'));
   try {
     // The site's own code and texts, its dependencies linked, a simulator of these products alone.
@@ -105,7 +175,7 @@ test('3. a site whose products have too heavy a poster or image of a manual, and
     const manual = join(assetsOf('noisy'), 'manual');
     mkdirSync(manual);
     writeFileSync(join(manual, 'view.png'), await noise(1600, 1200));
-    writeFileSync(join(manual, 'overview.en.md'), '## Links\n\n[Datasheet ↗](https://example.org)\n\n![The view](view.png)\n');
+    writeFileSync(join(manual, 'overview.en.md'), '## Links\n\n[Datasheet ↗](https://example.org)\n\n[![Gone](absent.png)](https://example.org/gone)\n\n```\na block of code\n```\n\n| a | table |\n| --- | --- |\n| of | a manual |\n\n![The view](view.png)\n\nThe end.\n');
 
     const run = (...args) => promisify(execFile)(process.execPath, args, { cwd: root, maxBuffer: 1e8, env: { ...process.env, ZURP_CATALOG: 'simulator', ASTRO_TELEMETRY_DISABLED: '1' } });
     await run(join('node_modules', 'astro', 'bin', 'astro.mjs'), 'build');
@@ -156,6 +226,11 @@ test('3. a site whose products have too heavy a poster or image of a manual, and
     }
     assert.ok((await sharp(join(manual, 'view.png')).webp({ quality: 80 }).toBuffer()).length > MAX_BYTES);
     assert.equal(read.noisy.shown.length, 1, 'the image of the manual is shown');
+
+    // The manual's block of code and table, on the page: stops of the keyboard, named; the link of an absent image is gone.
+    const text = docOf('noisy/index.html').querySelector('[data-manual-text]');
+    assert.deepEqual([...text.querySelectorAll('[tabindex="0"]')].map((el) => [el.tagName, el.getAttribute('aria-label')]), [['PRE', 'Code block'], ['FIGURE', 'Table']]);
+    assert.deepEqual([...text.querySelectorAll('a')].map((a) => a.getAttribute('href')), ['https://example.org']);
 
     // What holds keeps the settings of the page, to the byte.
     for (const slug of ['wide-light', 'wide-heavy']) {

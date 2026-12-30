@@ -287,8 +287,10 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   page d'ordinateur, qui rétrécit sans saut (`clamp()`, `min()`, `vw`) : ses règles sont hors de toute
   media query. En dessous, la version téléphone, toute sous `@media (width < 720px)`. Aucune autre
   largeur, dans une media query ni dans un attribut `sizes` ; ce qui dépend de la place laissée passe
-  par `auto-fill` ou les unités et requêtes de conteneur. `test/breakpoint.test.mjs` le vérifie sur
-  `dist/`.
+  par `auto-fill` ou les unités et requêtes de conteneur. Une seule hauteur compte, et pour une seule
+  chose : sous 480 px de haut (un téléphone couché), à toute largeur, la bande des onglets du manuel
+  n'est plus collée sous la barre et défile avec la page (`@media (height < 480px)`,
+  `ManualTabs.astro`). `test/breakpoint.test.mjs` vérifie les deux limites sur `dist/`.
 - Les quatre polices des pages (Archivo, Covered By Your Grace, Russo One, Special Elite) sont servies par
   le site, jamais par Google : `src/assets/fonts/fonts.css`, que le layout importe. Ses fichiers `.woff2`
   sont ceux de Google Fonts, à l'octet près : des cotes d'en-tête et de bande sont calculées sur leurs
@@ -330,7 +332,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   vérifie ce que l'œil ne voit pas d'emblée : le même mur partout, rien de l'accueil seul sur une page
   produit, la place des dessins et des notes à chaque largeur, le contraste des textes posés sur le mur.
   Les couleurs, les ombres, les angles et les tailles propres au site ne sont pas testés, exprès :
-  l'humain les juge à l'œil.
+  l'humain les juge à l'œil. Deux valeurs sont testées malgré tout, parce que des largeurs ont été
+  mesurées avec : l'angle de la craie dans la barre (`test/header.test.mjs`, 13b) et les 20 px des mots
+  des notes, leur espacement compris (`test/home.test.mjs`, 21).
 - Les positions et les tailles des deux en-têtes et du bouton des langues sont un accord entre les trois
   sites de la maison (Astronomics, Embedded, SoftWorks) : elles ne s'arrondissent pas et ne s'adaptent
   pas à la grille du site. Les cotes se lisent à côté du CSS qui les fait, et en prose nulle part
@@ -417,5 +421,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

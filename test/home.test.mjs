@@ -4,7 +4,9 @@
 // the stamp beside the poster, the notes and their arrows), where the chalk sketches fit and never take a
 // product's place, the titles of the shelves whatever a member writes for a section. And what the pages
 // share: one wall, one footer, nothing of the home page alone on a product page. The colours, the
-// shadows, the angles and the sizes are not tested: they are seen. The arithmetic of the sketches
+// shadows, the angles and the sizes are not tested: they are seen. Two values are, because widths were
+// measured with them: the angle of the chalk in the bar (test/header.test.mjs, 13b) and the 20 px of the
+// words of the notes, with the space between their letters (21). The arithmetic of the sketches
 // (src/lib/home.mjs) is tested on every count of products, the built page on the simulator's catalog.
 //
 // Run after a build (`## Test` of CLAUDE.md builds first, on the simulator): it reads dist/. jsdom

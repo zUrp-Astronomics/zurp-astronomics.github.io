@@ -38,6 +38,9 @@
 // link, whole. They are for the pointer only: the keyboard and the assistive technologies reach every
 // tab and the link without them, so they are out of the Tab order, hidden from the latter, and beside
 // the tab list, never in it.
+// In a window less than 480 px high (a phone on its side), whatever its width, the band is not stuck: with
+// the bar it would take half of the page. It scrolls with it, and a target in a panel lands right under
+// the bar. From 480 px on, the two together take 40 % of the window at most.
 // Without JavaScript the tabs could do nothing: they are not shown, and every panel is, one after the
 // other, under its title (`.manual-title`, the tab's own text), so that the whole manual is read and
 // every anchor (`#setup`, `#install`, `#fab`, a section of a text shown) lands on its content by the browser alone. The rest of
@@ -386,7 +389,8 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
   }
 
   .manual-tab:focus-visible,
-  .manual-panel:focus-visible {
+  .manual-panel:focus-visible,
+  .manual-text :global(:is(pre, figure):focus-visible) {
     outline: 3px dashed var(--z2-ink);
     outline-offset: 3px;
   }
@@ -430,14 +434,17 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     padding-top: 0.5rem;
   }
 
+  /* A word longer than the page is cut: `break-word`, not `anywhere`, which would also let the columns
+     of a table shrink under their words, cutting ordinary ones instead of scrolling. */
   .manual-text {
     color: var(--z2-ink);
     font-size: 1.05rem;
     line-height: 1.7;
     max-width: 680px;
+    overflow-wrap: break-word;
   }
 
-  .manual-text :global(:where(p, ul, ol, pre, blockquote, table, hr)) {
+  .manual-text :global(:where(p, ul, ol, pre, blockquote, figure, hr)) {
     margin: 0 0 1.2rem;
   }
 
@@ -504,9 +511,12 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     border-left: 6px solid var(--z2-accent);
   }
 
-  .manual-text :global(table) {
-    display: block;
+  /* The frame of a table (src/lib/manual.mjs), which scrolls sideways when the table is wider. */
+  .manual-text :global(figure) {
     overflow-x: auto;
+  }
+
+  .manual-text :global(table) {
     border-collapse: collapse;
   }
 
@@ -534,6 +544,22 @@ const panels = tabs?.map((t) => ({ ...t, text: t.files.length ? versionsOf(Objec
     .manual-tab {
       padding: 0.6rem 0.8rem 0.45rem;
       font-size: 0.95rem;
+    }
+  }
+
+  /* A low window, at every width: the band in the flow, still what its ground and its rule are placed
+     against, and its place no longer kept over a target. A panel lands right under the bar, its padding
+     the air, so that no sliver of the tabs shows between the two. */
+  @media (height < 480px) {
+    .z2-tabrow.manual-band {
+      position: relative;
+      top: auto;
+    }
+    .manual-panel {
+      scroll-margin-top: 0;
+    }
+    .manual-panel :global(*) {
+      scroll-margin-top: 1rem;
     }
   }
 </style>

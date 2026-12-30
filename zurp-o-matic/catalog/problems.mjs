@@ -1,7 +1,8 @@
 // The one model of a problem of the catalog: every gap the engine finds between what a member
 // repository holds and what the catalog publishes — a product skipped, a field of its sheet ignored,
 // left out or expected and missing, a section or a status out of the organisation's vocabulary
-// published as written, a product without a poster, the image of a README header left out, a release
+// published as written, a poster not declared, a poster declared that cannot be shown, the image of a
+// README header left out, a release
 // ignored, a part of a manual not published, what the organisation's interpretation does not publish
 // (interpretation.mjs), and what the comparison with the snapshot published the time before finds
 // (compare.mjs), and a declaration of natures the engine publishes as written, or a requirement of
@@ -25,7 +26,7 @@
 // THE SEVERITIES say what is left out of the publication:
 //   unpublished  a product is not published (skipped this build, or gone since the last one);
 //   partial      a product is published without one of its parts (a field of its sheet,
-//                its poster, the image of its README header, a release, a file or an image of its
+//                the poster it declares, the image of its README header, a release, a file or an image of its
 //                manual, a part the organisation's interpretation leaves out);
 //   notice       nothing is left out: published as written, or a comparison that says something.
 //
@@ -42,6 +43,10 @@
 //     log, the report), never a reason to fail;
 //   - a notice of the organisation's interpretation (org-notice): nothing is left out of the
 //     publication;
+//   - a poster not declared (poster-undeclared): the poster is optional, and nothing the sheet declares
+//     is left out. Said all the same, being often an oversight. A poster the sheet declares and that
+//     cannot be shown is a fault (poster-left-out, or sheet-field-left-out for one ill-formed): it
+//     fails;
 //   - a field of a sheet ignored (sheet-field-ignored): nothing is left out of what the sheet
 //     declares of the schema;
 //   - a fault of the declaration of a product's natures (nature-notice: natures.mjs), or a
@@ -54,7 +59,8 @@
 //   product-skipped        unpublished  fails     nothing to publish: its sheet, a field of the base it cannot do without (name, section, status), or its slug (read.mjs)
 //   sheet-field-left-out   partial      fails     a field of its sheet is ill-formed: left out, the product published without it (schema.mjs, read.mjs)
 //   sheet-field-missing    partial      fails     a field the organisation expects (not `optional`) is not written: the product published without it (schema.mjs, read.mjs)
-//   poster-left-out        partial      fails     no poster: none declared, its file absent, or bytes that do not decode — the product published without one (read.mjs)
+//   poster-left-out        partial      fails     the poster its sheet declares cannot be shown, its file absent or bytes that do not decode: the product published without one (read.mjs)
+//   poster-undeclared      notice       reported  its sheet declares no poster, which is optional: the product published without one (read.mjs)
 //   readme-image-left-out  partial      fails     the image its sheet names for its README header is absent, or does not decode: the header shows the poster, if any (read.mjs)
 //   sheet-field-ignored    notice       reported  its sheet writes a field unknown or deduced: ignored, the product published (schema.mjs, read.mjs)
 //   sheet-off-vocabulary   notice       fails     its sheet's section or status is a text out of the vocabulary: published as written (schema.mjs, read.mjs)
@@ -84,6 +90,7 @@ export const KINDS = Object.freeze({
   'product-skipped': 'unpublished',
   'sheet-field-left-out': 'partial',
   'poster-left-out': 'partial',
+  'poster-undeclared': 'notice',
   'readme-image-left-out': 'partial',
   'sheet-field-missing': 'partial',
   'sheet-field-ignored': 'notice',
@@ -119,7 +126,7 @@ export const failsStrict = (p) => STRICT_KINDS.includes(p.kind);
  * (schema.mjs, read.mjs) — its images included: the upstream check of a member says each as a
  * warning, word for word (../member-check/check.mjs).
  */
-export const SHEET_KINDS = Object.freeze(['sheet-field-left-out', 'sheet-field-missing', 'poster-left-out', 'readme-image-left-out', 'sheet-field-ignored', 'sheet-off-vocabulary']);
+export const SHEET_KINDS = Object.freeze(['sheet-field-left-out', 'sheet-field-missing', 'poster-left-out', 'poster-undeclared', 'readme-image-left-out', 'sheet-field-ignored', 'sheet-off-vocabulary']);
 
 /**
  * The kinds of what the build notes of a product's natures (natures.mjs): the upstream check of a

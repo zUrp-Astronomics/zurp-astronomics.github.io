@@ -26,10 +26,13 @@
 //                                      .github/workflows/zurp-site.yml, written here under its name);
 //                                      only when the site's repository is known (`siteRepo` of the
 //                                      configuration, or deduced), else not written, and the kit says so
-//   readme-kit/member-check.yml        the step of CI each product repository pastes ONCE in its CI
-//                                      (catalog/member-kit.mjs: .gitea/workflows/ci.yml): its line
-//                                      fetches the two files below at each run and checks the
+//   readme-kit/<check workflow>        the workflow each product repository copies ONCE, as is, to run
+//                                      the check of a member in its CI (catalog/member-kit.mjs:
+//                                      .github/workflows/zurp-check.yml, written here under its name):
+//                                      its line fetches the two files below at each run and checks the
 //                                      repository with them — the same line for every member
+//   readme-kit/member-check.yml        the step of CI that runs the same line, for a product repository
+//                                      that has a CI: pasted ONCE in it, in place of that workflow
 //   readme-kit/check/member-check.mjs  the check of a member, the one file member-check/bundle.mjs
 //                                      makes of it from the folder holding the engine, byte for byte
 //   readme-kit/check/zurp-o-matic.yml  the organisation's configuration, its file as is: what the
@@ -46,9 +49,10 @@
 //                                      paste the header block and the footer block, no licence
 //
 // THEN, THE MEMBERS AGAINST THE KIT (catalog/member-kit.mjs). The build kept, beside its snapshot,
-// the README.md, the signal workflow and the CI of each published member; once the kit is written, each one
-// is compared with what the kit gives it — the header block of its product, the footer block, the
-// signal workflow, the line of the check in its CI —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
+// the README.md and the signal workflow of each published member, and which of its workflows holds the
+// line of the check; once the kit is written, each one is compared with what the kit gives it — the
+// header block of its product, the footer block, the signal workflow, the line of the check in a
+// workflow of it —, and a member out of step is a notice (`member-kit`): in the log and, on GitHub
 // Actions, in the job summary (catalog/report.mjs, memberKitReport). Never a failure: the kit is
 // written, the exit status is 0, the strict mode included. Every notice is also written at the end
 // of the build's report, report.md beside the snapshot, which the deployment publishes after the
@@ -66,7 +70,8 @@
 // the organisation edits without touching this script: `org-readme.md` (with its partial
 // `projects-table.md`, `{{> projects}}`), `product-header.md`, `product-footer.md`, `guide.md`,
 // `signal-workflow.md` (a workflow in YAML: its delimiters are `<% %>`, GitHub's `${{ }}` kept),
-// `member-check.md` (the step of CI of the check, YAML too, the same delimiters), `member-sheet.md`
+// `check-workflow.md` and `member-check.md` (the workflow and the step of CI of the check, YAML too,
+// the same delimiters), `member-sheet.md`
 // (the example of a sheet, YAML), `member-readme.md` (the skeleton of a member's README). The
 // engine ships its own, in English, in its folder (readme-kit/ beside this script): an organisation
 // that gives none gets a complete kit. An organisation replaces one by writing a file of the same
@@ -133,6 +138,15 @@
 // its domain the guide shows (`readmeKitValues`). A text of the site is read here as the site reads
 // it (a YAML file parsed; a Markdown file without its front matter, which every one of them carries).
 //
+// THE ORGANISATION README WITHOUT A TEMPLATE. The engine's `org-readme.md` and `projects-table.md`
+// show what the configuration gives, and add no sentence of their own: the site's `name` for title
+// (else the organisation's), its `tagline` and `signature`, the pitch, and under the name of each
+// project the field of its sheet `projectSummary` names. They read them in one value of their view,
+// `org_readme` (`shown` below; the front matter of org-readme.md says each): a name no field of a
+// sheet can have (config.mjs, FIELD) and, when a kit.yml has a key of that name, the organisation's in
+// its own templates (kit-render.mjs, render) — so an organisation with its own templates gets from
+// this value nothing it did not ask for. The other names of the view are what they were.
+//
 // THE ORGANISATION'S OWN GROUPING. `readmeKit` of the configuration, when written, gives the
 // organisation README three lists more: the products not released by section, the « future »
 // section on its own, the released products by section (`releasedStatus`, `futureSection`). Without
@@ -149,12 +163,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
-import Mustache from 'mustache';
 import { readConfig } from './config.mjs';
 import { loadBuiltCatalog } from './catalog/built.mjs';
 import { KIT_DIR } from './kit-urls.mjs';
-import { isMapping, kitRenderer, langField, repoPath, withLast } from './kit-render.mjs';
+import { isMapping, kitRenderer, langField, plainText, repoPath, withLast } from './kit-render.mjs';
 import { BASE_PRODUCT_FIELDS, BASE_SHEET_FIELDS, IMAGE_FIELDS } from './catalog/fields.mjs';
 import { loadInterpretation } from './catalog/interpretation.mjs';
 import { CUSTOM_FIELD, CUSTOM_NATURE, KINDS_FIELD } from './catalog/natures.mjs';
@@ -166,12 +178,16 @@ import { SNAPSHOT_FILE } from './catalog/loader.mjs';
 import {
   CHECK_CONFIG,
   CHECK_DIR,
+  CHECK_NODE,
   CHECK_SCRIPT,
   CHECK_STEP,
+  CHECK_WORKFLOW,
+  KIT_CHECK,
   KIT_FOOTER,
   KIT_SIGNAL,
   MEMBER_CI,
   MEMBER_FILES_NAME,
+  WORKFLOW_DIRS,
   checkLine,
   checkSource,
   kitHeader,
@@ -179,6 +195,10 @@ import {
   parseMemberFiles,
 } from './catalog/member-kit.mjs';
 import { REPORT_FILE, memberKitReport, publishCatalogReport, publishedReportUrl, withMemberKitReport } from './catalog/report.mjs';
+import { notInstalled } from './packages.mjs';
+
+const { default: yaml } = await import('js-yaml').catch(notInstalled('js-yaml'));
+const { default: Mustache } = await import('mustache').catch(notInstalled('mustache'));
 
 /** The engine's folder. */
 const ENGINE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -189,17 +209,19 @@ let checkBytes = null;
 /** The check of a member, one file, as member-check/bundle.mjs writes it from the folder holding the engine. */
 async function bundledCheck() {
   if (checkBytes !== null) return checkBytes;
-  const box = mkdtempSync(join(tmpdir(), 'readme-kit-check-'));
-  const out = join(box, CHECK_SCRIPT);
+  let box = null;
   try {
+    // Before the folder is made: without esbuild, this import ends the command (packages.mjs).
     const { bundleCheck } = await import('./member-check/bundle.mjs');
+    box = mkdtempSync(join(tmpdir(), 'readme-kit-check-'));
+    const out = join(box, CHECK_SCRIPT);
     await bundleCheck(out, { from: dirname(ENGINE_DIR) });
     checkBytes = readFileSync(out);
     return checkBytes;
   } catch (e) {
     throw new Error(`readme-kit: the check of a member could not be bundled (member-check/bundle.mjs) — ${String(e.message).trim()}`);
   } finally {
-    rmSync(box, { recursive: true, force: true });
+    if (box !== null) rmSync(box, { recursive: true, force: true });
   }
 }
 
@@ -329,6 +351,31 @@ export async function main(argv, { log = console.log, error = console.error, env
     };
   }
 
+  const pitch = config.files.readmeKitPitch === null ? null : readMarkdown(config.files.readmeKitPitch).trim();
+
+  /**
+   * What the engine's own template and its table show of the site's texts, of the pitch and of the
+   * field the configuration names (« The organisation README without a template » at the top of this
+   * file): each ready to insert as is (`{{{…}}}`), null when there is nothing to show. A function is
+   * called on what the template is showing (Mustache: `this`, the innermost view).
+   */
+  const shown = {
+    title: plainText(site?.name) || plainText(config.org),
+    tagline: plainText(site?.tagline) || null,
+    signature: plainText(site?.signature) || null,
+    pitch: pitch || null,
+    // On a section: its title, or its identifier when the title is blank.
+    heading() {
+      return plainText(this.title) || plainText(this.id) || null;
+    },
+    // On a product: its field `projectSummary` of the configuration, in every language.
+    summary() {
+      const value = config.projectSummary === null ? null : this[config.projectSummary];
+      return plainText(typeof value === 'function' ? value() : value) || null;
+    },
+    text: () => (text, render) => plainText(render(text)),
+  };
+
   function orgReadme() {
     return render(
       'org-readme',
@@ -337,10 +384,11 @@ export async function main(argv, { log = console.log, error = console.error, env
         // Every product, by catalog section, in the catalog's order.
         sections: bySection(products),
         ...(site !== null && { name: site.name, tagline: site.tagline, signature: site.signature }),
-        ...(config.files.readmeKitPitch !== null && { pitch: readMarkdown(config.files.readmeKitPitch).trim() }),
+        ...(pitch !== null && { pitch }),
         ...(config.readmeKit !== null && grouping()),
       },
       { projects: 'projects-table' },
+      { org_readme: shown },
     );
   }
 
@@ -357,12 +405,13 @@ export async function main(argv, { log = console.log, error = console.error, env
   // for byte (esbuild names each module in a comment, by its path from there) —, and the
   // organisation's configuration, its file as is: the check reads the file, not the configuration
   // resolved. Both go to CHECK_DIR, beside the rest of the kit, where the deployment copies the kit.
-  // The step a member pastes once (`member-check.md`) shows the line (catalog/member-kit.mjs,
-  // checkLine): the organisation's address in it, nothing of a member; the kit refuses a template that
-  // does not show it as is, since the build looks for it in the members' CI.
+  // The workflow a member copies once (`check-workflow.md`) and the step it pastes once in a CI it has
+  // (`member-check.md`) show the line (catalog/member-kit.mjs, checkLine): the organisation's address
+  // in it, nothing of a member; the kit refuses a template that does not show it as is, since the build
+  // looks for it in the members' workflows.
 
   const CHECK_SOURCE = checkSource(config.orgReadmeRepo);
-  /** What the step's template and the guide are given of the check. */
+  /** What the templates of the step and of the workflow, and the guide, are given of the check. */
   const check = {
     file: basename(CHECK_STEP),
     ci: MEMBER_CI,
@@ -371,10 +420,18 @@ export async function main(argv, { log = console.log, error = console.error, env
     config: CHECK_CONFIG,
     line: checkLine(CHECK_SOURCE),
   };
-  const checkStep = render('member-check', { ...common, orgReadmeRepo: config.orgReadmeRepo, ...check });
-  if (!checkStep.includes(check.line)) {
-    throw new Error(`readme-kit: ${fileLabel(templateFile('member-check'))} does not show the line of the check as is (\`line\`, with <% %> delimiters: <%&line%>) — the build looks for that line in the members' CI`);
-  }
+  /** The workflow of the check: where a member keeps it, its name in the kit, the version of Node it sets up. */
+  const checkWorkflowView = { workflow: CHECK_WORKFLOW, file: basename(KIT_CHECK), nodeVersion: CHECK_NODE };
+  /** The template `name` rendered with `values`, refused when it does not show the line of the check as is. */
+  const showingLine = (name, values) => {
+    const text = render(name, { ...common, orgReadmeRepo: config.orgReadmeRepo, ...values });
+    if (!text.includes(check.line)) {
+      throw new Error(`readme-kit: ${fileLabel(templateFile(name))} does not show the line of the check as is (\`line\`, with <% %> delimiters: <%&line%>) — the build looks for that line in the members' workflows`);
+    }
+    return text;
+  };
+  const checkStep = showingLine('member-check', check);
+  const checkWorkflow = showingLine('check-workflow', { ...check, ...checkWorkflowView });
 
   // --- 3. The guide of the members ---------------------------------------------------------------------
 
@@ -515,8 +572,9 @@ export async function main(argv, { log = console.log, error = console.error, env
       // The signal workflow a member copies (2), with the paths a push to main must touch to send it
       // (`watched`, as the workflow lists them), null when the kit writes none.
       signal,
-      // The check of a member and the step of CI that runs it (2b), the step as the kit writes it.
-      check: { ...check, step: checkStep.trim() },
+      // The check of a member and what runs it in its CI (2b): the step, as the kit writes it, the
+      // workflow, and the folders whose workflows the build looks for the line in.
+      check: { ...check, step: checkStep.trim(), workflow: checkWorkflowView, folders: withLast(WORKFLOW_DIRS.map((path) => ({ path }))) },
       // The start of a project (3b): the example of its sheet and the skeleton of its README, by
       // their path in this folder.
       sheetExample: SHEET_EXAMPLE.slice('readme-kit/'.length),
@@ -563,6 +621,7 @@ export async function main(argv, { log = console.log, error = console.error, env
     ['readme-kit/README.md', guide()],
     [KIT_FOOTER, footerBlock],
     ...(signalWorkflow === null ? [] : [[KIT_SIGNAL, signalWorkflow]]),
+    [KIT_CHECK, checkWorkflow],
     [CHECK_STEP, checkStep],
     [`${CHECK_DIR}/${CHECK_SCRIPT}`, await bundledCheck()],
     [`${CHECK_DIR}/${CHECK_CONFIG}`, readFileSync(config.file)],
@@ -604,7 +663,7 @@ export async function main(argv, { log = console.log, error = console.error, env
       header: headerOf,
       footer: { file: KIT_FOOTER, text: footerBlock },
       workflow: signalWorkflow === null ? null : { file: KIT_SIGNAL, text: signalWorkflow },
-      check: { file: CHECK_STEP, line: check.line },
+      check: { file: KIT_CHECK, step: CHECK_STEP },
     });
     const checked = { members: members.length, workflow: signalWorkflow === null ? null : KIT_SIGNAL, check: CHECK_STEP, problems };
     // The notices at the end of the build's report, beside the snapshot: what the deployment publishes.

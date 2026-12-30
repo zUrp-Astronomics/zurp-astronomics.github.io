@@ -391,13 +391,13 @@ test('9. a section or a status written as a text out of the vocabulary: publishe
 });
 
 // 10 ------------------------------------------------------------------------------------------------
-test('10. a product without a poster is published without one, said by a notice naming the case — none declared, its file absent, bytes that do not decode, an extension not admitted —, never a path to a missing file nor bytes delivered; a path out of the assets folder is never read, the field left out; the snapshot and the collection carry the absence, the strict mode fails on it', async () => {
+test('10. a product without a poster is published without one, said by a problem naming the case — none declared, a notice; its file absent, bytes that do not decode, an extension not admitted, a fault —, never a path to a missing file nor bytes delivered; a path out of the assets folder is never read, the field left out; the snapshot and the collection carry the absence; the strict mode fails on each fault, never on a poster not declared, and the report lists the two apart', async () => {
   const edit = (from, to) => {
     assert.ok(ACME_SHEET.includes(from), from);
     return ACME_SHEET.replace(from, to);
   };
   const reads = [];
-  const sim = makeSim({
+  const members = {
     absent: { 'hardware/product.yml': edit('poster: poster.png\n', '') },
     gone: acmeRepo(edit('poster: poster.png', 'poster: gone.png')),
     garbled: { ...acmeRepo(), 'hardware/poster.png': 'not an image' },
@@ -405,7 +405,8 @@ test('10. a product without a poster is published without one, said by a notice 
     parent: acmeRepo(edit('poster: poster.png', 'poster: ../poster.png')),
     rooted: acmeRepo(edit('poster: poster.png', 'poster: /etc/poster.png')),
     sound: acmeRepo(),
-  });
+  };
+  const sim = makeSim(members);
   const backend = simulatorBackend(sim, { org });
   const readFile = backend.readFile.bind(backend);
   backend.readFile = async (repo, path) => (reads.push(`${repo}/${path}`), readFile(repo, path));
@@ -425,14 +426,14 @@ test('10. a product without a poster is published without one, said by a notice 
   const garbled = said.find((s) => s[2] === 'garbled');
   assert.match(garbled[6], /^repository garbled \(hardware\/product\.yml\): field `poster`: hardware\/poster\.png does not decode as an image \(.*\) — the product is published without a poster$/);
   assert.deepEqual(said.filter((s) => s[2] !== 'garbled'), [
-    ['poster-left-out', 'partial', 'absent', null, 'hardware/product.yml', 'poster', at('absent', 'field `poster`: none declared — the product is published without a poster')],
+    ['poster-undeclared', 'notice', 'absent', null, 'hardware/product.yml', 'poster', at('absent', 'field `poster`: none declared — the product is published without a poster')],
     ['sheet-field-left-out', 'partial', 'gif', null, 'hardware/product.yml', 'poster', at('gif', 'field `poster`: "poster.gif" is not a PNG, JPEG, WebP or AVIF file — the field `poster` is left out, the product is published without it')],
     ['poster-left-out', 'partial', 'gone', null, 'hardware/product.yml', 'poster', at('gone', 'field `poster`: hardware/gone.png does not exist in the repository — the product is published without a poster')],
     ['sheet-field-left-out', 'partial', 'parent', null, 'hardware/product.yml', 'poster', at('parent', 'field `poster`: "../poster.png" must be a path inside hardware/ (no leading /, no ..) — the field `poster` is left out, the product is published without it')],
     ['sheet-field-left-out', 'partial', 'rooted', null, 'hardware/product.yml', 'poster', at('rooted', 'field `poster`: "/etc/poster.png" must be a path inside hardware/ (no leading /, no ..) — the field `poster` is left out, the product is published without it')],
   ]);
   assert.equal(garbled[0], 'poster-left-out');
-  assert.equal(said.length, 6, 'one notice per product without a poster, none for the sound one');
+  assert.equal(said.length, 6, 'one problem per product without a poster, none for the sound one');
   // What protects stays: a path out of the assets folder, or of an extension not admitted, is never read.
   assert.deepEqual(reads.filter((r) => /^(parent|rooted)\/.*poster/.test(r) || r === 'gif/hardware/poster.gif'), [], 'never read');
   assert.ok(!reads.some((r) => r.includes('..') || r.includes('/etc/')), reads.join('\n'));
@@ -450,12 +451,38 @@ test('10. a product without a poster is published without one, said by a notice 
   assert.equal(collection.parse({ ...entry, poster: null }).poster, null, 'the collection takes a product without a poster');
   assert.throws(() => collection.parse({ ...entry }), 'its poster held null, never left out');
 
-  // The strict mode fails on it, as on any part left out; the report says it.
-  assert.ok(failsStrict({ kind: 'poster-left-out' }));
-  await assert.rejects(buildSim(makeSim({ gone: acmeRepo(edit('poster: poster.png', 'poster: gone.png')) }), { ...config, strict: true }), /the build fails, nothing is published —\n {2}\[partial\] repository gone \(hardware\/product\.yml\): field `poster`: hardware\/gone\.png does not exist in the repository/);
+  // The strict mode fails on each fault alone, a poster declared that cannot be shown or ill-formed —
+  // and never on a poster not declared: the product is published, the notice in the snapshot.
+  const strict = { ...config, strict: true };
+  for (const [repo, reason] of [
+    ['gone', 'hardware/gone.png does not exist in the repository'],
+    ['garbled', 'hardware/poster.png does not decode as an image'],
+    ['gif', '"poster.gif" is not a PNG, JPEG, WebP or AVIF file'],
+    ['parent', '"../poster.png" must be a path inside hardware/'],
+  ]) {
+    await assert.rejects(
+      buildSim(makeSim({ [repo]: members[repo] }), strict),
+      (e) => e.message.includes(`the build fails, nothing is published —\n  [partial] ${at(repo, `field \`poster\`: ${reason}`)}`),
+      repo,
+    );
+  }
+  const undeclared = await buildSim(makeSim({ absent: members.absent, sound: members.sound }), strict);
+  assert.deepEqual(undeclared.snapshot.products.map((p) => [p.slug, p.posterPath, p.posterFile]), [['absent', null, null], ['sound', 'hardware/poster.png', 'sound.png']], 'published, the strict mode on');
+  assert.deepEqual(undeclared.snapshot.problems.map((p) => [p.kind, p.severity, p.repo]), [['poster-undeclared', 'notice', 'absent']]);
+  assert.deepEqual(readSnapshot(join(undeclared.root, SNAPSHOT_FILE), strict).problems, undeclared.snapshot.problems, 'the notice is read back');
+
+  // The report lists the two apart, and counts a poster not declared among the notices, never among
+  // the products published without one of their parts.
   const report = catalogReport({ read: 'simulator', products: [], problems });
-  assert.ok(report.warnings.includes(`no poster (product published without one) — ${at('gone', 'field `poster`: hardware/gone.png does not exist in the repository — the product is published without a poster')}`), report.warnings.join('\n'));
-  assert.ok(report.markdown.includes('### Products without a poster (the product is published without one)\n'), report.markdown);
+  const none = at('absent', 'field `poster`: none declared — the product is published without a poster');
+  const gone = at('gone', 'field `poster`: hardware/gone.png does not exist in the repository — the product is published without a poster');
+  assert.ok(report.warnings.includes(`poster declared, left out (product published without one) — ${gone}`), report.warnings.join('\n'));
+  assert.ok(report.warnings.includes(`no poster declared, optional (product published without one) — ${none}`), report.warnings.join('\n'));
+  const listed = (title) => report.markdown.split(`### ${title}\n\n`)[1]?.split('\n\n')[0].split('\n');
+  assert.deepEqual(listed('Products that declare no poster, optional (the product is published without one)'), [`- ${none}`]);
+  assert.deepEqual(listed('Posters declared and left out, absent or undecodable (the product is published without one)'), [`- ${garbled[6]}`, `- ${gone}`]);
+  const counted = catalogReport({ read: 'simulator', products: [], problems: undeclared.snapshot.problems });
+  assert.ok(counted.lines.includes('problems: 0 unpublished (a product not published), 0 partial (a product published without one of its parts), 1 notice (nothing left out)'), counted.lines.join('\n'));
 });
 
 // 11 ------------------------------------------------------------------------------------------------

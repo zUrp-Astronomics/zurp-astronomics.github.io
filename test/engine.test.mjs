@@ -227,9 +227,18 @@ test('5. the code of the engine writes none of the organisation’s values (they
       for (const [access] of text.matchAll(new RegExp(`[\\w$]*\\??\\.${name}\\b|\\[\\s*['"\`]${name}['"\`]\\s*\\]`, 'g'))) found.push(`${relative(ROOT, file)}: ${access}`);
     }
   }
-  // The one access by such a name is not a product's: the README kit shows the tagline of the site
-  // (content/site.yml, read through `files.readmeKitSiteTexts`), a text of the site, not a field.
-  assert.deepEqual(found, ['zurp-o-matic/readme-kit.mjs: site.tagline'], 'a value of the organisation written in the engine');
+  // The three found that are no value of the organisation, nor a file of the site the engine reads,
+  // each named whole — anything else fails:
+  //   - packages.mjs names package.json in the message that tells the human what to declare there, when
+  //     an npm package is not installed: it never reads it;
+  //   - the two accesses by the name of a field are not a product's: the README kit shows the tagline of
+  //     the site (content/site.yml, read through `files.readmeKitSiteTexts`), a text of the site.
+  const ADMITTED = [
+    "zurp-o-matic/packages.mjs: 'The packages to declare in its package.json: zurp-o-matic/setup/README.md, § 2.' (package.json)",
+    'zurp-o-matic/readme-kit.mjs: site?.tagline',
+    'zurp-o-matic/readme-kit.mjs: site.tagline',
+  ];
+  assert.deepEqual(found, ADMITTED, 'a value of the organisation written in the engine');
 });
 
 test('5b. the code of the engine names no route of the site: no path of a page or a file the README kit cites, no route of the configuration, no reserved slug — they are the organisation\'s', () => {

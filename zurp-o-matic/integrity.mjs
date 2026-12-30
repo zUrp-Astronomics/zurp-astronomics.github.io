@@ -11,8 +11,9 @@
 // line per file, paths relative to the folder with `/`, sorted by code point), so that
 // `sha256sum -c` reads it too — that one does not see a file added.
 //
-// The bytes are compared as they are: a checkout with git's `core.autocrlf=true` rewrites the line
-// endings of the text files, and so their bytes; the message of a failure says so.
+// The bytes are compared as they are, line endings included. The folder's own `.gitattributes` keeps
+// git from rewriting them, `core.autocrlf=true` or not, in this repository as in a site's. Without that
+// file, or by another tool, they can still be rewritten; the message of a failure says so.
 //
 // Run from the root of a site, on the engine's folder holding this module, before the site is built
 // and deployed (.github/workflows/deploy.yml) and in the CI of the engine's own repository:
@@ -125,8 +126,8 @@ export function driftMessage(dir, drift) {
     `Repair: replace the folder ${name}/ whole by the folder of the version of the engine you installed. The engine is updated by`,
     'replacing its folder, never edited in place: a change made in it is lost at the next update, and a file added to it too —',
     'what is your own lives outside that folder.',
-    'Line endings: a checkout with git\'s core.autocrlf=true rewrites the line endings of the text files, and so their bytes.',
-    'If no file was edited, set core.autocrlf to false (git config core.autocrlf false) and check the folder out again.',
+    `Line endings: ${name}/.gitattributes keeps git from rewriting them, whatever core.autocrlf says. If no file was edited, the`,
+    'folder was committed or checked out without that file, or another tool rewrote them: the same repair, that hidden file included.',
     `Changing the engine itself, in its own repository: regenerate its manifest, node ${name}/integrity.mjs --write.`,
   ].join('\n');
 }

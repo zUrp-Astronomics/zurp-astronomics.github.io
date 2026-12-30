@@ -99,8 +99,9 @@
 //     section or a status out of the vocabulary is published as written (`sheet-off-vocabulary`),
 //     never rewritten — one that differs from the vocabulary by its case alone is of it, carried as
 //     the vocabulary writes it, said by nothing (schema.mjs, readSheet) —, and a product
-//     without a poster — none declared, the file absent, or bytes that do not decode as an image —
-//     is published without one (`poster-left-out`), one whose `readmeImage` is absent or does not
+//     without a poster is published without one — none declared is a notice (`poster-undeclared`: the
+//     poster is optional), one declared whose file is absent or does not decode as an image is a
+//     fault (`poster-left-out`) —, one whose `readmeImage` is absent or does not
 //     decode without it (`readme-image-left-out`; none declared is said by nothing) — each naming
 //     the repository, the sheet and the field;
 //   - a release whose `published_at` cannot be read is IGNORED (`release-ignored`), the product is
@@ -127,8 +128,6 @@
 // sections and the statuses of its vocabulary. Every function below that needs one is given the
 // configuration.
 
-import yaml from 'js-yaml';
-import sharp from 'sharp';
 import { readArtifacts } from './artifacts.mjs';
 import { IMAGE_FIELDS } from './fields.mjs';
 import { interpretProduct, loadInterpretation } from './interpretation.mjs';
@@ -137,6 +136,10 @@ import { evaluateNatures, findingPlace } from './natures.mjs';
 import { fieldOf, problem } from './problems.mjs';
 import { POSTER_EXT, readSheet } from './schema.mjs';
 import { SLUG } from '../config.mjs';
+import { notInstalled } from '../packages.mjs';
+
+const { default: yaml } = await import('js-yaml').catch(notInstalled('js-yaml'));
+const { default: sharp } = await import('sharp').catch(notInstalled('sharp'));
 
 /**
  * YAML's floats but those that are not finite: `.inf`, `-.inf`, `+.inf`, `.nan`, in every case YAML
@@ -279,7 +282,8 @@ async function readSheetImage(backend, repo, { sheet, leftOut, assets }, field) 
  * its place; what its sheet writes that is published without, or out of the vocabulary, is said
  * (`sheet-field-ignored`, `sheet-field-left-out`, `sheet-field-missing`, `sheet-off-vocabulary`),
  * and so is a product published
- * without a poster (`poster-left-out`) or without the image its sheet names for its README header
+ * without a poster (`poster-undeclared`: none declared; `poster-left-out`: the one declared cannot be
+ * shown) or without the image its sheet names for its README header
  * (`readme-image-left-out`). An error of the backend (a failed request) is not caught:
  * it throws.
  * The files of its root the organisation declares (`repoFiles`) and the artifacts of its release
@@ -330,13 +334,14 @@ export async function readRepoProducts(backend, { config }) {
     }
     // The poster: read when the sheet names it well (readSheetImage), even if another field skips the
     // product: the upstream check reads it (its extension). A product without one is published without
-    // a poster, said (`poster-left-out`) — the doctrine
+    // a poster, said: none declared (`poster-undeclared`, a notice: it is optional), or the one declared
+    // absent or not decoding (`poster-left-out`, a fault) — the doctrine
     // « blocking by danger only », 2026-12-02: no poster endangers nothing, the pages and the README
     // kit render a product without one. Decoded here, so that bytes Astro could not read never
     // reach it. REACTIVATE the skip (these texts in `own`) if a site comes to need a poster to
     // render a product — today each renders one without.
     const poster = await readSheetImage(backend, repoName, { sheet, leftOut, assets }, 'poster');
-    const posterMissing = isSheet(sheet) && sheet.poster === undefined ? 'none declared' : poster.missing;
+    const [posterKind, posterMissing] = isSheet(sheet) && sheet.poster === undefined ? ['poster-undeclared', 'none declared'] : ['poster-left-out', poster.missing];
     // The image of the README header, read the same: without one, or with one left out, the header
     // shows the poster. None declared is a choice, said by nothing.
     const readmeImage = await readSheetImage(backend, repoName, { sheet, leftOut, assets }, 'readmeImage');
@@ -354,7 +359,7 @@ export async function readRepoProducts(backend, { config }) {
       for (const { field, text } of list) problems.push(problem(kind, { repo: repoName, file: sheetPath, field, message: `${where}: ${text}` }));
     }
     if (posterMissing !== null) {
-      problems.push(problem('poster-left-out', { repo: repoName, file: sheetPath, field: 'poster', message: `${where}: field \`poster\`: ${posterMissing} — the product is published without a poster` }));
+      problems.push(problem(posterKind, { repo: repoName, file: sheetPath, field: 'poster', message: `${where}: field \`poster\`: ${posterMissing} — the product is published without a poster` }));
     }
     if (readmeImage.missing !== null) {
       const shown = poster.path === null ? 'no image' : 'the poster';

@@ -16,7 +16,7 @@
 //   install's on a line, and in the last column of the table: the install labels keep their place)
 //
 // WHY (ticket #72). The site publishes what it discovers: a repository whose sheet is invalid is
-// skipped, not fatal (a poster absent or unreadable is not even that, since 2026-12-02: the product
+// skipped, not fatal (a poster not declared, absent or unreadable is not even that, since 2026-12-02: the product
 // is published without one). Nothing fails any more, so it must be SEEN: each build writes, at
 // its end, the catalog it found and what it left out, with the reason. On GitHub Actions (`GITHUB_STEP_SUMMARY` set by the
 // runner for each step) the same report goes to the job summary of the build job of
@@ -65,7 +65,9 @@
 //
 // THE SHEET. What the build reads of a sheet and publishes without, or out of the vocabulary
 // (schema.mjs, read.mjs), is said like the rest, each kind its warning and its section: a field
-// left out (ill-formed), a field the organisation expects and the sheet does not write, a field
+// left out (ill-formed), a field the organisation expects and the sheet does not write, a poster
+// declared that cannot be shown (`poster-left-out`), a poster not declared (`poster-undeclared`: a
+// notice, never counted among the products published without one of their parts), a field
 // ignored (unknown or deduced), a section or a status out of the vocabulary, published as written —
 // the message the upstream check prints, word for word, as a warning.
 //
@@ -156,8 +158,9 @@ const LABELS = [
   { kinds: ['product-skipped'], warning: 'product skipped', section: 'Products skipped (not published)' },
   { kinds: ['sheet-field-left-out'], warning: 'field of the sheet left out, ill-formed (product published without it)', section: 'Fields of a sheet left out, ill-formed (the product is published without them)' },
   { kinds: ['sheet-field-missing'], warning: 'field of the sheet expected, missing (product published without it)', section: 'Fields of a sheet expected and missing (the product is published without them)' },
-  { kinds: ['poster-left-out'], warning: 'no poster (product published without one)', section: 'Products without a poster (the product is published without one)' },
+  { kinds: ['poster-left-out'], warning: 'poster declared, left out (product published without one)', section: 'Posters declared and left out, absent or undecodable (the product is published without one)' },
   { kinds: ['readme-image-left-out'], warning: 'image of the README header left out (product published without it)', section: 'Images of a README header left out (the product is published without them)' },
+  { kinds: ['poster-undeclared'], warning: 'no poster declared, optional (product published without one)', section: 'Products that declare no poster, optional (the product is published without one)' },
   { kinds: ['sheet-field-ignored'], warning: 'field of the sheet ignored, unknown or deduced (product published)', section: 'Fields of a sheet ignored, unknown or deduced (the product is published)' },
   { kinds: ['sheet-off-vocabulary'], warning: 'section or status out of the vocabulary (product published as written)', section: 'Sections or statuses out of the vocabulary (the product is published with them as written)' },
   { kinds: ['release-ignored'], warning: null, section: 'Releases ignored' },

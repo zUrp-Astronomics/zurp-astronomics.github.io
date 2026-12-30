@@ -19,7 +19,7 @@ import yaml from 'js-yaml';
 import { CONFIG_FILE, readConfig } from '../config.mjs';
 import { SNAPSHOT_DIR, readAndSnapshot } from '../catalog/loader.mjs';
 import { SOURCE_VAR, TOKEN_VAR, simulatorBackend } from '../catalog/source.mjs';
-import { KIT_FOOTER, KIT_SIGNAL, README, SIGNAL_WORKFLOW, kitHeader, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
+import { KIT_FOOTER, KIT_SIGNAL, README, SIGNAL_WORKFLOW, checkLine, checkSource, kitHeader, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
 import { KIT_DIR } from '../kit-urls.mjs';
 import { main as seedfaultMain } from '../seedfault.mjs';
 import { ACME, ENGINE, SIMULATOR, call, kitOf, outcome, put, walk } from './support.mjs';
@@ -131,7 +131,7 @@ test('2. written in the simulator and built, the kit finds no gap in its header,
     assert.equal(said(run.stdout), said(kit.stdout), what);
     assert.equal(said(run.stdout) === undefined, known, what);
 
-    const { members } = await readMemberFiles(simulatorBackend(config.files.simulator, { org: config.org }), snapshot.products);
+    const { members } = await readMemberFiles(simulatorBackend(config.files.simulator, { org: config.org }), snapshot.products, checkLine(checkSource(config.orgReadmeRepo)));
     const reference = { header: (slug) => kitFile(kitHeader(slug)), footer: kitFile(KIT_FOOTER), workflow: known ? kitFile(KIT_SIGNAL) : null };
     assert.deepEqual(memberKitProblems(members, reference), [], what);
     if (own) for (const text of ['<!-- own header -->\nBuilt to last: Acme-Tools/seedfault hardware/seedfault.webp\n', '<!-- own footer -->\nAcme-Tools, Built to last\n']) assert.ok(members[0].files[README].includes(text), text);

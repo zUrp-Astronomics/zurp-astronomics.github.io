@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-07
+**Dernière révision** : 2026-12-30
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
@@ -15,9 +15,10 @@ releases/<nom>/<tag>/…   les fichiers attachés à sa release <tag> ; absent =
 licenses/<nom>.json      sa licence, comme l'API GitHub la donne dans la liste des dépôts ; absent = aucune
 ```
 
-**Berserker n'a pas d'affiche** : sa fiche ne déclare pas de `poster:`. Le build le publie sans affiche (un avis
-`poster-left-out` au rapport, un avertissement du contrôle d'un membre), et le site le rend sans
-image : c'est le produit sans affiche du simulateur.
+**Berserker n'a pas d'affiche** : sa fiche ne déclare pas de `poster:`, ce qui est permis. Le build le
+publie sans affiche (un avis `poster-undeclared` au rapport, qui ne fait jamais échouer le mode strict,
+et un avertissement du contrôle d'un membre), et le site le rend sans image : c'est le produit sans
+affiche du simulateur.
 
 **Chimera, Golem et Hydra sortent de la baseline de l'organisation** (le principe de l'humain du
 2026-12-03 : le moteur bloque le danger, signale l'inattention, respecte l'intention) : chacun est

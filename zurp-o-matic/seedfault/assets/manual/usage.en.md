@@ -1,6 +1,6 @@
 ---
 date: 2026-12-27
-last_revision: 2026-12-27
+last_revision: 2026-12-30
 status: active
 referenced_by: overview.en.md, setup.en.md
 ---
@@ -31,5 +31,6 @@ each case by tasting it.
 1. Weigh the strawberries set aside for the calibration, before and after.
 2. The difference is in the operator. Write it down, even if the operator disputes it.
 
-The product sheet says 1.2 kg. This is test data, not a measurement: nobody has eaten anything yet,
-and the operator regrets it. The weighing is described in [`BENCHMARKS.md`](../../BENCHMARKS.md#calibration).
+The product sheet carries no weighing: nobody has eaten anything yet, and the operator regrets it. The
+measurements it does carry are described in
+[`BENCHMARKS.md`](../../BENCHMARKS.md#measurement-conditions).

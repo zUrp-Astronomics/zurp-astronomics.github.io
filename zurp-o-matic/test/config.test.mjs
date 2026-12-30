@@ -343,6 +343,9 @@ test('4. a malformed configuration is refused, every problem named by its key; a
   for (const k of KIT_FILES) assert.equal(parse((c) => delete c.files[k]).files[k], null, `\`files.${k}\` alone left out`);
   assert.deepEqual(parse((c) => delete c.readmeKit.futureSection).readmeKit, { releasedStatus: 'done', futureSection: null }, 'either key of `readmeKit` may be left out');
   assert.deepEqual(parse(() => {}).readmeKit, { releasedStatus: 'done', futureSection: 'tools' });
+  // The field the organisation README shows under the name of each project: none when not written.
+  assert.equal(parse(() => {}).projectSummary, null);
+  assert.equal(parse((c) => (c.projectSummary = 'caseNumber')).projectSummary, 'caseNumber');
   // The vocabulary: its three lists, nothing else — no fallback (a sheet out of it is published as written, never rewritten).
   assert.deepEqual(parse(() => {}).vocabulary, { sections: ['tools'], statuses: ['draft', 'done'], manualTabs: ['intro', 'howto'] });
   // Its sections and its statuses are written freely: capitals, spaces, accents, an apostrophe — kept
@@ -410,6 +413,18 @@ test('4. a malformed configuration is refused, every problem named by its key; a
     [(c) => (c.readmeKit = 'done'), /`readmeKit` must be a mapping of releasedStatus, futureSection/],
     [(c) => (c.files.readmeKitPitch = '/abs/pitch.md'), /`files\.readmeKitPitch`: must be a path relative/],
     [(c) => delete c.sheetFields, /`sheetFields`: missing/],
+    // `projectSummary`: a text of `sheetFields`, nothing else — not a field of the engine's base, nor a name every object has.
+    [(c) => (c.projectSummary = 'motto'), /`projectSummary`: "motto" is not a field of `sheetFields` \(pages, tags, caseNumber\)$/],
+    [(c) => (c.projectSummary = 'name'), /`projectSummary`: "name" is not a field of `sheetFields`/],
+    [(c) => (c.projectSummary = 'toString'), /`projectSummary`: "toString" is not a field of `sheetFields`/],
+    [(c) => (c.projectSummary = null), /`projectSummary`: null is not a field of `sheetFields`/],
+    [(c) => (c.projectSummary = ['caseNumber']), /`projectSummary`: \["caseNumber"\] is not a field of `sheetFields`/],
+    [(c) => Object.assign(c, { projectSummary: 'pages', sheetFields: {} }), /`projectSummary`: "pages" is not a field of `sheetFields` \(none declared\)$/],
+    [(c) => (c.projectSummary = 'pages'), /`projectSummary`: "pages" is a field of type number in `sheetFields`, not a text$/],
+    [(c) => (c.projectSummary = 'tags'), /`projectSummary`: "tags" is a field of type list in `sheetFields`, not a text$/],
+    [(c) => ((c.sheetFields.raw = { type: 'opaque' }), (c.projectSummary = 'raw')), /`projectSummary`: "raw" is a field of type opaque in `sheetFields`, not a text$/],
+    // A field whose declaration is refused is said by its declaration only.
+    [(c) => ((c.sheetFields.caseNumber = { type: 'date' }), (c.projectSummary = 'caseNumber')), /yml: `sheetFields\.caseNumber\.type`: "date" is not one of [a-z, ]+$/],
     [(c) => (c.sheetFields = ['pages']), /`sheetFields`: must be a mapping of field names to their declaration/],
     [(c) => (c.sheetFields.Pages = { type: 'number' }), /`sheetFields\.Pages`: not a field name/],
     [(c) => (c.sheetFields.pages = 'number'), /`sheetFields\.pages`: must be a mapping \(type: text \| number \| list \| opaque\)/],

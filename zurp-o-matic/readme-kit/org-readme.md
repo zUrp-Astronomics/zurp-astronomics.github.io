@@ -1,21 +1,32 @@
 ---
 Template: the organisation README, profile/README.md of the repository of the organisation README (`orgReadmeRepo`), regenerated at each deployment of the site. The engine's default, in English; an organisation replaces it with an org-readme.md of its own in its folder of templates (`files.readmeKitTemplates`).
-View: org (the organisation's name), orgUrl (its page on GitHub), siteUrl (the site, without a trailing /), siteHost (the site without its scheme); sections — each section that holds a product, in the catalog's order: id, title (the site's, or the id), titled (whether the site gives the title), products (in the catalog's order, each product with every field — the engine's and the organisation's `sheetFields` —, null when it does not have it: name, slug, section, status, repo, release (tag, publishedAt), posterPath, readmeImagePath…). With `readmeKit` in the configuration: wipSections, future, releasedSections. With `files.readmeKitSiteTexts`: name, tagline, signature. With `files.readmeKitPitch`: pitch. natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). Every key of the organisation's kit.yml. A field of the organisation a sheet writes by language (a table of languages): `{{tagline}}` writes every language, in the sheet's order, joined by ` / ` (a list walks the items of every language); `{{#inLang}}<lang>|…{{/inLang}}` writes the fields inside in that one language (or the first one a field has); a value written once is the same in every language. Helpers: {{#badge}}label|message|colour{{/badge}}, {{#urlencode}}…{{/urlencode}}, {{#inLang}}<lang>|…{{/inLang}}.
+View: org (the organisation's name), orgUrl (its page on GitHub), siteUrl (the site, without a trailing /), siteHost (the site without its scheme); sections — each section that holds a product, in the catalog's order: id, title (the site's, or the id), titled (whether the site gives the title), products (in the catalog's order, each product with every field — the engine's and the organisation's `sheetFields` —, null when it does not have it: name, slug, section, status, repo, release (tag, publishedAt), posterPath, readmeImagePath…). With `readmeKit` in the configuration: wipSections, future, releasedSections. With `files.readmeKitSiteTexts`: name, tagline, signature. With `files.readmeKitPitch`: pitch. org_readme — what this template shows of the site's texts, each ready to insert as is ({{{…}}}), null when there is nothing to show: title (the `name` of `files.readmeKitSiteTexts`, else org), tagline and signature (those of that file), pitch (the Markdown of `files.readmeKitPitch`, as written); heading (in a section: its title, or its id); summary (in a product: the field of its sheet `projectSummary` of the configuration names, in every language joined by ` / `); text — a helper, {{#org_readme.text}}{{{name}}}{{/org_readme.text}}: its content as a plain text, on one line, `<`, `*` and the like shown as written, in Markdown or in HTML; the texts above but the pitch are written so. A key `org_readme` of kit.yml takes its place in a template of the organisation. natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). Every key of the organisation's kit.yml. A field of the organisation a sheet writes by language (a table of languages): `{{tagline}}` writes every language, in the sheet's order, joined by ` / ` (a list walks the items of every language); `{{#inLang}}<lang>|…{{/inLang}}` writes the fields inside in that one language (or the first one a field has); a value written once is the same in every language. Helpers: {{#badge}}label|message|colour{{/badge}}, {{#urlencode}}…{{/urlencode}}, {{#inLang}}<lang>|…{{/inLang}}.
 Partials: {{> projects}}, the products of one list (projects-table.md).
 ---
 
 <!-- Generated by zurp-o-matic at each deployment of the site, from its catalog: do not edit it by hand, the next deployment overwrites it. -->
 <div align="center">
 
-# {{{org}}}
+# {{{org_readme.title}}}
 
+{{#org_readme.tagline}}
+<p><em>{{{.}}}</em></p>
+
+{{/org_readme.tagline}}
 [**{{{siteHost}}}**]({{{siteUrl}}}/)
 
 </div>
 
+{{#org_readme.pitch}}
+{{{.}}}
+
+{{/org_readme.pitch}}
 {{#sections}}
-## {{{title}}}
+## {{{org_readme.heading}}}
 
 {{> projects}}
 
 {{/sections}}
+{{#org_readme.signature}}
+<p align="center"><sub>{{{.}}}</sub></p>
+{{/org_readme.signature}}

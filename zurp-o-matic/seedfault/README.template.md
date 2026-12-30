@@ -12,35 +12,44 @@
 
 ## Pourquoi seedfault ?
 
-Une clairière se repeuple toute seule, avec le temps et un castor. Le castor travaille gratuitement,
-mais il abat des arbres, il ne plante pas de fraises, et il ne rend de comptes à personne. seedfault
-est un planteur automatique de fraises des bois : il traverse la clairière, pose un plant à chaque
-emplacement, et n'abat pas d'arbre en chemin. Sur nos données de test, il plante quatre-vingts fois
-plus vite que le castor et abat presque deux cents fois moins d'arbres ; le castor garde l'avantage
-sur la survie des plants, et nous le reconnaissons.
+**seedfault est le projet d'homologation de zurp-o-matic**, le moteur qui publie le site de
+l'organisation. Il sert à vérifier que le moteur s'est bien déployé : à chaque déploiement,
+zurp-o-matic doit découvrir seedfault, le contrôler et publier sa page en entier. Si la page est
+publiée, le projet est homologué. Sinon, il est refusé.
+
+Le projet soumis à l'homologation est un planteur automatique de fraises des bois. Une clairière se
+repeuple toute seule, avec le temps et un castor. Le castor travaille gratuitement, mais il abat des
+arbres, il ne plante pas de fraises, et il ne rend de comptes à personne. Le planteur doit traverser
+la clairière, poser un plant à chaque emplacement, et n'abattre aucun arbre en chemin.
 
 Cette clairière est notre parcelle d'essai. Ce qui y prend racine est semé ailleurs ; ce qui n'y lève
 pas n'ira pas plus loin.
 
-**seedfault est un produit fictif.** Ce dépôt ne contient ni code ni matériel, et aucun planteur
-n'existe. Il porte la fiche du produit, ses données de test et leur protocole.
+Le planteur n'existe pas : il n'est pas commencé. Ce dépôt ne contient ni code ni matériel. Il porte
+la fiche du produit, son manuel, ses mesures et leur protocole.
 
 ## En bref
 
-- **Ce qu'il plante** : des fraisiers des bois, un plant par emplacement.
+- **Ce qu'est seedfault** : le projet d'homologation de zurp-o-matic, sans code ni matériel.
+- **Ce qu'il vérifie** : que le moteur s'est bien déployé.
+- **Ce que le planteur doit planter** : des fraisiers des bois, un plant par emplacement.
 - **Où** : dans une clairière, d'une lisière à l'autre.
-- **Ce qu'il n'abat pas** : les arbres.
-- **Ce qu'il est** : un produit fictif, sans code ni matériel.
+- **Ce qu'il ne doit pas abattre** : les arbres.
 
 ## Mesures
 
-Les chiffres de la page du produit sont des **données de test, pas des mesures** : ils ont la forme
-d'une mesure face à un castor qui repeuple une clairière, mais rien n'a été mesuré. Leur protocole
-factice est décrit dans [`BENCHMARKS.md`](BENCHMARKS.md).
+Relevées le 30 décembre 2026, sur la version `v1.0.1` :
+
+- **Projets homologués** : 1.
+- **Projets refusés** : 0.
+- **Dents** : 48, contre 20 pour un castor adulte. Moins vaut mieux ; le castor gagne cette mesure.
+
+Le protocole de chaque mesure est décrit dans [`BENCHMARKS.md`](BENCHMARKS.md#conditions-de-mesure).
+Chacun peut la refaire.
 
 ## État et feuille de route
 
-- Fait : l'idée, la parcelle d'essai, les données de test, leur protocole, et le castor auquel se mesurer.
+- Fait : l'idée, la parcelle d'essai, les mesures, leur protocole, et le castor auquel se mesurer.
 - En cours : l'accord avec le castor à qui appartient la clairière.
 - Pas commencé : le planteur lui-même — code, matériel, roues.
 - Hors champ : les fraises de jardin, et la récolte.
@@ -59,34 +68,44 @@ texte complet de la licence se trouve dans [`LICENSE`](LICENSE).
 
 ## Why seedfault?
 
-A clearing reseeds itself, given time and a beaver. The beaver works for free, but it fells trees,
-it plants no strawberries, and it answers to no one. seedfault is an automatic wild strawberry
-planter: it crosses the clearing, sets one plant at each spot, and fells no tree on the way. On our
-test data, it plants eighty times faster than the beaver and fells almost two hundred times fewer
-trees; the beaver keeps the lead on plant survival, and we say so.
+**seedfault is the homologation project of zurp-o-matic**, the engine that publishes the site of the
+organisation. It serves to check that the engine has been deployed properly: at each deployment,
+zurp-o-matic must discover seedfault, check it and publish its page in full. If the page is published,
+the project is homologated. Otherwise, it is refused.
+
+The project submitted for homologation is an automatic wild strawberry planter. A clearing reseeds
+itself, given time and a beaver. The beaver works for free, but it fells trees, it plants no
+strawberries, and it answers to no one. The planter must cross the clearing, set one plant at each
+spot, and fell no tree on the way.
 
 This clearing is our test plot. What takes root here is sown elsewhere; what does not come up here
 goes no further.
 
-**seedfault is a fictional product.** This repository contains no code and no hardware, and no
-planter exists. It holds the product sheet, its test data and their protocol.
+The planter does not exist: it is not started. This repository contains no code and no hardware. It
+holds the product sheet, its manual, its measurements and their protocol.
 
 ## At a glance
 
-- **What it plants**: wild strawberries, one plant per spot.
+- **What seedfault is**: the homologation project of zurp-o-matic, with no code and no hardware.
+- **What it checks**: that the engine has been deployed properly.
+- **What the planter must plant**: wild strawberries, one plant per spot.
 - **Where**: in a clearing, from one edge to the other.
-- **What it does not fell**: trees.
-- **What it is**: a fictional product, with no code and no hardware.
+- **What it must not fell**: trees.
 
 ## Benchmarks
 
-The figures on the product page are **test data, not measurements**: they have the shape of a
-measurement against a beaver reseeding a clearing, but nothing was measured. Their fictional
-protocol is described in [`BENCHMARKS.md`](BENCHMARKS.md).
+Taken on 30 December 2026, on version `v1.0.1`:
+
+- **Homologated projects**: 1.
+- **Refused projects**: 0.
+- **Teeth**: 48, against 20 for an adult beaver. Fewer is better; the beaver wins this measurement.
+
+The protocol of each measurement is described in
+[`BENCHMARKS.md`](BENCHMARKS.md#measurement-conditions). Anyone may repeat it.
 
 ## Status & roadmap
 
-- Done: the idea, the test plot, the test data, their protocol, and the beaver to measure against.
+- Done: the idea, the test plot, the measurements, their protocol, and the beaver to measure against.
 - In progress: settling with the beaver who owns the clearing.
 - Not started: the planter itself — code, hardware, wheels.
 - Out of scope: garden strawberries, and the harvest.

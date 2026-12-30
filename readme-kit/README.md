@@ -22,7 +22,8 @@ l'org »), et copié dans le dépôt [zUrp-Astronomics/.github](https://github.c
 | **Pied de page des README produit**, le même pour tous, à coller **une fois** à la fin du README de chaque dépôt, à la place de la signature écrite à la main (la plaque émaillée et la signature, servies par le site, et les liens vers le site et l'org : il se met à jour seul) | [`readme-kit/footer.md`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/footer.md) |
 | Mode d'emploi complet (en-têtes, pied de page, cartes d'aperçu, avatar, liens) | [`readme-kit/README.md`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/README.md) |
 | **Workflow de signal**, le même pour tous, à copier **une fois**, tel quel, dans `.github/workflows/zurp-site.yml` de chaque dépôt produit : il envoie l'événement `zurp-catalog` au dépôt du site à chaque release publiée, dépubliée ou supprimée, et à chaque push sur `main` qui touche `9_Assets/` | [`readme-kit/zurp-site.yml`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/zurp-site.yml) |
-| **Étape de CI du contrôle**, la même pour tous, à poser **une fois** dans `.gitea/workflows/ci.yml` de chaque dépôt produit : sa ligne récupère le contrôle et la configuration ci-dessous à chaque run, et contrôle le dépôt (ci-dessous, « Le contrôle dans la CI d'un membre ») | [`readme-kit/member-check.yml`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/member-check.yml) |
+| **Workflow du contrôle**, le même pour tous, à copier **une fois** dans `.github/workflows/zurp-check.yml` de chaque dépôt produit : sa ligne récupère le contrôle et la configuration ci-dessous à chaque run, et contrôle le dépôt (ci-dessous, « Le contrôle dans la CI d'un membre ») | [`readme-kit/zurp-check.yml`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/zurp-check.yml) |
+| **Étape de CI du contrôle**, avec la même ligne, pour un dépôt produit qui a déjà une CI : à poser **une fois** dans l'un de ses workflows, à la place du workflow ci-dessus | [`readme-kit/member-check.yml`](https://github.com/zUrp-Astronomics/.github/blob/main/readme-kit/member-check.yml) |
 | **Le contrôle d'un membre** (un seul fichier, `node` le lance seul) et **la configuration de l'org** qu'il lit (`zurp-o-matic.yml`, tel quel) | [`readme-kit/check/`](https://github.com/zUrp-Astronomics/.github/tree/main/readme-kit/check) |
 
 **Pour changer un texte ou la mise en page du kit**, édite ses gabarits, `content/readme-kit/`
@@ -39,21 +40,22 @@ déclare aucune clé de kit dans son `zurp-o-matic.yml` (ni `readmeKit`, ni `fil
 obtient un kit complet depuis ces gabarits. Une organisation en remplace un en écrivant un fichier
 **de même nom** dans le dossier que nomme `files.readmeKitTemplates` : ce gabarit-là, et lui seul,
 est le sien ; les autres restent ceux du moteur. Astronomics en remplace cinq (`content/readme-kit/`) ;
-quatre restent ceux du moteur : `signal-workflow.md` (le workflow de signal), `member-check.md`
-(l'étape de CI du contrôle), `member-readme.md` (le squelette du README d'un membre) et
+cinq restent ceux du moteur : `signal-workflow.md` (le workflow de signal), `check-workflow.md` (le
+workflow du contrôle), `member-check.md` (l'étape de CI du contrôle), `member-readme.md` (le squelette du README d'un membre) et
 `member-sheet.md` (l'exemple de fiche d'un membre).
 Une clé de fichier absente veut dire « défaut du moteur » : le kit ne lit aucun fichier du site que
 la configuration ne nomme pas.
 
 | Gabarit | Ce qu'il écrit | Ce que reçoit sa vue |
 |---|---|---|
-| `org-readme.md` | le README de l'organisation (`profile/README.md`) | `org`, `orgUrl`, `siteUrl`, `siteHost` ; `sections` : chaque section qui porte un produit, dans l'ordre du catalogue (`id`, `title`, `titled`, `products`) ; avec `readmeKit` dans la configuration, `wipSections`, `future`, `releasedSections` (le regroupement d'Astronomics : en cours par section, la section « future », publiés par section) ; avec `files.readmeKitSiteTexts`, `name`, `tagline`, `signature` ; avec `files.readmeKitPitch`, `pitch`. Partiel : `{{> projects}}` |
+| `org-readme.md` | le README de l'organisation (`profile/README.md`) | `org`, `orgUrl`, `siteUrl`, `siteHost` ; `sections` : chaque section qui porte un produit, dans l'ordre du catalogue (`id`, `title`, `titled`, `products`) ; avec `readmeKit` dans la configuration, `wipSections`, `future`, `releasedSections` (le regroupement d'Astronomics : en cours par section, la section « future », publiés par section) ; avec `files.readmeKitSiteTexts`, `name`, `tagline`, `signature` ; avec `files.readmeKitPitch`, `pitch` ; `org_readme`, ce que le gabarit du moteur montre de ces textes et de chaque projet (`projectSummary`, qu'Astronomics ne déclare pas), prêt à insérer. Partiel : `{{> projects}}` |
 | `projects-table.md` | le tableau d'une liste de produits de ce README (`{{> projects}}`) | `products` : chaque produit avec tous ses champs, ceux du moteur (`name`, `slug`, `section`, `status`, `repo`, `release`, `posterPath`…) et ceux de l'org (`sheetFields`), `null` quand il ne l'a pas ; et la vue de `org-readme.md`, plus haut dans le contexte |
 | `product-header.md` | l'en-tête du README de chaque produit (`readme-kit/repos/<slug>.md`), collé une fois | `siteUrl`, `siteHost`, `org`, `orgUrl` ; `slug`, `repo`, `repoPath` (`owner/nom`), `posterPath` (l'affiche dans le dépôt, chemin relatif), `readmeImagePath` (l'image que la fiche nomme pour son README, `readmeImage`, chemin relatif ; `null` sans elle, ou quand elle est écartée). Le bloc porte le chemin de l'image qu'il montre : il se recolle quand la fiche en nomme une autre, et seulement alors. Aucun texte de la fiche : il s'y périmerait |
 | `product-footer.md` | le pied du README de tous les produits (`readme-kit/footer.md`), collé une fois | `siteUrl`, `siteHost`, `org`, `orgUrl`. Aucun produit : il est le même pour tous |
 | `signal-workflow.md` | le workflow de signal (`readme-kit/zurp-site.yml`), que chaque dépôt membre copie tel quel dans `.github/workflows/zurp-site.yml` ; écrit seulement quand le dépôt du site est connu (ci-dessous) | `siteUrl`, `siteHost`, `org`, `orgUrl`, `orgReadmeRepo` ; `siteRepo` (la cible du signal), `event` (`zurp-catalog`), `secret` (`ZURP_SITE_DISPATCH`), `workflow` (son chemin chez le membre), `file` (son nom dans `readme-kit/`) ; `watched` (`path` : ce qu'un push sur `main` doit toucher pour signaler — le dossier des assets, les fichiers de la racine que lit le moteur, le workflow lui-même). C'est du YAML : le gabarit change de délimiteurs (`{{=<% %>=}}` en première ligne), sinon les `${{ … }}` de GitHub seraient des noms absents de sa vue et le kit refuserait de s'écrire |
-| `member-check.md` | l'étape de CI du contrôle (`readme-kit/member-check.yml`), que chaque dépôt membre pose une fois dans sa CI, `.gitea/workflows/ci.yml` | `siteUrl`, `siteHost`, `org`, `orgUrl`, `orgReadmeRepo` ; `file` (son nom dans `readme-kit/`), `ci` (le fichier de CI d'un membre que lit le build), `source` (l'adresse où la ligne récupère le contrôle, finie par `/`), `script` et `config` (les noms du contrôle et de la configuration à cette adresse), `line` (la ligne de CI, celle du moteur : le kit refuse un gabarit qui ne la montre pas telle quelle). Du YAML, les délimiteurs `<% %>` comme `signal-workflow.md` |
-| `guide.md` | le guide du membre (`readme-kit/README.md`) : le contrat d'un dépôt membre, tiré de la configuration | `org`, `orgUrl`, `siteUrl`, `siteHost`, `orgReadmeRepo`, `orgSettingsUrl`, `siteRepo` (le dépôt du site : celui que déclare la configuration, sinon le dépôt GitHub Pages de l'org quand le site est `<org>.github.io`, `null` s'il est inconnu) ; `signal` (le workflow de signal : `workflow`, `file`, `siteRepo`, `event`, `secret` ; `null` quand le kit n'en écrit pas) ; `check` (le contrôle dans la CI d'un membre : la vue de `member-check.md` sans le site, plus `step`, l'étape telle que le kit l'écrit) ; `members` (`assets`, `sheet`, `manual`) ; `sheetFields` : chaque champ de la fiche, ceux du moteur puis ceux de l'org (`name`, `type`, `items`, `required`, `means`, `pattern`, `values.ids`, `poster`, `base`) ; `sections`, `statuses`, `posterFormats` ; `manualTabs` (`id`, `title`, `holds`, `titled`, `file`), `manualFile`, `manualLangTag` ; `artifacts.kinds` et `repoFiles.paths` (`null` quand l'org n'en déclare pas) ; `footerBlock` (le pied tel qu'écrit) ; `products` (`name`, `slug`, `repo`, `repoPath`) ; les valeurs de l'interprétation de l'org (`readmeKitValues`) ; avec un `kit.yml` à `header` et `footer`, `begin`, `end`, `footerBegin`, `footerEnd` |
+| `check-workflow.md` | le workflow du contrôle (`readme-kit/zurp-check.yml`), que chaque dépôt membre copie une fois dans `.github/workflows/zurp-check.yml` | la vue de `member-check.md` (`file` : son propre nom dans `readme-kit/`), plus `workflow` (son chemin chez le membre) et `nodeVersion` (la version majeure de Node qu'il installe). Le kit refuse de même un gabarit qui ne montre pas la ligne telle quelle. Du YAML, les délimiteurs `<% %>` comme `signal-workflow.md` |
+| `member-check.md` | l'étape de CI du contrôle (`readme-kit/member-check.yml`), qu'un dépôt membre qui a déjà une CI pose une fois dans l'un de ses workflows, à la place du précédent | `siteUrl`, `siteHost`, `org`, `orgUrl`, `orgReadmeRepo` ; `file` (son nom dans `readme-kit/`), `ci` (`.gitea/workflows/ci.yml`, l'un des workflows d'un membre où le build cherche la ligne), `source` (l'adresse où la ligne récupère le contrôle, finie par `/`), `script` et `config` (les noms du contrôle et de la configuration à cette adresse), `line` (la ligne de CI, celle du moteur : le kit refuse un gabarit qui ne la montre pas telle quelle). Du YAML, les délimiteurs `<% %>` comme `signal-workflow.md` |
+| `guide.md` | le guide du membre (`readme-kit/README.md`) : le contrat d'un dépôt membre, tiré de la configuration | `org`, `orgUrl`, `siteUrl`, `siteHost`, `orgReadmeRepo`, `orgSettingsUrl`, `siteRepo` (le dépôt du site : celui que déclare la configuration, sinon le dépôt GitHub Pages de l'org quand le site est `<org>.github.io`, `null` s'il est inconnu) ; `signal` (le workflow de signal : `workflow`, `file`, `siteRepo`, `event`, `secret` ; `null` quand le kit n'en écrit pas) ; `check` (le contrôle dans la CI d'un membre : la vue de `member-check.md` sans le site, plus `step`, l'étape telle que le kit l'écrit, `workflow`, le workflow du contrôle — `workflow`, `file`, `nodeVersion` —, et `folders`, les dossiers où le build cherche la ligne — `path`) ; `members` (`assets`, `sheet`, `manual`) ; `sheetFields` : chaque champ de la fiche, ceux du moteur puis ceux de l'org (`name`, `type`, `items`, `required`, `means`, `pattern`, `values.ids`, `poster`, `base`) ; `sections`, `statuses`, `posterFormats` ; `manualTabs` (`id`, `title`, `holds`, `titled`, `file`), `manualFile`, `manualLangTag` ; `artifacts.kinds` et `repoFiles.paths` (`null` quand l'org n'en déclare pas) ; `footerBlock` (le pied tel qu'écrit) ; `products` (`name`, `slug`, `repo`, `repoPath`) ; les valeurs de l'interprétation de l'org (`readmeKitValues`) ; avec un `kit.yml` à `header` et `footer`, `begin`, `end`, `footerBegin`, `footerEnd` |
 
 Les listes portent `last` sur leur dernier élément (`{{^last}}, {{/last}}`). Chaque vue reçoit
 aussi les trois aides `{{#badge}}libellé|message|couleur{{/badge}}`, `{{#urlencode}}…{{/urlencode}}` et
@@ -71,26 +73,32 @@ sans elle, le kit n'écrit pas de workflow de signal et le dit dans sa sortie �
 une cible.
 
 **Ce que le build contrôle.** Pour chaque membre publié (un dépôt dont la fiche est valide : un
-dépôt sans fiche n'est pas un membre), le build lit trois fichiers de plus, son `README.md`, son
-`.github/workflows/zurp-site.yml` et sa CI, `.gitea/workflows/ci.yml` — **trois requêtes GitHub de
-plus par membre et par build**, sur les 1 000 par heure du jeton du build — et les garde à côté de
-son snapshot
-(`.zurp-catalog/member-files.json`, jamais publié). Une fois le kit écrit, il les compare à ce que le
-kit donne à ce membre (`zurp-o-matic/catalog/member-kit.mjs`) :
+dépôt sans fiche n'est pas un membre), le build lit deux fichiers de plus, son `README.md` et son
+`.github/workflows/zurp-site.yml`, et cherche la ligne du contrôle dans ses workflows, les fichiers
+`.yml` et `.yaml` de `.github/workflows/` et de `.gitea/workflows/`. Il garde ces deux fichiers, et le
+chemin du workflow qui porte la ligne, à côté de son snapshot
+(`.zurp-catalog/member-files.json`, jamais publié). Ce que cela coûte **par membre et par build**, en
+requêtes GitHub, sur les 1 000 par heure du jeton du build : trois quand la ligne est dans
+`.github/workflows/zurp-check.yml`, quatre quand elle est dans `.gitea/workflows/ci.yml` ; ailleurs ou
+absente, quatre, plus une par dossier listé et une par autre workflow lu.
+
+Une fois le kit écrit, le build compare ce qu'il a lu à ce que le kit donne à ce membre
+(`zurp-o-matic/catalog/member-kit.mjs`), et signale :
 
 - le workflow de signal absent, ou différent de `readme-kit/zurp-site.yml` (quand le kit en écrit un) ;
 - le `README.md` absent, sans le bloc d'en-tête de son produit (`readme-kit/repos/<slug>.md`), ou
   avec ce bloc retouché ;
 - même chose pour le bloc de pied (`readme-kit/footer.md`) ;
-- la CI (`.gitea/workflows/ci.yml`) absente, ou sans la ligne du contrôle de `readme-kit/member-check.yml`.
+- la ligne du contrôle, celle de `readme-kit/zurp-check.yml` et de `readme-kit/member-check.yml`, dans
+  aucun workflow de ces deux dossiers.
 
 La comparaison est **à l'identique** : le kit dit « collé tel quel, jamais retouché », une
 différence est donc un écart, même dans un commentaire. Un bloc est cherché entier dans le
 README ; absent entier, il est « retouché » si le README porte sa première ou sa dernière ligne (ses
 commentaires d'ouverture et de fermeture), « absent » sinon. La ligne du contrôle est cherchée
-telle quelle n'importe où dans la CI (un `run:` d'une ligne ou une ligne d'un bloc `run: |`, § « Le
-contrôle dans la CI d'un membre »). Chaque écart est un **avis** (la sorte
-`member-kit` de `zurp-o-matic/catalog/problems.mjs`) qui nomme le dépôt et le fichier ou le bloc : dans
+telle quelle n'importe où dans un workflow (un `run:` d'une ligne ou une ligne d'un bloc `run: |`, § « Le
+contrôle dans la CI d'un membre ») ; le reste de ce workflow n'est pas comparé. Chaque écart est un **avis** (la sorte
+`member-kit` de `zurp-o-matic/catalog/problems.mjs`) qui nomme le dépôt et le fichier, le bloc ou la ligne : dans
 le journal de l'étape « README kit » du build et dans le résumé du job `build`, sous le rapport du
 catalogue. Un avis ne retire rien de la publication et ne fait jamais échouer le build, mode strict
 compris. Le moteur ne fait que lire les dépôts membres : c'est l'humain qui corrige chez le membre.
@@ -98,7 +106,7 @@ compris. Le moteur ne fait que lire les dépôts membres : c'est l'humain qui co
 **Ce que l'org remplace.** Les blocs et le workflow de référence sont ceux que rendent ses gabarits :
 une org qui remplace `product-header.md`, `product-footer.md` ou `signal-workflow.md` change la
 référence en même temps. La ligne du contrôle, elle, est celle du moteur : une org qui remplace
-`member-check.md` change le texte autour, jamais la ligne. Un workflow traduit ou adapté (un autre secret, une autre branche) se fait
+`check-workflow.md` ou `member-check.md` change le texte autour, jamais la ligne. Un workflow de signal traduit ou adapté (un autre secret, une autre branche) se fait
 donc en remplaçant `signal-workflow.md`, jamais en retouchant la copie d'un membre.
 
 **Le kit dans une autre langue.** Il n'y a pas de réglage de langue : les gabarits du moteur sont
@@ -128,8 +136,10 @@ build du site fera de lui : sa fiche, son affiche, son manuel, ses natures et le
 n'est **jamais copié chez le membre** : le kit le publie, emballé en un seul fichier
 (`readme-kit/check/member-check.mjs`, celui qu'écrit `node zurp-o-matic/member-check/bundle.mjs`), avec
 la configuration de l'org telle quelle (`readme-kit/check/zurp-o-matic.yml`), et le déploiement les
-copie dans `<org>/.github` avec le reste du kit. Le membre pose **une fois** l'étape de
-`readme-kit/member-check.yml` dans `.gitea/workflows/ci.yml`. Sa ligne est la même pour tous les
+copie dans `<org>/.github` avec le reste du kit. Le membre copie **une fois**
+`readme-kit/zurp-check.yml` dans `.github/workflows/zurp-check.yml` ; s'il a déjà une CI, il pose plutôt,
+une fois, l'étape de `readme-kit/member-check.yml` dans l'un de ses workflows, sous
+`.github/workflows/` ou `.gitea/workflows/`. La ligne est la même dans les deux, et pour tous les
 membres, l'org écrite dedans par le kit, rien d'un membre ; à chaque run :
 
 - elle récupère le contrôle et la configuration sur `raw.githubusercontent.com` (jamais l'API

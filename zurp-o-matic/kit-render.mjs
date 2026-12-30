@@ -12,12 +12,14 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { basename, dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
-import Mustache from 'mustache';
 import { CUSTOM_FIELD, CUSTOM_NATURE, REQUIREMENT_FORMS, describeRequirement } from './catalog/natures.mjs';
 import { manualPath } from './catalog/manual.mjs';
 import { LANG_TAG, isLangTag } from './catalog/languages.mjs';
 import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW, watchedPaths } from './catalog/member-kit.mjs';
+import { notInstalled } from './packages.mjs';
+
+const { default: yaml } = await import('js-yaml').catch(notInstalled('js-yaml'));
+const { default: Mustache } = await import('mustache').catch(notInstalled('mustache'));
 
 /** The engine's folder. */
 const ENGINE_DIR = dirname(fileURLToPath(import.meta.url));
@@ -31,6 +33,18 @@ const escapeHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;')
 
 /** `last` on the last item of a list, for the separators of a template (`{{^last}}, {{/last}}`). */
 export const withLast = (list) => list.map((item, i) => ({ ...item, last: i === list.length - 1 }));
+
+/**
+ * A short text — a name, a title, a field of a sheet — as a template writes it in Markdown or in HTML,
+ * shown as it is written: on one line (a blank line would end a block of HTML), each character
+ * Markdown or HTML reads as its own written as its character reference, which both show as the
+ * character. Anything but a text or a number is '': nothing to show.
+ */
+export const plainText = (v) =>
+  typeof v === 'string' || typeof v === 'number'
+    ? String(v).trim().replace(/\s*[\r\n\u2028\u2029]\s*/g, ' ').replace(/[&<>"\\`*_~#[\]]/g, (c) => NAMED_REFERENCES[c] ?? `&#${c.charCodeAt(0)};`)
+    : '';
+const NAMED_REFERENCES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' };
 
 /** `Org/Widget` for https://github.com/Org/Widget. */
 export const repoPath = (p) => p.repo.replace(/^https:\/\/github\.com\//, '').replace(/\/+$/, '');
@@ -217,13 +231,21 @@ export function kitRenderer(config) {
     return { ...kit, ...values };
   }
 
+  /** Whether the template `name` is the organisation's own. */
+  const isOwn = (name) => dirname(templateFile(name)) !== DEFAULT_TEMPLATES;
+
   /**
    * The template `name` rendered with `values` (kit.yml's texts and the helpers beside them);
-   * `partials`: each partial's name → the template it is. A name it looks up that is not in the view
-   * is noted against the file that names it, the partial's own when it is in a partial; a partial it
+   * `partials`: each partial's name → the template it is. `yielding`: values the engine gives that a
+   * key of kit.yml of the same name does not collide with — it stays the organisation's in the
+   * organisation's templates, and the engine's templates are given the engine's. A name it looks up
+   * that is not in the view is noted against the file that names it, the partial's own when it is in a partial; a partial it
    * is not given, as `{{> name}}`.
    */
-  function render(name, values, partials = {}) {
+  function render(name, values, partials = {}, yielding = {}) {
+    const contested = Object.keys(yielding).filter((key) => Object.hasOwn(kit, key));
+    /** The value of each name both give, in the template `t`: the kit.yml's in one of the organisation's. */
+    const settled = (t) => Object.fromEntries(contested.map((key) => [key, (isOwn(t) ? kit : yielding)[key]]));
     const files = [fileLabel(templateFile(name))];
     const note = (missing) => {
       const file = files.at(-1);
@@ -232,16 +254,18 @@ export function kitRenderer(config) {
     };
     const texts = Object.fromEntries(Object.entries(partials).map(([p, t]) => [p, template(t)]));
     const writer = new Mustache.Writer();
-    writer.renderPartial = function renderPartial(token, ...rest) {
+    writer.renderPartial = function renderPartial(token, context, ...rest) {
       if (!Object.hasOwn(partials, token[1])) return void note(`{{> ${token[1]}}}`);
-      files.push(fileLabel(templateFile(partials[token[1]])));
+      const partial = partials[token[1]];
+      files.push(fileLabel(templateFile(partial)));
       try {
-        return Mustache.Writer.prototype.renderPartial.call(this, token, ...rest);
+        const own = contested.length > 0 && isOwn(partial) !== isOwn(name) ? context.push(settled(partial)) : context;
+        return Mustache.Writer.prototype.renderPartial.call(this, token, own, ...rest);
       } finally {
         files.pop();
       }
     };
-    return writer.render(template(name), new NotingContext({ ...viewOf(name, values), badge, urlencode, inLang }, undefined, note), texts, { escape: escapeHtml });
+    return writer.render(template(name), new NotingContext({ ...yielding, ...viewOf(name, values), ...settled(name), badge, urlencode, inLang }, undefined, note), texts, { escape: escapeHtml });
   }
 
   // --- The natures of a project, as every template is given them ---------------------------------------
@@ -319,7 +343,8 @@ export function kitRenderer(config) {
   // COPIED ONCE, as is: it sends the site's repository the event its deployment listens to, at each
   // release published, unpublished or deleted, and at each push to main that touches what the engine
   // reads of the member (catalog/member-kit.mjs, watchedPaths: its assets, the files of its root the
-  // organisation reads, its licence, its README, the workflow itself, its CI). Only when the site's
+  // organisation reads, its licence, its README, the workflow itself, .gitea/workflows/ci.yml — not
+  // its other workflows). Only when the site's
   // repository is known (`siteRepo` of the configuration, declared or deduced): the kit never guesses a
   // target. The guide is given the same paths (`signal.watched`): it says them, never a list of its own.
 

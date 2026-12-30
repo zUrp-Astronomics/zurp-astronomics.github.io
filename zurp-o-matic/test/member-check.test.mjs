@@ -35,7 +35,7 @@ import { CONFIG_FILE, parseConfig } from '../config.mjs';
 import { readRepoProducts } from '../catalog/read.mjs';
 import { SHEET_KINDS } from '../catalog/problems.mjs';
 import { simulatorBackend } from '../catalog/source.mjs';
-import { CHECK_STEP, KIT_FOOTER, KIT_SIGNAL, MEMBER_CI, SIGNAL_WORKFLOW, checkLine, checkSource, kitHeader, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
+import { CHECK_STEP, CHECK_WORKFLOW, KIT_CHECK, KIT_FOOTER, KIT_SIGNAL, MEMBER_CI, SIGNAL_WORKFLOW, checkLine, checkSource, kitHeader, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
 import { KIT_VAR } from '../member-check/check.mjs';
 import { vocabularyNotices } from '../catalog/natures.mjs';
@@ -96,7 +96,7 @@ const warnings = (r) => r.lines.filter((l) => l.startsWith('warning: ')).map((l)
 const kitSaid = (r) => r.lines.filter((l) => l.startsWith('warning: ')).map((l) => l.slice('warning: '.length)).filter((m) => KIT_GAP.test(m));
 /** What the check says when the kit is not there (NO_KIT): the CI is compared all the same, the rest not. */
 const noKit = (name, { workflow = true } = {}) => [
-  `repository ${name}: no ${MEMBER_CI} — the check of the organisation does not run in its CI; paste the line of ${CHECK_STEP} of the README kit in it, once, as is`,
+  `repository ${name}: the line of the check of the organisation is not found in the .yml and .yaml files of .github/workflows/ and .gitea/workflows/ — copy ${KIT_CHECK} of the README kit to ${CHECK_WORKFLOW}, as is, or, in a project that has a CI, paste the step of ${CHECK_STEP} in it`,
   `repository ${name}: kit comparison not run for ${kitHeader(name)} (absent), ${KIT_FOOTER} (absent)${workflow ? `, ${KIT_SIGNAL} (absent)` : ''} — not read from the README kit at ${NO_KIT}; the rest is checked`,
 ];
 
@@ -532,7 +532,7 @@ const KIT_WORKFLOW = 'name: Signal the site\non:\n  push:\n    branches: [main]\
 /** A gap not compared: the kit not read. */
 const NOT_RUN = /: kit comparison not run for /;
 
-test('8. the gaps with the README kit: the check says the build\'s notices on the same repositories, word for word and in the same order — the signal workflow different or absent, a block of the README absent or edited, the README absent, the CI without the line of the check or with it edited —, each a warning, never an error; a repository as the kit gives it, none; the kit read in a folder or at an address http(s) (--kit, or the environment); a file of the kit it cannot read, said, the rest compared; no signal workflow compared when the site\'s repository is unknown', async () => {
+test('8. the gaps with the README kit: the check says the build\'s notices on the same repositories, word for word and in the same order — the signal workflow different or absent, a block of the README absent or edited, the README absent, no workflow with the line of the check, or with it edited, or out of the folders of the workflows —, each a warning, never an error; a repository as the kit gives it, none; the kit read in a folder or at an address http(s) (--kit, or the environment); a file of the kit it cannot read, said, the rest compared; no signal workflow compared when the site\'s repository is unknown', async () => {
   const LINE = checkLine(checkSource(acmeConfig().orgReadmeRepo));
   const ci = (line) => `name: CI\non: push\njobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - name: Check of Acme-Tools\n        run: |\n          ${line}\n`;
   const readme = (slug, { header = KIT_HEADER(slug), footer = KIT_FOOTER_TEXT } = {}) => `# ${slug}\n\n${header}\nWhat it is.\n\n${footer}`;
@@ -553,6 +553,12 @@ test('8. the gaps with the README kit: the check says the build\'s notices on th
     'ci-absent': holding('ci-absent', { [MEMBER_CI]: undefined }),
     'ci-without': holding('ci-without', { [MEMBER_CI]: 'name: CI\non: push\njobs: {}\n' }),
     'line-edited': holding('line-edited', { [MEMBER_CI]: ci(LINE.replace('60000', '30000')) }),
+    // The line in any other workflow, `.yml` or `.yaml`, of either folder: no gap.
+    'line-in-kit-file': holding('line-in-kit-file', { [MEMBER_CI]: undefined, [CHECK_WORKFLOW]: ci(LINE) }),
+    'line-in-github': holding('line-in-github', { [MEMBER_CI]: 'name: CI\n', '.github/workflows/build.yaml': 'name: Build\n', '.github/workflows/tests.yaml': ci(LINE) }),
+    'line-in-gitea': holding('line-in-gitea', { [MEMBER_CI]: undefined, '.gitea/workflows/tests.yml': ci(LINE) }),
+    // Where no CI reads a workflow: a folder of a folder, another extension.
+    'line-out-of-place': holding('line-out-of-place', { [MEMBER_CI]: undefined, '.github/workflows/more/ci.yml': ci(LINE), '.gitea/workflows/ci.yml.txt': ci(LINE), '.github/ci.yml': ci(LINE) }),
     'all-gaps': holding('all-gaps', { [SIGNAL_WORKFLOW]: `${KIT_WORKFLOW}# mine\n`, 'README.md': undefined, [MEMBER_CI]: 'name: CI\n' }),
     // Not in the kit yet: no header block of its product (a project the site does not publish yet).
     newcomer: holding('newcomer'),
@@ -567,7 +573,7 @@ test('8. the gaps with the README kit: the check says the build\'s notices on th
     header: (slug) => (kitHeaders && slug !== 'newcomer' ? { file: kitHeader(slug), text: KIT_HEADER(slug) } : null),
     footer: { file: KIT_FOOTER, text: KIT_FOOTER_TEXT },
     workflow: { file: KIT_SIGNAL, text: KIT_WORKFLOW },
-    check: { file: CHECK_STEP, line: LINE },
+    check: { file: KIT_CHECK, step: CHECK_STEP },
   });
 
   // The build: the engine's read, the files it keeps of each member, compared with the kit.
@@ -575,7 +581,7 @@ test('8. the gaps with the README kit: the check says the build\'s notices on th
   const backend = simulatorBackend(sim, { org: config.org });
   const { products } = await readRepoProducts(backend, { config });
   assert.deepEqual(products.map((p) => p.slug).sort(), Object.keys(repos).sort(), 'every repository a product');
-  const { members } = await readMemberFiles(backend, products);
+  const { members } = await readMemberFiles(backend, products, LINE);
   const notices = memberKitProblems(members, kitOf());
   const noticesOf = (name) => notices.filter((p) => p.repo === name).map((p) => p.message);
 
@@ -591,13 +597,15 @@ test('8. the gaps with the README kit: the check says the build\'s notices on th
     assert.equal(r.lines.at(-1), `0 errors, ${r.lines.filter((l) => l.startsWith('warning: ')).length} warning${r.lines.filter((l) => l.startsWith('warning: ')).length === 1 ? '' : 's'}: the check passes`);
   }
   // The cases hold what they test: each gap a notice; as the kit gives it, none.
-  assert.deepEqual(kitSaid(byFolder.aligned), [], 'aligned: no gap');
-  for (const name of Object.keys(repos)) if (name !== 'aligned' && name !== 'newcomer') assert.ok(noticesOf(name).length > 0, `${name}: a gap`);
+  const ALIGNED = ['aligned', 'line-in-kit-file', 'line-in-github', 'line-in-gitea'];
+  for (const name of ALIGNED) assert.deepEqual(kitSaid(byFolder[name]), [], `${name}: no gap`);
+  for (const name of ['ci-absent', 'ci-without', 'line-edited', 'line-out-of-place']) assert.deepEqual(kitSaid(byFolder[name]), noKit(name).slice(0, 1), `${name}: where the line was looked for, what to copy`);
+  for (const name of Object.keys(repos)) if (!ALIGNED.includes(name) && name !== 'newcomer') assert.ok(noticesOf(name).length > 0, `${name}: a gap`);
   assert.equal(noticesOf('all-gaps').length, 4, 'all-gaps: the workflow, the CI, the README — its header and its footer');
   assert.deepEqual(
     [...new Set(notices.map((p) => p.message.replace(/^repository [^ ,:]+/, '').replace(/(repos\/)[^ )]+\.md/, '$1<slug>.md')))].length,
-    10,
-    'every notice of the build: the workflow absent or different, the CI absent or without the line, the README absent (two blocks), each block absent or edited',
+    9,
+    'every notice of the build: the workflow absent or different, no workflow with the line, the README absent (two blocks), each block absent or edited',
   );
 
   // The kit at an address http(s), as GitHub's raw files serve it: the same; by the environment too.

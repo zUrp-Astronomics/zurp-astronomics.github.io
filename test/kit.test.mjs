@@ -31,7 +31,8 @@ import { readConfig } from '../zurp-o-matic/config.mjs';
 import { readAndSnapshot, readSnapshot, SNAPSHOT_FILE } from '../zurp-o-matic/catalog/loader.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../zurp-o-matic/kit-urls.mjs';
 import { CHECK_CONFIG, checkSource } from '../zurp-o-matic/catalog/member-kit.mjs';
-import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
+import { KINDS, STRICT_KINDS, problem } from '../zurp-o-matic/catalog/problems.mjs';
+import { catalogReport, memberKitReport } from '../zurp-o-matic/catalog/report.mjs';
 import { catalogContent, englishContent, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -74,7 +75,7 @@ test('2. the kit of the simulator, through the command: every file it writes cit
   const kit = readKit(join(root, KIT_DIR));
   const SCRIPT = 'readme-kit/check/member-check.mjs';
   assert.ok(kit.size >= 14 && kit.has('profile/README.md') && kit.has('readme-kit/README.md') && kit.has('readme-kit/footer.md') && kit.has('readme-kit/repos/kraken.md'));
-  assert.ok(kit.has(SCRIPT) && kit.has('readme-kit/check/zurp-o-matic.yml') && kit.has('readme-kit/member-check.yml'), 'the check, the configuration and the step of CI');
+  assert.ok(kit.has(SCRIPT) && kit.has('readme-kit/check/zurp-o-matic.yml') && kit.has('readme-kit/zurp-check.yml') && kit.has('readme-kit/member-check.yml'), 'the check, the configuration, the workflow and the step of CI');
   const cited = new Set();
   for (const [name, text] of kit) {
     const urls = siteUrlsIn(text, config.site).filter((u) => !u.example);
@@ -258,7 +259,7 @@ test('4. the guide\'s § 9 says the sections, the statuses, the fields of a shee
   has(s9, '- **`basedOn`** — facultatif ; `text`.\n', 'an optional field');
   has(s9, '- **`name`** — **obligatoire** ; `text`.\n', 'a field of the base');
   // An optional field absent is said in three cases only: the poster, the label of `custom`, a field a declared nature requires.
-  has(s9, "- **Facultatif** : absent, le produit est publié sans lui, et rien n'est signalé, sauf dans trois\n  cas : l'affiche, `poster` (« Pas d'affiche », ci-dessous : un avis, qui fait échouer le mode\n  strict) ; le libellé `custom`, quand `kinds:` porte la nature `custom` ; un champ qu'exige une\n  nature que la fiche déclare (« Les natures d'un projet », ci-dessous).", 'what an optional field absent gets');
+  has(s9, "- **Facultatif** : absent, le produit est publié sans lui, et le rapport n'en dit rien, sauf dans\n  trois cas : l'affiche, `poster` (« Pas d'affiche déclarée », ci-dessous) ; le libellé `custom`,\n  quand `kinds:` porte la nature `custom` ; un champ qu'exige une nature que la fiche déclare (« Les\n  natures d'un projet », ci-dessous). Dans ces trois cas, c'est un avis, jamais un échec, même en\n  mode strict.\n", 'what an optional field absent gets');
   has(s9, '- `hardware` : un fichier du manuel, `9_Assets/manual/assembly.<lang>.md`, lisible et non vide (une langue suffit, § 7).\n', 'a nature requiring a file of the manual');
   has(s9, '- `web` : le champ `url` dans la fiche, bien formé.\n', 'a nature requiring a field');
   has(s9, '- `software` : l\'un de : un fichier du manuel, `9_Assets/manual/usage.<lang>.md`, lisible et non vide (une langue suffit, § 7) ; ou le champ `docs` dans la fiche, bien formé.\n', 'a nature requiring one of two');
@@ -298,8 +299,45 @@ test('4. the guide\'s § 9 says the sections, the statuses, the fields of a shee
   rmSync(edited, { recursive: true, force: true });
 });
 
+// 4b ------------------------------------------------------------------------------------------------
+test('4b. the guide cites the titles of the report as the engine writes them, and says of a poster and of an image of a manual what the strict mode does with it', async () => {
+  const root = siteRoot();
+  const guide = (await kitOf(root)).get('readme-kit/README.md').replace(/\s+/g, ' ');
+  rmSync(root, { recursive: true, force: true });
+
+  // The titles, read in the reports of the engine: one problem of every kind, and the members' own.
+  const problems = Object.keys(KINDS).map((kind) => problem(kind, { repo: 'Kraken', message: kind }));
+  const titlesOf = (markdown) => markdown.split('\n').filter((l) => /^###? /.test(l)).map((l) => l.replace(/^#+ /, ''));
+  const report = catalogReport({ read: 'simulator', products: [], problems }).markdown;
+  const members = memberKitReport({ members: 1, workflow: 'w', check: 'c', problems: problems.filter((p) => p.kind === 'member-kit') }).markdown;
+  const titles = [...titlesOf(report), ...titlesOf(members)];
+  const titleOf = (kind) => titlesOf(report.slice(0, report.indexOf(`\n- ${kind}\n`))).at(-1);
+
+  // Every title the guide cites is one of them, or its beginning: an English quote that starts as one does.
+  const firstWords = new Set(['Products', ...titles.map((t) => t.split(' ')[0])]);
+  const cited = [...guide.matchAll(/« ([^«»]+) »/g)].map((m) => m[1]).filter((q) => firstWords.has(q.split(' ')[0]));
+  assert.ok(cited.length >= 10, `the titles cited are read: ${cited.join(' | ')}`);
+  for (const q of cited) assert.ok(titles.some((t) => t === q || t.startsWith(`${q} `)), `« ${q} »: no title of the report\n${titles.join('\n')}`);
+  // And every kind of gap of a sheet, its poster and its manual among them, is cited by its title.
+  for (const kind of ['product-skipped', 'sheet-field-left-out', 'sheet-field-missing', 'sheet-field-ignored', 'sheet-off-vocabulary', 'poster-left-out', 'poster-undeclared', 'readme-image-left-out', 'manual-left-out', 'org-notice']) {
+    assert.ok(cited.some((q) => titleOf(kind).startsWith(q)), `${kind}: « ${titleOf(kind)} » is not cited`);
+  }
+
+  // What the strict mode does, as the engine's table of the kinds says it.
+  const strict = (kind) => STRICT_KINDS.includes(kind);
+  assert.deepEqual(['poster-undeclared', 'sheet-field-ignored', 'org-notice'].filter(strict), []);
+  assert.ok(['poster-left-out', 'manual-left-out'].every(strict));
+  for (const said of [
+    "**Pas d'affiche déclarée** — la fiche n'a pas de `poster:` — : c'est permis.",
+    'un avis qui ne fait jamais échouer le build, même en mode strict.',
+    "c'est une faute : elle fait échouer le mode strict.",
+    'sauf un champ ignoré et une affiche non déclarée, fait échouer le build',
+    '**En mode strict (§ 9), elle fait échouer le build du site**',
+  ]) assert.ok(guide.includes(said), said);
+});
+
 // 5 -------------------------------------------------------------------------------------------------
-test('5. § 9 changes the guide alone: §§ 1 to 8 keep their number and title, and every other file of the kit — the header of each product, the footer, the signal workflow, the step of the check — is byte for byte the same without it', async () => {
+test('5. § 9 changes the guide alone: §§ 1 to 8 keep their number and title, and every other file of the kit — the header of each product, the footer, the signal workflow, the workflow and the step of the check — is byte for byte the same without it', async () => {
   const TITLES = [
     "## 1. README de l'organisation",
     '## 2. En-tête et pied de page de README de chaque produit',
@@ -325,7 +363,7 @@ test('5. § 9 changes the guide alone: §§ 1 to 8 keep their number and title, 
   assert.ok(!without.get('readme-kit/README.md').includes(S9), 'the guide without its § 9');
   assert.deepEqual([...without.keys()], [...kit.keys()], 'the same files');
   for (const slug of ['basilisk', 'berserker', 'cyclops', 'kaiju', 'kraken', 'maelstrom', 'unicorn', 'wraith']) assert.ok(kit.has(`readme-kit/repos/${slug}.md`), slug);
-  for (const name of ['readme-kit/footer.md', 'readme-kit/zurp-site.yml', 'readme-kit/member-check.yml']) assert.ok(kit.has(name), name);
+  for (const name of ['readme-kit/footer.md', 'readme-kit/zurp-site.yml', 'readme-kit/zurp-check.yml', 'readme-kit/member-check.yml']) assert.ok(kit.has(name), name);
   for (const [name, text] of kit) if (name !== 'readme-kit/README.md') assert.equal(without.get(name), text, name);
   rmSync(root, { recursive: true, force: true });
 });

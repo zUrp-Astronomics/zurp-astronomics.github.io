@@ -52,9 +52,11 @@
 
 import { createHash } from 'node:crypto';
 import { posix } from 'node:path';
-import sharp from 'sharp';
 import { LANG_TAG } from './languages.mjs';
 import { problem } from './problems.mjs';
+import { notInstalled } from '../packages.mjs';
+
+const { default: sharp } = await import('sharp').catch(notInstalled('sharp'));
 
 /**
  * The form of the language of a manual file, `<lang>` of `<name>.<lang>.md`: a language tag

@@ -57,7 +57,9 @@ export async function loadInterpretation(config) {
   if (!config.files.interpretation) return null;
   const file = relative(config.root, config.files.interpretation).split('\\').join('/');
   if (!existsSync(config.files.interpretation)) throw new Error(`zurp-o-matic: \`files.interpretation\`: ${file} does not exist`);
-  const mod = await import(pathToFileURL(config.files.interpretation).href);
+  // Node loads this module, whose path only the configuration knows: Vite, which reads the import() of a
+  // site's build, is told to leave this one as it is, and not to warn of it.
+  const mod = await import(/* @vite-ignore */ pathToFileURL(config.files.interpretation).href);
   if (typeof mod.interpret !== 'function') throw new Error(`zurp-o-matic: \`files.interpretation\`: ${file} exports no function \`interpret\``);
   const values = mod.readmeKitValues ?? {};
   if (!isMapping(values)) throw new Error(`zurp-o-matic: \`files.interpretation\`: ${file} exports a \`readmeKitValues\` that is not an object`);

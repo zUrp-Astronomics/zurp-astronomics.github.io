@@ -15,11 +15,11 @@
 //   - error    what the build would skip the product for (`product-skipped`: its sheet, its slug),
 //              word for word the message of the build;
 //   - warning  what the build publishes without, or out of the vocabulary (`sheet-field-ignored`,
-//              `sheet-field-left-out`, `sheet-field-missing`, `poster-left-out`,
+//              `sheet-field-left-out`, `sheet-field-missing`, `poster-left-out`, `poster-undeclared`,
 //              `readme-image-left-out`, `sheet-off-vocabulary`: a field of its sheet unknown or
 //              deduced, one ill-formed — an image out of the assets folder or of a refused extension
-//              included —, one the organisation expects not written, no poster — none declared, its
-//              file absent or not decoding —, an image of its README header absent or not decoding
+//              included —, one the organisation expects not written, a poster declared whose
+//              file is absent or does not decode, no poster declared, an image of its README header absent or not decoding
 //              — none declared is said by nothing —, a section or a status out of the vocabulary,
 //              published as written), word
 //              for word the notice of the build. REACTIVATE the red for the poster (the human's decision of 2026-12-02
@@ -38,7 +38,7 @@
 //              manual), and an image of its manual whose extension is not the format of its bytes;
 //   - warning  a gap with the README kit of the organisation (`member-kit`: its signal workflow
 //              absent or different, the header or the footer block of its README absent or edited,
-//              its CI without the line of the check), word for word the notice of the build — never
+//              no workflow of it with the line of the check), word for word the notice of the build — never
 //              an error: the build only notes it, the product is published all the same;
 //   - warning  `kit comparison not run`, once, naming each file of the kit it could not read (no
 //              network, the file absent from the kit) and why: the rest is checked, the exit unchanged.
@@ -78,7 +78,7 @@ import { readRepoProducts } from '../catalog/read.mjs';
 import { evaluateNatures, findingPlace } from '../catalog/natures.mjs';
 import { NATURE_KINDS } from '../catalog/problems.mjs';
 import { repoTree } from '../catalog/source.mjs';
-import { CHECK_STEP, KIT_FOOTER, KIT_SIGNAL, checkLine, checkSource, kitHeader, kitSource, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
+import { CHECK_STEP, KIT_CHECK, KIT_FOOTER, KIT_SIGNAL, checkLine, checkSource, kitHeader, kitSource, memberKitProblems, readMemberFiles } from '../catalog/member-kit.mjs';
 import { extensionProblem } from './image.mjs';
 
 /**
@@ -176,12 +176,12 @@ export async function kitGaps({ backend, config, product, kit, where }) {
     if (typeof read[i].text === 'string') held[name] = { file, text: read[i].text };
     else unread.push(`${file} (${read[i].error})`);
   });
-  const { members } = await readMemberFiles(backend, [product]);
+  const { members } = await readMemberFiles(backend, [product], checkLine(checkSource(config.orgReadmeRepo)));
   const notices = memberKitProblems(members, {
     header: () => held.header ?? null,
     footer: held.footer ?? null,
     workflow: held.workflow ?? null,
-    check: { file: CHECK_STEP, line: checkLine(checkSource(config.orgReadmeRepo)) },
+    check: { file: KIT_CHECK, step: CHECK_STEP },
   });
   const said = notices.map((p) => p.message);
   if (unread.length) {

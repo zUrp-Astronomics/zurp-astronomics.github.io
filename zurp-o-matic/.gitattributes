@@ -1,0 +1,3 @@
+# The bytes of this folder are those of its manifest, SHA256SUMS: git never rewrites their line endings,
+# whatever core.autocrlf says and whatever the .gitattributes of the repository holding the folder.
+* -text

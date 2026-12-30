@@ -120,14 +120,14 @@ test('2. a table of languages ill-formed — a key that is no language tag, a va
 });
 
 // 3 -------------------------------------------------------------------------------------------------
-test('3. the snapshot (contract 14) keeps a table of languages as the sheet writes it, and reads it back; a field written once stays as it is', async () => {
+test('3. the snapshot (contract 15) keeps a table of languages as the sheet writes it, and reads it back; a field written once stays as it is', async () => {
   const root = otherWith({
     Widget: sheetOf({ motto: { fr: 'Bonjour', en: 'Hello' }, tags: { en: ['one'], de: ['eins'] }, data: { en: { a: 1 } } }),
     Gadget: sheetOf({ name: 'Gadget', motto: 'Plain', data: { conditions: 1 } }),
   });
   const { snapshot } = await readAndSnapshot({ root, env: SIMULATOR });
-  assert.equal(SNAPSHOT_CONTRACT, 14);
-  assert.equal(snapshot.contract, 14);
+  assert.equal(SNAPSHOT_CONTRACT, 15);
+  assert.equal(snapshot.contract, 15);
   const written = JSON.parse(readFileSync(join(root, SNAPSHOT_FILE), 'utf8')).products.find((p) => p.slug === 'widget');
   assert.deepEqual([written.motto, Object.keys(written.motto)], [{ fr: 'Bonjour', en: 'Hello' }, ['fr', 'en']], 'in the file, as written');
   const back = readSnapshot(join(root, SNAPSHOT_FILE), readConfig(root)).products;

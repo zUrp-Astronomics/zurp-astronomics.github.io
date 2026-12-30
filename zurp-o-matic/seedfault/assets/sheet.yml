@@ -17,16 +17,23 @@ basedOn:
 
 description:
   en:
-    - seedfault is an automatic wild strawberry planter. It crosses a clearing, picks a spot, sets one
-      wild strawberry plant, and moves on to the next spot. It never fells a tree to get there.
-    - This product is fictional. The repository contains no code and no hardware, and no planter
-      exists. The figures on this page are test data, not measurements.
+    - seedfault is the homologation project of zurp-o-matic, the engine that publishes this site. It
+      serves to check that the engine has been deployed properly. At each deployment, zurp-o-matic must
+      discover seedfault, check it and publish this page in full.
+    - The project submitted for homologation is an automatic wild strawberry planter. It must cross a
+      clearing, pick a spot, set one wild strawberry plant, and move on to the next spot, without ever
+      felling a tree to get there.
+    - The planter is not started. The repository contains no code and no hardware. The figures on this
+      page are measurements, and anyone may repeat them by following their protocol.
   fr:
-    - seedfault est un planteur automatique de fraises des bois. Il traverse une clairière, choisit un
-      emplacement, y pose un plant de fraisier des bois, et passe à l'emplacement suivant. Il n'abat
-      jamais un arbre pour y arriver.
-    - Ce produit est fictif. Le dépôt ne contient ni code ni matériel, et aucun planteur n'existe. Les
-      chiffres de cette page sont des données de test, pas des mesures.
+    - seedfault est le projet d'homologation de zurp-o-matic, le moteur qui publie ce site. Il sert à
+      vérifier que le moteur s'est bien déployé. À chaque déploiement, zurp-o-matic doit découvrir
+      seedfault, le contrôler et publier cette page en entier.
+    - Le projet soumis à l'homologation est un planteur automatique de fraises des bois. Il doit
+      traverser une clairière, choisir un emplacement, y poser un plant de fraisier des bois, et passer
+      à l'emplacement suivant, sans jamais abattre un arbre pour y arriver.
+    - Le planteur n'est pas commencé. Le dépôt ne contient ni code ni matériel. Les chiffres de cette
+      page sont des mesures, et chacun peut les refaire en suivant leur protocole.
 
 poster: seedfault.webp
 posterAlt:
@@ -38,90 +45,68 @@ posterAlt:
     bloqués, tamponné APPROVED, sous le slogan « Trust me, I'm an engineer ».
 accent: '#4a6fa5'
 
-# Données de TEST : la forme d'une mesure, pas une mesure. Le planteur est fictif, le castor aussi.
-# Chaque langue porte la donnée entière ; `illustrative: true` se répète donc dans chacune.
+# De vraies mesures, relevées une fois, refaisables par leur protocole (BENCHMARKS.md). Si le moteur
+# publie la page de seedfault : homologué 1, refusé 0 ; sinon, l'inverse.
+# 1 et 0 n'ont pas de `reference` : le site n'en accepte une qu'entre deux valeurs > 0, et écarterait
+# la mesure entière.
 measurements:
   en:
-    illustrative: true
+    illustrative: false
     conditions:
-      machine: Paper planter (it does not exist), 1 ha test clearing, loamy soil, dry weather
-      runs: 3
-      statistic: median
-      date: 2026-12-05
-      commit: '5eed5ed'        # un commit en hexa, 7 à 40 chiffres, ENTRE GUILLEMETS
+      machine: zurp-o-matic, deployed, for the projects; the product poster, read by eye, for the teeth
+      runs: 1
+      statistic: single reading
+      date: 2026-12-30
+      commit: '59d8ce1'        # v1.0.1 au dépôt public ; en hexa, 7 à 40 chiffres, ENTRE GUILLEMETS
     results:
-      - quantity: Wild strawberry plants set per hour
-        value: 240
-        unit: plants/h
-        protocol: BENCHMARKS.md#planting-rate
+      - quantity: Homologated projects
+        value: 1
+        unit: project
+        protocol: BENCHMARKS.md#homologation-of-the-project
+      - quantity: Refused projects
+        value: 0
+        unit: projects
+        protocol: BENCHMARKS.md#refusal-of-the-project
+      - quantity: Teeth
+        value: 48
+        unit: teeth
+        protocol: BENCHMARKS.md#teeth
         reference:
-          name: Beaver reseeding a clearing
-          value: 3
-          better: higher       # le planteur gagne
-      - quantity: Plants still alive after 30 days
-        value: 41
-        unit: '%'
-        protocol: BENCHMARKS.md#survival
-        reference:
-          name: Beaver reseeding a clearing
-          value: 88
-          better: higher       # le castor gagne : il sait où pousse une fraise
-      - quantity: Trees felled per hectare planted
-        value: 0.2
-        unit: trees/ha
-        protocol: BENCHMARKS.md#trees-felled
-        reference:
-          name: Beaver reseeding a clearing
-          value: 37
-          better: lower        # le planteur gagne
-      - quantity: Strawberries eaten by the operator during calibration
-        value: 1.2
-        unit: kg
-        protocol: BENCHMARKS.md#calibration
+          name: Adult beaver
+          value: 20
+          better: lower        # le castor gagne : il a moins de dents
   fr:
-    illustrative: true
+    illustrative: false
     conditions:
-      machine: Planteur sur le papier (il n'existe pas), clairière d'essai de 1 ha, sol limoneux, temps sec
-      runs: 3
-      statistic: médiane
-      date: 2026-12-05
-      commit: '5eed5ed'
+      machine: zurp-o-matic, déployé, pour les projets ; l'affiche du produit, lue à l'œil, pour les dents
+      runs: 1
+      statistic: lecture unique
+      date: 2026-12-30
+      commit: '59d8ce1'
     results:
-      - quantity: Plants de fraisier des bois posés par heure
-        value: 240
-        unit: plants/h
-        protocol: BENCHMARKS.md#cadence-de-plantation
+      - quantity: Projets homologués
+        value: 1
+        unit: projet
+        protocol: BENCHMARKS.md#homologation-du-projet
+      - quantity: Projets refusés
+        value: 0
+        unit: projet
+        protocol: BENCHMARKS.md#refus-du-projet
+      - quantity: Dents
+        value: 48
+        unit: dents
+        protocol: BENCHMARKS.md#dents
         reference:
-          name: Castor qui repeuple une clairière
-          value: 3
-          better: higher
-      - quantity: Plants encore vivants après 30 jours
-        value: 41
-        unit: '%'
-        protocol: BENCHMARKS.md#survie-des-plants
-        reference:
-          name: Castor qui repeuple une clairière
-          value: 88
-          better: higher
-      - quantity: Arbres abattus par hectare planté
-        value: 0.2
-        unit: arbres/ha
-        protocol: BENCHMARKS.md#arbres-abattus
-        reference:
-          name: Castor qui repeuple une clairière
-          value: 37
+          name: Castor adulte
+          value: 20
           better: lower
-      - quantity: Fraises mangées par l'opérateur pendant le calibrage
-        value: 1.2
-        unit: kg
-        protocol: BENCHMARKS.md#calibrage
 
 fileStatus:
   en:
     - state: done
       text: The idea — a machine that sets wild strawberry plants in a clearing, one by one.
     - state: done
-      text: The bench data, the protocol, and the beaver to measure against.
+      text: The measurements, their protocol, and the beaver to measure against.
     - state: done
       text: The test plot. We replant the same strawberry there each time the method changes.
     - state: in-progress
@@ -136,7 +121,7 @@ fileStatus:
     - state: done
       text: L'idée — une machine qui pose des plants de fraisier des bois dans une clairière, un par un.
     - state: done
-      text: Les données de banc, le protocole, et le castor auquel se mesurer.
+      text: Les mesures, leur protocole, et le castor auquel se mesurer.
     - state: done
       text: La parcelle d'essai. Nous y replantons la même fraise chaque fois que la méthode change.
     - state: in-progress

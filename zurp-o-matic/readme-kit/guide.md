@@ -1,6 +1,6 @@
 ---
 Template: the guide of the members, readme-kit/README.md, regenerated at each deployment of the site: the contract a member repository keeps, from the configuration (zurp-o-matic.yml), and how to paste the header and the footer of its README. The engine's default, in English; an organisation replaces it with a guide.md of its own in its folder of templates.
-View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, ci — the file of a member's CI the build reads —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), typeSaid (the type in words, every level of its items said, as `list of list of text`), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml. tableCell — a helper for a value put in a cell of a Markdown table, `{{#tableCell}}…{{/tableCell}}`: its content, rendered, on one line, each `|` written `\|` (a `|` would end the cell, a line break the table; the reader sees the `|`). The values themselves are as the configuration writes them: a template that shows them in a table goes through it.
+View: org, orgUrl, siteUrl (without a trailing /), siteHost, orgReadmeRepo (owner/name), orgSettingsUrl, sheetExample and readmeSkeleton (the example of a sheet and the skeleton of a README a new member copies, by their path in this folder), siteRepo (owner/name of the site's repository: the configuration's `siteRepo`, else the organisation's GitHub Pages repository when the site is <org>.github.io; null when unknown); signal (the signal workflow a member copies, null when the kit writes none: workflow — its path in a member repository —, file — its name in this folder —, siteRepo, event, secret, watched — path, last: what a push to main must touch to send it, the patterns of `paths` the workflow lists, in its order); check (the check of a member in its CI: file — the step's name in this folder —, workflow — the whole workflow a member copies: workflow, its path in a member repository, file, its name in this folder, nodeVersion, the version of Node it sets up —, folders — path, last: the folders whose workflows the build looks for the line in —, ci — .gitea/workflows/ci.yml, one of those workflows —, source — the address its line fetches from —, script and config — the names of the check and of the configuration there —, line — the line of CI —, step — the step as the kit writes it); members (assets, sheet, manual: paths in a member repository); sheetFields — every field of a sheet, the engine's then the organisation's, in order: name, type, items (type, items: the items of a list, or null), typeSaid (the type in words, every level of its items said, as `list of list of text`), required, means, pattern, values (ids: id, last — the identifiers it must be one of, or null), poster (true for the poster's), base (true for the engine's), last; sections (id, title, titled, last); statuses (id, last); posterFormats (ext, last); manualTabs (id, title, holds, titled, file, last); manualFile (the name of a file of the manual, `<name>` and `<lang>` in it); manualLangTag (the regular expression of `<lang>`); artifacts (kinds: id, match, download, selects, last — or null); install (what a member attaches to a release to be installable, when the organisation uses the engine's install tool, install/install.mjs — manifest, image, bench, hex, img: the names and patterns of its files; espWebToolsVersion; chipFamilies and serialTypes: id, last —, or null); repoFiles (paths: path, last — or null); footerBlock (the footer block, as readme-kit/footer.md); products (name, slug, repo, repoPath, last). natures — the natures a sheet may declare (`kinds`), resolved from the configuration (the engine's, none requiring anything, each given the organisation's requirements under its name, then the organisation's own), in order: id; custom (for the nature `custom`: field — the field of the sheet that holds its label —; null for every other); requires — its requirements, in order, each with every form of a requirement as a key, null but its own: manual (the name of a file of the manual), field (a field of the sheet), repoFile (a file of the repository's root), anyOf (one of several: requires — the requirements one of which is enough, of this same shape); manualFile (the path of the file a `manual` names, `<lang>` in it, else null); said (the requirement in a sentence, ready to show — the way to show an `anyOf` nested in another); last —; last. releasedStatus (the status the organisation publishes, `readmeKit.releasedStatus` of the configuration: a requirement of a nature not met at it is the gravest finding of the natures, a warning of the check of a member all the same — none fails it; null when the organisation has none). The values of the organisation's interpretation (`readmeKitValues`). Every key of the organisation's kit.yml. tableCell — a helper for a value put in a cell of a Markdown table, `{{#tableCell}}…{{/tableCell}}`: its content, rendered, on one line, each `|` written `\|` (a `|` would end the cell, a line break the table; the reader sees the `|`). The values themselves are as the configuration writes them: a template that shows them in a table goes through it.
 ---
 
 <!-- Generated by zurp-o-matic at each deployment of the site, from its catalog: do not edit it by hand, the next deployment overwrites it. -->
@@ -22,8 +22,9 @@ them: the next deployment overwrites them.
 {{#signal}}
 | [`{{{file}}}`]({{{file}}}) | Signal workflow of every product repository (§ 7) |
 {{/signal}}
-| [`{{{check.file}}}`]({{{check.file}}}) | Step of CI of every product repository, which runs the check of a member (§ 8) |
-| [`check/`](check/) | Check of a member and configuration of {{{org}}}, fetched by that step (§ 8) |
+| [`{{{check.workflow.file}}}`]({{{check.workflow.file}}}) | Workflow that runs the check of a member in the CI of a product repository (§ 8) |
+| [`{{{check.file}}}`]({{{check.file}}}) | Step of CI that runs the same check, for a repository that already has a CI (§ 8) |
+| [`check/`](check/) | Check of a member and configuration of {{{org}}}, fetched by that workflow or that step (§ 8) |
 
 ## Starting a project
 
@@ -37,11 +38,11 @@ Each file is copied once. The copy belongs to the project.
 6. Paste the footer, [`footer.md`](footer.md), in the README (§ 6).
 {{#signal}}
 7. Copy [`{{{file}}}`]({{{file}}}), as is, to `{{{workflow}}}` (§ 7).
-8. Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in `{{{check.ci}}}` (§ 8).
+8. Copy [`{{{check.workflow.file}}}`]({{{check.workflow.file}}}), as is, to `{{{check.workflow.workflow}}}`. If the project already has a CI, paste the step of [`{{{check.file}}}`]({{{check.file}}}) in it instead (§ 8).
 9. Once the site has published the project, paste its header, its file in [`repos/`](repos/), in the README (§ 6).
 {{/signal}}
 {{^signal}}
-7. Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in `{{{check.ci}}}` (§ 8).
+7. Copy [`{{{check.workflow.file}}}`]({{{check.workflow.file}}}), as is, to `{{{check.workflow.workflow}}}`. If the project already has a CI, paste the step of [`{{{check.file}}}`]({{{check.file}}}) in it instead (§ 8).
 8. Once the site has published the project, paste its header, its file in [`repos/`](repos/), in the README (§ 6).
 {{/signal}}
 
@@ -240,11 +241,14 @@ Both are optional.
 
 | Case | Result | Report of the build and check of a member (§ 8) |
 |---|---|---|
-| No `poster:` in the sheet | Product published without a poster. The header shows the image of `readmeImage:`, or none | Said, with the field |
-| {{#tableCell}}File of `poster:` absent, out of `{{{members.assets}}}/`, of another format, or not an image{{/tableCell}} | Product published without a poster. The header shows the image of `readmeImage:`, or none | Said, with the field |
+| No `poster:` in the sheet | Product published without a poster. The header shows the image of `readmeImage:`, or none | Notice, with the field: permitted |
+| {{#tableCell}}File of `poster:` absent, out of `{{{members.assets}}}/`, of another format, or not an image{{/tableCell}} | Product published without a poster. The header shows the image of `readmeImage:`, or none | Fault, with the field |
 | No `readmeImage:` in the sheet | The header shows the poster | Nothing |
-| {{#tableCell}}File of `readmeImage:` absent, out of `{{{members.assets}}}/`, of another format, or not an image{{/tableCell}} | Product published without it. The header shows the poster, or no image without a poster | Said, with the field and the file |
+| {{#tableCell}}File of `readmeImage:` absent, out of `{{{members.assets}}}/`, of another format, or not an image{{/tableCell}} | Product published without it. The header shows the poster, or no image without a poster | Fault, with the field and the file |
 | Image of one of the formats, under the extension of another | Image published | Warning of the check only |
+
+A notice never fails the build of the site. A fault fails it when the organisation uses the strict mode.
+The check of a member passes on both, with a warning.
 
 A path out of `{{{members.assets}}}/` is never read. A change of image may ask to paste the header
 again (§ 6).
@@ -273,6 +277,23 @@ To have another tab, ask for it (§ 2).
 | `<name>.<lang>.md`, a tab above | Given to the site, which shows it as a tab |
 | `<name>.<lang>.md`, any other name | Given to the site, which chooses what it does with it |
 | Any other `.md` file | Left out. The report of the build says so |
+
+An image shown by a page is left out in these cases:
+
+| Image | Example |
+|---|---|
+| Absent from the repository | Wrong path, or file not pushed |
+| {{#tableCell}}Out of `{{{members.assets}}}/`{{/tableCell}} | `../../docs/plan.png` |
+| Given by an address on the web | `https://…`, a badge for instance |
+| Of another format than {{#posterFormats}}`.{{{ext}}}`{{^last}}, {{/last}}{{/posterFormats}} | `.svg`, `.gif` |
+| Unreadable | Damaged file, or file that is not an image of these formats |
+
+| Effect | Value |
+|---|---|
+| Image | Not given to the site, which cannot show it |
+| Page, and the rest of the manual | Published |
+| Report of the build, and check of a member (§ 8) | Fault, with the file of the manual and the image. The check passes, with a warning |
+| Build of the site | Fails when the organisation uses the strict mode |
 
 ## 5. Releases and the files of the repository's root
 
@@ -389,8 +410,9 @@ not edit it: the kit keeps it up to date here.
 | Sent to | [{{{siteRepo}}}](https://github.com/{{{siteRepo}}}) |
 | Organisation secret | `{{{secret}}}`, a token allowed to dispatch an event to that repository |
 | Sent at a release | Published, unpublished or deleted |
-| Sent at a push to `main` | When it changes a file of one of the paths below, those the site reads |
+| Sent at a push to `main` | When it changes a file of one of the paths below |
 | Paths | {{#tableCell}}{{#watched}}`{{{path}}}`{{^last}}, {{/last}}{{/watched}}{{/tableCell}} |
+| Not sent | When a push changes only another workflow, that of the check included (§ 8). The site reads it at its next deployment |
 
 | In a path, as in the `paths` of a workflow of GitHub Actions | Matches |
 |---|---|
@@ -413,10 +435,10 @@ At each build, the site compares each product repository with this kit.
 {{#signal}}
 | `{{{workflow}}}` | Absent, or different from [`{{{file}}}`]({{{file}}}) |
 {{/signal}}
-| `{{{check.ci}}}` | Absent, or without the line of [`{{{check.file}}}`]({{{check.file}}}) (§ 8) |
+| {{#tableCell}}`.yml` and `.yaml` files of {{#check.folders}}`{{{path}}}/`{{^last}} and {{/last}}{{/check.folders}}{{/tableCell}} | None holds the line of the check (§ 8) |
 
-The comparison is exact: a difference in a comment is a gap. To close a gap, paste the block or the
-step again, or copy the workflow again.
+The comparison is exact: a difference in a comment is a gap. Of the workflow of the check, only the line
+counts. To close a gap, paste the block or the step again, or copy the workflow again.
 
 | Place | Contents |
 |---|---|
@@ -429,27 +451,47 @@ The check of a member says, in the repository's own CI, what the build of the si
 repository. Each deployment of the site publishes it in [`check/`](check/), with the configuration of
 {{{org}}}. It is not copied into the repository.
 
-1. In `{{{check.ci}}}`, choose a job that has checked the repository out and has `node`.
+| Project | Installation |
+|---|---|
+| On GitHub, the usual case | Copy [`{{{check.workflow.file}}}`]({{{check.workflow.file}}}) once, as is, to `{{{check.workflow.workflow}}}` |
+| With a CI already | Paste the step of [`{{{check.file}}}`]({{{check.file}}}) in it, once, as below |
+
+### The workflow
+
+| Element of [`{{{check.workflow.file}}}`]({{{check.workflow.file}}}) | Value |
+|---|---|
+| Runs at | Each push and each pull request |
+| Does | Checks the repository out, sets up Node {{{check.workflow.nodeVersion}}}, runs the line of the check |
+| Permission | `contents: read` |
+| Secret | None |
+
+### The step, in a CI the project already has
+
+1. In a workflow of {{#check.folders}}`{{{path}}}/`{{^last}} or {{/last}}{{/check.folders}}, choose a job that has checked the repository out and has `node` {{{check.workflow.nodeVersion}}} or later.
 2. Paste the step of [`{{{check.file}}}`]({{{check.file}}}) once, under the `steps:` of that job:
 
 ```yaml
 {{{check.step}}}
 ```
 
-The line of the step is the same for every product repository. Do not edit it: the build looks for it,
-as is (§ 7).
+### The line of the check
 
-At each run, the step does this:
+The line is the same in the workflow and in the step, and for every product repository. Do not edit it:
+the build looks for it, as is (§ 7). The workflow that holds it is directly in one of the two folders,
+not in a folder of them.
+
+At each run, the line does this:
 
 1. It fetches `{{{check.script}}}` and `{{{check.config}}}` from <{{{check.source}}}>, GitHub's raw files, never its API.
 2. It checks the sheet, the images it names, the manual, the natures and their requirements.
 3. It compares the repository with this kit, as published (§ 7).
 
-| Finding | Step | Log |
+| Finding | Step of CI | Log |
 |---|---|---|
 | Product the build would leave out of the catalog (§ 1) | Fails | Error, with the file and the field |
 | Any other fault of the sheet (§ 2) | Passes | Warning |
-| No poster, image of the sheet unreadable, or whose extension is not the format of its bytes (§ 3) | Passes | Warning |
+| No poster declared (§ 3) | Passes | Warning |
+| Image the sheet names absent, unreadable, or whose extension is not the format of its bytes (§ 3) | Passes | Warning |
 | File or image of the manual left out (§ 4) | Passes | Warning |
 | Natures: fault of the declaration, or requirement not met, at any status (§ 2) | Passes | Warning |
 | Gap with the kit (§ 7) | Passes | Warning, in the words of the site's report |

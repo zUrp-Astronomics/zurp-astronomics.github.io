@@ -3,7 +3,7 @@ Date: 2026-10-06
 Dernière révision: 2026-12-30
 Statut: actif — gabarit du mode d'emploi du kit (zUrp-Astronomics/.github → readme-kit/README.md), en français
 Référencé par: zurp-o-matic/readme-kit.mjs
-Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), fabZip (la fin du nom du zip de fabrication d'une carte, § 5) — ces quatre-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre ; members (assets, sheet : le dossier des ressources et le chemin de la fiche dans un dépôt produit), sheetFields (les champs de la fiche, ceux du moteur puis ceux de l'org, dans l'ordre : name, type, items — type, items —, required, means, pattern, values — ids : id, last —, poster, base, last), sections (id, title, titled, last), statuses (id, last), posterFormats (ext, last), check (source, config : l'adresse où la configuration du site est publiée telle quelle), natures (id ; custom — field — pour la nature `custom`, nul sinon ; requires — manual, manualFile, field, repoFile, anyOf — requires, de même forme —, said, last — ; last), releasedStatus (le statut publié, ou nul) — le § 9 les montre, et le § 2 posterFormats. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
+Marqueurs: siteUrl (le site, sans `/` final : les adresses du site — l'avatar, la plaque émaillée et la signature du pied de page, le JSON de statut et les badges de licence, `<produit>` à la place du slug, les cartes d'aperçu — s'écrivent ici), orgUrl, orgSettingsUrl, begin / end (kit.yml, header), footerBegin / footerEnd (kit.yml, footer) ; products (name, slug, repo, repoPath) ; espManifest (le nom exact du manifeste ESP), espWebToolsVersion (la version d'ESP Web Tools que charge le site), espChipFamilies (ses familles de puces, séparées par des virgules), fabZip (la fin du nom du zip de fabrication d'une carte, § 5) — ces quatre-là viennent du site (`readmeKitValues` de `src/lib/catalog-interpretation.mjs`), pas du moteur, siteRepo (le dépôt du site, `owner/nom`, à qui envoyer le signal) ; manualTabs (le vocabulaire des onglets du manuel, `site.yml` `product.manual.tabs`, dans l'ordre de la page : id, title, holds, last pour le dernier) ; signal (le workflow de signal que le kit écrit, null quand le dépôt du site est inconnu : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, siteRepo, event, secret, le secret de l'org qu'il envoie, watched — path, last : les motifs `paths` du workflow, ce qu'un push sur `main` doit toucher pour l'envoyer, dans son ordre) — le § 8 les montre ; members (assets, sheet : le dossier des ressources et le chemin de la fiche dans un dépôt produit), sheetFields (les champs de la fiche, ceux du moteur puis ceux de l'org, dans l'ordre : name, type, items — type, items —, required, means, pattern, values — ids : id, last —, poster, base, last), sections (id, title, titled, last), statuses (id, last), posterFormats (ext, last), check (le contrôle d'un dépôt produit dans sa CI : source, config — l'adresse où la configuration du site est publiée telle quelle —, file — le nom de l'étape de CI dans readme-kit/ —, workflow — le workflow entier : workflow, son chemin dans un dépôt produit, file, son nom dans readme-kit/, nodeVersion, la version de Node qu'il installe —, folders — path, last : les dossiers dont le build lit les workflows pour y trouver la ligne du contrôle), natures (id ; custom — field — pour la nature `custom`, nul sinon ; requires — manual, manualFile, field, repoFile, anyOf — requires, de même forme —, said, last — ; last), releasedStatus (le statut publié, ou nul) — le § 9 les montre, le § 2 posterFormats, et le § 8 check. Le § 6 change de délimiteurs (`<% %>`) le temps d'un extrait de workflow, dont les `${{ … }}` ne sont pas des marqueurs
 ---
 
 # Kit README — mode d'emploi
@@ -616,8 +616,16 @@ Il en va de même d'un champ de la fiche écrit par langue (§ 9).
   image de plus de 600 Ko dans le site construit. Une source plus lourde passe — une image qui
   dépasserait encore, une fois réencodée, est servie moins fine, puis moins large —, mais elle
   alourdit le dépôt : vise moins de 1 Mo, 1600 px de large au plus (le site ne sert pas plus large).
-- **Une image absente, hors de `9_Assets/` ou illisible n'est pas affichée**, et elle est signalée.
-  Un lien qui ne contenait qu'elle disparaît avec elle. Le reste du manuel est publié.
+- **Une image est écartée** dans l'un de ces cas :
+  - absente du dépôt : un chemin faux, un fichier qui n'a pas été poussé ;
+  - hors de `9_Assets/` : `../../7_Docs/plan.png` ;
+  - donnée par une adresse du web : `https://…`, un badge par exemple ;
+  - d'un autre format que ceux-là : `.svg`, `.gif` ;
+  - illisible : un fichier abîmé, ou qui n'est pas une image de l'un de ces formats.
+- **Une image écartée n'est pas affichée**, et un lien qui ne contenait qu'elle disparaît avec elle. La
+  page et le reste du manuel sont publiés. Le rapport du build et le contrôle de ton dépôt (§ 8) la
+  signalent, en nommant le fichier du manuel et l'image. **En mode strict (§ 9), elle fait échouer le
+  build du site**, et rien n'est publié.
 
 ### Le bloc Install dans Setup
 
@@ -652,14 +660,17 @@ nommant le dépôt et le fichier :
 
 - un fichier hors vocabulaire : un `.md` de `9_Assets/manual/` dont le nom n'est pas celui d'un
   onglet (voir « Demander un onglet »), ou qui n'est pas nommé `<nom>.<langue>.md` ;
-- une image écartée : absente, hors de `9_Assets/`, d'un autre format ou illisible ;
+- une image écartée (voir « Les images ») ;
 - un titre de niveau 1 (`# …`) ;
 - un lien vers une section absente (`#calibration` sans titre de ce nom dans le fichier visé), avec
   l'ancre écrite : le lien est publié, mais il ne mène à aucune section ;
 - un fichier illisible (pas du texte UTF-8).
 
-Aucun de ces problèmes ne retire le produit du site ni n'interrompt le build : le site publie, le
-rapport signale, et la correction se fait dans le dépôt du produit.
+Aucun de ces problèmes ne retire le produit du site : le site publie, le rapport signale, et la
+correction se fait dans le dépôt du produit. **En mode strict (§ 9)**, ceux qui laissent de côté une
+part du manuel font échouer le build : une image écartée, un `.md` qui n'est pas nommé
+`<nom>.<langue>.md`, un fichier illisible. Le rapport les range sous « Manual problems », et les
+autres, qui n'arrêtent jamais le build, sous « Notices of the organisation ».
 
 ## 8. Le workflow de signal, et ce que le build compare
 
@@ -690,18 +701,20 @@ Le kit n'écrit pas de workflow de signal : le dépôt du site, <{{{siteUrl}}}/>
 {{/signal}}
 
 **Ce que le build compare.** À chaque build, le site lit, dans chaque dépôt produit publié, son
-`README.md`{{#signal}} et son `{{{workflow}}}`{{/signal}}, et les compare à ce kit. Il signale :
+`README.md`{{#signal}} et son `{{{workflow}}}`{{/signal}}, les compare à ce kit, et cherche la ligne du
+contrôle (ci-dessous) dans ses workflows. Il signale :
 
 - un `README.md` absent ;
 - un bloc d'en-tête (`repos/<produit>.md`, § 2) absent du `README.md`, ou retouché ;
 - un bloc de pied de page (`footer.md`, § 2) absent du `README.md`, ou retouché ;
 {{#signal}}
-- un `{{{workflow}}}` absent, ou différent de [`{{{file}}}`]({{{file}}}).
+- un `{{{workflow}}}` absent, ou différent de [`{{{file}}}`]({{{file}}}) ;
 {{/signal}}
+- la ligne du contrôle absente : aucun fichier `.yml` ou `.yaml` de {{#check.folders}}`{{{path}}}/`{{^last}} ou de {{/last}}{{/check.folders}} ne la porte.
 
 **C'est un avis, jamais un échec** : le produit est publié quand même, et le build ne s'arrête pas,
 même en mode strict. Les avis sont dans le résumé du job `build` du déploiement du site (onglet
-**Actions**, « Members against the README kit »), chacun nommant le dépôt et le fichier ou le bloc.
+**Actions**, « Members against the README kit »), chacun nommant le dépôt et le fichier, le bloc ou la ligne.
 
 **La comparaison est faite à l'identique** : un écart est un écart, même dans un commentaire, même
 dans une fin de ligne. Un bloc est « retouché » quand le `README.md` en porte la première ou la
@@ -710,7 +723,43 @@ fiche nomme une autre image et que l'ancien bloc est encore en place (§ 2, « Q
 Pour effacer l'avis, remets le bloc, ou recopie le workflow, tel quel — sauf quand le fichier de
 l'image que montre le bloc manque ou est illisible : celle de `readmeImage:` (§ 2, « Si cette image
 manque ») ou, dans une fiche sans `readmeImage:`, l'affiche de `poster:`. Ne recolle rien alors :
-répare le fichier, au chemin que porte le bloc, et l'avis disparaît au build suivant.
+répare le fichier, au chemin que porte le bloc, et l'avis disparaît au build suivant. Pour la ligne du
+contrôle, installe le contrôle, ou remets sa ligne telle quelle, comme suit.
+
+### Le contrôle, dans la CI de ton dépôt
+
+Le contrôle dit, dans la CI de ton dépôt, ce que le build du site fera de lui, sans attendre ce build.
+À chaque run, il lit ta fiche, les images qu'elle nomme, ton manuel et tes natures avec le code du
+site, puis compare ton dépôt à ce kit, comme ci-dessus.
+
+- **Il échoue** quand le build retirerait le produit du site (§ 9, « Ce qui retire un produit du
+  site »), en nommant le fichier et le champ.
+- **Il passe** quand il ne trouve que d'autres écarts : chacun est un avertissement dans son journal.
+
+**Installe-le une seule fois**, de l'une de ces deux façons. Les deux fichiers sont en anglais, comme
+le workflow de signal.
+
+- **Le cas simple** : copie [`{{{check.workflow.file}}}`]({{{check.workflow.file}}}) vers `{{{check.workflow.workflow}}}` dans le dépôt du
+  produit. C'est un workflow entier, lancé à chaque push et à chaque pull request ; il ne demande
+  aucun secret.
+- **Ton projet a déjà une CI** : pose l'étape de [`{{{check.file}}}`]({{{check.file}}}) dans un de ses workflows, sous les
+  `steps:` d'un job qui a déjà récupéré le dépôt (`actions/checkout`) et qui a `node`
+  {{{check.workflow.nodeVersion}}} ou plus récent.
+
+**Sa ligne ne se retouche pas.** Le workflow et l'étape portent la même, celle qui commence par
+`node --input-type=module`, et elle est la même pour tous les produits. Le build la cherche telle
+quelle dans les fichiers `.yml` et `.yaml` posés directement dans {{#check.folders}}`{{{path}}}/`{{^last}} ou {{/last}}{{/check.folders}}, pas dans
+leurs sous-dossiers : changée d'un caractère, elle n'est plus trouvée. Du reste du workflow, rien
+n'est comparé.
+{{#signal}}
+
+Un push qui n'ajoute que `{{{check.workflow.workflow}}}` n'envoie pas le signal : l'avis disparaît au
+déploiement suivant du site, au plus tard celui de la nuit.
+{{/signal}}
+
+**Rien d'autre à tenir à jour** : à chaque run, la ligne récupère le contrôle et la configuration du
+site à <{{{check.source}}}>. Un changement des règles arrive dans ta CI en 5 minutes au plus. Quand elle ne
+peut pas les récupérer, elle avertit qu'aucun contrôle n'a eu lieu (`NO CHECK RAN`), et l'étape passe.
 
 ## 9. La fiche d'un produit : la norme, et ce qui arrive hors norme
 
@@ -733,11 +782,11 @@ Dans l'ordre d'une fiche :
   produit du site (ci-dessous, « Ce qui retire un produit »).
 - **Attendu** : la norme du site. Absent (ou écrit vide), le produit est publié sans lui, et le
   rapport le signale.
-- **Facultatif** : absent, le produit est publié sans lui, et rien n'est signalé, sauf dans trois
-  cas : l'affiche, `poster` (« Pas d'affiche », ci-dessous : un avis, qui fait échouer le mode
-  strict) ; le libellé `custom`, quand `kinds:` porte la nature `custom` ; un champ qu'exige une
-  nature que la fiche déclare (« Les natures d'un projet », ci-dessous). Ces deux derniers sont des
-  avis, jamais un échec.
+- **Facultatif** : absent, le produit est publié sans lui, et le rapport n'en dit rien, sauf dans
+  trois cas : l'affiche, `poster` (« Pas d'affiche déclarée », ci-dessous) ; le libellé `custom`,
+  quand `kinds:` porte la nature `custom` ; un champ qu'exige une nature que la fiche déclare (« Les
+  natures d'un projet », ci-dessous). Dans ces trois cas, c'est un avis, jamais un échec, même en
+  mode strict.
 
 Un `text` est un texte non vide ; un `number`, un nombre ; un `list`, une liste non vide d'éléments
 de son type ; une valeur `opaque`, toute valeur YAML, lue telle qu'écrite. Ce que le site déduit du
@@ -807,10 +856,14 @@ par la casse (`Released` pour `released`) est ramené à la forme de la liste, s
 - **Un champ que la fiche n'a pas à porter** — inconnu (une faute de frappe, le champ d'une autre
   organisation) ou que le site déduit (le slug, la release…) — : il est ignoré, le produit est
   publié.
-- **Pas d'affiche** — aucune déclarée, un fichier absent, ou des octets qui ne sont pas une image —
-  : le produit est publié sans affiche. Sa page montre son nom en titre, sa tuile de la page
-  d'accueil n'a pas d'image, et sa carte d'aperçu (§ 3) est dessinée sans elle. L'en-tête de son
-  README n'a pas d'image non plus, sauf si la fiche en nomme une par `readmeImage` (§ 2).
+- **Pas d'affiche déclarée** — la fiche n'a pas de `poster:` — : c'est permis. Le produit est publié
+  sans affiche, et le rapport le dit par un avis qui ne fait jamais échouer le build, même en mode
+  strict. Sa page montre son nom en titre, sa tuile de la page d'accueil n'a pas d'image, et sa carte
+  d'aperçu (§ 3) est dessinée sans elle. L'en-tête de son README n'a pas d'image non plus, sauf si la
+  fiche en nomme une par `readmeImage` (§ 2).
+- **Une affiche déclarée qui manque** — un fichier absent, ou des octets qui ne sont pas une image — :
+  le produit est publié sans affiche, de la même façon, mais c'est une faute : elle fait échouer le
+  mode strict.
 - **L'image de `readmeImage` manque** — un fichier absent, ou des octets qui ne sont pas une image — :
   le produit est publié, et l'en-tête de son README montre l'affiche (§ 2). Rien ne change sur le
   site, qui ne montre jamais cette image. Ne pas déclarer `readmeImage` n'est pas un écart.
@@ -824,10 +877,11 @@ alternatif, sur sa page comme sur sa tuile.
 du site, onglet **Actions**), qui nomme le dépôt, la fiche et le champ, la valeur écrite et celles
 de la liste pour une section ou un statut : « Sections or statuses out of the vocabulary », « Fields
 of a sheet expected and missing », « Fields of a sheet left out, ill-formed », « Fields of a sheet
-ignored, unknown or deduced », « Products without a poster », « Images of a README header left out ».
+ignored, unknown or deduced », « Posters declared and left out, absent or undecodable », « Products
+that declare no poster, optional », « Images of a README header left out ».
 **Un avis n'arrête jamais le build** hors du mode strict. Le mode strict est la clé `strict` de la
 configuration du site, publiée telle quelle à <{{{check.source}}}{{{check.config}}}> : quand elle vaut `true`, chacun de ces écarts,
-sauf un champ ignoré, fait échouer le build, et rien n'est publié.
+sauf un champ ignoré et une affiche non déclarée, fait échouer le build, et rien n'est publié.
 
 Une faute de frappe se corrige dans la fiche. Une section, un statut ou un champ que le projet veut
 voir dans la norme se demande, selon la règle qui suit.
@@ -873,8 +927,8 @@ produit : ni une valeur hors de la liste, ni un champ attendu absent, ni l'affic
 ### Les natures d'un projet
 
 `kinds:` dit ce qu'est le projet : ses natures, chacune l'une de celles-ci — une liste vide, ou pas
-de `kinds:`, n'en déclare aucune. Ce que chacune demande est ce que la configuration du site en
-déclare :
+de `kinds:`, n'en déclare aucune : le contrôle de ton dépôt (§ 8) le fait remarquer, le rapport n'en
+dit rien. Ce que chacune demande est ce que la configuration du site en déclare :
 
 {{#natures}}
 - `{{{id}}}` : {{#custom}}seulement son libellé, `{{{field}}}:` dans la fiche, ce qu'est le projet, écrit quand `kinds:` porte `{{{id}}}`, et seulement alors{{/custom}}{{^custom}}{{^requires}}aucune exigence{{/requires}}{{#requires}}{{#manual}}un fichier du manuel, `{{{manualFile}}}`, lisible et non vide (une langue suffit, § 7){{/manual}}{{#field}}le champ `{{{field}}}` dans la fiche, bien formé{{/field}}{{#repoFile}}le fichier `{{{repoFile}}}` à la racine du dépôt{{/repoFile}}{{#anyOf}}l'un de : {{#requires}}{{#manual}}un fichier du manuel, `{{{manualFile}}}`, lisible et non vide (une langue suffit, § 7){{/manual}}{{#field}}le champ `{{{field}}}` dans la fiche, bien formé{{/field}}{{#repoFile}}le fichier `{{{repoFile}}}` à la racine du dépôt{{/repoFile}}{{#anyOf}}{{{said}}}{{/anyOf}}{{^last}} ; ou {{/last}}{{/requires}}{{/anyOf}}{{^last}} ; et {{/last}}{{/requires}}{{/custom}}.

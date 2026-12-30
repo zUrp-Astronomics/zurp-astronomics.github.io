@@ -10,9 +10,10 @@
 # or impossible. The rest is published and said in a warning: a section or a status out of the
 # vocabulary is published as written, a field the organisation expects and the sheet does not write
 # is said missing and the product published without it, an ill-formed field is left out, an unknown
-# field of its sheet is ignored, a product without a valid poster (none declared, its file absent,
-# unreadable or of a format not admitted) is published without one. No list of products is kept by
-# hand. If GitHub cannot be read,
+# field of its sheet is ignored, a product without a poster is published without one: none declared is
+# permitted, a notice that never fails the strict mode (`strict` of zurp-o-matic.yml); one declared
+# whose file is absent, unreadable or of a format not admitted is a fault, which fails it. No list of
+# products is kept by hand. If GitHub cannot be read,
 # the build fails and Pages keeps serving the previous deployment. The catalog found — each product, its origin, its « Source »
 # link — and what was skipped, with the reason, are in the build log and in the job summary of
 # `build` (zurp-o-matic/catalog/report.mjs, through GITHUB_STEP_SUMMARY).
@@ -41,7 +42,8 @@
 #
 # THE README KIT follows EVERY deployment (job `org-readme`): generated from the catalog this build
 # used (zurp-o-matic/readme-kit.mjs reads the build's snapshot, never GitHub again), it replaces
-# profile/README.md (the organisation README) and readme-kit/ (product README headers, user guide)
+# profile/README.md (the organisation README) and readme-kit/ (product README headers, user guide, the
+# signal workflow, the workflow and the step of CI of the check of a member, and that check)
 # in zUrp-Astronomics/.github, with the snapshot of the catalog this build used and its report
 # (zurp-o-matic/snapshot.json, zurp-o-matic/report.md: the next build compares itself with that
 # snapshot, zurp-o-matic/catalog/compare.mjs). Before anything is published, in `build`, every URL of the site the

@@ -1,6 +1,7 @@
 // The integrity check of the engine's folder (integrity.mjs): on a copy of the folder in a
 // temporary root, its manifest written there first, the check passes the intact copy and refuses a
-// byte changed, a file added, a file removed — naming the file, its change, and the repair.
+// byte changed, a file added, a file removed — naming the file, its change, and the repair. A site's
+// repository holding the copy, cloned by git with `core.autocrlf=true`, gives back its bytes.
 //
 // The folder as delivered is never compared here, nor its manifest read: the copy's manifest is
 // written by the regeneration command before any case, so these tests hold whatever the delivered
@@ -39,7 +40,7 @@ function copy() {
 /** The lines of a refusal that name the repair: the folder replaced whole, and the line endings. */
 function assertRepair(out, name) {
   assert.match(out, new RegExp(`Repair: replace the folder ${name}/ whole by the folder of the version of the engine you installed`));
-  assert.match(out, /core\.autocrlf=true rewrites the line endings of the text files/);
+  assert.match(out, /^Line endings: .*\/\.gitattributes keeps git from rewriting them, whatever core\.autocrlf says\./m);
 }
 
 test('1. the manifest written names every file of the engine\'s folder but itself — its suite, its data set and a hidden file included —, each with the SHA-256 of its bytes', () => {
@@ -97,5 +98,35 @@ test('4. the check refuses a folder without its manifest, or with a malformed on
     assert.match(refused.stderr, error, what);
     assertRepair(refused.stderr, name);
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('5. a site\'s repository holding the folder, committed and cloned with core.autocrlf=true, gives it back byte for byte, and the check passes — whatever the site\'s own .gitattributes', () => {
+  const name = basename(ENGINE);
+  for (const [what, attributes] of [['a site without .gitattributes', null], ['a site that asks for CRLF', '* text=auto eol=crlf\n']]) {
+    const { root, dir } = copy();
+    const box = mkdtempSync(join(tmpdir(), 'engine-clone-'));
+    // git as it is, without the settings of the machine: core.autocrlf is the test's.
+    writeFileSync(join(box, 'gitconfig'), '[core]\n\tautocrlf = true\n\tsafecrlf = false\n[user]\n\tname = Site\n\temail = site@example.org\n');
+    const env = { ...process.env, GIT_CONFIG_GLOBAL: join(box, 'gitconfig'), GIT_CONFIG_NOSYSTEM: '1' };
+    for (const key of ['GIT_DIR', 'GIT_WORK_TREE', 'GIT_INDEX_FILE', 'GIT_ATTR_SOURCE']) delete env[key];
+    const git = (...args) => {
+      const done = spawnSync('git', args, { cwd: root, encoding: 'utf8', env });
+      assert.equal(done.status, 0, `git ${args.join(' ')}: ${done.error ?? done.stderr}`);
+    };
+    writeFileSync(join(root, 'page.md'), 'a file of the site\n');
+    if (attributes !== null) writeFileSync(join(root, '.gitattributes'), attributes);
+    git('init', '--quiet');
+    git('add', '--all', '--force');
+    git('commit', '--quiet', '--no-verify', '--message', 'site');
+    git('clone', '--quiet', root, join(box, 'clone'));
+
+    const cloned = join(box, 'clone', name);
+    assert.equal(readFileSync(join(box, 'clone', 'page.md'), 'utf8'), 'a file of the site\r\n', `${what}: git rewrites the line endings of the site`);
+    assert.deepEqual(entriesOf(cloned), entriesOf(dir), what);
+    for (const path of [MANIFEST, ...entriesOf(dir).map((f) => f.path)]) assert.ok(readFileSync(join(cloned, path)).equals(readFileSync(join(dir, path))), `${what}: ${path}, other bytes`);
+    const ok = run(join(box, 'clone'));
+    assert.equal(ok.status, 0, `${what}: ${ok.stdout}${ok.stderr}`);
+    for (const folder of [root, box]) rmSync(folder, { recursive: true, force: true });
   }
 });

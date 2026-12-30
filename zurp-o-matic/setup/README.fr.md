@@ -3,7 +3,7 @@
 **Date** : 2026-12-05
 **Dernière révision** : 2026-12-30
 **Statut** : actif — la mise en place du moteur, d'une organisation GitHub vide à un site en ligne, en français
-**Référencé par** : `zurp-o-matic/setup/README.md` (sa version anglaise), le `README.fr.md` du dépôt du moteur, son manuel français (`9_Assets/manual/`)
+**Référencé par** : `zurp-o-matic/setup/README.md` (sa version anglaise), le `README.fr.md` du dépôt du moteur, son manuel français (`9_Assets/manual/`), `zurp-o-matic/CHANGELOG.fr.md`
 
 [English](README.md) · **Français**
 
@@ -39,7 +39,7 @@ Ce guide met en place le site d'une organisation GitHub, d'une organisation vide
 |---|---|
 | Site, `Acme-Tools/acme-tools.github.io` | Site Astro, dossier du moteur `zurp-o-matic/`, configuration `zurp-o-matic.yml`, workflow `.github/workflows/deploy.yml` (référence : [`deploy.yml`](deploy.yml)) |
 | README de l'organisation, `Acme-Tools/.github`, public | Fichiers écrits par chaque déploiement, listés ci-dessous. GitHub affiche `profile/README.md` sur la page de l'organisation |
-| Membres : chaque dépôt public qui contient une fiche | Fiche, assets, workflow de signal, étape de CI qui contrôle le dépôt tel que le build le lira |
+| Membres : chaque dépôt public qui contient une fiche | Fiche, assets, workflow de signal, workflow ou étape de CI qui contrôle le dépôt tel que le build le lira |
 
 Un déploiement n'écrit dans aucun autre dépôt que `Acme-Tools/.github`.
 
@@ -52,7 +52,8 @@ Un déploiement n'écrit dans aucun autre dépôt que `Acme-Tools/.github`.
 | `readme-kit/repos/` | En-tête du README de chaque membre |
 | `readme-kit/footer.md` | Pied de page des README des membres |
 | `readme-kit/zurp-site.yml` | Workflow de signal. Non écrit quand le dépôt du site est inconnu (`siteRepo`, § 11) |
-| `readme-kit/member-check.yml` | Étape de CI du contrôle d'un membre |
+| `readme-kit/zurp-check.yml` | Workflow du contrôle d'un membre |
+| `readme-kit/member-check.yml` | Étape de CI du contrôle d'un membre, pour un membre qui a déjà une CI |
 | `readme-kit/check/` | Contrôle d'un membre, et la configuration qu'il lit |
 | `readme-kit/hardware/product.yml.example` | Exemple de fiche, pour un nouveau membre. Dossier et nom : `members` de la configuration |
 | `readme-kit/member-readme.md` | Squelette de README, pour un nouveau membre |
@@ -61,12 +62,13 @@ Un déploiement n'écrit dans aucun autre dépôt que `Acme-Tools/.github`.
 
 ### Mise à jour du site
 
-1. Un membre change : une release, ou un push sur `main` d'un fichier que lit le build (assets, `repoFiles`, licence, README, workflow de signal, CI).
+1. Un membre change : une release, ou un push sur `main` d'un fichier que surveille son workflow de signal (assets, `repoFiles`, licence, README, workflow de signal, `.gitea/workflows/ci.yml`).
 2. Son workflow de signal envoie l'événement `zurp-catalog` au dépôt du site, avec le secret d'organisation `ZURP_SITE_DISPATCH`.
 3. Le déploiement du site lit chaque dépôt public de l'organisation, construit le site et le déploie.
 4. Le déploiement pousse le kit, le snapshot et le rapport dans `Acme-Tools/.github`, avec le secret `README_SYNC_TOKEN`.
 
-Un rebuild quotidien rattrape un signal perdu.
+Un rebuild quotidien rattrape un signal perdu. Un push qui ne change qu'un autre workflow du membre,
+celui du contrôle compris, n'envoie aucun signal : le déploiement suivant le lit.
 
 ## 2. Le dépôt du site et le moteur
 
@@ -78,12 +80,52 @@ Un rebuild quotidien rattrape un signal perdu.
 | GitHub Pages, à une autre adresse | Déclarer `siteRepo` (§ 11) |
 | Autre hébergeur | Déclarer `siteRepo` (§ 11) et remplacer le job `deploy` du workflow |
 
+### Où prendre le moteur
+
+Prendre le moteur dans sa dernière release, jamais dans la branche `main`, qui peut être entre deux
+versions. La release porte deux fichiers : `zurp-o-matic-<tag>.zip`, le dossier `zurp-o-matic/`, et sa
+somme `zurp-o-matic-<tag>.zip.sha256`.
+
+1. Aller à la racine du site.
+2. Remplacer `<owner>/<repository>` par le dépôt du moteur, puis lancer ces commandes. Elles lisent le tag de la dernière release, téléchargent les deux fichiers, vérifient la somme, et déballent le dossier à la racine du site, à la place de celui qui s'y trouve :
+
+   ```sh
+   REPO='<owner>/<repository>'   # le dépôt du moteur
+   SITE=$PWD                     # la racine du site
+   TAG=$(curl -fsSL -o /dev/null -w '%{url_effective}' "https://github.com/$REPO/releases/latest")
+   TAG=${TAG##*/}
+   (cd "$(mktemp -d)" &&
+     curl -fsSLO "https://github.com/$REPO/releases/download/$TAG/zurp-o-matic-$TAG.zip" &&
+     curl -fsSLO "https://github.com/$REPO/releases/download/$TAG/zurp-o-matic-$TAG.zip.sha256" &&
+     sha256sum -c "zurp-o-matic-$TAG.zip.sha256" &&
+     rm -rf "$SITE/zurp-o-matic" &&
+     unzip -q "zurp-o-matic-$TAG.zip" -d "$SITE")
+   ```
+
+3. Si le téléchargement échoue avec l'erreur 404, la release n'a pas de fichier joint. Extraire le dossier de son tag, dans le même shell :
+
+   ```sh
+   (cd "$(mktemp -d)" &&
+     git clone -q --bare --depth 1 --branch "$TAG" "https://github.com/$REPO.git" engine.git &&
+     git -C engine.git -c core.autocrlf=false archive -o ../engine.tar "$TAG" zurp-o-matic &&
+     rm -rf "$SITE/zurp-o-matic" &&
+     tar -xf engine.tar -C "$SITE")
+   ```
+
+| Cas | Résultat |
+|---|---|
+| Dépôt du moteur | Celui où vous lisez ce guide sur GitHub. Depuis un site déjà installé : la page `buildStamp().page` y mène (§ 4) |
+| Dernière release | L'adresse `releases/latest` y mène ([Linking to releases](https://docs.github.com/en/repositories/releasing-projects-on-github/linking-to-releases#linking-to-the-latest-release)) |
+| Téléchargement qui échoue, ou somme différente | Les commandes s'arrêtent. Le dossier en place n'est pas touché |
+| Dossier extrait du tag | Pas de somme d'un zip. `node zurp-o-matic/integrity.mjs` vérifie chaque fichier contre le manifeste du dossier |
+| Système sans `sha256sum`, comme macOS | Remplacer `sha256sum -c` par `shasum -a 256 -c` |
+
 ### Installation du moteur
 
-1. Copier le dossier `zurp-o-matic/` en entier à la racine du site, à côté de `package.json`.
+1. Mettre le dossier `zurp-o-matic/` de la dernière release, en entier, fichiers cachés compris, à la racine du site, à côté de `package.json` : « Où prendre le moteur », ci-dessus.
 2. Déclarer les dépendances npm ci-dessous dans `dependencies` du `package.json` du site.
 3. Ajouter à `package.json` un script `build` qui construit le site (`astro build`). Le déploiement lance `npm run build`.
-4. Lancer `npm install`, puis commiter `package.json` et `package-lock.json`.
+4. Lancer `npm install`, puis commiter `package.json` et `package-lock.json`. L'avertissement sur le script d'installation d'`esbuild` ne demande aucune action (ci-dessous).
 5. Créer `.node-version` à la racine du site, et le commiter.
 6. Ajouter `dist/`, `.astro/`, `node_modules` et `.zurp-catalog/` au `.gitignore` du site.
 7. Vérifier le dossier : `node zurp-o-matic/integrity.mjs`.
@@ -110,6 +152,10 @@ Le moteur tourne sur Node 24 ou plus récent. Il n'a pas de `package.json` à lu
 | `mustache` | `4.2.0` | Gabarits du kit README. Épingler cette version exacte : la vérification des gabarits dépend de son code interne |
 | `sharp` | `^0.35.5` | Affiches, images des manuels, texte dans une image (§ 4.3) |
 | `esp-web-tools` | `10.4.0` | Outil d'installation (§ 4.1). Épingler cette version exacte : les manifestes des membres sont validés contre elle, et la suite du moteur échoue sans elle |
+
+Avec npm 11.19.1, la version livrée avec Node 24.22.3, `npm install` et `npm ci` écrivent
+`1 package has install scripts not yet covered by allowScripts: esbuild@0.28.2 (postinstall: node install.js)`,
+et réussissent. Aucune action n'est nécessaire : `esbuild` marche, et écrit le même contrôle d'un membre, que son script tourne ou non.
 
 ### La version de Node, `.node-version`
 
@@ -186,6 +232,38 @@ files:
 
 Le contrat du module est l'en-tête de `zurp-o-matic/catalog/interpretation.mjs`.
 
+### Le README de l'organisation sans gabarit
+
+Les gabarits du moteur montrent les textes que donne la configuration, et n'ajoutent aucune phrase.
+Chaque clé est facultative.
+
+1. Écrire les textes du site et la présentation dans des fichiers du site.
+2. Les nommer dans `zurp-o-matic.yml`, avec le champ de fiche à montrer pour chaque projet :
+
+```yaml
+projectSummary: tagline     # un texte de sheetFields
+
+files:
+  simulator: catalog-simulator
+  dist: dist
+  readmeKitSiteTexts: content/site.yml      # name, tagline, signature
+  readmeKitSections: content/catalog.yml    # les titres des sections
+  readmeKitPitch: content/pitch.md          # du Markdown, après un front matter
+```
+
+| Partie du README de l'organisation | Source | Sans elle |
+|---|---|---|
+| Titre | `name` de `files.readmeKitSiteTexts` | `org` |
+| Phrase sous le titre | `tagline` de `files.readmeKitSiteTexts` | Rien |
+| Présentation, sous l'en-tête | `files.readmeKitPitch`, son Markdown tel qu'il est écrit | Rien |
+| Titre de chaque section | `files.readmeKitSections` | L'identifiant de la section |
+| Texte sous le nom de chaque projet | Champ de sa fiche que nomme `projectSummary`, dans chaque langue où il est écrit | Rien |
+| Dernière ligne | `signature` de `files.readmeKitSiteTexts` | Rien |
+
+Ces textes, sauf la présentation, sont montrés en texte brut : le Markdown et le HTML n'y sont pas
+interprétés. Pour une autre mise en page, remplacer `org-readme.md` ou `projects-table.md`, comme
+ci-dessous.
+
 ### Les gabarits du kit README
 
 | Cas | Résultat |
@@ -223,6 +301,10 @@ chaque build.
 2. Ajouter le rapport à `astro.config.mjs`.
 3. Lire le catalogue dans les pages.
 4. Rendre les produits décrits au § 5, « Ce que les pages doivent rendre ».
+5. Suivre la check-list du § 8.4.
+
+Pour voir un site complet, ouvrir celui que donne, avec son code, la section « Démonstration » du README
+du dépôt du moteur. Ce dépôt est celui d'où le moteur est pris (§ 2).
 
 ### La collection, `src/content.config.ts`
 
@@ -593,11 +675,23 @@ qui n'est pas un fichier du manuel livré par le moteur en lève une.
 
 Avec `markdown-it` et `html: false`, le n-ième titre de la liste est le n-ième titre de la page.
 
-Le site décide du rendu, de l'`id` de chaque titre, des onglets, des images, des fichiers et des langues
-montrés, et de ce que devient un lien dont le fichier ou la section est absent.
+Les images d'un manuel sont dans le produit. Le moteur n'écrit aucun `<img>` : le site relie chaque image
+que montre un texte à celle que le moteur livre.
+
+| Champ | Valeur |
+|---|---|
+| `files[].images[].src` | Image montrée par le fichier, son adresse telle que `markdown-it` la donne dans `src` |
+| `files[].images[].target` | Chemin de cette image dans le dépôt, ou `null` pour une adresse sur le web ou un chemin hors du dépôt |
+| `manual.images[].source` | Chemin dans le dépôt d'une image livrée. Une image dont le `target` n'est aucun `source` n'est pas livrée, et le rapport dit pourquoi |
+| `manual.images[].image` | L'image pour une page : `src`, `width` et `height`, comme Astro donne une image locale. Dans la collection `repoProducts` seulement |
+| `manual.images[].file` | Nom de son fichier dans `.zurp-catalog/manual/`, pour un script lancé après le build |
+
+Le site décide du rendu, de l'`id` de chaque titre, des onglets, de la place et de la taille des images,
+des fichiers et des langues montrés, et de ce que devient un lien dont le fichier ou la section est
+absent, ou une image non livrée.
 
 Dans cet exemple, la page tient chaque texte du manuel dans un élément dont l'`id` est `<name>.<lang>`
-(`setup.en`) :
+(`setup.en`). Le fichier `src/lib/manual.mjs` :
 
 ```js
 import MarkdownIt from 'markdown-it';
@@ -613,8 +707,25 @@ function hrefOf(link, product, tabs) {
   return link.sectionFound ? `${text}.${encodeURIComponent(link.section)}` : text;
 }
 
+// L'image d'un texte : celle que le moteur livre, jamais plus large que son conteneur. Une image non livrée
+// laisse son texte alternatif : son adresse, écrite pour GitHub, ne mène à rien sur le site.
+function placeImage(token, product, file) {
+  const target = file.images.find((i) => i.src === token.attrGet('src'))?.target;
+  const delivered = product.manual.images.find((i) => i.source === target);
+  if (!delivered) {
+    // `target` est null ou absent de `images` : le rapport du build la nomme.
+    const alt = markdown.renderer.renderInlineAsText(token.children, markdown.options, {});
+    Object.assign(token, { type: 'text', tag: '', content: alt });
+    return;
+  }
+  const { src, width, height } = delivered.image;
+  // Les dimensions réservent la place de l'image avant son chargement.
+  const attributes = { src, width, height, loading: 'lazy', style: 'max-width: 100%; height: auto' };
+  for (const [name, value] of Object.entries(attributes)) token.attrSet(name, String(value));
+}
+
 // Le HTML de `file`, un des fichiers de l'onglet `name` ; `tabs` : les noms des onglets que montre la page.
-// Les images restent telles qu'écrites : les placer est au site.
+// `product` : le `data` d'une entrée de la collection `repoProducts`.
 export function manualHtml(product, name, file, tabs) {
   const tokens = markdown.parse(file.markdown, {});
   const headings = manualHeadings(file.markdown);
@@ -623,12 +734,40 @@ export function manualHtml(product, name, file, tabs) {
     if (anchor) title.attrSet('id', `${name}.${file.lang}.${anchor}`);
   });
   for (const token of tokens.flatMap((t) => t.children ?? [])) {
+    if (token.type === 'image') placeImage(token, product, file);
     if (token.type !== 'link_open') continue;
     token.attrSet('href', hrefOf(manualLink(product, file.file, token.attrGet('href')), product, tabs));
   }
   return markdown.renderer.render(tokens, markdown.options, {});
 }
 ```
+
+Une page qui montre chaque texte du manuel, `src/pages/[slug].astro` :
+
+```astro
+---
+import { getCollection } from 'astro:content';
+import { manualHtml } from '../lib/manual.mjs';
+
+export async function getStaticPaths() {
+  const products = (await getCollection('repoProducts')).map((entry) => entry.data);
+  return products.map((product) => ({ params: { slug: product.slug }, props: { product } }));
+}
+
+const { product } = Astro.props;
+const names = product.manual?.tabs.map((tab) => tab.id) ?? [];
+---
+<h1>{product.name}</h1>
+{product.manual?.tabs.map((tab) => tab.files.map((file) => (
+  <section id={`${tab.id}.${file.lang}`} lang={file.lang} set:html={manualHtml(product, tab.id, file, names)} />
+)))}
+```
+
+| Image de l'exemple | Rendu |
+|---|---|
+| Livrée par le moteur | L'image d'origine, copiée par Astro dans `dist/` |
+| Plus large que son conteneur | Réduite à la largeur du conteneur, ses proportions gardées |
+| Non livrée : absente, hors du dossier d'assets, sur le web, d'un format refusé ou illisible | Son texte alternatif, à sa place |
 
 | Lien de l'exemple | Mène à |
 |---|---|
@@ -664,7 +803,7 @@ Le format est dans l'en-tête de `simulatorBackend`, `zurp-o-matic/catalog/sourc
 | Dossier `repos/` absent | Le build échoue |
 | Aucun membre dans `repos/` | Catalogue vide : le kit README s'arrête |
 
-Pour remplir le simulateur avec seedfault, le projet fictif complet du § 8.1 :
+Pour remplir le simulateur avec seedfault, le projet d'homologation du § 8.1 :
 
 ```sh
 node zurp-o-matic/seedfault.mjs --out catalog-simulator/repos/seedfault  # <files.simulator>/repos/seedfault
@@ -708,12 +847,13 @@ le site et le kit.
 | Membre écarté | Reste du catalogue publié | Échec |
 | Champ d'une fiche mal formé | Publié sans | Échec |
 | Champ attendu et manquant | Publié sans | Échec |
-| Affiche écartée : non déclarée, fichier absent ou indécodable | Publié sans | Échec |
+| Affiche déclarée et écartée : fichier absent ou indécodable | Publié sans | Échec |
 | Image d'en-tête de README (`readmeImage`) écartée : fichier absent ou indécodable | Publié sans | Échec |
 | Release ignorée : date illisible | Publié sans | Échec |
 | Fichier ou image d'un manuel écarté | Publié sans | Échec |
 | Partie écartée par l'interprétation | Publié sans | Échec |
 | Section ou statut hors du vocabulaire | Publié tel quel | Échec |
+| Affiche non déclarée | Publié sans, signalé | Publié sans, signalé |
 | Champ d'une fiche ignoré : inconnu ou déduit par le moteur | Signalé | Signalé |
 | Nature mal déclarée, ou exigence d'une nature non remplie | Signalé | Signalé |
 | Avis de l'interprétation | Signalé | Signalé |
@@ -739,7 +879,8 @@ Toute autre faute laisse le membre publié :
 | Champ de `sheetFields` non `optional`, non écrit | Publié sans | `sheet-field-missing` |
 | Section ou statut hors du vocabulaire, casse mise à part | Publié tel quel | `sheet-off-vocabulary` |
 | `poster` ou `readmeImage` hors du dossier des assets, ou d'une extension refusée | Jamais lu, publié sans | `sheet-field-left-out` |
-| `poster` non déclaré, ou son fichier absent ou indécodable | Publié sans affiche | `poster-left-out` |
+| Fichier de `poster` absent ou indécodable | Publié sans affiche | `poster-left-out` |
+| `poster` non déclaré : permis, pas une faute | Publié sans affiche | `poster-undeclared` |
 | Fichier de `readmeImage` absent ou indécodable | Publié sans | `readme-image-left-out` |
 | `readmeImage` non déclaré | Publié sans | Aucun |
 
@@ -829,6 +970,18 @@ ses valeurs viennent de `zurp-o-matic.yml` et de GitHub.
 | Lancement manuel | GitHub Actions |
 | `schedule`, une fois par jour | Rattrape un signal perdu. Sans lui, un signal perdu attend le déploiement suivant |
 
+### Runs annulés
+
+Plusieurs signaux en peu de temps laissent des runs marqués « Cancelled » dans les Actions du dépôt du
+site. C'est normal : aucune action n'est nécessaire.
+
+| Élément | Valeur |
+|---|---|
+| Cause | `concurrency` du workflow, groupe `pages` : un run en cours, un en attente. Un nouveau run prend la place de celui qui attend, que GitHub annule ([Control the concurrency of workflows and jobs](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency)) |
+| Run en cours | Jamais annulé par un nouveau : `cancel-in-progress: false` |
+| Changements des runs annulés | Dans le dernier run : chaque run relit tous les membres sur GitHub, à son build |
+| Run à regarder | Le dernier. Il doit réussir |
+
 ### Tester les contrôles propres du site
 
 1. Copier un `dist/` construit.
@@ -893,7 +1046,7 @@ Documentation de GitHub :
 Le job `org-readme` pousse dans un autre dépôt que le sien. Le `GITHUB_TOKEN` du job ne peut pas le
 faire.
 
-1. Créer un jeton d'accès personnel à granularité fine (*fine-grained personal access token*) avec les réglages ci-dessous.
+1. Créer un jeton d'accès personnel à granularité fine (*fine-grained personal access token*) avec les réglages ci-dessous. Cette adresse ouvre le formulaire avec son nom, son propriétaire, sa durée et sa permission déjà remplis : `https://github.com/settings/personal-access-tokens/new?name=README_SYNC_TOKEN&target_name=Acme-Tools&expires_in=90&contents=write`. Remplacer `Acme-Tools` par votre organisation, et `90` par le nombre de jours. Choisir le dépôt à la main : l'adresse ne peut pas le donner.
 2. Si l'organisation exige l'approbation des jetons à granularité fine, le faire approuver par un propriétaire. D'ici là, le jeton reste `pending` et ne lit que les ressources publiques.
 3. L'enregistrer comme secret nommé `README_SYNC_TOKEN` dans le dépôt du site : Settings → Secrets and variables → Actions. Un secret d'organisation que le dépôt du site peut lire convient aussi.
 4. Noter sa date d'expiration (§ 7.5).
@@ -910,6 +1063,7 @@ faire.
 | Sujet | Documentation de GitHub |
 |---|---|
 | Propriétaire de la ressource, accès aux dépôts, approbation. L'exemple « Push access to repositories » est `contents=write` | [Managing your personal access tokens — Creating a fine-grained personal access token](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#creating-a-fine-grained-personal-access-token) |
+| Paramètres de l'adresse du formulaire : `name`, `target_name`, `expires_in` (1 à 366, ou `none`), et une permission. Aucun ne donne le dépôt | [Managing your personal access tokens — Supported query parameters](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#supported-query-parameters) |
 | Permission Contents | [Permissions required for fine-grained personal access tokens — Contents](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-contents) |
 | Blocage, approbation et durée de vie maximale des jetons à granularité fine dans une organisation | [Setting a personal access token policy for your organization](https://docs.github.com/en/organizations/managing-programmatic-access-to-your-organization/setting-a-personal-access-token-policy-for-your-organization) |
 
@@ -919,15 +1073,22 @@ Le workflow de signal de chaque membre, `zurp-site.yml` du kit README, envoie l'
 `zurp-catalog` au dépôt du site (`POST /repos/{owner}/{repo}/dispatches`). Il lit le jeton dans le
 secret d'organisation `ZURP_SITE_DISPATCH`.
 
-1. Créer un jeton d'accès personnel à granularité fine avec les réglages ci-dessous.
+1. Créer un jeton d'accès personnel à granularité fine avec les réglages ci-dessous. Adresse du formulaire déjà rempli, comme au § 7.3 : `https://github.com/settings/personal-access-tokens/new?name=ZURP_SITE_DISPATCH&target_name=Acme-Tools&expires_in=90&contents=write`. Remplacer `Acme-Tools` et `90`, et choisir le dépôt à la main.
 2. Le faire approuver, si l'organisation l'exige (§ 7.3).
 3. Ouvrir, dans l'organisation, Settings → Secrets and variables → Actions → New organization secret.
 4. Nommer le secret `ZURP_SITE_DISPATCH`, et coller le jeton.
 5. Régler Repository access sur All repositories.
 6. Noter la date d'expiration du jeton (§ 7.5).
 
-Avec la CLI GitHub, cette commande remplace les étapes 3 à 5 :
-`gh secret set --org Acme-Tools ZURP_SITE_DISPATCH --visibility all`. Sans `--visibility`, seuls les
+Avec la CLI GitHub, ces commandes remplacent les étapes 3 à 5 :
+
+```sh
+gh auth login --scopes "admin:org"    # une fois : le droit de gérer les secrets d'une organisation
+gh secret set --org Acme-Tools ZURP_SITE_DISPATCH --visibility all
+```
+
+`gh` n'a pas le droit `admin:org` par défaut ([Using secrets in GitHub Actions — Creating secrets for an organization](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-organization)).
+Un propriétaire de l'organisation confirme la connexion dans un navigateur. La seconde commande demande le jeton. Sans `--visibility`, seuls les
 dépôts privés reçoivent le secret, et les membres sont publics ([Using secrets in GitHub Actions — Creating secrets for an organization](https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets#creating-secrets-for-an-organization)).
 
 | Réglage | Valeur |
@@ -941,6 +1102,7 @@ dépôts privés reçoivent le secret, et les membres sont publics ([Using secre
 | Sujet | Documentation de GitHub |
 |---|---|
 | Permission Contents, `POST /repos/{owner}/{repo}/dispatches` : write | [Permissions required for fine-grained personal access tokens — Contents](https://docs.github.com/en/rest/authentication/permissions-required-for-fine-grained-personal-access-tokens#repository-permissions-for-contents) |
+| Paramètres de l'adresse du formulaire | [Managing your personal access tokens — Supported query parameters](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens#supported-query-parameters) |
 | Point d'accès qui reçoit le signal | [Create a repository dispatch event](https://docs.github.com/en/rest/repos/repos#create-a-repository-dispatch-event) |
 
 | Repository access du secret | Membres qui le reçoivent |
@@ -995,8 +1157,9 @@ Aucun jeton personnel n'est stocké ([Making authenticated API requests with a G
 ### 8.1 Avant lui : seedfault, un membre pour homologuer l'installation
 
 Il faut un membre au premier déploiement : le kit README refuse un catalogue vide, et rien n'est
-déployé. Le moteur fournit seedfault, un projet fictif complet : une fiche, une affiche, un manuel en
-deux langues avec une image.
+déployé. Le moteur fournit seedfault, le projet d'homologation de zurp-o-matic. Il sert à vérifier que
+le moteur s'est bien déployé. Il est complet : une fiche, une affiche, un manuel en deux langues avec
+une image.
 
 1. Depuis la racine du site, écrire son dépôt dans un dossier absent ou vide :
 
@@ -1043,7 +1206,7 @@ La commande ne demande ni build, ni réseau, ni jeton.
 1. Pousser le site sur `main`, ou lancer le workflow à la main : Actions → Deploy to GitHub Pages → Run workflow.
 2. Lire le rapport du catalogue, dans le résumé du job `build`. Le moteur l'écrit en anglais.
 3. Vérifier les points listés à la fin de cette section.
-4. Relancer le workflow, et vérifier la comparaison avec le snapshot.
+4. Relancer le workflow, et attendre sa fin. Puis le lancer une troisième fois, et vérifier les commits avec le tableau « Déploiement » ci-dessous.
 
 | Partie du rapport | Contenu |
 |---|---|
@@ -1064,13 +1227,25 @@ comparison: no snapshot published (Acme-Tools/.github, zurp-o-matic/snapshot.jso
 | Lisible | `comparison: with the snapshot published (Acme-Tools/.github, zurp-o-matic/snapshot.json), 3 product(s) — 0 problem(s)` |
 | Illisible : pas du JSON, pas un snapshot, ou d'un autre contrat | Problème `comparison-impossible`, rapporté. Le build n'échoue pas |
 
+Chaque déploiement se compare au snapshot du précédent, et publie le résultat de la comparaison dans son
+propre snapshot et son propre rapport. Un résultat qui change fait un commit.
+
+| Déploiement | Commit de `org-readme` |
+|---|---|
+| Premier | Tous les fichiers : aucun snapshot n'était publié |
+| Deuxième, quand rien n'a changé | `zurp-o-matic/snapshot.json` et `zurp-o-matic/report.md` : la comparaison passe de « no snapshot published » à « with the snapshot published » |
+| Troisième, quand rien n'a changé | Aucun : « README kit, snapshot and report already up to date » |
+| Celui qui publie un membre ajouté ou retiré | Le changement |
+| Le suivant, quand rien d'autre n'a changé | Un commit de plus, des deux mêmes fichiers : la comparaison donne le nombre de produits du snapshot publié, qui a changé |
+| Celui d'après, quand rien d'autre n'a changé | Aucun |
+
 | Point à vérifier | Attendu |
 |---|---|
 | URL du site, donnée par le job `deploy` | Le site est en ligne |
 | `Acme-Tools/.github` | Un nouveau commit du déploiement, avec chaque fichier listé au § 1 |
 | Page de l'organisation sur GitHub | Le README de l'organisation |
 | `https://raw.githubusercontent.com/Acme-Tools/.github/HEAD/readme-kit/check/zurp-o-matic.yml`, sans être connecté | La configuration de l'organisation |
-| Deuxième déploiement, quand rien n'a changé | `org-readme` ne commite rien : « README kit, snapshot and report already up to date » |
+| Troisième déploiement, quand rien n'a changé | `org-readme` ne commite rien |
 
 ### 8.3 L'installation homologuée, et seedfault retiré
 
@@ -1099,6 +1274,34 @@ Pour retirer seedfault :
 Le rapport de ce déploiement dit `product gone since the last deployment`. Le rapport suivant ne le dit
 plus.
 
+### 8.4 La check-list d'un site fini
+
+1. Faire chaque point du premier tableau, et le vérifier sur le site en ligne.
+2. Préparer les fichiers du second tableau, et les donner à l'humain avec l'adresse de chaque réglage.
+3. Dire ce qui est fait, et ce qui attend l'humain.
+
+Ce que l'agent fait seul :
+
+| Point | Fait quand |
+|---|---|
+| Favicon | Chaque page a un `<link rel="icon">`, dont le fichier est dans `dist/` |
+| Page 404 | `src/pages/404.astro` existe, et une adresse qui n'existe pas la montre. GitHub Pages sert `404.html` ([Creating a custom 404 page](https://docs.github.com/en/pages/getting-started-with-github-pages/creating-a-custom-404-page-for-your-github-pages-site)) |
+| Carte d'aperçu | Chaque page a `og:title`, `og:description` et `og:image`, l'adresse `https://` complète d'une image de `dist/`. Pour y dessiner un texte : § 4.3 |
+| Rendu sur mobile | À 360 px de large, aucune page ne défile de côté : accueil, produit, manuel avec son image, tableaux, page 404 |
+| Produit sans affiche | Sa carte, sa page et sa carte d'aperçu ne montrent aucune image cassée (§ 5) |
+| Chaque langue | Chaque page est lue dans chaque langue : textes, titre, bouton, `<html lang>` (§ 4.2) |
+| README de l'organisation | `profile/README.md` montre le nom, la phrase, la présentation et les titres des sections (§ 3) |
+| Nom, description et adresse de l'organisation | Réglés : `gh api --method PATCH /orgs/Acme-Tools -f name='…' -f description='…' -f blog='https://acme-tools.github.io'`. La description a 160 caractères au plus, et le compte est propriétaire ([Update an organization](https://docs.github.com/en/rest/orgs/orgs#update-an-organization)) |
+| Description de chaque dépôt | Réglée, avec l'adresse de sa page : `gh repo edit Acme-Tools/<repository> --description '…' --homepage '…'` ([Update a repository](https://docs.github.com/en/rest/repos/repos#update-a-repository)) |
+| Workflow de contrôle des membres | Chaque membre a `.github/workflows/zurp-check.yml`, ou l'étape dans sa CI, et le rapport ne dit plus que sa ligne manque (§ 9). seedfault reste sans elle (§ 8.3) |
+
+Ce que l'agent demande à l'humain :
+
+| Point | Préparé par l'agent | Réglage | Pourquoi l'humain |
+|---|---|---|---|
+| Avatar de l'organisation | Une image carrée, lisible en petit | `https://github.com/organizations/Acme-Tools/settings/profile` → Upload new picture | GitHub ne décrit que ce réglage ([Changing your organization's profile picture](https://docs.github.com/en/organizations/collaborating-with-groups-in-organizations/customizing-your-organizations-profile#changing-your-organizations-profile-picture)), et [Update an organization](https://docs.github.com/en/rest/orgs/orgs#update-an-organization) n'a aucun paramètre pour lui |
+| Carte d'aperçu de chaque dépôt, celui du site et `.github` compris | Une image par dépôt : PNG, JPG ou GIF de moins de 1 Mo, 1280 × 640 px | `https://github.com/Acme-Tools/<repository>/settings` → Social preview → Edit → Upload an image | GitHub ne décrit que ce réglage ([Customizing your repository's social media preview](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/customizing-your-repositorys-social-media-preview)). Qu'aucune API ne le permette : *(non vérifié)* |
+
 ## 9. Les membres
 
 Envoyer les membres à leur guide, `readme-kit/README.md` de `Acme-Tools/.github`. Le kit le génère à
@@ -1112,7 +1315,8 @@ chaque déploiement, d'après la configuration.
 | Fiche, images et manuel, dans le dossier d'assets | Champs, requis ou non, sections, statuts, formats |
 | Natures, `kinds` de la fiche : ce que le projet dit être | Ce qu'exige chaque nature, d'après `natures` (§ 11). Une exigence non remplie est un avertissement du contrôle, à tout statut |
 | Workflow de signal, `.github/workflows/zurp-site.yml` | Copié une fois, tel quel. Il lui faut le secret d'organisation `ZURP_SITE_DISPATCH` (§ 7.4) |
-| Étape de CI, `readme-kit/member-check.yml` | Collée une fois dans la CI du membre. Elle récupère le contrôle depuis `Acme-Tools/.github` à chaque run (§ 7.2) |
+| Workflow du contrôle, `readme-kit/zurp-check.yml` | Copié une fois, tel quel, en `.github/workflows/zurp-check.yml`. Il ne lui faut aucun secret. Il récupère le contrôle depuis `Acme-Tools/.github` à chaque run (§ 7.2) |
+| Étape de CI, `readme-kit/member-check.yml` | Pour un membre qui a déjà une CI : collée une fois dans celle-ci, à la place du workflow du contrôle. Elle récupère le même contrôle |
 | Fichiers à joindre à une release pour être installable, quand le site utilise l'outil d'installation (§ 4.1) | Fichiers, leurs noms, règles du manifeste ESP Web Tools, banc |
 | En-tête et pied de page du README | Collés une fois. L'en-tête est collé de nouveau quand la fiche lui nomme une autre image (`readmeImage`, sinon `poster`) |
 
@@ -1126,22 +1330,35 @@ Un écart avec le kit ne fait jamais échouer le build, ni le contrôle d'un mem
 | CI du membre | Les écarts de ce membre, dans les mêmes mots, en avertissements |
 | Annotations du run du déploiement | 10 avertissements par étape au plus, la limite de GitHub. Au-delà, la dernière annotation compte les autres et renvoie à `zurp-o-matic/report.md` |
 
+Le build cherche la ligne du contrôle dans les fichiers `.yml` et `.yaml` placés directement dans
+`.github/workflows/` et `.gitea/workflows/` du membre. Il s'arrête au premier fichier qui la contient.
+
+| Endroit de la ligne | Requêtes à l'API de GitHub, par membre et par build |
+|---|---|
+| `.github/workflows/zurp-check.yml` | 1 |
+| `.gitea/workflows/ci.yml` | 2 |
+| Un autre workflow, ou aucun | 2, plus 1 par dossier listé et 1 par autre workflow lu |
+
 ## 10. Mettre à jour le moteur
 
-1. Supprimer le dossier `zurp-o-matic/`, et copier le nouveau à sa place.
-2. Vérifier le dossier : `node zurp-o-matic/integrity.mjs`.
-3. Comparer la version de Node au § 2. Créer `.node-version` si le site n'en a pas : l'étape « Setup Node » de la référence le lit.
-4. Comparer les dépendances npm au § 2. Déclarer dans le `package.json` du site chacune de celles qui sont ajoutées ou changées.
-5. Lancer `npm install`, puis commiter `package.json` et `package-lock.json`.
-6. Comparer `zurp-o-matic/setup/deploy.yml` au `.github/workflows/deploy.yml` du site. Recopier chaque étape du moteur ajoutée ou changée, et garder les contrôles propres du site à leur place.
-7. Vérifier la configuration : `node zurp-o-matic/config.mjs org`. Corriger chaque clé qu'elle nomme : inconnue, manquante ou mal formée.
-8. Lancer la suite du moteur depuis la racine du site : `node --test zurp-o-matic/test/*.test.mjs`. Elle prouve la nouvelle version sur le Node et le `package-lock.json` du site.
+1. Noter la version installée : la première section de `zurp-o-matic/CHANGELOG.fr.md`, dans le dossier en place.
+2. Remplacer le dossier `zurp-o-matic/` par celui de la dernière release, fichiers cachés compris : les commandes du § 2, « Où prendre le moteur », vérifient le nouveau, suppriment l'ancien, et déballent le nouveau à sa place.
+3. Vérifier le dossier : `node zurp-o-matic/integrity.mjs`.
+4. Dans le [changelog](../CHANGELOG.fr.md) du nouveau dossier, lire « Actions » de chaque version après celle installée, la nouvelle comprise, de la plus ancienne à la plus récente. Faire chaque action dont le cas est celui du site, avec les étapes ci-dessous.
+5. Comparer la version de Node au § 2. Créer `.node-version` si le site n'en a pas : l'étape « Setup Node » de la référence le lit.
+6. Comparer les dépendances npm au § 2. Déclarer dans le `package.json` du site chacune de celles qui sont ajoutées ou changées.
+7. Lancer `npm install`, puis commiter `package.json` et `package-lock.json`.
+8. Comparer `zurp-o-matic/setup/deploy.yml` au `.github/workflows/deploy.yml` du site. Recopier chaque étape du moteur ajoutée ou changée, et garder les contrôles propres du site à leur place.
+9. Vérifier la configuration : `node zurp-o-matic/config.mjs org`. Corriger chaque clé qu'elle nomme : inconnue, manquante ou mal formée.
+10. Lancer la suite du moteur depuis la racine du site : `node --test zurp-o-matic/test/*.test.mjs`. Elle prouve la nouvelle version sur le Node et le `package-lock.json` du site.
 
 | Cas | Résultat |
 |---|---|
+| Pas de `CHANGELOG.fr.md` dans le dossier en place | La version installée est la `v1.0.1` ou une version antérieure. Si elle n'est pas connue, lire les actions à partir de la `v1.0.0` |
 | Fichier du dossier modifié, ajouté ou manquant | `integrity.mjs` échoue et le nomme. Le déploiement lance ce contrôle avant le build, et s'arrête |
 | Correction faite dans le dossier | Perdue à la mise à jour suivante |
-| Checkout qui réécrit les fins de ligne (`core.autocrlf=true` de git) | `integrity.mjs` échoue : les octets ont changé. Son message donne cette cause |
+| Git réglé pour réécrire les fins de ligne (`core.autocrlf=true`) | Sans effet sur le dossier : son `.gitattributes` garde ses octets. Le site n'ajoute rien |
+| `.gitattributes` du dossier, un fichier caché, non copié | `integrity.mjs` échoue et le nomme |
 | `zurp-o-matic.yml` | Non remplacé : il est hors du dossier |
 
 Quand lancer les deux contrôles entre deux mises à jour : § 5.
@@ -1177,6 +1394,7 @@ Quand lancer les deux contrôles entre deux mises à jour : § 5.
 | `readmeKit.releasedStatus` | non | aucun | Statut de `vocabulary.statuses`, écrit comme il l'est là. Le gabarit reçoit les produits de ce statut dans une liste à part, par section. Le rapport liste à part les exigences d'une nature non remplies à ce statut |
 | `readmeKit.futureSection` | non | aucune | Section de `vocabulary.sections`, écrite comme elle l'est là. Le gabarit reçoit ses produits dans une liste à part, sans ceux de `readmeKit.releasedStatus` |
 | `sheetFields` | oui | — | Champs d'une fiche que l'organisation ajoute à ceux du moteur, dans l'ordre d'un produit : `<name>: { type, optional?, … }`, décrits plus bas. `{}` pour aucun. Un champ d'une fiche qui n'est ni du moteur ni déclaré ici est ignoré et rapporté, et le produit est publié |
+| `projectSummary` | non | aucun : aucun texte sous le nom d'un projet | Nom du champ de `sheetFields`, de type `text`, que le gabarit du moteur montre sous le nom de chaque projet dans le README de l'organisation (§ 3), dans chaque langue où il est écrit. Un projet sans ce champ n'a pas cette ligne. Un nom absent de `sheetFields`, ou d'un autre type, est refusé |
 | `artifacts` | non | aucun : aucun fichier joint à une release n'est lu | Fichiers joints à une release que lit le moteur : les deux clés ci-dessous |
 | `artifacts.kinds` | oui (quand `artifacts` est écrit) | — | Sortes de fichier, `<kind>: { match, fetch }`, décrites plus bas |
 | `artifacts.select` | oui (quand `artifacts` est écrit) | — | Sortes qui désignent la release lue : la plus récente qui porte un fichier de l'une d'elles. Au moins une quand il y a une sorte |
@@ -1187,7 +1405,7 @@ Quand lancer les deux contrôles entre deux mises à jour : § 5.
 | `files.readmeKitTemplates` | non | aucun : les gabarits du moteur | Dossier des gabarits du kit README de l'organisation, et de son `kit.yml` (§ 3) |
 | `files.readmeKitSiteTexts` | non | aucun | Fichier YAML des textes du site, décrit plus bas |
 | `files.readmeKitSections` | non | aucun : une section est titrée par son identifiant | Fichier YAML des titres des sections : `sections`, une liste de `{ id, title }`. Une section sans titre dans ce fichier, du vocabulaire ou non, est titrée par son identifiant, et le kit le dit |
-| `files.readmeKitPitch` | non | aucun | Fichier Markdown, avec un front matter, de la présentation du README de l'organisation. Donné au gabarit `org-readme.md` de l'organisation : le gabarit du moteur ne la montre pas |
+| `files.readmeKitPitch` | non | aucun | Fichier Markdown, avec un front matter, de la présentation du README de l'organisation, montrée sous son en-tête (§ 3). Aussi donnée au gabarit `org-readme.md` de l'organisation, sous le nom `pitch` |
 | `files.dist` | oui | — | Dossier du site construit (le `dist` d'Astro). Chaque URL du site que cite le kit doit en être un fichier |
 | `files.interpretation` | non | aucun : le moteur livre ce qu'il lit | Module du site qui interprète ce qui a été lu (§ 3). Le moteur n'importe aucun autre module du site |
 
@@ -1195,7 +1413,7 @@ Quand lancer les deux contrôles entre deux mises à jour : § 5.
 
 | Clé du fichier | Usage |
 |---|---|
-| `name`, `tagline`, `signature` | Donnés au gabarit `org-readme.md` de l'organisation. Le gabarit du moteur ne les montre pas |
+| `name`, `tagline`, `signature` | Textes du README de l'organisation : son titre, la phrase sous ce titre, sa dernière ligne (§ 3). Aussi donnés au gabarit `org-readme.md` de l'organisation, sous ces noms |
 | `affiliation` | Dans `signature`, `{{name}}` et `{{affiliation}}` sont remplacés par les valeurs de ces deux clés |
 | `product.manual.tabs` | Liste de `{ id, title, holds }` : titre et contenu de chaque onglet de `vocabulary.manualTabs`, pour le guide des membres. Quand la liste est écrite, un onglet qui ne les a pas est titré par son identifiant, et le kit le dit |
 

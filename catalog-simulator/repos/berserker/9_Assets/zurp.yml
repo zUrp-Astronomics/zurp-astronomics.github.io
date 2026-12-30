@@ -26,7 +26,7 @@ description:
     surfaces. Open hardware all the way down — BOM, STEP, G-code, firmware.
 
 # Pas de `poster:` : le produit sans affiche du simulateur (ticket #120) — le build le publie sans
-# affiche, un avis `poster-left-out` au rapport ; le site le rend sans image.
+# affiche, un avis `poster-undeclared` au rapport ; le site le rend sans image.
 posterAlt: >-
   Berserker poster on a worn, chipped cream plate: an orange-plated mechanical centaur archer with
   antlers, glowing eyes and a mane of orange flames draws its bow and looses a laser arrow, hooves

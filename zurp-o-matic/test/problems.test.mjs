@@ -109,6 +109,7 @@ test('2. the severity is the kind\'s, from the one table: a product not publishe
     'product-skipped': 'unpublished',
     'sheet-field-left-out': 'partial',
     'poster-left-out': 'partial',
+    'poster-undeclared': 'notice',
     'readme-image-left-out': 'partial',
     'sheet-field-missing': 'partial',
     'sheet-field-ignored': 'notice',
@@ -288,8 +289,8 @@ test('7. the strict mode fails on each kind of problem of the read that leaves s
   assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'poster-left-out', 'product-skipped', 'readme-image-left-out', 'release-ignored', 'sheet-field-left-out', 'sheet-field-missing', 'sheet-off-vocabulary']);
   assert.deepEqual(
     Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(),
-    ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'product-gone', 'release-receded', 'sheet-field-ignored'],
-    'the comparison\'s, the notice of the organisation, the members against the README kit, a field of a sheet ignored, the natures declared wrong and their requirements not met: reported only',
+    ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'poster-undeclared', 'product-gone', 'release-receded', 'sheet-field-ignored'],
+    'the comparison\'s, the notice of the organisation, the members against the README kit, a poster not declared, a field of a sheet ignored, the natures declared wrong and their requirements not met: reported only',
   );
   for (const k of Object.keys(KINDS)) assert.equal(failsStrict({ kind: k }), STRICT_KINDS.includes(k), k);
 

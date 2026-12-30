@@ -28,7 +28,7 @@ import { fixedOf, productLangs, sheetValue, versionsOf } from '../src/lib/langua
 import { shelfId } from '../src/lib/home.mjs';
 import { licenseStamps } from '../src/lib/license-stamp.mjs';
 import { readmeKitValues, withInterpretation } from '../src/lib/catalog-interpretation.mjs';
-import { SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW } from '../zurp-o-matic/catalog/member-kit.mjs';
+import { CHECK_NODE, CHECK_STEP, CHECK_WORKFLOW, KIT_CHECK, SIGNAL_EVENT, SIGNAL_SECRET, SIGNAL_WORKFLOW, WORKFLOW_DIRS, checkLine, checkSource } from '../zurp-o-matic/catalog/member-kit.mjs';
 import { ESP_CHIP_FAMILIES, ESP_WEB_TOOLS_VERSION } from '../src/lib/install.mjs';
 import { SIGNATURE_WIDTH, signaturePng, signatureTexts } from '../src/lib/signature-image.mjs';
 
@@ -432,7 +432,7 @@ test('11. a field absent from a product is empty in the README kit: never the va
 });
 
 // 12 ------------------------------------------------------------------------------------------------
-test('12. the guide of the kit says to copy the signal workflow as is, once, what sends it, to which repository and with which secret — each value from the view of its template —, and what the build compares in each member: a notice, never a failure, as is', async () => {
+test('12. the guide of the kit says to copy the signal workflow as is, once, what sends it, to which repository and with which secret — each value from the view of its template —, what the build compares in each member: a notice, never a failure, as is —, and the check of a member: what it does, how to put it in place, where the build looks for its line, never edited', async () => {
   const root = tempRoot();
   const { snapshotFile } = await built(root);
   const out = join(root, 'kit');
@@ -476,9 +476,27 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   has(s8, `- un \`README.md\` absent ;\n`, 'no README');
   has(s8, '- un bloc d\'en-tête (`repos/<produit>.md`, § 2) absent du `README.md`, ou retouché ;\n', 'the header block');
   has(s8, '- un bloc de pied de page (`footer.md`, § 2) absent du `README.md`, ou retouché ;\n', 'the footer block');
-  has(s8, `- un \`${SIGNAL_WORKFLOW}\` absent, ou différent de [\`${file}\`](${file}).\n`, 'the workflow');
+  has(s8, `- un \`${SIGNAL_WORKFLOW}\` absent, ou différent de [\`${file}\`](${file}) ;\n`, 'the workflow');
+  const folders = (list, or) => list.map((d) => `\`${d}/\``).join(or);
+  has(s8, `- la ligne du contrôle absente : aucun fichier \`.yml\` ou \`.yaml\` de ${folders(WORKFLOW_DIRS, ' ou de ')} ne la porte.\n`, 'the line of the check');
   has(s8, "**C'est un avis, jamais un échec** : le produit est publié quand même, et le build ne s'arrête pas,\nmême en mode strict.", 'a notice');
   has(s8, "**La comparaison est faite à l'identique** : un écart est un écart, même dans un commentaire, même\ndans une fin de ligne.", 'as is');
+  // The check of a member: when it fails and when it passes; the workflow to copy or the step to paste,
+  // each a file of the kit that holds the line; the folders the build looks for it in; never edited.
+  const checkFile = basename(KIT_CHECK);
+  const stepFile = basename(CHECK_STEP);
+  has(s8, '- **Il échoue** quand le build retirerait le produit du site (§ 9,', 'the check fails');
+  has(s8, "- **Il passe** quand il ne trouve que d'autres écarts", 'the check passes');
+  has(s8, `copie [\`${checkFile}\`](${checkFile}) vers \`${CHECK_WORKFLOW}\` dans le dépôt`, 'the workflow to copy, where');
+  has(s8, `pose l'étape de [\`${stepFile}\`](${stepFile}) dans un de ses workflows`, 'the step, for a project that has a CI');
+  has(s8, '**Sa ligne ne se retouche pas.**', 'the line is never edited');
+  has(s8, `posés directement dans ${folders(WORKFLOW_DIRS, ' ou ')}, pas dans\nleurs sous-dossiers`, 'the folders');
+  const line = checkLine(checkSource(config.orgReadmeRepo));
+  assert.ok(line.startsWith('node --input-type=module ') && s8.includes('`node --input-type=module`'), 'the line, by its first words');
+  for (const name of [checkFile, stepFile]) assert.ok(readFileSync(join(out, 'readme-kit', name), 'utf8').includes(line), `${name}: holds the line`);
+  // A push of that workflow alone does not signal the site: no path the signal watches takes it.
+  has(s8, `Un push qui n'ajoute que \`${CHECK_WORKFLOW}\` n'envoie pas le signal`, 'no signal');
+  assert.ok(!pushed.some((p) => p === CHECK_WORKFLOW || (p.startsWith('.github/') && p.includes('*'))), `the signal does not watch ${CHECK_WORKFLOW}: ${pushed}`);
   // The earlier passages on the signal point to § 8.
   has(guide, '`9_Assets/` modifié… : son workflow de signal, § 8)', 'the introduction');
   has(guide, "le workflow de signal du dépôt (`zurp-site.yml`, § 8)", '§ 6');
@@ -491,12 +509,19 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   const signal = { workflow: SIGNAL_WORKFLOW, file, siteRepo: config.siteRepo, event: SIGNAL_EVENT, secret: SIGNAL_SECRET };
   // The paths it watches: the workflow's, the workflow itself among them — the view's `workflow`.
   const watched = (workflow) => pushed.map((p) => (p === SIGNAL_WORKFLOW ? workflow : p)).map((path, i, all) => ({ path, last: i === all.length - 1 }));
-  const view = (changed = {}) => ({
+  const check = {
+    file: stepFile,
+    source: checkSource(config.orgReadmeRepo),
+    workflow: { workflow: CHECK_WORKFLOW, file: checkFile, nodeVersion: CHECK_NODE },
+    folders: WORKFLOW_DIRS.map((path, i, all) => ({ path, last: i === all.length - 1 })),
+  };
+  const view = (changed = {}, checkChanged = {}) => ({
     siteUrl: config.site,
     orgUrl: `https://github.com/${config.org}`,
     signal: { ...signal, ...changed, watched: watched(changed.workflow ?? signal.workflow) },
+    check: { ...check, ...checkChanged },
   });
-  const render = (changed) => passage(Mustache.render(template, view(changed)));
+  const render = (changed, checkChanged) => passage(Mustache.render(template, view(changed, checkChanged)));
   assert.equal(render(), s8, 'the view of the test is the kit\'s, for § 8');
   const CHANGED = { file: 'signal-of-test.yaml', workflow: '.forge/ci/signal-of-test.yaml', siteRepo: 'Other-Org/other-site', secret: 'OTHER_DISPATCH_SECRET' };
   const where = {
@@ -514,6 +539,15 @@ test('12. the guide of the kit says to copy the signal workflow as is, once, wha
   }
   const allChanged = render(CHANGED);
   for (const key of Object.keys(CHANGED)) assert.ok(!allChanged.includes(signal[key]), `${key}: ${signal[key]} written in the template`);
+  // So are those of the check.
+  const otherCheck = render(undefined, {
+    file: 'step-of-test.yaml',
+    source: 'https://raw.test/check/',
+    workflow: { workflow: '.forge/ci/check-of-test.yaml', file: 'check-of-test.yaml', nodeVersion: '99' },
+    folders: [{ path: '.forge/ci', last: true }],
+  });
+  for (const value of ['`step-of-test.yaml`', '<https://raw.test/check/>', '`.forge/ci/check-of-test.yaml`', '`check-of-test.yaml`', '\n  99 ou plus récent', '`.forge/ci/`']) has(otherCheck, value, 'a value of the check, from the view');
+  for (const value of [stepFile, check.source, CHECK_WORKFLOW, checkFile, ...WORKFLOW_DIRS.map((d) => `\`${d}/\``)]) assert.ok(!otherCheck.includes(value), `${value} written in the template`);
 
   // `siteRepo` from the configuration too: declared, the guide names it.
   const declared = tempRoot();

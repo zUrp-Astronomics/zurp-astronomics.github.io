@@ -25,9 +25,12 @@ import { isBuiltin } from 'node:module';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { build } from 'esbuild';
 import { siteRoot } from '../config.mjs';
 import { SNAPSHOT_DIR } from '../catalog/loader.mjs';
+import { CHECK_NODE } from '../catalog/member-kit.mjs';
+import { notInstalled } from '../packages.mjs';
+
+const { build } = await import('esbuild').catch(notInstalled('esbuild'));
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -58,7 +61,7 @@ export async function bundleCheck(outfile, { from = process.cwd() } = {}) {
     bundle: true,
     platform: 'node',
     format: 'esm',
-    target: 'node24',
+    target: `node${CHECK_NODE}`,
     metafile: true,
     logLevel: 'silent',
     legalComments: 'inline',

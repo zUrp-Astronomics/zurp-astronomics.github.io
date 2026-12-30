@@ -133,19 +133,20 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (`zurp-o-matic/readme-kit/`, dont le guide du membre généré depuis la configuration), chacun
   remplacé par le fichier de même nom du dossier que nomme `files.readmeKitTemplates`
   (`content/readme-kit/`). Le site en remplace cinq : `guide.md`, `org-readme.md`,
-  `product-footer.md`, `product-header.md` et `projects-table.md`. Quatre restent ceux du moteur, en
-  anglais : `signal-workflow.md` (le workflow de signal), `member-check.md` (l'étape de CI du
-  contrôle des membres), `member-readme.md` (le squelette du README d'un membre) et
-  `member-sheet.md` (l'exemple de fiche d'un membre). `content/readme-kit/kit.yml` n'est pas un
+  `product-footer.md`, `product-header.md` et `projects-table.md`. Cinq restent ceux du moteur, en
+  anglais, exprès : `signal-workflow.md` (le workflow de signal), `check-workflow.md` (le workflow du
+  contrôle d'un membre, `readme-kit/zurp-check.yml`), `member-check.md` (l'étape de CI du même
+  contrôle, pour un membre qui a déjà une CI), `member-readme.md` (le squelette du README d'un membre)
+  et `member-sheet.md` (l'exemple de fiche d'un membre). `content/readme-kit/kit.yml` n'est pas un
   gabarit : il porte les textes courts de l'org, lus à part et donnés à chaque gabarit. Le
   README de l'organisation est tout en anglais : son accroche et l'affiliation de sa signature
   (`kit.yml`, `orgReadme`) et les titres des sections (`content/readme-kit/sections.yml`) sont des
   copies de `content/en.yml`, à changer avec lui (`test/kit.test.mjs` le vérifie) ; son pitch est
   `content/home/pitch.en.md`. Le
   kit publie aussi le contrôle d'un membre, emballé par `member-check/bundle.mjs`, et la
-  configuration de l'org telle quelle (`readme-kit/check/`), que la ligne de CI de
-  `readme-kit/member-check.yml` récupère sur `raw.githubusercontent.com` à chaque run d'un membre ;
-  le build signale en avis un membre dont `.gitea/workflows/ci.yml` n'a pas cette ligne. Il est
+  configuration de l'org telle quelle (`readme-kit/check/`), que la ligne du contrôle, la même dans `readme-kit/zurp-check.yml` et `readme-kit/member-check.yml`, récupère sur
+  `raw.githubusercontent.com` à chaque run d'un membre ; le build signale en avis un membre dont aucun
+  workflow (`.yml` ou `.yaml` de `.github/workflows/` et de `.gitea/workflows/`) n'a cette ligne. Il est
   poussé dans `zUrp-Astronomics/.github` avec le snapshot du catalogue et son rapport ;
   `readme-kit/README.md` dit quels gabarits existent, ce que reçoit chacun, comment les remplacer
   (une autre langue comprise) et où le kit est publié.
@@ -185,8 +186,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   [--root <dépôt>] [--repo <nom>] [--kit <kit>]` — rouge (sortie 1) seulement sur ce que le build écarterait
   (`product-skipped` : la fiche, le slug) ; tout le reste en avertissement, la sortie à 0 : ce que le
   build publie sans, ou tel qu'écrit hors du vocabulaire (champ inconnu ou déduit, champ mal formé,
-  champ que l'org attend et que la fiche n'écrit pas, pas d'affiche, image de `readmeImage`
-  écartée, section ou statut hors du vocabulaire publié tel qu'écrit), une affiche, une image de
+  champ que l'org attend et que la fiche n'écrit pas, affiche non déclarée, ou déclarée et
+  écartée, image de `readmeImage` écartée, section ou statut hors du vocabulaire publié tel qu'écrit), une affiche, une image de
   `readmeImage` ou du manuel dont l'extension n'est pas le format, une faute de déclaration des
   natures, une exigence non remplie à tout statut, aucune nature déclarée, une part du manuel laissée
   de côté, un écart avec le kit README ; sortie 2 sur une commande mal formée, une configuration
@@ -199,7 +200,8 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   rejoue `## Test` sur l'arbre de base avec le harnais de la tête ; y comparer le dossier livré
   rendrait rouge la base de toute PR qui touche un test du moteur.
 - Mettre à jour le moteur : remplacer le dossier `zurp-o-matic/` entier par celui de zurp-o-matic
-  (son manifeste compris), jamais l'éditer ici ; puis `node zurp-o-matic/integrity.mjs` et `## Test`.
+  (son manifeste et ses fichiers cachés compris : sans `.gitattributes`, `integrity.mjs` échoue), jamais
+  l'éditer ici ; faire ce que demande `zurp-o-matic/CHANGELOG.fr.md` pour chaque version prise ; puis `node zurp-o-matic/integrity.mjs` et `## Test`.
 
 ## Conventions
 
@@ -243,8 +245,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (`sheet-field-missing`), le produit publié sans lui ; une section ou un statut qui ne
   diffère du vocabulaire que par la casse est ramené à la forme du vocabulaire, sans avis (`Released`
   devient `released`) ; hors du vocabulaire, il est publié tel qu'écrit, jamais réécrit
-  (`sheet-off-vocabulary`) ; un produit sans affiche valide (aucune déclarée, fichier absent,
-  illisible ou d'un format non admis) est publié sans affiche (`poster-left-out`) ; une
+  (`sheet-off-vocabulary`) ; un produit sans affiche est publié sans elle : non déclarée, c'est permis,
+  un simple avis (`poster-undeclared`) ; déclarée mais absente ou illisible, c'est une faute
+  (`poster-left-out`) ; une
   image de `readmeImage` absente ou illisible est écartée (`readme-image-left-out`), et l'en-tête du
   README montre l'affiche. Dans `vocabulary`, la configuration n'accepte que `sections`, `statuses` et
   `manualTabs`. Le site rend ce qui sort de sa base : une section hors vocabulaire sur sa propre
@@ -255,9 +258,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
   `zurp-o-matic.yml`, désactivé chez Astronomics), où font échouer le build tout problème de la
   lecture qui retire quelque chose de la publication (produit sauté, champ mal formé retiré, champ
-  attendu manquant, affiche ou image de `readmeImage` laissée de côté, release ignorée, part du manuel
+  attendu manquant, affiche déclarée ou image de `readmeImage` laissée de côté, release ignorée, part du manuel
   ou de l'interprétation de l'org laissée de côté) et une section ou un statut hors du vocabulaire,
-  bien qu'il soit publié et ne retire rien ; un champ ignoré, ce que la comparaison avec le déploiement précédent trouve
+  bien qu'il soit publié et ne retire rien ; un champ ignoré, une affiche non déclarée, ce que la comparaison avec le déploiement précédent trouve
   (produit disparu, release reculée, snapshot publié illisible), une simple remarque de
   l'interprétation (`org-notice`), un écart d'un membre avec le kit README (`member-kit`), une faute
   de déclaration des natures d'un produit (`nature-notice` : nature inconnue ou listée deux fois,
@@ -433,5 +436,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual-links.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/seedfault.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/text-line.test.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual-links.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/packages.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/seedfault.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/text-line.test.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

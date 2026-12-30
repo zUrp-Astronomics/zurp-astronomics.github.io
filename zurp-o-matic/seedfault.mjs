@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// seedfault, a member repository to prove an installation with: a fictional project, complete — a
-// sheet, a poster, a manual in two languages with an image, a protocol of its figures —, which this
-// command writes whole for the organisation whose zurp-o-matic.yml it reads. An organisation that has
-// no project yet pushes it as it is to an empty public repository named `seedfault` (setup/README.md,
-// § 8.1), or writes it in its site's simulator.
+// seedfault, the homologation project of zurp-o-matic: a complete member repository — a sheet, a
+// poster, a manual in two languages with an image, the protocol of its measurements — that serves to
+// check that the engine has been deployed properly. This command writes it whole for the
+// organisation whose zurp-o-matic.yml it reads. An organisation that has no project yet pushes it as
+// it is to an empty public repository named `seedfault` (setup/README.md, § 8.1), or writes it in its
+// site's simulator.
 //
 // Usage, from the root of the site:
 //   node zurp-o-matic/seedfault.mjs --out <dir> [--root <site>]
@@ -13,7 +14,7 @@
 // Exit 0 when the repository is written, 1 when it is refused, 2 when the command is wrong.
 //
 // WHERE IT COMES FROM. The original is the seedfault repository, at the commit
-// 390c3f50d6ac5ed07eec5a71da9d77799b9a7d7b; the folder seedfault/ beside this module is a copy of it,
+// 0fc6d407a34b91a023be31d730320a07965dcb7e; the folder seedfault/ beside this module is a copy of it,
 // replaced whole by decision and never edited here:
 //   seedfault/assets/             its assets folder, written under `members.assets`: `sheet.yml` as
 //                                 `members.sheet`, `manual/` as `members.manual`, the rest by its name
@@ -33,11 +34,13 @@ import { existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSy
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import yaml from 'js-yaml';
-import Mustache from 'mustache';
 import { readConfig } from './config.mjs';
 import { kitRenderer } from './kit-render.mjs';
 import { README, SIGNAL_WORKFLOW } from './catalog/member-kit.mjs';
+import { notInstalled } from './packages.mjs';
+
+const { default: yaml } = await import('js-yaml').catch(notInstalled('js-yaml'));
+const { default: Mustache } = await import('mustache').catch(notInstalled('mustache'));
 
 /** The name of the repository: the slug of the project, the URL of its page and the links of its README follow from it. */
 const NAME = 'seedfault';

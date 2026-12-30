@@ -3,14 +3,19 @@
 // header block of its README (readme-kit/repos/<slug>.md), the footer block of its README
 // (readme-kit/footer.md), the workflow that signals the site when the member changes
 // (readme-kit/<the workflow's name>, written only when the site's repository is known: `siteRepo` of
-// ../config.mjs) and the line of its CI that runs the check of the organisation (CHECK_STEP, below).
+// ../config.mjs) and the line of its CI that runs the check of the organisation: a whole workflow to
+// copy (KIT_CHECK, below), or a step to paste in a CI it has (CHECK_STEP).
 // Nobody sees a member that never put them in place, or edited them: this module does.
 //
 // READ AT THE BUILD, CHECKED AFTER THE KIT. The build reads, for each PUBLISHED member (a product of
-// the catalog: a repository without a valid sheet is no member), its README.md, its signal workflow
-// and its CI (MEMBER_FILES), through the backend it reads everything else with (readRepoFiles of
-// read.mjs): three requests of the contents endpoint per member and per build on GitHub, a 404 is
-// « absent ». Nothing else of the member is read for this. The loader keeps them BESIDE the snapshot,
+// the catalog: a repository without a valid sheet is no member), its README.md and its signal
+// workflow (MEMBER_FILES), and looks for the line of the check in its workflows (findCheckLine),
+// through the backend it reads everything else with (readRepoFiles of read.mjs); a 404 is « absent ».
+// Nothing else of the member is read for this. What it costs, in requests of the contents endpoint
+// per member and per build on GitHub: three when the line is in the workflow of the kit
+// (CHECK_WORKFLOW), four when it is in MEMBER_CI; elsewhere or nowhere, four, plus one per folder of
+// workflows listed and one per other workflow read, up to the one that holds it. The loader keeps
+// the two files and the path of the workflow that holds the line BESIDE the snapshot,
 // in MEMBER_FILES_NAME, never in it: the snapshot is published in the repository of the organisation
 // README, the members' READMEs have no business there, and its contract does not change. The kit,
 // which renders the reference blocks and the reference workflow with the organisation's templates,
@@ -36,12 +41,16 @@
 // raw.githubusercontent.com — never the API, whose 60 anonymous requests per hour an address shares
 // — and runs the check on the repository, exiting as the check does; when they cannot be fetched,
 // it warns that no check ran and passes. raw keeps a file in its cache for 300 s: a change of the
-// rules reaches the CI of the members within 5 minutes. The member pastes the line ONCE in its CI,
-// MEMBER_CI (the CI of a project of the fleet); the build says a member whose CI does not hold it —
-// the line anywhere in the file, as written (a `run:` of one line or a line of a `run: |` block).
+// rules reaches the CI of the members within 5 minutes. The member copies the workflow of the kit
+// ONCE, or pastes the step ONCE in a CI it has. The build looks for the line in every workflow of
+// the member, the `.yml` and `.yaml` files right under the folders of WORKFLOW_DIRS — the line
+// anywhere in the file, as written (a `run:` of one line or a line of a `run: |` block) — and says a
+// member none of whose workflows holds it: where it looked and what to copy, never that the check
+// does not run, which it does not know. The workflow of the kit is not compared whole, only its line
+// counts, and the signal does not watch it (watchedPaths).
 //
 // THE SAME GAPS, SAID UPSTREAM. The check of a member (../member-check/check.mjs) runs
-// memberKitProblems too, on the files of the repository it checks (readMemberFiles, the same three)
+// memberKitProblems too, on the files of the repository it checks (readMemberFiles, the same)
 // and the kit as published (kitSource: the blocks and the workflow read where the deployment copies
 // them; the line computed, as the kit computes it): its warnings are these notices, word for word —
 // one text, never two that could drift. The line of CI does not change for it: the check finds the
@@ -64,13 +73,16 @@ export const SIGNAL_WORKFLOW = '.github/workflows/zurp-site.yml';
 export const SIGNAL_EVENT = 'zurp-catalog';
 /** The organisation secret the signal sends it with: a token allowed to dispatch on the site's repository. */
 export const SIGNAL_SECRET = 'ZURP_SITE_DISPATCH';
-/**
- * The CI of a member repository, where the build looks for the line of the check: the file of the CI
- * of a project of the fleet, whose steps are `run:` lines.
- */
+/** The CI of a project of the fleet, whose steps are `run:` lines: a usual place of the line of the check. */
 export const MEMBER_CI = '.gitea/workflows/ci.yml';
-/** The files of a member the build reads for the kit, and nothing else: three requests per member. */
-export const MEMBER_FILES = Object.freeze([README, SIGNAL_WORKFLOW, MEMBER_CI]);
+/** The workflow of a member repository that runs the check, where a member copies the kit's (KIT_CHECK): the usual place of the line on GitHub. */
+export const CHECK_WORKFLOW = '.github/workflows/zurp-check.yml';
+/** The folders of a repository whose workflows its CI runs, GitHub's and Gitea's: the build looks for the line of the check in each. */
+export const WORKFLOW_DIRS = Object.freeze(['.github/workflows', '.gitea/workflows']);
+/** The major version of Node the check of a member needs: the kit's workflow sets it up, bundle.mjs targets it. */
+export const CHECK_NODE = '24';
+/** The files of a member the build always reads for the kit; with them, the workflows it looks for the line of the check in (findCheckLine). */
+export const MEMBER_FILES = Object.freeze([README, SIGNAL_WORKFLOW]);
 /** Where the loader keeps them, beside the snapshot (.zurp-catalog/): never published. */
 export const MEMBER_FILES_NAME = 'member-files.json';
 
@@ -87,16 +99,21 @@ export const MEMBER_FILES_NAME = 'member-files.json';
 export const LICENSE_PATHS = Object.freeze(['LICEN[CS]E*', '[Ll]icen[cs]e*', 'UNLICENSE*', '[Uu]nlicense*', 'COPYING*', '[Cc]opying*']);
 
 /**
- * What a push to `main` of a member must touch to signal the site: every file the engine reads of
+ * What a push to `main` of a member must touch to signal the site: the files the engine reads of
  * it, as patterns of the `paths` of a workflow of GitHub Actions — its assets folder, everything in
  * it (its sheet, its poster, its manual: `members` of the configuration), the files of its root the
- * organisation reads (`repoFiles`), the files its licence is detected in (LICENSE_PATHS), and the
- * files of the kit the build reads (MEMBER_FILES: its README, the signal workflow itself, its CI) —
- * each once, in that order. The signal workflow lists them as is, and the guide of the kit says them.
+ * organisation reads (`repoFiles`), the files its licence is detected in (LICENSE_PATHS), its README
+ * and the signal workflow itself (MEMBER_FILES), and MEMBER_CI — each once, in that order. The signal
+ * workflow lists them as is, and the guide of the kit says them.
+ *
+ * THE OTHER WORKFLOWS ARE LEFT OUT, ON PURPOSE, the kit's CHECK_WORKFLOW included, though the build
+ * looks for the line of the check in them: every member holds a copy of the signal workflow, compared
+ * whole, so one path more here would make every member copy it again. A change of those workflows
+ * alone is seen at the next deployment.
  * @param {{ members: { assets: string }, repoFiles: string[] }} config
  * @returns {string[]}
  */
-export const watchedPaths = (config) => [...new Set([`${config.members.assets}/**`, ...config.repoFiles, ...LICENSE_PATHS, ...MEMBER_FILES])];
+export const watchedPaths = (config) => [...new Set([`${config.members.assets}/**`, ...config.repoFiles, ...LICENSE_PATHS, ...MEMBER_FILES, MEMBER_CI])];
 
 /** The folder of the kit in the repository of the organisation README, where the deployment copies it. */
 export const KIT_FOLDER = 'readme-kit';
@@ -116,8 +133,10 @@ export const CHECK_DIR = `${KIT_FOLDER}/check`;
 export const CHECK_SCRIPT = 'member-check.mjs';
 /** The organisation's configuration, its file as is, in CHECK_DIR: the check reads it (`--config`). */
 export const CHECK_CONFIG = CONFIG_FILE;
-/** The step of CI the kit gives every member, the line of the check in it. */
+/** The step of CI the kit gives a member that has a CI, the line of the check in it. */
 export const CHECK_STEP = `${KIT_FOLDER}/member-check.yml`;
+/** The whole workflow the kit gives a member, the line of the check in it: copied to CHECK_WORKFLOW, under its name. */
+export const KIT_CHECK = `${KIT_FOLDER}/${CHECK_WORKFLOW.split('/').pop()}`;
 /** Where the line fetches them: GitHub's raw files, never its API. */
 export const RAW_HOST = 'https://raw.githubusercontent.com';
 
@@ -164,7 +183,7 @@ export function checkLine(source) {
 }
 
 /**
- * Whether the CI of a member, `text`, holds the line of the check: anywhere in it, as written.
+ * Whether a workflow of a member, `text`, holds the line of the check: anywhere in it, as written.
  * @param {string} text
  * @param {string} line
  */
@@ -173,18 +192,53 @@ export const holdsCheckLine = (text, line) => text.includes(line);
 /** The name of a product's repository: the last segment of its URL (`repo`). */
 const repoName = (product) => String(product.repo).replace(/\/+$/, '').split('/').pop();
 
+/** Whether `entry` of a folder of WORKFLOW_DIRS is a workflow: a file, `.yml` or `.yaml`. */
+const isWorkflow = (entry) => entry.type === 'file' && /\.ya?ml$/.test(entry.name);
+
 /**
- * The files of the kit of every published member, as the backend reads them: each its text (UTF-8,
- * as written) or null when absent. A failed read (anything but a 404) throws, like every read.
- * @param {{ readFile(repo: string, path: string): Promise<Buffer | null> }} backend
- * @param {Array<{ slug: string, repo: string }>} products the products of the catalog
- * @returns {Promise<{ paths: string[], members: Array<{ slug: string, repo: string, files: Record<string, string | null> }> }>}
+ * The path of the first workflow of repository `repo` that holds `line`, the line of the check, or
+ * null. Looked for where it costs the least first: the signal workflow, already read (`files`), the
+ * kit's workflow and MEMBER_CI, the two usual places, each read without a listing; then only, the
+ * other workflows of each folder of WORKFLOW_DIRS, listed. It stops at the first that holds the line,
+ * and reads no file twice. A folder absent holds none.
+ * @param {{ readFile(repo: string, path: string): Promise<Buffer | null>, listDir(repo: string, path: string): Promise<null | Array<{ name: string, type: string }>> }} backend
+ * @param {string} repo
+ * @param {string} line
+ * @param {Record<string, string | null>} files the files of the repository already read
+ * @returns {Promise<string | null>}
  */
-export async function readMemberFiles(backend, products) {
+async function findCheckLine(backend, repo, line, files) {
+  const texts = { ...files };
+  const holds = async (path) => {
+    if (!Object.hasOwn(texts, path)) Object.assign(texts, await readRepoFiles(backend, repo, [path]));
+    return texts[path] !== null && holdsCheckLine(texts[path], line);
+  };
+  for (const path of [SIGNAL_WORKFLOW, CHECK_WORKFLOW, MEMBER_CI]) if (await holds(path)) return path;
+  for (const dir of WORKFLOW_DIRS) {
+    for (const entry of (await backend.listDir(repo, dir)) ?? []) {
+      const path = `${dir}/${entry.name}`;
+      if (isWorkflow(entry) && (await holds(path))) return path;
+    }
+  }
+  return null;
+}
+
+/**
+ * What every published member holds of the kit, as the backend reads it: its files (MEMBER_FILES),
+ * each its text (UTF-8, as written) or null when absent, and `check`, the path of the workflow that
+ * holds `line`, the line of the check of the organisation (checkLine), or null when none does. A
+ * failed read (anything but a 404) throws, like every read.
+ * @param {Parameters<typeof findCheckLine>[0]} backend
+ * @param {Array<{ slug: string, repo: string }>} products the products of the catalog
+ * @param {string} line
+ * @returns {Promise<{ paths: string[], members: Array<{ slug: string, repo: string, files: Record<string, string | null>, check: string | null }> }>}
+ */
+export async function readMemberFiles(backend, products, line) {
   const members = [];
   for (const p of products) {
     const repo = repoName(p);
-    members.push({ slug: p.slug, repo, files: await readRepoFiles(backend, repo, MEMBER_FILES) });
+    const files = await readRepoFiles(backend, repo, MEMBER_FILES);
+    members.push({ slug: p.slug, repo, files, check: await findCheckLine(backend, repo, line, files) });
   }
   return { paths: [...MEMBER_FILES], members };
 }
@@ -217,7 +271,8 @@ export function parseMemberFiles(text, file) {
         typeof m.repo === 'string' &&
         m.files !== null &&
         typeof m.files === 'object' &&
-        MEMBER_FILES.every((p) => Object.hasOwn(m.files, p) && (m.files[p] === null || typeof m.files[p] === 'string')),
+        MEMBER_FILES.every((p) => Object.hasOwn(m.files, p) && (m.files[p] === null || typeof m.files[p] === 'string')) &&
+        (m.check === null || typeof m.check === 'string'),
     );
   if (!ok) throw new Error(`${file}: not the files of the members this engine reads (${MEMBER_FILES.join(', ')}) — rebuild the site`);
   return data;
@@ -241,15 +296,16 @@ export function blockState(readme, block) {
 /**
  * The notices of the members out of step with the kit (`member-kit`, problems.mjs), member by member
  * in the order given: its signal workflow (when there is a reference: null when the site's
- * repository is unknown, no workflow is checked), the line of the check in its CI (when there is
- * one: `check`, the step of the kit and its line), then the header and the footer blocks of its README.
- * @param {Array<{ slug: string, repo: string, files: Record<string, string | null> }>} members
+ * repository is unknown, no workflow is checked), the line of the check in its workflows (when the
+ * kit gives one: `check`, the workflow and the step of the kit that show it), then the header and the
+ * footer blocks of its README.
+ * @param {Array<{ slug: string, repo: string, files: Record<string, string | null>, check: string | null }>} members
  * @param {{
  *   header: (slug: string) => { file: string, text: string } | null,
  *   footer: { file: string, text: string },
  *   workflow: { file: string, text: string } | null,
- *   check?: { file: string, line: string } | null,
- * }} kit the kit's files: each its name in the kit and its text
+ *   check?: { file: string, step: string } | null,
+ * }} kit the kit's files: each its name in the kit and, for those compared, its text
  */
 export function memberKitProblems(members, { header, footer, workflow, check = null }) {
   const out = [];
@@ -275,25 +331,14 @@ export function memberKitProblems(members, { header, footer, workflow, check = n
         );
       }
     }
-    if (check) {
-      const ci = m.files[MEMBER_CI];
-      if (ci === null || ci === undefined) {
-        out.push(
-          problem('member-kit', {
-            repo: m.repo,
-            file: MEMBER_CI,
-            message: `${where}: no ${MEMBER_CI} — the check of the organisation does not run in its CI; paste the line of ${check.file} of the README kit in it, once, as is`,
-          }),
-        );
-      } else if (!holdsCheckLine(ci, check.line)) {
-        out.push(
-          problem('member-kit', {
-            repo: m.repo,
-            file: MEMBER_CI,
-            message: `${where}: ${MEMBER_CI} does not hold the line of the check of the organisation — paste the line of ${check.file} of the README kit in it, once, as is`,
-          }),
-        );
-      }
+    if (check && m.check === null) {
+      const folders = WORKFLOW_DIRS.map((dir) => `${dir}/`).join(' and ');
+      out.push(
+        problem('member-kit', {
+          repo: m.repo,
+          message: `${where}: the line of the check of the organisation is not found in the .yml and .yaml files of ${folders} — copy ${check.file} of the README kit to ${CHECK_WORKFLOW}, as is, or, in a project that has a CI, paste the step of ${check.step} in it`,
+        }),
+      );
     }
     const readme = m.files[README];
     for (const [name, block] of [['header', header(m.slug)], ['footer', footer]]) {

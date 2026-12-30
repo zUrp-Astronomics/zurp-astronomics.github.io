@@ -32,8 +32,8 @@
 //      before anything is written: nothing to publish. What the comparison finds never fails it,
 //      only goes to the snapshot and the report: a failed build would never replace the snapshot it
 //      is compared with;
-//   2c. reads the README.md, the signal workflow and the CI of each product's repository
-//      (member-kit.mjs: three requests per member);
+//   2c. reads the README.md and the signal workflow of each product's repository, and looks for the
+//      line of the check in its workflows (member-kit.mjs: what it costs in requests);
 //   3. EMPTIES .zurp-catalog/ (git-ignored) and writes there:
 //        posters/<slug>.<ext>   each poster (none for a product without one), named after the SLUG (Astro names the optimised
 //                               variants after the source file: _astro/<slug>.<hash>.webp, the
@@ -49,7 +49,8 @@
 //                               collection as a local image (`image` of each image of the manual),
 //                               the site produces its own variants of it — never in the snapshot;
 //        member-files.json      the README.md and the signal workflow of each published member
-//                               (member-kit.mjs), each its text or null: what the README kit
+//                               (member-kit.mjs), each its text or null, and the path of its
+//                               workflow that holds the line of the check, or null: what the README kit
 //                               checks them against, after the kit — never in the snapshot, never
 //                               published;
 //        remote.json            the snapshot of what was read (no image bytes), of the contract
@@ -82,7 +83,7 @@ import { catalogSource, githubBackend, simulatorBackend, TOKEN_VAR } from './sou
 import { readRepoProducts } from './read.mjs';
 import { comparePublished, readPublished } from './compare.mjs';
 import { failsStrict, problemShapeError } from './problems.mjs';
-import { MEMBER_FILES_NAME, readMemberFiles } from './member-kit.mjs';
+import { MEMBER_FILES_NAME, checkLine, checkSource, readMemberFiles } from './member-kit.mjs';
 import { issueProblems, productSchema } from './schema.mjs';
 import { vocabularyNotices } from './natures.mjs';
 
@@ -93,7 +94,7 @@ export const SNAPSHOT_FILE = `${SNAPSHOT_DIR}/remote.json`;
  * it reads. Changes whenever the shape of the snapshot does, so that a snapshot written by another
  * engine is refused (rebuild), never read askew.
  */
-export const SNAPSHOT_CONTRACT = 14;
+export const SNAPSHOT_CONTRACT = 15;
 /** Where the build keeps the bytes of an artifact it downloaded (artifacts.mjs), named after their SHA-256. */
 export const artifactFile = (root, sha256) => join(root, SNAPSHOT_DIR, 'artifacts', sha256);
 /** Where the build keeps the original bytes of an image of a manual: its `file`, named after their SHA-256. */
@@ -137,7 +138,7 @@ export async function readAndSnapshot({ root, env = process.env, config, backend
     );
   }
   // What each published member keeps of the README kit (member-kit.mjs): checked after the kit.
-  const memberFiles = await readMemberFiles(be, products);
+  const memberFiles = await readMemberFiles(be, products, checkLine(checkSource(cfg.orgReadmeRepo)));
   mkdirSync(join(outDir, 'posters'), { recursive: true });
   mkdirSync(join(outDir, 'artifacts'), { recursive: true });
   mkdirSync(join(outDir, 'manual'), { recursive: true });

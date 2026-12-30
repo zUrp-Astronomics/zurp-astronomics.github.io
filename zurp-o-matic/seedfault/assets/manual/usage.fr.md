@@ -1,6 +1,6 @@
 ---
 date: 2026-12-27
-last_revision: 2026-12-27
+last_revision: 2026-12-30
 status: active
 referenced_by: overview.fr.md, setup.fr.md
 ---
@@ -31,5 +31,6 @@ vérifie chaque cas en le goûtant.
 1. Peser les fraises mises de côté pour le calibrage, avant et après.
 2. La différence est dans l'opérateur. La noter, même si l'opérateur la conteste.
 
-La fiche du produit dit 1,2 kg. C'est une donnée de test, pas une mesure : personne n'a encore rien
-mangé, et l'opérateur le regrette. La pesée est décrite dans [`BENCHMARKS.md`](../../BENCHMARKS.md#calibrage).
+La fiche du produit ne porte aucune pesée : personne n'a encore rien mangé, et l'opérateur le
+regrette. Les mesures qu'elle porte sont décrites dans
+[`BENCHMARKS.md`](../../BENCHMARKS.md#conditions-de-mesure).

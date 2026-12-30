@@ -19,9 +19,10 @@
 #
 # THE CATALOG IS READ ON GITHUB, HERE (ZURP_CATALOG=github), with the GITHUB_TOKEN of the job: 1,000
 # requests per hour per repository, every read through api.github.com. A member whose sheet has
-# nothing to publish is left out and reported, the rest published — a member without a poster
-# included, without one (in strict mode, the build fails instead). If GitHub cannot be read, the build fails and Pages keeps serving the previous
-# deployment. The catalog found, what was left out and why, and the comparison with the snapshot the
+# nothing to publish is left out and reported, the rest published; a member without a poster is
+# published without one, and reported. In strict mode, the build fails instead on a member left out,
+# and on a poster declared that cannot be shown; never on a poster not declared. If GitHub cannot be
+# read, the build fails and Pages keeps serving the previous deployment. The catalog found, what was left out and why, and the comparison with the snapshot the
 # previous deployment published are in the build log and in the job summary of `build`.
 #
 # TRIGGERS: a push to main; a `repository_dispatch` of type `zurp-catalog`, sent by the signal
@@ -35,8 +36,8 @@
 # THE README KIT follows EVERY deployment (job `org-readme`): generated from the catalog this build
 # used (zurp-o-matic/readme-kit.mjs reads the build's snapshot, never GitHub again), it replaces
 # profile/README.md and readme-kit/ — the guide of the members, the header of each member's README,
-# the footer, the signal workflow, the step of CI of the check of a member and, in readme-kit/check/,
-# that check and the organisation's configuration it reads — in the repository of the organisation
+# the footer, the signal workflow, the workflow and the step of CI of the check of a member and, in
+# readme-kit/check/, that check and the organisation's configuration it reads — in the repository of the organisation
 # README, with the snapshot of the catalog and its report under zurp-o-matic/ (the next build
 # compares itself with that snapshot). It commits only a difference: the kit and the report carry no
 # date.

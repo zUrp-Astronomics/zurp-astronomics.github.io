@@ -4,7 +4,8 @@
 // manual, the vocabulary of its catalog (sections, statuses, manual tabs: its baseline — a sheet
 // out of them is published as written and said, never rewritten; one that writes a section or a
 // status in another case is in them: catalog/schema.mjs), the fields of a sheet
-// that are its own (`sheetFields`, beside the engine's: catalog/fields.mjs), the files attached to a
+// that are its own (`sheetFields`, beside the engine's: catalog/fields.mjs), the one of them the
+// organisation README shows under the name of each project (`projectSummary`), the files attached to a
 // release it reads (`artifacts`: kinds by a pattern of their name, downloaded or linked, and the
 // kinds that select a release: catalog/artifacts.mjs), the files at the root of a member repository
 // it reads (`repoFiles`), what the natures of a project require — the engine's natures require
@@ -28,12 +29,14 @@
 // site (`site` https://<org>.github.io: the repository <org>/<org>.github.io); for a site served
 // elsewhere, without it, the kit writes no signal workflow and says so — it never guesses one.
 //
-// WHAT THE KIT COSTS AT EACH BUILD. Besides the catalog, the build reads three files of each
-// published member, its README.md, its signal workflow (.github/workflows/zurp-site.yml) and its CI
-// (.gitea/workflows/ci.yml, for the line of the check), for the README kit to check them
-// (catalog/member-kit.mjs): on GitHub, THREE requests of the contents endpoint more per member and
-// per build, out of the 1,000 per hour of the build's token (.github/workflows/deploy.yml). Whatever
-// the configuration: no key turns it off. The line of the check, in a member's CI, costs the API
+// WHAT THE KIT COSTS AT EACH BUILD. Besides the catalog, the build reads two files of each published
+// member, its README.md and its signal workflow (.github/workflows/zurp-site.yml), and looks for the
+// line of the check in its workflows, for the README kit to check them (catalog/member-kit.mjs): on
+// GitHub, THREE requests of the contents endpoint more per member and per build when the line is in
+// the kit's workflow (.github/workflows/zurp-check.yml), FOUR when it is in .gitea/workflows/ci.yml;
+// otherwise four, plus one per folder of workflows listed and one per other workflow read, up to the
+// one that holds it — out of the 1,000 per hour of the build's token (.github/workflows/deploy.yml).
+// Whatever the configuration: no key turns it off. The line of the check, in a member's CI, costs the API
 // nothing: it fetches from raw.githubusercontent.com.
 //
 // A malformed configuration is refused with every problem named by its key: it is the
@@ -48,9 +51,11 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import yaml from 'js-yaml';
 import { FIELD_TYPES, engineField, withoutCase } from './catalog/fields.mjs';
 import { naturesOf } from './catalog/natures.mjs';
+import { notInstalled } from './packages.mjs';
+
+const { default: yaml } = await import('js-yaml').catch(notInstalled('js-yaml'));
 
 /** The name of the configuration file, at the site's root. */
 export const CONFIG_FILE = 'zurp-o-matic.yml';
@@ -63,7 +68,7 @@ export const siteRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * it): a key out of these is refused. Every one is described in setup/README.md (§ 11).
  */
 export const KEYS = {
-  '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'artifacts', 'repoFiles', 'natures', 'files'],
+  '': ['org', 'site', 'siteRepo', 'reservedSlugs', 'orgReadmeRepo', 'strict', 'members', 'vocabulary', 'readmeKit', 'sheetFields', 'projectSummary', 'artifacts', 'repoFiles', 'natures', 'files'],
   members: ['assets', 'sheet', 'manual'],
   vocabulary: ['sections', 'statuses', 'manualTabs'],
   readmeKit: ['releasedStatus', 'futureSection'],
@@ -72,7 +77,8 @@ export const KEYS = {
 };
 /**
  * The keys that may be left out, and their value then: not strict; the site's repository deduced
- * from the site's URL, or unknown (`siteRepo`, siteRepoOf); no file attached to a release
+ * from the site's URL, or unknown (`siteRepo`, siteRepoOf); no field of a sheet under the name of a
+ * project in the organisation README (`projectSummary`); no file attached to a release
  * read, no file of a member's root read; the engine's natures only, none requiring anything
  * (`natures`: null here, the engine's DEFAULT_NATURES resolved by naturesOf); no interpretation of the organisation (its site renders
  * what the engine delivers, and reports nothing of its own); no grouping of the organisation README
@@ -81,7 +87,7 @@ export const KEYS = {
  * required in its section.
  */
 export const DEFAULTS = {
-  '': { strict: false, siteRepo: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], natures: null, readmeKit: null },
+  '': { strict: false, siteRepo: null, projectSummary: null, artifacts: { kinds: {}, select: [] }, repoFiles: [], natures: null, readmeKit: null },
   readmeKit: { releasedStatus: null, futureSection: null },
   files: { interpretation: null, readmeKitTemplates: null, readmeKitSiteTexts: null, readmeKitSections: null, readmeKitPitch: null },
 };
@@ -182,6 +188,24 @@ function sheetFieldsOf(raw, problems) {
     if (field) fields[name] = field;
   }
   return fields;
+}
+
+/**
+ * The field of a sheet the organisation README shows under the name of each project
+ * (`projectSummary`), checked: a field of `sheetFields`, of type text. One whose declaration is
+ * refused is said by that declaration only. Its problems are pushed on `problems`.
+ * @param {unknown} name
+ * @param {unknown} declared `sheetFields`, as written
+ * @param {Record<string, { type: string }>} fields those of it that are sound (sheetFieldsOf)
+ * @param {string[]} problems
+ */
+function projectSummaryOf(name, declared, fields, problems) {
+  if (typeof name !== 'string' || !isMapping(declared) || !Object.hasOwn(declared, name)) {
+    problems.push(`\`projectSummary\`: ${JSON.stringify(name ?? null)} is not a field of \`sheetFields\` (${Object.keys(fields).join(', ') || 'none declared'})`);
+  } else if (Object.hasOwn(fields, name) && fields[name].type !== 'text') {
+    problems.push(`\`projectSummary\`: ${JSON.stringify(name)} is a field of type ${fields[name].type} in \`sheetFields\`, not a text`);
+  }
+  return name;
 }
 
 /**
@@ -298,7 +322,8 @@ function siteRepoOf(declared, org, site) {
  * `members.sheet` and `members.manual` as paths of a member repository, `siteRepo` declared,
  * deduced or null (siteRepoOf), `orgReadmeRepo` as
  * owner/name, `strict` false when not written, `site` without a trailing slash, `sheetFields` with each declaration completed
- * (`optional` false when not written), `artifacts` and `repoFiles` (none when not written),
+ * (`optional` false when not written), `projectSummary` null when not written, `artifacts` and
+ * `repoFiles` (none when not written),
  * `natures` resolved (the engine's, requiring nothing, each replaced by the organisation's of the
  * same name, then the organisation's own: catalog/natures.mjs),
  * `readmeKit` null when not written (and each of its keys null when not written), every path of
@@ -326,6 +351,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
   const readmeKit = 'readmeKit' in top ? mapping('readmeKit', top.readmeKit) : null;
   const files = mapping('files', top.files);
   const sheetFields = 'sheetFields' in top ? sheetFieldsOf(top.sheetFields, problems) : {};
+  const projectSummary = 'projectSummary' in top ? projectSummaryOf(top.projectSummary, top.sheetFields, sheetFields, problems) : DEFAULTS[''].projectSummary;
   const artifacts = 'artifacts' in top ? artifactsOf(top.artifacts, problems) : structuredClone(DEFAULTS[''].artifacts);
   const repoFiles = 'repoFiles' in top ? repoFilesOf(top.repoFiles, problems) : [];
   const natures = naturesOf('natures' in top ? top.natures : undefined, { sheetFields, repoFiles }, problems);
@@ -420,6 +446,7 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
     },
     readmeKit: readmeKit && Object.fromEntries(KEYS.readmeKit.map((k) => [k, k in readmeKit ? readmeKit[k] : DEFAULTS.readmeKit[k]])),
     sheetFields,
+    projectSummary,
     artifacts,
     repoFiles,
     natures,

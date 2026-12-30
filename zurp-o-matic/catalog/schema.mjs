@@ -14,10 +14,12 @@
 //
 // zod is Astro's (astro/zod): the collection's schema is built with it, so there is one zod.
 
-import { z } from 'astro/zod';
 import { DEDUCED, IMAGE_FIELDS, listedAs } from './fields.mjs';
 import { LANG_TAG } from './languages.mjs';
 import { manualSchema } from './manual-schema.mjs';
+import { notInstalled } from '../packages.mjs';
+
+const { z } = await import('astro/zod').catch(notInstalled('astro'));
 
 /** The file names a poster may have, and the image of a README header. */
 export const POSTER_EXT = /\.(png|jpe?g|webp|avif)$/i;

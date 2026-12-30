@@ -389,13 +389,15 @@ test('5b. on the home page, what an anchor or the focus brings to the screen lan
   }
 });
 
-test('6. the big header on phones, at every width from 320 to 719 px, a classic scroll bar in the window or not: 300 px of the plate shown, 30 px from the top, from a 390 px window on; narrower with the page under it, around the same middle; the keys one above the other, EN over FR, 6 px at the right of the plate and centred on its height, 12 px at least from the edge of the page; the plate centred in the page where the button holds at its right, else plate and button one centred group', { skip }, () => {
+test('6. the big header on phones, at every width from 320 to 719 px, a classic scroll bar in the window or not: 300 px of the plate shown, 30 px from the top, from a 390 px window on; narrower with the page under it, around the same middle; the keys one above the other, EN over FR, 6 px at the right of the plate and centred on its height, 12 px at least from the edge of the page; plate and button one group, centred in the page at every width, the two texts in the middle of the page, not of the plate', { skip }, () => {
   const page = open('index.html');
   const middles = new Set();
+  /** The figures agreed on, by width of the page: from where to where the plate is shown, and where the button starts. */
+  const AGREED = { 500: [75, 375, 381], 620: [135, 435, 441], 719: [184.5, 484.5, 490.5] };
   for (let width = 320; width < 720; width++) {
     for (const room of [width, width - SCROLL_BAR]) {
       const where = `a window of ${width} px, ${room} for the page`;
-      const { plate, shown, button, display } = boxes(page, '.site-head-full', width, { room });
+      const { plate, shown, button, display, texts } = boxes(page, '.site-head-full', width, { room });
       near(plate.height, plate.width / 3, `${where}: the plate's proportions`);
       near(shown.width, Math.min(300, room - 74), `${where}: the width shown of the plate`, 0.1);
       if (width >= 390) {
@@ -409,8 +411,9 @@ test('6. the big header on phones, at every width from 320 to 719 px, a classic 
       assert.deepEqual([button.width, button.height], [44, 70], `${where}: the button`);
       near(button.left - shown.right, 6, `${where}: between the plate and the button`, 0.05);
       assert.ok(shown.left >= 11.9 && room - button.right >= 12, `${where}: from ${shown.left} to ${button.right} px`);
-      if (room >= 425) near((shown.left + shown.right) / 2, room / 2, `${where}: the plate centred`, 0.1);
-      else near(shown.left, room - button.right, `${where}: the group centred`, 0.1);
+      near(shown.left, room - button.right, `${where}: the group centred`, 0.1);
+      if (room === width) AGREED[width]?.forEach((x, i) => near([shown.left, shown.right, button.left][i], x, `${where}: the ${['left of the plate', 'right of the plate', 'left of the button'][i]}`, 0.1));
+      for (const [lang, both] of Object.entries(texts)) for (const [name, t] of Object.entries({ motto: both.motto, chalk: both.chalk })) near((t.from + t.to) / 2, room / 2, `${where}, ${lang}: the ${name} in the middle of the page`);
     }
   }
   assert.equal(middles.size, 1, 'the button never moves up nor down');

@@ -345,11 +345,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
     grand en-tête n'a ni galon ni filet ;
   - le grand en-tête : le scotch dépasse au-dessus du haut de l'affiche, qui est la cote ; sur téléphone,
     l'affiche commence plus bas que ce qui suit l'en-tête des deux autres sites, parce que c'est le
-    scotch qui commence à leur hauteur. Sur une page étroite, la plaque rétrécit autour de son milieu ;
-    elle est au milieu de la page si le bouton tient à sa droite, sinon l'ensemble des deux l'est : le
-    saut est exprès. Un texte qui passe sur deux lignes, coupé après sa virgule, fait descendre d'autant
-    ce qui le suit. Les tailles y suivent la largeur de la page (`cqw`, barre de défilement déduite), pas
-    celle de la fenêtre ;
+    scotch qui commence à leur hauteur. Sur une page étroite, la plaque rétrécit autour de son milieu.
+    Sur téléphone, à toute largeur, c'est l'ensemble de la plaque et du bouton qui est au milieu de la
+    page, pas la plaque seule, sauf sans JavaScript, où il n'y a pas de bouton ; la devise et la phrase à
+    la craie restent au milieu de la page, exprès, pas sous la plaque. Un texte qui passe sur deux
+    lignes, coupé après sa virgule, fait descendre d'autant ce qui le suit. Les tailles y suivent la largeur
+    de la page (`cqw`, barre de défilement déduite), pas celle de la fenêtre ;
   - la barre : à 720 px et plus, la plaque est aussi loin du bord gauche de la page que le bouton l'est
     du bord droit, donc à gauche du contenu, pas alignée sur lui ; la devise et, dessous, la phrase à la
     craie sont de part et d'autre du milieu commun de la plaque et du bouton, centrées entre les deux,

@@ -530,7 +530,8 @@ const Bar = home ? 'div' : 'header';
        under the middle of the last line in chalk: its margin ends 11.5 under it, then the bottom padding
        here and that of `.hero-body`: 265, on purpose, where the two other sites have 240: here its tape is
        what starts around 240.
-       `--head-shift`: how far at the left of the middle of the page the plate is, nothing where unset. */
+       `--head-shift`: how far at the left of the middle of the page the plate is, nothing where unset.
+       The subtitle and the line in chalk stay in the middle of the page, on purpose, not under the plate. */
     html.z2 .site-head-full {
       container-type: inline-size;
       --head-top: 28.6px;
@@ -538,13 +539,11 @@ const Bar = home ? 'div' : 'header';
       --head-chalk-gap: calc(17.5px - 0.525em);
       padding-bottom: 24px;
     }
-    /* From a page of 425 px on, the button holds at the right of the plate centred. Narrower, the two
-       are one centred group: the plate moves left by half of what the button and its gap take, and 0.1 for
-       its cut, wider at the left. Without JavaScript there is no button: the plate alone is centred. */
-    @container (width < 425px) {
-      html.z2[data-lang-shown] .site-head-full > * {
-        --head-shift: 25.1px;
-      }
+    /* The plate and the button are one group, in the middle of the page at every width: the plate is moved
+       left by half of what the button and its gap take, and 0.1 for its cut, wider at the left. Without
+       JavaScript there is no button: the plate alone is centred. */
+    html.z2[data-lang-shown] .site-head-full {
+      --head-shift: 25.1px;
     }
     html.z2 .site-head-full .site-head-title {
       padding-block: calc((101.2px - var(--head-plate-w) / 3) / 2);

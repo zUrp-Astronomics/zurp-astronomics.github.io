@@ -1,7 +1,8 @@
-// What a project puts in its poster or in its manual never stops the publication of the site: an image
-// too heavy is served lighter (src/lib/poster-images.ts, in the order of src/lib/poster-weight.mjs), a
-// « ↗ » in a link of a manual is a word like another (scripts/lib/check-style.mjs). And a poster whose
-// file says its orientation is upright on its social card (src/lib/social-card.ts).
+// What a project puts in its poster, in its sheet or in its manual never stops the publication of the
+// site: an image too heavy is served lighter (src/lib/poster-images.ts, in the order of
+// src/lib/poster-weight.mjs), a « ↗ » in a link of a manual or in a text of a sheet is a word like
+// another (scripts/lib/check-style.mjs). And a poster whose file says its orientation is upright on its
+// social card (src/lib/social-card.ts).
 //
 // Every picture here is made by this file. Test 3 builds a site of its own, from a catalog of such
 // pictures, in a temporary root: it reads no dist/.
@@ -81,7 +82,15 @@ const POSTERS = {
   'wide-heavy': () => noise(2400, 2400, { grain: 1, amplitude: 40 }),
 };
 
-test('3. a site whose products have too heavy a poster or image of a manual, and a « ↗ » in a link of a manual, is built and passes scripts/check-dist.mjs: every image under the ceiling; what holds at the settings of the page keeps them; nothing published but what a page shows', async (t) => {
+/** What their sheets write besides, « ↗ » in every text: first each place of the tile of the home page, a link. */
+const TEXTS = {
+  noisy: { name: 'Noisy ↗' },
+  'noisy-strip': { tagline: { fr: '↗ Plus haut', en: 'Higher ↗ & "further"' } },
+  'wide-light': { posterAlt: { fr: 'De a > b ↗', en: 'From a > b ↗' } },
+  'wide-heavy': { slogan: 'Up ↗', category: 'Rocket ↗', basedOn: 'Another ↗', description: { fr: ['Un ↗', 'Deux'], en: ['One ↗', 'Two'] } },
+};
+
+test('3. a site whose products have too heavy a poster or image of a manual, and a « ↗ » in a link of a manual and in every text of a sheet, is built and passes scripts/check-dist.mjs: every image under the ceiling; what holds at the settings of the page keeps them; nothing published but what a page shows', async (t) => {
   const root = mkdtempSync(join(tmpdir(), 'zurp-posters-'));
   try {
     // The site's own code and texts, its dependencies linked, a simulator of these products alone.
@@ -91,7 +100,7 @@ test('3. a site whose products have too heavy a poster or image of a manual, and
     for (const [slug, poster] of Object.entries(POSTERS)) {
       mkdirSync(assetsOf(slug), { recursive: true });
       writeFileSync(join(assetsOf(slug), 'poster.png'), await poster());
-      writeFileSync(join(assetsOf(slug), 'zurp.yml'), `name: ${slug}\nsection: gadgets\nstatus: wip\nposter: poster.png\n`);
+      writeFileSync(join(assetsOf(slug), 'zurp.yml'), JSON.stringify({ name: slug, section: 'gadgets', status: 'wip', poster: 'poster.png', ...TEXTS[slug] })); // JSON is YAML
     }
     const manual = join(assetsOf('noisy'), 'manual');
     mkdirSync(manual);
@@ -101,7 +110,7 @@ test('3. a site whose products have too heavy a poster or image of a manual, and
     const run = (...args) => promisify(execFile)(process.execPath, args, { cwd: root, maxBuffer: 1e8, env: { ...process.env, ZURP_CATALOG: 'simulator', ASTRO_TELEMETRY_DISABLED: '1' } });
     await run(join('node_modules', 'astro', 'bin', 'astro.mjs'), 'build');
     const dist = join(root, 'dist');
-    const { stdout } = await run(join('scripts', 'check-dist.mjs')); // it exits 1 on an image too heavy, or on the link
+    const { stdout } = await run(join('scripts', 'check-dist.mjs')); // it exits 1 on an image too heavy, or on a link
     assert.match(stdout, /— 4 product\(s\): /);
 
     const docOf = (page) => new JSDOM(readFileSync(join(dist, page), 'utf8')).window.document;
@@ -130,6 +139,15 @@ test('3. a site whose products have too heavy a poster or image of a manual, and
       t.diagnostic(`${slug}: ${said.join(', ')}`);
       read[slug] = { top, tile, shown };
     }
+
+    // The texts of the sheets are shown as written, « ↗ » included, in both languages.
+    const tileOf = (slug) => home.querySelector(`a.tile[href*="/${slug}/"]`);
+    const saidIn = (el) => ['fr', 'en'].map((lang) => el.querySelector(`[lang="${lang}"]`).textContent);
+    assert.equal(tileOf('noisy').querySelector('.name').textContent, TEXTS.noisy.name);
+    assert.deepEqual(saidIn(tileOf('noisy-strip').querySelector('.tagline')), Object.values(TEXTS['noisy-strip'].tagline));
+    assert.equal(read['wide-light'].tile.getAttribute('alt'), TEXTS['wide-light'].posterAlt.en);
+    assert.equal(docOf('noisy/index.html').querySelector('h1').textContent, TEXTS.noisy.name);
+    assert.deepEqual(saidIn(docOf('noisy-strip/index.html').querySelector('.pitch')), Object.values(TEXTS['noisy-strip'].tagline));
 
     // The pictures are what they are here for: too heavy at the settings of the page, or not.
     for (const [slug, width] of [['noisy', 1254], ['noisy-strip', 600], ['wide-heavy', 2400]]) {

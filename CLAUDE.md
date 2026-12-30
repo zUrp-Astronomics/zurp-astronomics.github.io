@@ -217,14 +217,17 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
 - `npm run readme-kit` et `scripts/check-dist.mjs` lisent le catalogue construit
   (`.zurp-catalog/`, ignoré par git) : lance un build avant ; `zurp-o-matic/kit-urls.mjs` lit le kit
   écrit et `dist/` : lance le kit avant.
-- Ce qu'un projet met dans son affiche ou son manuel n'arrête pas la mise en ligne. Une image tirée
-  d'une affiche ou d'un manuel se fabrique avec les réglages que rend `lightImage`
+- Ce qu'un projet met dans son affiche, sa fiche ou son manuel n'arrête pas la mise en ligne. Une
+  image tirée d'une affiche ou d'un manuel se fabrique avec les réglages que rend `lightImage`
   (`src/lib/poster-images.ts`) : ceux de la page tant que tout le jeu tient sous le plafond de 600 Ko
   de `scripts/check-dist.mjs`, sinon de plus légers (la qualité, puis la largeur). `check-dist` garde
-  sa limite, comme filet. Dans un texte de manuel, « ↗ » dans un lien est un mot du projet, jamais
-  refusé. L'ordre d'allègement est `src/lib/poster-weight.mjs`, commun aux trois sites de la maison et
-  copié à l'octet de zurp-embedded-site, commentaires compris (ils décrivent Embedded) : il ne se
-  modifie jamais ici. `test/posters.test.mjs` le vérifie.
+  sa limite, comme filet. « ↗ » écrit par un projet, dans son manuel ou sa fiche, est un mot comme un
+  autre, montré tel quel : `check-dist` le reconnaît aux textes du catalogue, sans liste de champs,
+  et ne juge que la flèche du site. Un lien du site qui ouvre un nouvel onglet porte donc la sienne
+  dans un élément marqué `data-new-tab-arrow`, sinon il est refusé ; aucun autre lien n'en montre
+  (`scripts/lib/check-style.mjs`). L'ordre d'allègement est `src/lib/poster-weight.mjs`, commun aux
+  trois sites de la maison et copié à l'octet de zurp-embedded-site, commentaires compris (ils
+  décrivent Embedded) : il ne se modifie jamais ici. `test/posters.test.mjs` le vérifie.
 - Une fiche invalide dans un dépôt produit ne fait pas échouer le build. Le produit n'est sauté
   (`product-skipped`) que s'il n'a rien à publier (`zurp-o-matic/catalog/read.mjs`) : un champ de la
   base (`name`, `section`, `status`) absent ou qui n'est pas un texte, un YAML illisible, une fiche

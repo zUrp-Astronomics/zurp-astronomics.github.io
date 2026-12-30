@@ -1,7 +1,7 @@
 // What the built styles of dist/ must hold: nothing tilted but the line chalked in the header of every
 // page and, on the home page, its poster, its tape, its label, the words of the notes beside it, its
 // title bands and its rocket's sheet; nothing moving under the pointer; every link opening a new tab
-// marked ↗, no other but in a text of a manual.
+// marked ↗ by the site, no other.
 //
 // Pure checks, called by scripts/check-dist.mjs on the CSS and the pages of dist/ and tested by
 // test/style.test.mjs. Each returns the list of its problems, empty when the build keeps the rules.
@@ -18,13 +18,15 @@
 //   - STILL UNDER THE POINTER: no `:hover` rule moves anything (transform, translate, rotate,
 //     scale). A state is not a hover: the selected tab stays raised;
 //   - ↗ FOR A NEW TAB: every link of a page opening a new tab (`target="_blank"`) shows
-//     content/site.yml `product.newTabArrow`; no other link does (the downloads keep their ⟶), but in
-//     a text of a manual ([data-manual-text]), where the words of a link are its project's.
+//     content/site.yml `product.newTabArrow`, in an element the page marks as the site's arrow
+//     ([data-new-tab-arrow]); no other link does (the downloads keep their ⟶). Only what the site
+//     writes is judged: a « ↗ » in a text of a project, its manual ([data-manual-text]) or any string
+//     of the catalog (its sheet), is a word like another, neither refused nor taken for the site's.
 // The CSS is read as Astro writes it (dist/_astro/*.css, the <style> of each page, minified, the
 // scope attribute on each selector): the exceptions are found by their class, the one thing the
 // styles name them by.
 
-import { attributesOf } from './check-install.mjs';
+import { attributesOf, textOf } from './check-install.mjs';
 
 /** The classes allowed to tilt on every page, the product pages included: the line chalked in the header, and it alone. */
 export const TILTED_EVERYWHERE = ['chalk-line'];
@@ -151,36 +153,75 @@ export function inlineStyles(html) {
   return [...blocks, ...attrs].join('\n');
 }
 
-/** Where the texts of the manual stand in a page: the offsets of each <div data-manual-text>, up to its own </div>. */
-function manualTextsAt(html) {
-  const divs = [...html.matchAll(/<(\/?)div\b([^>]*)>/gi)];
-  return divs.flatMap((open, i) => {
-    if (open[1] || !('data-manual-text' in attributesOf(open[2]))) return [];
-    let depth = 0;
-    const close = divs.slice(i).find((d) => (depth += d[1] ? -1 : 1) === 0);
-    return close ? [[open.index, close.index]] : [];
-  });
+/** Every string `value` holds, at any depth. */
+const stringsOf = (value) => (typeof value === 'string' ? [value] : value && typeof value === 'object' ? Object.values(value).flatMap(stringsOf) : []);
+
+/** Where `part` stands in `text`: each of its offsets. */
+function offsetsOf(text, part) {
+  const out = [];
+  for (let i = text.indexOf(part); i >= 0; i = text.indexOf(part, i + 1)) out.push(i);
+  return out;
+}
+
+// A comment, a script or a style whole, or a tag: its `/` when it closes, its name, its attributes, whose
+// quoted values may hold a « > » (Astro writes it as it is: the alternative text of a poster).
+const MARKUP = /<!--[\s\S]*?-->|<(script|style)\b(?:"[^"]*"|'[^']*'|[^"'>])*>[\s\S]*?<\/\1\s*>|<(\/?)([a-z][^\s/>]*)((?:"[^"]*"|'[^']*'|[^"'>])*)>/gi;
+
+/**
+ * The links of a page: the attributes of each, whether it stands in a text of a manual
+ * (<div data-manual-text>, up to its own </div>), and its texts, one per run between two tags,
+ * `marked` when the tag before it is the opening one of the site's arrow ([data-new-tab-arrow]).
+ */
+function linksOf(html) {
+  const links = [];
+  let link = null;
+  let manual = 0; // the <div> open since the text of a manual, itself included
+  let marked = false;
+  let from = 0;
+  for (const m of html.matchAll(MARKUP)) {
+    const text = textOf(html.slice(from, m.index));
+    if (link && text) link.texts.push({ text, marked });
+    from = m.index + m[0].length;
+    marked = false;
+    if (!m[3]) continue;
+    const [close, tag, attrs] = [m[2] !== '', m[3].toLowerCase(), attributesOf(m[4])];
+    if (tag === 'div' && (manual || (!close && 'data-manual-text' in attrs))) manual += close ? -1 : 1;
+    if (tag === 'a') {
+      link = close ? null : { attrs, manual: manual > 0, texts: [] };
+      if (link) links.push(link);
+    }
+    marked = !close && 'data-new-tab-arrow' in attrs;
+  }
+  return links;
 }
 
 /**
- * The problems of the links of a page that open a new tab: each shows `arrow`, no other link does —
- * but in a text of a manual, where the words of a link are its project's.
+ * The problems of the links of a page that open a new tab: each shows `arrow`, the site's own, in an
+ * element [data-new-tab-arrow]; no other link shows one the site writes, in such an element or not. An
+ * arrow a project writes is none of the site's: it is known by the catalog, one of whose strings holds
+ * it where the link shows it. In a text of a manual, every word of a link is its project's.
  * @param {string} html
  * @param {string} where the page, for the messages
  * @param {string} arrow content/site.yml `product.newTabArrow`
+ * @param {unknown} [products] the products of the built catalog: every string in them is a project's
  * @returns {string[]}
  */
-export function newTabProblems(html, where, arrow) {
+export function newTabProblems(html, where, arrow, products = []) {
   const problems = [];
-  const manual = manualTextsAt(html);
-  for (const m of html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi)) {
-    const blank = /\btarget\s*=\s*["']?_blank\b/i.test(m[1]);
-    const shows = m[2].replace(/<[^>]*>/g, '').includes(arrow);
-    const href = (m[1].match(/\bhref\s*=\s*"([^"]*)"/i) ?? [])[1] ?? '';
-    if (blank && !shows) problems.push(`${where}: the link to ${JSON.stringify(href)} opens a new tab without ${arrow}`);
-    const projects = manual.some(([from, to]) => from < m.index && m.index < to);
-    if (!blank && shows && !projects) problems.push(`${where}: the link to ${JSON.stringify(href)} shows ${arrow}, it does not open a new tab`);
-    if (blank && !/\brel\s*=\s*["'][^"']*\bnoopener\b/i.test(m[1])) problems.push(`${where}: the link to ${JSON.stringify(href)} opens a new tab without rel="noopener"`);
+  // As a page may show a text of a sheet: its white space collapsed, in capitals.
+  const fold = (text) => text.replace(/\s+/g, ' ').trim().toUpperCase();
+  const sign = fold(arrow);
+  const words = [...new Set(stringsOf(products).map(fold))].map((word) => ({ word, arrows: offsetsOf(word, sign) })).filter((w) => w.arrows.length);
+  const isProjects = (text, at) => words.some(({ word, arrows }) => arrows.some((i) => i <= at && text.startsWith(word, at - i)));
+  for (const { attrs, manual, texts } of linksOf(html)) {
+    const link = `${where}: the link to ${JSON.stringify(attrs.href ?? '')}`;
+    const shows = texts.filter(({ text }) => fold(text).includes(sign));
+    if (attrs.target?.toLowerCase() === '_blank') {
+      if (manual ? !shows.length : !shows.some((t) => t.marked)) problems.push(`${link} opens a new tab without ${arrow}${manual ? '' : ', the site\'s own ([data-new-tab-arrow])'}`);
+      if (!/(^|\s)noopener(\s|$)/i.test(attrs.rel ?? '')) problems.push(`${link} opens a new tab without rel="noopener"`);
+    } else if (!manual && shows.some(({ text, marked }) => marked || offsetsOf(fold(text), sign).some((at) => !isProjects(fold(text), at)))) {
+      problems.push(`${link} shows ${arrow}, it does not open a new tab`);
+    }
   }
   return problems;
 }

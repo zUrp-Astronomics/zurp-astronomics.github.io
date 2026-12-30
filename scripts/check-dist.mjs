@@ -56,9 +56,10 @@
 //   - (ticket #117, scripts/lib/check-style.mjs) a rule of the site's CSS (dist/_astro/*.css, the
 //     <style> and style="" of the pages) tilts anything but the elements it names, all of
 //     the home page — no style a product page loads may tilt anything —, or moves anything under the
-//     pointer (:hover); a link of a page opens a new tab without ↗, or shows ↗ without opening one
-//     elsewhere than in a text of a manual, whose words are its project's. The
-//     benches (*_bench.html) are the product repositories' pages, served as they are: not read;
+//     pointer (:hover); a link of a page opens a new tab without the site's ↗, or shows one
+//     without opening a new tab — a ↗ a project writes, in its manual or its sheet, is not the
+//     site's. The benches (*_bench.html) are the product repositories' pages, served as they are:
+//     not read;
 //   - (scripts/lib/check-languages.mjs) the home page or a product page has not the engine's
 //     mechanism of languages as the site gives it — <html lang> its default language, the <style> and
 //     the inline <script> of langHead after the <title>, given the page's languages and its title in
@@ -240,7 +241,7 @@ for (const f of pages) {
   if (f.rel !== HOME_PAGE) {
     for (const s of sheets.filter((s) => html.includes(`/${s.rel}"`))) errors.push(...styleProblems(readFileSync(s.abs, 'utf8'), `dist/${f.rel} (${s.rel})`, allowed));
   }
-  errors.push(...newTabProblems(html, `dist/${f.rel}`, productTexts.newTabArrow));
+  errors.push(...newTabProblems(html, `dist/${f.rel}`, productTexts.newTabArrow, catalog.products));
 }
 console.log(`Styles: ${sheets.length} stylesheet(s) and ${pages.length} page(s) read`);
 

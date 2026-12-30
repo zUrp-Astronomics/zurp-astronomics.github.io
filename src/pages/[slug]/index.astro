@@ -226,7 +226,7 @@ const tint = [
         {!tabs && (
           <div class="repo-row">
             <div class="z2-tabrow">
-              <a class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link><Lang value={t((x) => x.site.product.repoLink)} /> <span aria-hidden="true">{site.product.newTabArrow}</span></a>
+              <a class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link><Lang value={t((x) => x.site.product.repoLink)} /> <span aria-hidden="true" data-new-tab-arrow>{site.product.newTabArrow}</span></a>
             </div>
           </div>
         )}
@@ -239,7 +239,7 @@ const tint = [
         )}
 
         <ManualTabs name={product.name} tabs={tabs} texts={manual}>
-        <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link><Lang value={t((x) => x.site.product.repoLink)} /> <span aria-hidden="true">{site.product.newTabArrow}</span></a>
+        <a slot="link" class="repo-tab" href={product.repo} target="_blank" rel="noopener" data-repo-link><Lang value={t((x) => x.site.product.repoLink)} /> <span aria-hidden="true" data-new-tab-arrow>{site.product.newTabArrow}</span></a>
         <Fragment slot="fab">
           {fab && (
             <section class="fab" {...fab.block}>
@@ -305,7 +305,7 @@ const tint = [
                 <div class="bench-actions">
                   <button class="z2-button" {...install.bench.button}><Lang value={t((x) => x.site.product.install.bench.button)} /></button>
                   <a class="repo-link" {...install.bench.tab}>
-                    <span class="repo-icon" aria-hidden="true">{site.product.newTabArrow}</span>
+                    <span class="repo-icon" aria-hidden="true" data-new-tab-arrow>{site.product.newTabArrow}</span>
                     <span class="repo-url"><Lang value={t((x) => x.site.product.install.bench.tab)} /></span>
                   </a>
                 </div>

@@ -1200,7 +1200,7 @@ test('15. the engine’s reader (markdownImages) sees every image markdown-it se
   const h1sReported = (text) => {
     const at = 'repository x, 9_Assets/manual/overview.en.md: a level-1 heading (# ';
     const end = ') — the sections of a manual start at ##; rendered as written';
-    const product = { origin: 'repository x', manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: '9_Assets/manual/overview.en.md', markdown: text, images: [] }] }], images: [] } };
+    const product = { origin: 'repository x', repo: 'https://github.com/o/x', manual: { tabs: [{ id: 'overview', files: [{ lang: 'en', file: '9_Assets/manual/overview.en.md', markdown: text, images: [] }] }], images: [] } };
     return manualProblems(product).filter((p) => !p.message.includes(': a link to ')).map((p) => {
       assert.ok(p.kind === 'org-notice' && p.file === '9_Assets/manual/overview.en.md' && p.message.startsWith(at) && p.message.endsWith(end), p.message);
       return p.message.slice(at.length, -end.length);
@@ -1417,6 +1417,53 @@ test('19. a link to a section, written with the anchor GitHub gives its title: a
   const why = (anchor, of) => ['org-notice', 'overview.en.md', `repository x, 9_Assets/manual/overview.en.md: a link to "#${anchor}"${of ? ` of 9_Assets/manual/${of}: no section of that file` : ': no section of this file'} has this anchor, nor does the page — the link leads to no section`];
   assert.deepEqual(reported(dead).filter(([, file]) => file !== 'api.en.md'), [why('gone'), why('boîte', 'setup.fr.md'), why('calibration', 'setup.en.md'), why('install'), why('fab'), why('Here')], 'without an Install block nor fabrication files, #install and #fab are no anchors of the page');
   assert.deepEqual(reported(dead).filter(([, file]) => file === 'api.en.md').length, 1, 'a file not shown: its name only');
+});
+
+test('19a. a link with a query: kept, its fragment too, in the address on GitHub of a file of the repository or of a file of the manual that is no tab; to a tab, the link leads to its section on the page; a link that names no file — empty, `#`, `#top`, a query — stays as written; a file absent under the name of a tab shown leads to the tab, a path out of the repository to the repository', () => {
+  const file = (name, markdown) => ({ lang: name.split('.')[1], file: `9_Assets/manual/${name}.md`, markdown, images: [] });
+  const repoUrl = 'https://github.com/o/x';
+  /** [the link as the Markdown writes it, the `href` of the page]. */
+  const cases = [
+    // To GitHub: the query and the fragment kept.
+    ['../../README.md?plain=1#L3', `${repoUrl}/blob/HEAD/README.md?plain=1#L3`],
+    ['/README.md?plain=1', `${repoUrl}/blob/HEAD/README.md?plain=1`],
+    ['../../7_Docs?a=1&b=2#x', `${repoUrl}/blob/HEAD/7_Docs?a=1&b=2#x`],
+    ['api.en.md?plain=1#x', `${repoUrl}/blob/HEAD/9_Assets/manual/api.en.md?plain=1#x`],
+    ['notes.en.md?plain=1#x', `${repoUrl}/blob/HEAD/9_Assets/manual/notes.en.md?plain=1#x`],
+    // To a tab: its section on the page, whatever the query.
+    ['setup.en.md?plain=1#calibration', '#setup.en.calibration'],
+    ['setup.en.md?plain=1', '#setup'],
+    // No file named: as written, a section after a query too.
+    ['', ''],
+    ['#', '#'],
+    ['#top', '#top'],
+    ['?plain=1', '?plain=1'],
+    ['?plain=1#here', '?plain=1#here'],
+    // setup.fr.md is not written, the Setup tab is shown; out of the repository.
+    ['setup.fr.md', '#setup'],
+    ['setup.fr.md?plain=1#install', '#setup'],
+    ['../../../../x?plain=1#L3', repoUrl],
+  ];
+  const product = {
+    origin: 'repository x',
+    repo: repoUrl,
+    manual: {
+      tabs: [
+        { id: 'api', files: [file('api.en', '## X')] },
+        { id: 'overview', files: [file('overview.en', `## Here\n\n${cases.map(([href], i) => `[l${i}](${href})`).join(' ')}`)] },
+        { id: 'setup', files: [file('setup.en', '## Calibration')] },
+      ],
+      images: [],
+    },
+  };
+  const html = renderManualText(product, tab(product, 'overview'), { variants: new Map() });
+  const hrefs = [...html.matchAll(/<a href="([^"]*)">l\d+<\/a>/g)].map((m) => m[1].replaceAll('&amp;', '&'));
+  assert.deepEqual(hrefs.map((href, i) => [cases[i][0], href]), cases);
+  // Only a section named and absent is reported.
+  assert.deepEqual(manualProblems(product).map((x) => x.message.replace(/^.*?\.md: /, '')), [
+    '"api" is no tab of the site (overview, assembly, setup, usage) — not shown',
+    'a link to "#install" of 9_Assets/manual/setup.fr.md: no section of that file has this anchor, nor does the page — the link leads to no section',
+  ]);
 });
 
 test('19b. a link to an absent section, through the real chain: a notice of the report, the product published with its manual, the build not failed; a link to #install is reported only where the product installs nothing', async () => {

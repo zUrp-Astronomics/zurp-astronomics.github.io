@@ -109,7 +109,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   WebP d'Astro (`getImage`, `_astro/`, 1600 px de large au plus), sous le plafond de 600 Ko de
   `scripts/check-dist.mjs`. Un titre du manuel a pour `id` `<onglet>.<langue>.<ancre de GitHub>`
   (`setup.fr.calibration`), et les liens écrits avec l'ancre de GitHub y sont ramenés ; une section
-  absente est signalée (`org-notice`).
+  absente est signalée (`org-notice`). Ce que désigne un lien, son adresse sur GitHub et l'ancre de
+  chaque titre sont la réponse du moteur (`zurp-o-matic/catalog/manual-links.mjs`), jamais calculés par
+  le site, qui ne dit que l'endroit où le lien mène sur sa page.
 - **Les langues** : le mécanisme est au moteur (`zurp-o-matic/lang/page.mjs`), le site le branche
   par `src/lib/languages.mjs` (`SITE_LANG = 'en'`, la langue par défaut, décision de l'humain du
   2026-12-04). Chaque page porte chaque contenu dans toutes ses langues — les textes du site en
@@ -238,7 +240,9 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   formé est retiré (`sheet-field-left-out`, une affiche ou une image de `readmeImage` hors de
   `9_Assets/` ou d'une extension refusée comprise) ; un champ de `sheetFields` que l'org attend (sans
   `optional: true`) et que la fiche n'écrit pas, ou écrit vide, est dit manquant
-  (`sheet-field-missing`), le produit publié sans lui ; une section ou un statut hors du vocabulaire est publié tel qu'écrit, jamais réécrit
+  (`sheet-field-missing`), le produit publié sans lui ; une section ou un statut qui ne
+  diffère du vocabulaire que par la casse est ramené à la forme du vocabulaire, sans avis (`Released`
+  devient `released`) ; hors du vocabulaire, il est publié tel qu'écrit, jamais réécrit
   (`sheet-off-vocabulary`) ; un produit sans affiche valide (aucune déclarée, fichier absent,
   illisible ou d'un format non admis) est publié sans affiche (`poster-left-out`) ; une
   image de `readmeImage` absente ou illisible est écartée (`readme-image-left-out`), et l'en-tête du

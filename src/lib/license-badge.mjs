@@ -2,9 +2,10 @@
 // stable URLs (ticket #75).
 //
 // WHY. The README header of a product repository (content/readme-kit/product-header.md) is pasted
-// ONCE and never again (ticket #53): it holds only URLs whose content is served, and kept up to date,
-// elsewhere. Its two licence badges are files the site draws itself at each build, one per kind of
-// licence, from the catalog (src/lib/license-stamp.mjs — the same licences as the product page):
+// once, and again only when the sheet names another image for it (§ 2 of content/readme-kit/guide.md):
+// all else it holds is URLs whose content is served, and kept up to date, elsewhere (ticket #53). Its
+// two licence badges are files the site draws itself at each build, one per kind of licence, from the
+// catalog (src/lib/license-stamp.mjs — the same licences as the product page):
 //
 //   https://zurp-astronomics.github.io/brand/badges/<slug>/software.svg
 //   https://zurp-astronomics.github.io/brand/badges/<slug>/hardware.svg

@@ -2,7 +2,8 @@
 // build, its stable URL (ticket #53).
 //
 // WHY. The README header of a product repository (content/readme-kit/product-header.md) is pasted
-// ONCE and never again: it holds only URLs whose content is served, and kept up to date, elsewhere.
+// once, and again only when the sheet names another image for it (§ 2 of content/readme-kit/guide.md):
+// all else it holds is URLs whose content is served, and kept up to date, elsewhere.
 // Its status badge is rendered by shields.io (https://img.shields.io/endpoint?url=…) from a JSON
 // file the site publishes at each build, one per product:
 //

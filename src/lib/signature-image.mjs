@@ -2,9 +2,9 @@
 // `header.subtitle`, drawn by the site at each build, at a stable URL (ticket #115).
 //
 // WHY. The footer block of a product README (content/readme-kit/product-footer.md) is pasted ONCE
-// and never again, like the header: it holds only URLs whose content the site serves and keeps up to
-// date. The signature is one of them — an image, so that it follows content/site.yml (`signature`,
-// filled with `name` and `affiliation`, and `header.subtitle`) without the block being pasted again:
+// and never again: it holds only URLs whose content the site serves and keeps up to date. The
+// signature is one of them — an image, so that it follows content/site.yml (`signature`, filled with
+// `name` and `affiliation`, and `header.subtitle`) without the block being pasted again:
 //
 //   https://zurp-astronomics.github.io/brand/signature.png
 //

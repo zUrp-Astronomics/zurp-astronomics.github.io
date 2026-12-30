@@ -707,8 +707,10 @@ même en mode strict. Les avis sont dans le résumé du job `build` du déploiem
 dans une fin de ligne. Un bloc est « retouché » quand le `README.md` en porte la première ou la
 dernière ligne, mais pas le bloc entier ; « absent » sinon. C'est aussi ce que dit l'avis quand la
 fiche nomme une autre image et que l'ancien bloc est encore en place (§ 2, « Quand le recoller »).
-Pour effacer l'avis, remets le bloc, ou recopie le workflow, tel quel — sauf quand l'image de
-`readmeImage:` manque : c'est elle qu'il faut réparer (§ 2, « Si cette image manque »).
+Pour effacer l'avis, remets le bloc, ou recopie le workflow, tel quel — sauf quand le fichier de
+l'image que montre le bloc manque ou est illisible : celle de `readmeImage:` (§ 2, « Si cette image
+manque ») ou, dans une fiche sans `readmeImage:`, l'affiche de `poster:`. Ne recolle rien alors :
+répare le fichier, au chemin que porte le bloc, et l'avis disparaît au build suivant.
 
 ## 9. La fiche d'un produit : la norme, et ce qui arrive hors norme
 
@@ -789,7 +791,8 @@ ci-dessous.
 ### Ce que le site fait d'une fiche hors norme
 
 Le produit est publié, la valeur telle qu'écrite ou sans le champ, et rien n'est corrigé en
-silence :
+silence, à une exception près : une section ou un statut qui ne diffère d'une valeur de la liste que
+par la casse (`Released` pour `released`) est ramené à la forme de la liste, sans avis. Le reste :
 
 - **Une section hors de la liste** (une faute de frappe, ou une section que le projet veut) : le
   produit est publié avec sa section telle qu'écrite, jamais remplacée. La page d'accueil lui donne

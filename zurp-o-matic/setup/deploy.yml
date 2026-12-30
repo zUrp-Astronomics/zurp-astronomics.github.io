@@ -9,7 +9,8 @@
 # WHAT IT NEEDS: GitHub Pages with the source « GitHub Actions » in the site's repository; the
 # secret README_SYNC_TOKEN (a token allowed to push to the repository of the organisation README);
 # a `build` script in the site's package.json (`astro build`); the npm dependencies of the engine in
-# the site's package.json and its lockfile.
+# the site's package.json and its lockfile; the file `.node-version` at the root of the site, the
+# exact version of Node this deployment runs on (without it, the deployment stops at « Setup Node »).
 #
 # WHAT THE ORGANISATION ADDS, AND ONLY THIS: its site's own checks of the build, as steps of their
 # own, at the place named below (THE SITE'S OWN CHECKS); its choice of triggers (`on:`); and, when its
@@ -72,8 +73,9 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v5
         with:
-          # The Node of the engine (its package.json `engines`).
-          node-version: 24
+          # The Node of the site, the one it is tested with: no version is written here, and the
+          # deployment stops when the file is missing (zurp-o-matic/setup/README.md, § 2).
+          node-version-file: .node-version
           cache: npm
 
       # The engine's folder is the version installed, untouched (zurp-o-matic/integrity.mjs, against

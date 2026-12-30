@@ -3,7 +3,8 @@
 // A PRODUCT IS THE ENGINE'S SCHEMA. Its type is the type of an entry of the collection
 // `repoProducts`, whose schema is the engine's schema of a product (src/content.config.ts,
 // zurp-o-matic/catalog/schema.mjs): the engine's base (name, section, status, poster, slug, repo,
-// release, software licence, artifacts of its release, files of its root, manual) and the
+// release, software licence, artifacts of its release, files of its root, manual, and the path of the
+// image of its README, which only the README kit shows: the site keeps the poster) and the
 // organisation's own fields (`sheetFields` of zurp-o-matic.yml). No field is declared here: a field
 // added to the configuration reaches the pages with no change here.
 //

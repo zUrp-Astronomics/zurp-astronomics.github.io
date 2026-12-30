@@ -16,14 +16,16 @@
 //              word for word the message of the build;
 //   - warning  what the build publishes without, or out of the vocabulary (`sheet-field-ignored`,
 //              `sheet-field-left-out`, `sheet-field-missing`, `poster-left-out`,
-//              `sheet-off-vocabulary`: a field of its sheet unknown or deduced, one ill-formed — a
-//              poster out of the assets folder or of a refused extension included —, one the
-//              organisation expects not written, no poster — none declared, its file absent or not
-//              decoding —, a section or a status out of the vocabulary, published as written), word
+//              `readme-image-left-out`, `sheet-off-vocabulary`: a field of its sheet unknown or
+//              deduced, one ill-formed — an image out of the assets folder or of a refused extension
+//              included —, one the organisation expects not written, no poster — none declared, its
+//              file absent or not decoding —, an image of its README header absent or not decoding
+//              — none declared is said by nothing —, a section or a status out of the vocabulary,
+//              published as written), word
 //              for word the notice of the build. REACTIVATE the red for the poster (the human's decision of 2026-12-02
 //              turned it into a warning) if a site comes to need a poster to render a product;
-//   - warning  a poster whose extension is not the format of its bytes: the build publishes it, its
-//              bytes decoded whatever its name. REACTIVATE the red if a site comes to serve the
+//   - warning  a poster, or an image of its README header, whose extension is not the format of its
+//              bytes: the build publishes it, its bytes decoded whatever its name. REACTIVATE the red if a site comes to serve the
 //              poster under its own name, where a browser would read the extension;
 //   - warning  a fault of the declaration of its natures (an unknown nature, one listed twice,
 //              `custom` without its label, a label without `custom`), whatever its status;
@@ -209,7 +211,7 @@ export async function checkMember({ root, config, repo = basename(resolve(root))
   }
   // The organisation's interpretation is its site's: never run upstream.
   const reading = { ...config, files: { ...config.files, interpretation: null } };
-  const { products, problems } = await readRepoProducts(backend, { config: reading });
+  const { products, problems, images } = await readRepoProducts(backend, { config: reading });
   const product = products[0] ?? null;
   const findings = [];
   const say = (severity, message) => findings.push({ severity, message });
@@ -222,13 +224,12 @@ export async function checkMember({ root, config, repo = basename(resolve(root))
     say(p.kind === 'product-skipped' ? 'error' : 'warning', p.message);
   }
 
-  // The poster: its path in the product read (null when it is published without one: said above,
-  // `poster-left-out`) — or, its sheet refused, the one file read beside the sheet (read.mjs reads
-  // the poster a sheet names well before it skips the product, and nothing more).
-  const posterPath = product ? product.posterPath : ([...backend.read.keys()].find((p) => p !== sheet) ?? null);
-  if (posterPath !== null) {
-    const bad = extensionProblem(posterPath, backend.read.get(posterPath));
-    if (bad) say('warning', `${where} (${sheet}): field \`poster\`: ${posterPath} ${bad}${product ? ' — published by the build all the same' : ''}`);
+  // The images its sheet names, the poster and the image of its README header, each by its field: those
+  // read that decode, its sheet refused or not (read.mjs reads them before it skips the product). One
+  // absent or that does not decode is said above, of a product published.
+  for (const { field, path, bytes } of images) {
+    const bad = extensionProblem(path, bytes);
+    if (bad) say('warning', `${where} (${sheet}): field \`${field}\`: ${path} ${bad}${product ? ' — published by the build all the same' : ''}`);
   }
   for (const image of product?.manual?.images ?? []) {
     const bad = extensionProblem(image.source, product.manualFiles.get(image.file));

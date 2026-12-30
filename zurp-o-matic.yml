@@ -54,8 +54,8 @@ readmeKit:
   futureSection: future
 
 # The fields of a member's sheet that are this organisation's own, in the order of a product. The
-# engine's own fields (name, section, status, poster; kinds, custom, url, docs, the natures of a
-# project: zurp-o-matic/catalog/natures.mjs; and those it deduces: slug, release…) are not
+# engine's own fields (name, section, status, poster, readmeImage; kinds, custom, url, docs, the
+# natures of a project: zurp-o-matic/catalog/natures.mjs; and those it deduces: slug, release…) are not
 # declared here, and cannot be: zurp-o-matic/catalog/fields.mjs. A field of a sheet that is
 # neither the engine's nor declared here is ignored, and said (a typo is caught). Each field has a `type`:
 #   text    a non-empty text, trimmed; `pattern`: a regular expression the text as written matches,

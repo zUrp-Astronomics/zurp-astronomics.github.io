@@ -51,18 +51,28 @@ export function publishableSnapshot(file, config) {
   return snapshot;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/**
+ * The command: reads its arguments, passes or refuses the snapshot, says it. Returns its exit code.
+ * @param {string[]} argv the arguments after the script
+ * @param {{ log?: (line: string) => void, error?: (line: string) => void }} [io]
+ */
+export function main(argv, { log = console.log, error = console.error } = {}) {
   const arg = (name) => {
-    const i = process.argv.indexOf(name);
-    return i > -1 ? process.argv[i + 1] : undefined;
+    const i = argv.indexOf(name);
+    return i > -1 ? argv[i + 1] : undefined;
   };
   try {
     const config = readConfig(arg('--root') ? resolve(arg('--root')) : undefined);
     const file = resolve(arg('--catalog') ?? join(config.root, SNAPSHOT_FILE));
     const snapshot = publishableSnapshot(file, config);
-    console.log(`publish gate: OK — the catalog of ${snapshot.org} read from ${snapshot.read} (${snapshot.products.length} product(s)) may be published`);
+    log(`publish gate: OK — the catalog of ${snapshot.org} read from ${snapshot.read} (${snapshot.products.length} product(s)) may be published`);
+    return 0;
   } catch (e) {
-    console.error(`publish gate: REFUSED — ${e.message}`);
-    process.exit(1);
+    error(`publish gate: REFUSED — ${e.message}`);
+    return 1;
   }
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
 }

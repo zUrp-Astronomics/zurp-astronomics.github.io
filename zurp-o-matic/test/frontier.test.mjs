@@ -1,8 +1,10 @@
 // The frontier of the engine: its modules import nothing out of its folder but npm dependencies and
 // node:, and the one module its configuration names; they name no format, no file and no language
 // of an organisation — but its install tool (install/), the one place that knows the formats of an
-// install; the engine renders nothing; and Mustache, whose internals the README kit's guard leans
-// on, is pinned.
+// install; the engine renders nothing — its text tool (text-line.mjs) is the one module that encodes
+// an image, a line of text, and its reader of links (catalog/manual-links.mjs) the one that imports a
+// Markdown parser, to read headings and never to render, both for the site that calls them; and
+// Mustache, whose internals the README kit's guard leans on, is pinned.
 //
 // The code of the engine is its modules, this suite and its data set left out (support.mjs,
 // engineCode): they are not the engine's, and their fixtures name what the engine may not.
@@ -13,7 +15,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { dirname, isAbsolute, join, posix, relative, resolve, sep } from 'node:path';
 
 import { SNAPSHOT_DIR, SNAPSHOT_FILE, readAndSnapshot } from '../catalog/loader.mjs';
 import { manualText } from '../catalog/manual.mjs';
@@ -227,24 +229,52 @@ test('3. the code of the engine names no language of a manual and holds no list 
 });
 
 // 4 -------------------------------------------------------------------------------------------------
-test('4. the engine renders nothing: its code imports no Markdown renderer and encodes no image, its snapshot holds no HTML and no image but the originals — the site renders', async () => {
-  const code = engineCode();
-  assert.ok(code.some((f) => f.endsWith(join('catalog', 'manual.mjs'))), 'the engine’s reader of the manuals is read');
+/** The text tool, the one module of the engine that encodes an image: the site calls it, no other module of the engine does. */
+const TEXT_TOOL = 'text-line.mjs';
+/**
+ * The reader of the links and headings of a manual, the one module of the engine that imports
+ * markdown-it, to parse and never to render: the site calls it, no other module of the engine does.
+ */
+const LINK_READER = 'catalog/manual-links.mjs';
+/** A Markdown renderer, imported whole or by one of its files. */
+const MARKDOWN = /['"](?:markdown-it|marked|remark[\w-]*|rehype[\w-]*|unified|micromark[\w-]*)(?:\/[^'"]*)?['"]/g;
+
+/** What the module `where` of the engine, of code `source`, does that renders, one line each. */
+function renderProblems(where, source) {
+  const text = withoutComments(source);
   const found = [];
-  for (const file of code) {
-    const text = withoutComments(readFileSync(file, 'utf8'));
-    const where = inEngine(file);
-    if (/['"](?:markdown-it|marked|remark[\w-]*|rehype[\w-]*|unified|micromark[\w-]*)(?:\/[^'"]*)?['"]/.test(text)) found.push(`${where}: a Markdown renderer`);
-    if (/\.(?:webp|avif|jpeg|png|resize|toBuffer|toFile)\s*\(/.test(text)) found.push(`${where}: an image encoded`);
-    // The catalog's modules write no HTML (the README kit, readme-kit.mjs, renders its own templates: Mustache).
-    if (where.startsWith('catalog/') && /\brender(?:er)?\b|<\/?(?:p|img|h[1-6]|a)[\s>]/.test(text)) found.push(`${where}: HTML written`);
+  const renderers = [...text.matchAll(MARKDOWN)].map(([name]) => name.slice(1, -1));
+  if (renderers.some((name) => where !== LINK_READER || name !== 'markdown-it')) found.push(`${where}: a Markdown renderer`);
+  // `render`, `renderInline`, `renderer.render`, `renderToken`, `['render']`: none of markdown-it's, in the module that may import it.
+  if (where === LINK_READER && /render/i.test(text)) found.push(`${where}: Markdown rendered`);
+  if (where !== TEXT_TOOL && /\.(?:webp|avif|jpeg|png|resize|toBuffer|toFile)\s*\(/.test(text)) found.push(`${where}: an image encoded`);
+  if (where !== TEXT_TOOL && text.includes(TEXT_TOOL)) found.push(`${where}: the text tool used by the engine`);
+  if (where !== LINK_READER && text.includes(posix.basename(LINK_READER))) found.push(`${where}: the reader of links used by the engine`);
+  // The catalog's modules write no HTML (the README kit, readme-kit.mjs, renders its own templates: Mustache).
+  if (where.startsWith('catalog/') && /\brender(?:er)?\b|<\/?(?:p|img|h[1-6]|a)[\s>]/.test(text)) found.push(`${where}: HTML written`);
+  return found;
+}
+
+test('4. the engine renders nothing: its code imports no Markdown renderer — but its reader of links (catalog/manual-links.mjs), markdown-it, to parse and never to render — and encodes no image — but its text tool (text-line.mjs) —, no module of the engine uses either of the two, its snapshot holds no HTML and no image but the originals — the site renders', async () => {
+  const code = engineCode();
+  for (const module of [TEXT_TOOL, LINK_READER, 'catalog/manual.mjs']) assert.ok(code.some((f) => inEngine(f) === module), `${module} is read`);
+  assert.deepEqual(code.flatMap((f) => renderProblems(inEngine(f), readFileSync(f, 'utf8'))), [], 'the engine renders');
+
+  // The same check on a module written for the occasion: it catches each of them.
+  const other = 'catalog/other.mjs';
+  const parser = "import MarkdownIt from 'markdown-it';\nconst md = new MarkdownIt({ html: false });\n";
+  assert.deepEqual(renderProblems(other, `${parser}md.parse(text, {});`), [`${other}: a Markdown renderer`], 'markdown-it out of the reader of links, even to parse');
+  assert.deepEqual(renderProblems(LINK_READER, `${parser}md.parse(text, {}); md.parseInline(title, {});`), [], 'the reader of links parses');
+  for (const call of ['md.render(text)', 'md.renderInline(title)', 'md.renderer.render(tokens, md.options, {})', 'md.renderer.renderToken(tokens, 0, {})', "md['render'](text)", 'const { render } = md']) {
+    assert.ok(renderProblems(LINK_READER, `${parser}${call};`).includes(`${LINK_READER}: Markdown rendered`), `${call}, in the reader of links`);
   }
-  assert.deepEqual(found, [], 'the engine renders');
-  // The same check catches each of them in a module written for the occasion.
-  const caught = (text) => [/['"]markdown-it['"]/.test(withoutComments(text)), /\.(?:webp|resize)\s*\(/.test(withoutComments(text))];
-  assert.deepEqual(caught("import MarkdownIt from 'markdown-it';"), [true, false]);
-  assert.deepEqual(caught('await sharp(b).rotate().resize({ width: 9 }).webp({ quality: 8 });'), [false, true]);
-  assert.deepEqual(caught("// import MarkdownIt from 'markdown-it'; sharp(b).webp()"), [false, false], 'a comment is not code');
+  assert.ok(renderProblems(LINK_READER, "import Renderer from 'markdown-it/lib/renderer.mjs';").includes(`${LINK_READER}: a Markdown renderer`));
+  assert.ok(renderProblems(LINK_READER, "import { marked } from 'marked';").includes(`${LINK_READER}: a Markdown renderer`), 'markdown-it, and no other');
+  assert.deepEqual(renderProblems(other, "import { manualLink } from './manual-links.mjs';"), [`${other}: the reader of links used by the engine`]);
+  assert.deepEqual(renderProblems('member-check/other.mjs', "const m = await import('../catalog/manual-links.mjs');"), ['member-check/other.mjs: the reader of links used by the engine']);
+  assert.deepEqual(renderProblems(other, "import { textLine } from '../text-line.mjs';"), [`${other}: the text tool used by the engine`]);
+  assert.deepEqual(renderProblems(other, 'await sharp(b).rotate().resize({ width: 9 }).webp({ quality: 8 });'), [`${other}: an image encoded`]);
+  assert.deepEqual(renderProblems(other, "// import MarkdownIt from 'markdown-it'; sharp(b).webp()"), [], 'a comment is not code');
 
   // The snapshot of the data set: the Markdown of each tab, no HTML; beside it, the originals only.
   const root = acmeRoot();

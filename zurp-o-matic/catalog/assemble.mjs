@@ -18,7 +18,10 @@
 //   - sections keep their fixed order (the configuration's, zurp-o-matic.yml `vocabulary.sections`):
 //     no organisation changes it. A section a product writes out of it is published as written (the
 //     human's principle of 2026-12-03: the engine respects the intention, says the inattention —
-//     schema.mjs): after the sections given, the sections out of them, by name (catalogSections);
+//     schema.mjs): after the sections given, the sections out of them, by name (catalogSections).
+//     A section its sheet writes in another case than the configuration is no such section: the
+//     product read carries it as the configuration writes it (schema.mjs, readSheet), and the
+//     comparison here is strict;
 //   - inside a section, the ENGINE'S DEFAULT (`compareInSection` below): the products with a release
 //     first, the latest release on top (by its `published_at`); then those without a release, by
 //     name in alphabetical order. There is no `order` field of a sheet.

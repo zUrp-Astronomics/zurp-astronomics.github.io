@@ -14,7 +14,6 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -30,7 +29,7 @@ import { KIT_DIR } from '../kit-urls.mjs';
 import { bundleCheck } from '../member-check/bundle.mjs';
 import { KIT_VAR } from '../member-check/check.mjs';
 import { LANG_ATTRIBUTES, LANG_BOOT, LANG_STORAGE_KEY, LANG_STYLE, fixedValue, langAttributes, langHead, langVersions, pageLangs } from '../lang/page.mjs';
-import { ACME, ACME_SHEET, ENGINE, OTHER, PNG, SIMULATOR, acmeRepo, acmeRoot, buildSim, makeSim, sheetOf } from './support.mjs';
+import { ACME, ACME_SHEET, OTHER, PNG, SIMULATOR, acmeRepo, acmeRoot, buildSim, bundledMain, call, kitOf, makeSim, sheetOf } from './support.mjs';
 
 /** Other-Org's fields, and two more: a text and an opaque datum, both optional. */
 const FIELDS = { ...OTHER.sheetFields, motto: { type: 'text', optional: true }, data: { type: 'opaque', optional: true } };
@@ -121,14 +120,14 @@ test('2. a table of languages ill-formed — a key that is no language tag, a va
 });
 
 // 3 -------------------------------------------------------------------------------------------------
-test('3. the snapshot (contract 13) keeps a table of languages as the sheet writes it, and reads it back; a field written once stays as it is', async () => {
+test('3. the snapshot (contract 14) keeps a table of languages as the sheet writes it, and reads it back; a field written once stays as it is', async () => {
   const root = otherWith({
     Widget: sheetOf({ motto: { fr: 'Bonjour', en: 'Hello' }, tags: { en: ['one'], de: ['eins'] }, data: { en: { a: 1 } } }),
     Gadget: sheetOf({ name: 'Gadget', motto: 'Plain', data: { conditions: 1 } }),
   });
   const { snapshot } = await readAndSnapshot({ root, env: SIMULATOR });
-  assert.equal(SNAPSHOT_CONTRACT, 13);
-  assert.equal(snapshot.contract, 13);
+  assert.equal(SNAPSHOT_CONTRACT, 14);
+  assert.equal(snapshot.contract, 14);
   const written = JSON.parse(readFileSync(join(root, SNAPSHOT_FILE), 'utf8')).products.find((p) => p.slug === 'widget');
   assert.deepEqual([written.motto, Object.keys(written.motto)], [{ fr: 'Bonjour', en: 'Hello' }, ['fr', 'en']], 'in the file, as written');
   const back = readSnapshot(join(root, SNAPSHOT_FILE), readConfig(root)).products;
@@ -147,6 +146,7 @@ test('4. the check of a member reads a sheet written by language with the build\
   const box = mkdtempSync(join(tmpdir(), 'member-check-langs-'));
   const check = join(box, 'check.mjs');
   await bundleCheck(check);
+  const main = await bundledMain(check);
   mkdirSync(join(box, 'org'));
   const config = join(box, 'org', CONFIG_FILE);
   writeFileSync(config, yaml.dump(ACME));
@@ -155,12 +155,12 @@ test('4. the check of a member reads a sheet written by language with the build\
   assert.notEqual(written, ACME_SHEET);
   assert.notEqual(wrong, ACME_SHEET);
   const sim = makeSim({ bilingual: acmeRepo(written), wrong: acmeRepo(wrong) });
-  const run = (name) => {
-    const r = spawnSync(process.execPath, [check, '--config', config, '--kit', join(box, 'no-kit'), '--root', join(sim, 'repos', name)], { cwd: box, encoding: 'utf8', env: { ...process.env, [KIT_VAR]: '' } });
+  const run = async (name) => {
+    const r = await call(main, ['--config', config, '--kit', join(box, 'no-kit'), '--root', join(sim, 'repos', name)], { ...process.env, [KIT_VAR]: '' });
     return { code: r.status, lines: r.stdout.split('\n').filter(Boolean) };
   };
   const fieldLines = (r) => r.lines.filter((l) => /field `(tagline|description)/.test(l));
-  const bilingual = run('bilingual');
+  const bilingual = await run('bilingual');
   assert.deepEqual([bilingual.code, fieldLines(bilingual)], [0, []], bilingual.lines.join('\n'));
   // The build, on the same repositories.
   const { snapshot, root } = await buildSim(sim);
@@ -168,7 +168,7 @@ test('4. the check of a member reads a sheet written by language with the build\
   const notice = snapshot.problems.filter((p) => p.repo === 'wrong' && p.field === 'tagline').map((p) => p.message);
   assert.equal(notice.length, 1);
   assert.match(notice[0], /field `tagline\.French`: "French" is not a language tag/);
-  const wrongRun = run('wrong');
+  const wrongRun = await run('wrong');
   assert.deepEqual([wrongRun.code, fieldLines(wrongRun)], [0, [`warning: ${notice[0]}`]], 'a warning, the build\'s words');
   rmSync(box, { recursive: true, force: true });
   rmSync(root, { recursive: true, force: true });
@@ -196,7 +196,7 @@ test('5. the README kit writes a field written by language in every language, in
   const projects = '{{#products}}\n* {{name}}: {{tagline}} | {{#description}}[{{.}}]{{/description}} | fr: {{#inLang}}fr|{{tagline}} {{#description}}[{{.}}]{{/description}}{{/inLang}} | de: {{#inLang}}de|{{tagline}}{{/inLang}}\n{{/products}}\n';
   const root = kit(projects);
   await readAndSnapshot({ root, env: SIMULATOR });
-  const r = spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', root], { encoding: 'utf8' });
+  const r = await kitOf(root);
   assert.equal(r.status, 0, r.stderr);
   const org = readFileSync(join(root, KIT_DIR, 'profile', 'README.md'), 'utf8');
   assert.ok(!org.includes('[object Object]'), org);
@@ -211,7 +211,7 @@ test('5. the README kit writes a field written by language in every language, in
 
   const bad = kit('{{#products}}{{#inLang}}French|{{tagline}}{{/inLang}}{{/products}}\n');
   await readAndSnapshot({ root: bad, env: SIMULATOR });
-  const failed = spawnSync(process.execPath, [join(ENGINE, 'readme-kit.mjs'), '--root', bad], { encoding: 'utf8' });
+  const failed = await kitOf(bad);
   assert.notEqual(failed.status, 0);
   assert.match(failed.stderr, /\{\{#inLang\}\}French\|.* does not start with a language tag/);
   rmSync(bad, { recursive: true, force: true });

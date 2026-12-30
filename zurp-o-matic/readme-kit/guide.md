@@ -37,7 +37,8 @@ project's:
    repository, then fill it: each field is under a comment that says what it must be (§ 2). A
    required field is empty until it is filled: the site leaves the project out of its catalog until
    its `name`, `section` and `status` are, and publishes it without each other one, its report
-   naming each field; an optional field is commented out, to uncomment when it is written. Put the poster it names, if any, in `{{{members.assets}}}/` (§ 3). The site never
+   naming each field; an optional field is commented out, to uncomment when it is written. Put the
+   images it names, if any, in `{{{members.assets}}}/` (§ 3). The site never
    reads the `.example` file.
 2. **Its README.** Copy [`{{{readmeSkeleton}}}`]({{{readmeSkeleton}}}) to `README.md`: it says where
    to paste the header of the project — its file in [`repos/`](repos/), there once the site has
@@ -60,13 +61,14 @@ holds its sheet, `{{{members.sheet}}}`. What the site reads of it is in `{{{memb
 
 - `{{{members.sheet}}}`, the sheet (§ 2);
 - the poster, the image the sheet names, if it names one (§ 3);
+- the image of the README header, if the sheet names one of its own (§ 3);
 - `{{{members.manual}}}/`, the manual, if it has one (§ 4).
 
 The product's slug — the name of its header file — is the name of its repository, in lower case.
 A sheet without its `name`, its `section` or its `status`, or with one of them that is not a text
 (§ 2), leaves the product out of the catalog: the report of the site's build names the repository
 and the field. What else the sheet gets wrong is published without, or as written, and said — a
-poster missing or that is not one (§ 3) included.
+poster missing, an image that is not one (§ 3) included.
 
 ## 2. The sheet
 
@@ -120,7 +122,7 @@ Its skeleton:
 
 What the site deduces is never written in the sheet — written, it is ignored, the site keeps its
 own: the slug, the repository, the latest release, the licence (the one GitHub detects in the
-repository's `LICENSE`), the manual, the poster's path.
+repository's `LICENSE`), the manual, the paths of its images.
 
 ### Sections and statuses
 
@@ -133,11 +135,28 @@ repository's `LICENSE`), the manual, the poster's path.
 `status:` is one of {{#statuses}}`{{{id}}}`{{^last}}, {{/last}}{{/statuses}}. The status is written
 by hand, never deduced from the releases.
 
+Upper and lower case make no difference: a `section:` or a `status:` written in another case than
+above is the one above, and the project is published with it as written above. An accent or a space
+does make one.
+
 A `section:` or a `status:` missing, or that is not a text, leaves the product out. Written as a
 text that is none of these, it is published as written, never replaced: the report of the build
 and the check of a member (§ 8) say the value written and the values expected, and the site of
 {{{org}}} shows it as it chooses. A typo is corrected in the sheet; a section or a status the
-project wants is asked of {{{org}}}, which adds it to its list or answers.
+project wants is asked for, as below.
+
+### Asking for a section, a tab or a field
+
+A section, a tab of the manual (§ 4) or a field of the sheet the project needs and this guide does
+not list is asked of {{{org}}}, which keeps the site. It judges the three alike, on four conditions:
+
+- it does not exist already under another name — if it does, the answer is to use that one;
+- its name is general: it can serve other products than the one that asks;
+- its titles, those the site shows it under, exist in every language of the site;
+- its place is fixed once and for all, the same everywhere.
+
+The rest is decided by the person responsible for {{{org}}}: a new status, the section a product is
+placed in — its sheet writes it, that person has the last word —, and a refusal the project contests.
 
 ### Natures
 
@@ -163,18 +182,34 @@ None of them fails the check. The build of the site publishes the project whatev
 strict mode included: a fault of the declaration and a requirement not met are each a notice of its
 report, in the words of the check, never a reason to leave the project out.
 
-## 3. The poster
+## 3. The poster and the image of the README header
 
 `poster:` names a file of `{{{members.assets}}}/`, by its path inside that folder (no leading `/`,
 no `..`), of one of these formats: {{#posterFormats}}`.{{{ext}}}`{{^last}}, {{/last}}{{/posterFormats}}.
 Its bytes must be an image of that format. The header of the product's README shows it by its path
-in the repository.
+in the repository, unless the sheet names a `readmeImage` (below).
 
 The poster is optional. A sheet without one — or whose poster is absent from the repository, out
 of `{{{members.assets}}}/`, of another format, or whose bytes are not an image — publishes the
 product without a poster: the site shows none, the header of its README neither, and the report of
 the site's build and the check of a member each say it, naming the field. A path out of
 `{{{members.assets}}}/` is never read.
+
+### The image of the README header
+
+`readmeImage:` names another image for the header of the product's README, a screenshot of its
+interface for instance: the header shows it in place of the poster, and larger. The site keeps the
+poster. Its rules are the poster's: a file of `{{{members.assets}}}/`, by its path inside that
+folder, of one of the formats above, whose bytes are an image of that format.
+
+It is optional: without it, the header shows the poster, and nothing is said. When its file is
+absent from the repository, out of `{{{members.assets}}}/`, of another format, or not an image, the
+product is published without it: the header falls back to the poster — to no image when there is no
+poster —, and the report of the site's build and the check of a member each say it, naming the field
+and the file.
+
+**Paste the header again (§ 6) when `readmeImage:` is added, changed or removed**: the block holds the
+path of the image it shows. A new version of the image under the same name needs nothing.
 
 ## 4. The manual
 
@@ -185,6 +220,8 @@ name. The site shows these as the tabs of a product page, in this order:
 {{#manualTabs}}
 - `{{{file}}}`{{#titled}} — {{{title}}}{{#holds}}: {{{holds}}}{{/holds}}{{/titled}}
 {{/manualTabs}}
+
+A tab the project needs beyond these is asked for (§ 2).
 
 `<lang>` is a language tag: a language in lower case, then optionally a script and a region
 (`{{{manualLangTag}}}`); the site chooses which language it shows. A file of another name is
@@ -243,7 +280,11 @@ The site also reads these files at the root of the repository, when they are the
 ## 6. The header and the footer of a product's README
 
 Each product's README starts with its header and ends with the footer, each pasted **once**: they
-hold only addresses whose content is kept up to date elsewhere, so they never need pasting again.
+hold only addresses whose content is kept up to date elsewhere. The footer never needs pasting again;
+the header does in one case, when the sheet names another image for it — `readmeImage:` added,
+changed or removed, or, without it, `poster:` (§ 3). Its file in [`repos/`](repos/) then follows at
+the next deployment of the site: paste it again, in place of the old block — the one exception to the
+« never again » of its opening comment.
 Paste each block whole, from its opening comment to its closing one, and do not edit it; the text of
 the README is written by hand between them.
 
@@ -296,10 +337,10 @@ there is no need to wait for the site's report to see them.
 ## 8. The check in the CI of a member
 
 The check of a member says, in the repository's own CI, what the build of the site will make of it:
-the sheet, the poster, the manual, the natures the sheet declares and their requirements, and the
-gaps of the repository with this kit (§ 7). It is
-not copied into the repository: each deployment of the site publishes it in [`check/`](check/),
-with the configuration of {{{org}}} it reads, and the CI fetches both at each run.
+the sheet, the images it names, the manual, the natures the sheet declares and their requirements,
+and the gaps of the repository with this kit (§ 7). It is not copied into the repository: each
+deployment of the site publishes it in [`check/`](check/), with the configuration of {{{org}}} it
+reads, and the CI fetches both at each run.
 
 Paste the step of [`{{{check.file}}}`]({{{check.file}}}) **once** in `{{{check.ci}}}`, under the
 `steps:` of a job that has checked the repository out (it needs `node`):
@@ -315,9 +356,8 @@ its API), then checks the repository:
 - the step fails when the check finds an error — what the build would leave out of the catalog —,
   its log naming the file and the field;
 - it passes otherwise, the warnings in its log: what the build publishes without, or under another
-  value (§ 2), a poster missing, unreadable or whose extension is not the format of its bytes
-  (§ 3), and what the natures get
-  wrong or lack, at any status;
+  value (§ 2), a poster missing, an image of the sheet unreadable or whose extension is not the
+  format of its bytes (§ 3), and what the natures get wrong or lack, at any status;
 - the gaps with this kit — the signal workflow, the header and the footer blocks of the README, the
   line of the check in `{{{check.ci}}}` — are warnings, never a failure, each in the words of the
   site's report (§ 7). The check reads the blocks and the workflow it compares with here, in this

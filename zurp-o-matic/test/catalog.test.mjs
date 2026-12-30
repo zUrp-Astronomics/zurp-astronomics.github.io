@@ -457,3 +457,108 @@ test('10. a product without a poster is published without one, said by a notice 
   assert.ok(report.warnings.includes(`no poster (product published without one) — ${at('gone', 'field `poster`: hardware/gone.png does not exist in the repository — the product is published without a poster')}`), report.warnings.join('\n'));
   assert.ok(report.markdown.includes('### Products without a poster (the product is published without one)\n'), report.markdown);
 });
+
+// 11 ------------------------------------------------------------------------------------------------
+test('11. a section or a status that differs from the vocabulary by its case alone is of the vocabulary, whichever of the two has the capitals: no notice, the strict mode passes, the product carries the vocabulary\'s writing — one shelf per section —, its natures judged at the status published; an accent or a space makes another word, published as written, said', async () => {
+  const repo = (section, status) => acmeRepo(ACME_SHEET.replace('section: tools', `section: ${JSON.stringify(section)}`).replace('status: draft', `status: ${JSON.stringify(status)}`));
+  const offOf = (problems) => problems.filter((p) => p.kind === 'sheet-off-vocabulary').map((p) => [p.repo, p.field]);
+  const withVocabulary = (sections, statuses, releasedStatus) => readConfig(acmeRoot((c) => (Object.assign(c.vocabulary, { sections, statuses }), (c.readmeKit = { releasedStatus }))));
+
+  // The vocabulary in lower case, the sheets with capitals; then the vocabulary with capitals, the sheets without.
+  for (const [own, sheets, expected] of [
+    [withVocabulary(['tools', 'homologation'], ['draft', 'released'], 'released'), { alpha: repo('Homologation', 'Released'), bravo: repo('HOMOLOGATION', 'RELEASED'), charlie: repo('homologation', 'released') }, ['homologation', 'released']],
+    [withVocabulary(['tools', "Bancs d'Essai"], ['draft', 'En Cours'], 'En Cours'), { alpha: repo("bancs d'essai", 'en cours'), bravo: repo("BANCS D'ESSAI", 'EN COURS'), charlie: repo("Bancs d'Essai", 'En Cours') }, ["Bancs d'Essai", 'En Cours']],
+    [withVocabulary(['tools', 'Étagère'], ['draft', 'Prêt'], 'Prêt'), { alpha: repo('étagère', 'prêt'), bravo: repo('ÉTAGÈRE', 'PRÊT') }, ['Étagère', 'Prêt']],
+  ]) {
+    const { snapshot, root } = await buildSim(makeSim(sheets), { ...own, strict: true });
+    assert.deepEqual(offOf(snapshot.problems), [], 'no notice');
+    assert.deepEqual(snapshot.products.map((p) => [p.slug, p.section, p.status]), Object.keys(sheets).map((slug) => [slug, ...expected]), 'the writing of the vocabulary');
+    const catalog = await loadBuiltCatalog({ root, config: own });
+    assert.deepEqual(catalog.sections.map((s) => s.id), own.vocabulary.sections, 'no second shelf');
+    assert.equal(catalog.products.length, Object.keys(sheets).length);
+  }
+
+  // The status published, in another case: a requirement not met is the gravest finding, as in the case of the list.
+  const strictest = withVocabulary(['tools'], ['draft', 'released'], 'released');
+  const web = (status) => ({ ...repo('tools', status), 'hardware/product.yml': `${repo('tools', status)['hardware/product.yml']}kinds: [web]\n` });
+  const { problems } = await readRepoProducts(simulatorBackend(makeSim({ alpha: web('released'), bravo: web('Released'), charlie: web('Draft') }), { org }), { config: strictest });
+  assert.deepEqual(problems.map((p) => [p.repo, p.kind]), [['alpha', 'nature-unmet-blocking'], ['bravo', 'nature-unmet-blocking'], ['charlie', 'nature-unmet']]);
+
+  // The case, and nothing else: an accent, a space more or a hyphen is another word.
+  const own = withVocabulary(['tools', "Bancs d'essai", 'Étagère'], ['draft', 'En cours'], 'draft');
+  const others = makeSim({ alpha: repo('Etagere', 'En  cours'), bravo: repo("Bancs-d'essai", 'encours') });
+  const read = await readRepoProducts(simulatorBackend(others, { org }), { config: own });
+  assert.deepEqual(read.products.map((p) => [p.section, p.status]), [['Etagere', 'En  cours'], ["Bancs-d'essai", 'encours']], 'as written');
+  assert.deepEqual(offOf(read.problems), [['alpha', 'section'], ['alpha', 'status'], ['bravo', 'section'], ['bravo', 'status']]);
+});
+
+// 12 ------------------------------------------------------------------------------------------------
+test('12. the image of a README header, `readmeImage`: read and decoded, its path in the repository beside the poster\'s, no file given to the site; ill-formed, absent or undecodable, the product published without it, one problem naming the field and the file, the strict mode failing on it; not written, nothing said', async () => {
+  const withImage = (value, extra = {}) => acmeRepo(`${ACME_SHEET}readmeImage: ${value}\n`, extra);
+  const reads = [];
+  const sim = makeSim({
+    garbled: withImage('shot.png', { 'hardware/shot.png': 'not an image' }),
+    gif: withImage('shot.gif', { 'hardware/shot.gif': PNG }),
+    gone: withImage('gone.png'),
+    parent: withImage('../shot.png', { 'shot.png': PNG }),
+    plain: acmeRepo(),
+    posterless: { 'hardware/product.yml': `${ACME_SHEET.replace('poster: poster.png\n', '')}readmeImage: gone.png\n` },
+    sound: withImage('shots/ui.png', { 'hardware/shots/ui.png': PNG }),
+    text: withImage('[shot.png]'),
+  });
+  const backend = simulatorBackend(sim, { org });
+  const readFile = backend.readFile.bind(backend);
+  backend.readFile = async (repo, path) => (reads.push(`${repo}/${path}`), readFile(repo, path));
+  const { products, problems } = await readRepoProducts(backend, { config });
+  assert.deepEqual(products.map((p) => [p.slug, p.posterPath, p.readmeImagePath]), [
+    ['garbled', 'hardware/poster.png', null],
+    ['gif', 'hardware/poster.png', null],
+    ['gone', 'hardware/poster.png', null],
+    ['parent', 'hardware/poster.png', null],
+    ['plain', 'hardware/poster.png', null],
+    ['posterless', null, null],
+    ['sound', 'hardware/poster.png', 'hardware/shots/ui.png'],
+    ['text', 'hardware/poster.png', null],
+  ], 'every product published, its poster its poster');
+  for (const p of products) assert.ok(!('readmeImage' in p), `${p.slug}: the sheet's value never published`);
+  assert.ok(!reads.some((r) => r.includes('..') || r === 'parent/shot.png' || r.endsWith('.gif')), 'ill-formed: never read');
+
+  // Each fault once, naming the field and the file; nothing of a sheet without the field, nor of a sound one.
+  const at = (repo, text) => `repository ${repo} (hardware/product.yml): field \`readmeImage\`: ${text}`;
+  const leftOut = 'the field `readmeImage` is left out, the product is published without it';
+  const said = problems.filter((p) => p.message.includes('readmeImage') || p.field === 'readmeImage').map((p) => [p.kind, p.severity, p.repo, p.file, p.field, p.message.replace(/as an image \(.*\)/, 'as an image (…)')]);
+  const image = (repo, text) => ['readme-image-left-out', 'partial', repo, 'hardware/product.yml', 'readmeImage', at(repo, text)];
+  const field = (repo, text) => ['sheet-field-left-out', 'partial', repo, 'hardware/product.yml', 'readmeImage', at(repo, `${text} — ${leftOut}`)];
+  assert.deepEqual(said, [
+    image('garbled', 'hardware/shot.png does not decode as an image (…) — the product is published without it, the header of its README shows the poster'),
+    field('gif', '"shot.gif" is not a PNG, JPEG, WebP or AVIF file'),
+    image('gone', 'hardware/gone.png does not exist in the repository — the product is published without it, the header of its README shows the poster'),
+    field('parent', '"../shot.png" must be a path inside hardware/ (no leading /, no ..)'),
+    image('posterless', 'hardware/gone.png does not exist in the repository — the product is published without it, the header of its README shows no image'),
+    field('text', 'must name a file of hardware/'),
+  ]);
+  assert.deepEqual(problems.filter((p) => p.repo === 'plain' || p.repo === 'sound'), []);
+
+  // The snapshot read back, the collection: its path, no local file of it.
+  const { root } = await buildSim(sim);
+  const back = readSnapshot(join(root, SNAPSHOT_FILE), config);
+  const sound = back.products.find((p) => p.slug === 'sound');
+  assert.equal(sound.readmeImagePath, 'hardware/shots/ui.png');
+  assert.ok(!readdirSync(join(root, SNAPSHOT_DIR), { recursive: true }).some((f) => f.endsWith('ui.png')));
+  const { posterFile: _, ...entry } = sound;
+  assert.equal(collectionSchema(config, z.string()).parse({ ...entry, poster: 'p' }).readmeImagePath, 'hardware/shots/ui.png');
+
+  // The strict mode fails on each fault, as on a poster's; the report says it under a label of its own.
+  for (const [name, files] of Object.entries({
+    garbled: withImage('shot.png', { 'hardware/shot.png': 'not an image' }),
+    gif: withImage('shot.gif', { 'hardware/shot.gif': PNG }),
+    gone: withImage('gone.png'),
+    parent: withImage('../shot.png'),
+  })) {
+    await assert.rejects(buildSim(makeSim({ [name]: files }), { ...config, strict: true }), new RegExp(`the build fails, nothing is published —\\n {2}\\[partial\\] repository ${name} \\(hardware/product\\.yml\\): field \`readmeImage\`: `), name);
+  }
+  await buildSim(makeSim({ sound: withImage('ui.png', { 'hardware/ui.png': PNG }), plain: acmeRepo() }), { ...config, strict: true });
+  const report = catalogReport({ read: 'simulator', products: [], problems });
+  assert.ok(report.warnings.includes(`image of the README header left out (product published without it) — ${said[2][5]}`), report.warnings.join('\n'));
+  assert.ok(report.markdown.includes('### Images of a README header left out (the product is published without them)\n'), report.markdown);
+});

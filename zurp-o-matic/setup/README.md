@@ -1,9 +1,9 @@
 # Setting up zurp-o-matic in a GitHub organisation
 
 **Date**: 2026-12-01
-**Last revision**: 2026-12-07
+**Last revision**: 2026-12-30
 **Status**: active — the setup of the engine, from an empty GitHub organisation to a site online
-**Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, the `README.md` of the engine's repository, `zurp-o-matic/setup/README.fr.md` (its French version)
+**Referenced by**: `zurp-o-matic/setup/deploy.yml`, `zurp-o-matic/config.mjs`, `zurp-o-matic/seedfault.mjs`, the `README.md` of the engine's repository, `zurp-o-matic/setup/README.fr.md` (its French version)
 
 **English** · [Français](README.fr.md)
 
@@ -84,10 +84,11 @@ the site declares in its own `package.json` (the engine has none) and locks in i
 |---|---|---|
 | `astro` | `^7.3.5` | the content collection and its schema (`astro/zod`) |
 | `esbuild` | `0.28.2` | the README kit bundles the check of a member into one file (`zurp-o-matic/member-check/bundle.mjs`) |
+| `github-slugger` | `^2.0.0` | the anchors GitHub gives the headings of the manuals (§ 4.4) |
 | `js-yaml` | `^4.3.2` | the configuration, the sheets, the texts of the kit |
-| `markdown-it` | `^14.3.2` | the manuals of the members |
+| `markdown-it` | `^14.3.2` | the headings of the manuals, read and never rendered (§ 4.4) |
 | `mustache` | `4.2.0` | the templates of the README kit — an exact version, the lockfile's: the kit's guard leans on its internals |
-| `sharp` | `^0.35.5` | the posters and the images of the manuals |
+| `sharp` | `^0.35.5` | the posters and the images of the manuals; a text set in an image, when the site draws one (§ 4.3) |
 | `esp-web-tools` | `10.4.0` | the install tool (§ 4.1): ESP Web Tools, bundled by the build into a page that offers an ESP install — an exact version, `ESP_WEB_TOOLS_VERSION` of `zurp-o-matic/install/install.mjs`: the manifests of the members are validated against it, and the engine's suite checks the pin |
 
 `esbuild` is not optional: without it the README kit stops, and nothing is published. The bundled
@@ -96,6 +97,20 @@ at each deployment.
 
 The site's `package.json` also has a `build` script that builds the site (`astro build`): the
 deployment runs `npm run build`.
+
+**The version of Node, `.node-version`.** Create the file `.node-version` at the root of the site,
+beside `package.json`, and commit it. It holds one line, the exact version of Node the site is built
+and tested with — major, minor and patch, for example:
+
+```
+24.22.3
+```
+
+It must satisfy the minimum of the engine, Node 24. Write the three numbers: `24` alone would be
+whichever Node 24 is the latest on the day of the deployment, not the one you tested with. The
+deployment reads this file (§ 6, the step « Setup Node ») and installs that version; no version is
+written in the workflow, and without the file the deployment fails before anything is built. To
+change Node, change this file.
 
 **What git ignores.** Add to the site's `.gitignore`: `dist/`, `.astro/`, `node_modules`, and
 `.zurp-catalog/` — the folder where the build writes what it read (the snapshot `remote.json`, the
@@ -120,9 +135,9 @@ members:
   manual: manual            # the manual, in that folder
 
 vocabulary:
-  sections: [tools, lamps, future]
-  statuses: [draft, future, done]
-  manualTabs: [intro, build, setup, howto]
+  sections: [tools, lamps, homologation, future]   # homologation: the section of seedfault (§ 8.1)
+  statuses: [draft, future, done, released]        # released: its status
+  manualTabs: [overview, assembly, setup, usage]   # the four files of its manual (§ 8.3)
 
 sheetFields:
   tagline: { type: text }
@@ -416,6 +431,127 @@ the texts of the button are the site's. What the site does:
    request — every language is already in the page —, sets `<html lang>` and the title, and keeps the
    choice; a storage blocked (a private window) breaks nothing: the page falls back on the rule.
 
+### 4.3 A text in an image (optional)
+
+A site that draws an image at the build — a social card, a signature for the READMEs, a provisional
+poster — sets each line of its text with the engine's `textLine`, `zurp-o-matic/text-line.mjs` (its
+header says how it works), and lays the result on its own image. What is drawn, and in which font, is
+the site's: the engine ships no font.
+
+```js
+import sharp from 'sharp';
+import { textLine } from '../../zurp-o-matic/text-line.mjs';
+
+// `product.name` is a text of a member: a character the font lacks leaves the line out, not the site down.
+const name = await textLine(product.name, {
+  fontFile: 'src/assets/fonts/Title-Bold.ttf', // a .ttf or .otf file of the site, its licence beside it
+  size: 64, // px
+  colour: '#f4ead0', // #rgb or #rrggbb
+  maxWidth: 600, // px, optional: a wider line is set smaller, never cut
+  spacing: 2, // px, optional: added between the letters
+}).catch((error) => {
+  if (!error.missingCharacters) throw error; // any other error stops the build
+  console.warn(`card of ${product.slug}: drawn without its name — ${error.message}`);
+  return null;
+});
+const lines = name ? [{ input: name.data, left: 40, top: 40 }] : [];
+const card = await sharp(background).composite(lines).png().toBuffer();
+```
+
+It returns `data`, a transparent PNG cut to the ink of the text, with its `width` and its `height`. The
+text is taken as it is written, `&`, `<` and `>` included; one line per call. A relative path starts
+from the current directory, the site's root during a build. A variable font is drawn in its default
+instance.
+
+**The trap it avoids.** Given a text, `sharp` finds the font by its name, not by the file: a name misread
+(« Condensed » or « ExtraBold » taken for a style) matches no font, and the machine puts one of its own in
+its place, without an error. On a machine without another font the image is right: the fault is seen only
+once online. `textLine` takes no name, only the file, and it throws, naming the file — so, unless the site
+catches the error, the build stops, and the site online stays as it is — when the file is absent or is no
+font, when it has no glyph for a character of the text, and when the text came out in another font.
+
+**A text of the site, a text of a member.** A text the site writes itself is drawn without a `catch`: a
+character its font lacks is a fault of the site, to correct before it is published. A text a member
+writes in its sheet, like `product.name`, can hold any character, an emoji included, and must not stop
+the publication of the whole organisation. The error of a character without a glyph has a property
+`missingCharacters`, the list of those characters; no other error of `textLine` has it. The example above
+reads it: it draws the card without the line, says so in the build log, and lets any other error — another
+font, a file absent — stop the build. What the image becomes is the site's to choose: without the line,
+with another text, or no image at all.
+
+### 4.4 The links and the headings of a manual (optional)
+
+A member writes the links of its manual for GitHub, where it reads them again: `setup.en.md#wiring`,
+`#wiring`, `../../README.md`. On your pages they must lead to the same place. Two functions of
+`zurp-o-matic/catalog/manual-links.mjs` (its header says each rule) say what they designate, from the
+catalog already read, with no request and no file read.
+
+**What the engine gives.** `manualLink(product, from, href)` says what the link `href`, written in the
+file `from` of the manual (its path, `files[].file`), designates. Its `kind` is one of five:
+
+| `kind` | What the link designates | What comes with it |
+|---|---|---|
+| `manual` | a file of the manual the engine delivered; the file the link is written in, when the link has no path (`#wiring`, `?plain=1`, `#`, or empty) | `name`, `lang`, `path`, `section`, `sectionFound`, `url` |
+| `manual-absent` | a file of the manual the engine did not deliver: a name `<name>.<lang>.md`, right in the folder of the manual | `name`, `lang`, `path`, `section`, `url` |
+| `repository` | any other file or folder of the repository | `path` (empty for the root), `url` |
+| `outside` | a path that climbs out of the repository | nothing |
+| `absolute` | an address: `https:`, `mailto:`, `//host` | `url`, unchanged |
+
+- `url` is the address of the link on GitHub, its query and its fragment kept (`?plain=1#L3`).
+- `section` is the section asked for, decoded, or `null`; `sectionFound` says whether the file has it
+  (`null` when none is asked for). A section the file does not have is still given: `#install` or
+  `#top` may be an anchor of your page, which the engine does not know.
+- A malformed encoding (`%E0%A4`) is taken as written; no link throws an error.
+
+`manualHeadings(markdown)` gives the headings of a file in the order of the text, each with its `level`
+and its `anchor`, the one GitHub gives it, or `null` when its title leaves none (punctuation alone).
+With `markdown-it` and `html: false`, the n-th heading of the list is the n-th heading of your page.
+
+**The limit.** Of a `repository` path, the engine does not say whether it exists: of a member's
+repository, it lists only the folder of the manual. Its address on GitHub may lead to nothing.
+
+**What stays the site's**: the rendering, the `id` of each heading on the page, the tabs, the images,
+which files of the manual are shown and in which language, and what to do with a link whose file or
+section is absent. A section exists in the file of one language: `lang` says which, and the engine
+matches no heading of a language with that of another.
+
+In this example, the page holds each text of the manual in an element whose `id` is `<name>.<lang>`
+(`setup.en`):
+
+```js
+import MarkdownIt from 'markdown-it';
+import { manualHeadings, manualLink } from '../../zurp-o-matic/catalog/manual-links.mjs';
+
+const markdown = new MarkdownIt({ html: false });
+
+// Where a link leads: to the text, when the page shows it, else to GitHub.
+function hrefOf(link, product, tabs) {
+  if (link.kind === 'outside') return product.repo;
+  if (link.kind !== 'manual' || !tabs.includes(link.name)) return link.url;
+  const text = `#${link.name}.${link.lang}`;
+  return link.sectionFound ? `${text}.${encodeURIComponent(link.section)}` : text;
+}
+
+// The HTML of `file`, one of the files of the tab `name`; `tabs`: the names of the tabs the page shows.
+// The images are left as written: they are the site's to place.
+export function manualHtml(product, name, file, tabs) {
+  const tokens = markdown.parse(file.markdown, {});
+  const headings = manualHeadings(file.markdown);
+  tokens.filter((t) => t.type === 'heading_open').forEach((title, n) => {
+    const { anchor } = headings[n];
+    if (anchor) title.attrSet('id', `${name}.${file.lang}.${anchor}`);
+  });
+  for (const token of tokens.flatMap((t) => t.children ?? [])) {
+    if (token.type !== 'link_open') continue;
+    token.attrSet('href', hrefOf(manualLink(product, file.file, token.attrGet('href')), product, tabs));
+  }
+  return markdown.renderer.render(tokens, markdown.options, {});
+}
+```
+
+A link to a section the file does not have leads here to the top of that text. A page with anchors of
+its own looks at `link.section` first.
+
 ## 5. The offline build, the publication gate, the strict mode
 
 **Where the catalog is read** is always named, by the environment variable `ZURP_CATALOG`, and it has
@@ -429,6 +565,11 @@ no default — a build without it fails:
   GitHub detects it). The format is in the header of `simulatorBackend`, `zurp-o-matic/catalog/source.mjs`.
   A file `repos/<orgReadmeRepo>/zurp-o-matic/snapshot.json` there plays the snapshot already published.
 
+A simulator with no repository yet makes an empty catalog, which the README kit refuses. The command
+of § 8.1 fills it with seedfault, a complete fictional project, for an offline build that is not empty:
+`node zurp-o-matic/seedfault.mjs --out catalog-simulator/repos/seedfault`
+(`<files.simulator>/repos/seedfault`).
+
 Offline, on a clone of the site:
 
 ```sh
@@ -440,13 +581,19 @@ node zurp-o-matic/publish-gate.mjs      # refuses: this catalog was read from th
 node --test zurp-o-matic/test/*.test.mjs  # the engine's own suite, on its fictive organisation
 ```
 
+**When to play the engine's suite**: when `zurp-o-matic/`, the version of Node or `package-lock.json`
+changes, and not at every CI. It reads nothing of the site: nothing else can change its verdict.
+`node zurp-o-matic/integrity.mjs` is played every time, and holds the rest: the folder is the one
+delivered, which passed this suite.
+
 **The publication gate**, `node zurp-o-matic/publish-gate.mjs`, reads the snapshot of the build and
 passes only a catalog read on GitHub. A catalog of the simulator can be built anywhere — in your own
 CI too —, never published: the deployment runs the gate before Pages and before the kit.
 
 **The strict mode** (`strict: true`): a problem of what the build read that leaves something out —
 a member left out, a field of a sheet left out (ill-formed) or expected and missing, a poster left
-out (none declared, its file absent, or bytes that do not decode), a release ignored, a part of a
+out (none declared, its file absent, or bytes that do not decode), an image of a README header
+(`readmeImage`) left out (its file absent, or bytes that do not decode), a release ignored, a part of a
 manual left out, what the interpretation leaves out —, or a section or a status out of the
 vocabulary, fails the build, and nothing is published. With `strict: false`, the default, the site
 publishes what it finds, and the report says what was left out and why. Either way, the comparison
@@ -461,11 +608,13 @@ page or that `reservedSlugs` reserves. The rest is published and reported — th
 danger, says the oversight, and publishes what a member chose as written: a field neither the
 engine's nor of `sheetFields` is ignored, a field not of its type is left out of the product, a
 field of `sheetFields` not `optional` that the sheet does not write is said expected (the product
-published without it), a section or a status out of the vocabulary is published as written — never
-replaced: the site renders it as it chooses —, and a member without a poster — none declared, its
-file absent, out of the assets folder (never read), of a refused extension or that does not decode
-— is published without one (`poster-left-out`). The check of a member, in its CI, fails on what the
-build leaves out, and says the rest as warnings.
+published without it), a section or a status out of the vocabulary, its case aside, is published as
+written — never replaced: the site renders it as it chooses —, and a member without a poster —
+none declared, its file absent, out of the assets folder (never read), of a refused extension or
+that does not decode — is published without one (`poster-left-out`). A `readmeImage` with one of the
+same faults is left out too (`sheet-field-left-out` for its path or its extension,
+`readme-image-left-out` for its file); none declared is said by nothing. The check of a member, in
+its CI, fails on what the build leaves out, and says the rest as warnings.
 
 **A product out of the baseline** is the site's to render: its `section` or its `status` may be none
 of the vocabulary, and any field of `sheetFields` may be absent from it, `optional` or not. Every
@@ -478,11 +627,29 @@ when the site's titles do not title it.
 **A product without a poster** is the site's to render: the content collection gives its `poster` as
 `null` (and the snapshot its `posterPath` and `posterFile`), and every page, card or URL of the site
 that shows a poster must show none for it — no image of a file that is not there. The README kit of
-the engine shows no poster for it either; a template of the organisation that shows `posterPath`
+the engine shows no poster for it either (the header of its README still shows its `readmeImage`,
+when it has one); a template of the organisation that shows `posterPath`
 holds it in `{{#posterPath}}…{{/posterPath}}`, and one that cites a URL of the site drawn from the
 poster (a copy of it the site serves at a stable URL, say) the same way, unless the site serves that
 URL for every product (`zurp-o-matic/kit-urls.mjs` fails on a URL of the site that is not a file of
 `dist/`).
+
+**The image of a README header** is the member's choice: its sheet may name, by `readmeImage`, an
+image the header of its README shows in place of the poster — a field of the engine, which
+`sheetFields` cannot declare. The site keeps the poster: `posterPath` is the poster everywhere, and
+the image is given beside it as `readmeImagePath`, its path in the member's repository, `null`
+without one — never a local file of the site. The engine's `product-header.md` shows it; **an
+organisation that has its own `product-header.md` must use it there**, the poster in its absence, or
+the image is shown to no one:
+
+```
+{{#readmeImagePath}}<img src="{{readmeImagePath}}" alt="Preview" width="800">{{/readmeImagePath}}
+{{^readmeImagePath}}{{#posterPath}}<img src="{{posterPath}}" alt="Poster" width="420">{{/posterPath}}{{/readmeImagePath}}
+```
+
+Its own `projects-table.md` may show it the same way (the engine's shows the poster), and its own
+`guide.md` has to say the field, and that the header is pasted again when `readmeImage` is added,
+changed or removed.
 
 ## 6. The deployment workflow
 
@@ -508,6 +675,17 @@ What you add, and only this:
   members, by hand, and once a day (`schedule`). The daily rebuild is what catches up a signal lost;
   a site that drops it is only rebuilt when something tells it to;
 - **the owner guard**, when you need it (below).
+
+**Fast tests for your own checks.** A check of `dist/` is tested by altering a built site and seeing
+the check refuse it. What costs is copying and reading `dist/`, not checking it:
+
+- put several alterations in a single copy of `dist/`, read once, each where it does not hide another,
+  and recognise each by its own message;
+- play a check that reads only the CSS once per different CSS, not once per page: pages often share
+  the same one;
+- beware of the test that stays green because another check says the same thing: « the check fails »
+  does not prove that the rule you test does. Look for the message of that rule, and see the test fail
+  once with the rule removed.
 
 **The owner guard.** A copy of the site's repository under another owner — a fork, or a repository
 that carries the site in one of its folders and one day puts it at its root — would run this workflow
@@ -636,6 +814,49 @@ permissions on the same repository.
 
 ## 8. The first deployment, and how to check it
 
+### 8.1 Before it: seedfault, a member to prove the installation
+
+The first deployment needs a member: the README kit refuses an empty catalog, and nothing is
+deployed. The engine carries one, **seedfault**, a fictional project that is complete — a sheet, a
+poster, a manual in two languages with an image. Published whole, it proves the installation, before
+any project of yours depends on it. Its command writes its repository for your organisation: the
+folder and the sheet under the names of your `members`, the header and the footer of its README and
+its signal workflow as your README kit gives them. It needs no build, no network, no token.
+
+1. **Write it**, from the root of the site, into a folder that is absent or empty (any other is
+   refused, untouched):
+
+   ```sh
+   node zurp-o-matic/seedfault.mjs --out ../seedfault
+   ```
+
+   When the site's repository is unknown (`siteRepo`, § 11), it writes no signal workflow, and says
+   so.
+2. **Create the repository** `Acme-Tools/seedfault` on GitHub: **public**, empty (no README, no
+   licence, no `.gitignore`), and named exactly `seedfault` — the address of its page and the links
+   of its README follow from that name.
+3. **Push it as it is**:
+
+   ```sh
+   cd ../seedfault
+   git init -b main
+   git add .
+   git commit -m "seedfault, to prove the installation"
+   git remote add origin https://github.com/Acme-Tools/seedfault.git
+   git push -u origin main
+   ```
+
+   This push sends the signal (§ 7.4): when the site is already on `main` with its workflow, it
+   starts the first deployment by itself.
+
+Never edit it, its sheet least of all: it is a witness, which the engine must publish as written. The
+configuration of § 3 declares its section, `homologation`, and its status, `released`: with them it
+is published in the strict mode too. Without them it is published all the same, each reported as out
+of the vocabulary — but the strict mode then fails the build (§ 5), as it does on a field your
+`sheetFields` requires and seedfault does not write.
+
+### 8.2 The deployment
+
 Push the site to `main`, or run the workflow by hand (**Actions → Deploy to GitHub Pages → Run
 workflow**).
 
@@ -668,6 +889,29 @@ never a failure.
 and, when nothing changed, `org-readme` commits nothing: « README kit, snapshot and report already up to
 date ».
 
+### 8.3 The installation proven, and seedfault removed
+
+**The installation is proven** when seedfault, pushed as it is, shows in three places:
+
+- **its page is online** on the site, with its poster, its manual and the image of its manual, an
+  exploded view in `assembly`. Its manual has four files, `overview`, `assembly`, `setup` and `usage`,
+  and the engine delivers all four: a site that shows only the tabs of its `vocabulary.manualTabs`
+  shows only those listed there — the list of § 3 has all four;
+- **the organisation README lists it**, on the page of the organisation;
+- **the report counts it among the projects published**: `1 product(s) published, 0 skipped` when it
+  is the only one, and a line `seedfault` with its repository and its manual.
+
+**Warnings are normal, and block nothing**: seedfault writes fields your organisation does not declare
+(with the configuration of § 3: `slogan`, `category`, `posterAlt`, `accent`, `measurements`,
+`fileStatus`), each said ignored; and it has no CI, so the line of the check is said absent from it.
+The project is published all the same.
+
+**To remove it**, delete its repository — **once at least one other member is published**, never
+before: with seedfault alone, the catalog would be empty, the README kit would refuse it, every
+deployment would fail, and the site online would keep seedfault. The deletion sends no signal: run the
+workflow by hand, or wait for the daily rebuild. The report of that deployment says seedfault gone
+(`product gone since the last deployment`), once: the next one no longer compares itself with it.
+
 ## 9. The members
 
 What each member repository does is in the guide the kit generates for them, at each deployment, from
@@ -675,7 +919,7 @@ your configuration: `readme-kit/README.md` of `Acme-Tools/.github`. Send the mem
 
 - **how to start a project**: the example of a sheet the kit draws from your configuration, to copy
   and fill, and the skeleton of a README, to copy;
-- **its sheet**, in its assets folder, and its poster and manual: the fields of your configuration,
+- **its sheet**, in its assets folder, and its images and manual: the fields of your configuration,
   required or not, the sections and statuses, the formats;
 - **its natures** — what the project says it is (`kinds` in its sheet) — and what each nature
   requires, as your `natures` declares it (§ 11: the engine's natures require nothing): a
@@ -686,7 +930,8 @@ your configuration: `readme-kit/README.md` of `Acme-Tools/.github`. Send the mem
   check from `Acme-Tools/.github` at each run (§ 7.2);
 - **what it attaches to a release to be installable**, when the site uses the install tool (§ 4.1):
   the files, their names, the rules of the ESP Web Tools manifest, the bench;
-- the header and the footer of its README, pasted once.
+- the header and the footer of its README, pasted once — the header again when its sheet names
+  another image for it (`readmeImage`, else `poster`).
 
 At each build, the report says each member out of step with the kit — never a failure; the check
 of a member says the same gaps, in the same words, as warnings in the member's own CI. Every one
@@ -705,9 +950,14 @@ changes the bytes too: the check says so.)
 
 After an update, compare `zurp-o-matic/setup/deploy.yml` with your `.github/workflows/deploy.yml`: a
 step of the engine added or changed there is to be added or changed in yours, your own checks kept at
-their place. Read the dependencies of § 2 again: a new version of the engine may need another.
-`zurp-o-matic.yml` stays yours; a key the new version no longer accepts, or now requires, is named by
-the build.
+their place. Read § 2 again: a new version of the engine may need another dependency or a later Node,
+and the step « Setup Node » of the reference reads `.node-version` — create the file if your site has
+none. `zurp-o-matic.yml` stays yours; a key the new version no longer accepts, or now requires, is
+named by the build.
+
+Then play the engine's suite, `node --test zurp-o-matic/test/*.test.mjs`, from the root of the site, its
+dependencies installed: it proves the new version on your Node and your `package-lock.json`. Play it
+again when one of these two changes, and not at every CI (§ 5); `integrity.mjs` is played every time.
 
 ## 11. Reference: every key of the configuration
 
@@ -728,13 +978,13 @@ the folder of `zurp-o-matic.yml`.
 | `members.assets` | yes | — | The folder of a member repository the engine reads. |
 | `members.sheet` | yes | — | The file of the sheet, in `members.assets`: a repository without it is no member. |
 | `members.manual` | yes | — | The folder of the manual, in `members.assets`. |
-| `vocabulary` | yes | — | The identifiers of the catalog, each a non-empty list of identifiers (lower case letters, digits, `-` and `_`, a letter first). Their titles are the site's. |
-| `vocabulary.sections` | yes | — | The sections of the catalog, in their order: a sheet's `section` is one of them — another text is published as written, after them, and reported. |
-| `vocabulary.statuses` | yes | — | The statuses a sheet's `status` may be — another text is published as written, and reported. |
-| `vocabulary.manualTabs` | yes | — | The names of the files of a manual the site shows as tabs, in their order — for the guide of the members; the engine delivers every file of a manual, whatever its name. |
+| `vocabulary` | yes | — | The words of the catalog: the three lists below, none of them empty. Their titles are the site's. |
+| `vocabulary.sections` | yes | — | The sections of the catalog, in their order, each written as you choose (`Homologation`, `Test benches`): any text without a space at either end, and no two that differ only by their case. A sheet's `section` is one of them, whatever its case, and its product carries it as written here — another text is published as the sheet writes it, after them, and reported. |
+| `vocabulary.statuses` | yes | — | The statuses a sheet's `status` may be, under the same rule as `vocabulary.sections`: written as you choose, recognised whatever the case of the sheet, carried as written here — another text is published as the sheet writes it, and reported. |
+| `vocabulary.manualTabs` | yes | — | The names of the files of a manual the site shows as tabs, in their order, each an identifier (lower case letters, digits, `-` and `_`, a letter first): it is a file name and an anchor — for the guide of the members; the engine delivers every file of a manual, whatever its name. |
 | `readmeKit` | no | none: the organisation README lists the products by section | How the organisation README groups the products, beside its list by section: the two keys below. |
-| `readmeKit.releasedStatus` | no | none | A status of `vocabulary.statuses`: the products of that status are also listed on their own, by section. |
-| `readmeKit.futureSection` | no | none | A section of `vocabulary.sections`, also listed on its own. |
+| `readmeKit.releasedStatus` | no | none | A status of `vocabulary.statuses`, written as it is there: the products of that status are also listed on their own, by section. |
+| `readmeKit.futureSection` | no | none | A section of `vocabulary.sections`, written as it is there, also listed on its own. |
 | `sheetFields` | yes | — | The fields of a sheet that are the organisation's, beside the engine's (`{}` for none), in the order of a product: `<name>: { type, optional?, … }` — below. A sheet holding a field neither the engine's nor declared here is published without it: the field is ignored, and reported. |
 | `artifacts` | no | none: no file attached to a release is read | The files attached to a release the engine reads: the two keys below. |
 | `artifacts.kinds` | yes (when `artifacts` is written) | — | The kinds of file, `<kind>: { match, fetch }` — below. |
@@ -799,13 +1049,13 @@ build says it, a warning of its log naming the nature, the file and the tabs, an
 configuration is accepted, the requirement kept). The forms, and why the engine requires nothing, are
 in the header of `zurp-o-matic/catalog/natures.mjs`.
 
-With the vocabulary of § 3 (`manualTabs: [intro, build, setup, howto]`) and `repoFiles: [NOTICE.txt]`:
+With the vocabulary of § 3 (`manualTabs: [overview, assembly, setup, usage]`) and `repoFiles: [NOTICE.txt]`:
 
 ```yaml
 natures:
-  hardware: { requires: [{ manual: build }] }                                  # a file of the manual
+  hardware: { requires: [{ manual: assembly }] }                               # a file of the manual
   firmware: { requires: [{ manual: setup }, { field: basedOn }] }              # and a field of the sheet
-  software: { requires: [{ anyOf: [{ manual: howto }, { field: docs }] }] }    # one of the two
+  software: { requires: [{ anyOf: [{ manual: usage }, { field: docs }] }] }    # one of the two
   web: { requires: [{ field: url }] }
   kit: { requires: [{ repoFile: NOTICE.txt }] }                                # the organisation's own nature
 ```

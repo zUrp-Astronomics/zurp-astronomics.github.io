@@ -1,8 +1,9 @@
 // The organisation's configuration of the engine: zurp-o-matic.yml, at the site's root, beside the
 // engine's folder. It holds every value of the organisation the engine uses — its name, the site's
 // URL, the repository of its README, where its members keep their sheet, their assets and their
-// manual, the identifiers of its catalog (sections, statuses, manual tabs: its baseline — a sheet
-// out of them is published as written and said, never rewritten: catalog/schema.mjs), the fields of a sheet
+// manual, the vocabulary of its catalog (sections, statuses, manual tabs: its baseline — a sheet
+// out of them is published as written and said, never rewritten; one that writes a section or a
+// status in another case is in them: catalog/schema.mjs), the fields of a sheet
 // that are its own (`sheetFields`, beside the engine's: catalog/fields.mjs), the files attached to a
 // release it reads (`artifacts`: kinds by a pattern of their name, downloaded or linked, and the
 // kinds that select a release: catalog/artifacts.mjs), the files at the root of a member repository
@@ -48,7 +49,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
-import { FIELD_TYPES, engineField } from './catalog/fields.mjs';
+import { FIELD_TYPES, engineField, withoutCase } from './catalog/fields.mjs';
 import { naturesOf } from './catalog/natures.mjs';
 
 /** The name of the configuration file, at the site's root. */
@@ -91,7 +92,7 @@ const isMapping = (v) => v !== null && typeof v === 'object' && !Array.isArray(v
 const isText = (v) => typeof v === 'string' && v.trim() !== '';
 /** One name of a path: no separator, not `.` or `..`. */
 const isName = (v) => isText(v) && v === v.trim() && !/[/\\]/.test(v) && v !== '.' && v !== '..';
-/** An identifier of the catalog: a sheet value, a file name, an anchor. */
+/** An identifier: a tab of the manual (a file name, an anchor), a kind of artifact. */
 const ID = /^[a-z][a-z0-9_-]*$/;
 /** The name of a field of a sheet: a JavaScript identifier in camel case (`basedOn`). */
 const FIELD = /^[a-z][A-Za-z0-9]*$/;
@@ -362,24 +363,31 @@ export function parseConfig(raw, { root, file = join(root, CONFIG_FILE) }) {
     }
   }
 
-  const ids = (k) => {
+  // A list of the vocabulary: `what` its entries are, `wrong(entry)` what is wrong with one, or null.
+  const entries = (k, what, wrong) => {
     const list = vocabulary[k];
     if (!(k in vocabulary)) return [];
     if (!Array.isArray(list) || !list.length) {
-      problems.push(`${key('vocabulary', k)}: must be a non-empty list of identifiers`);
+      problems.push(`${key('vocabulary', k)}: must be a non-empty list of ${what}`);
       return [];
     }
-    const seen = new Set();
-    list.forEach((id, i) => {
-      if (typeof id !== 'string' || !ID.test(id)) problems.push(`\`vocabulary.${k}[${i}]\`: ${JSON.stringify(id ?? null)} is not an identifier (lower case letters, digits, - and _, starting with a letter)`);
-      else if (seen.has(id)) problems.push(`\`vocabulary.${k}[${i}]\`: ${JSON.stringify(id)} is listed twice`);
-      else seen.add(id);
+    const seen = new Map();
+    list.forEach((entry, i) => {
+      const say = (text) => problems.push(`\`vocabulary.${k}[${i}]\`: ${JSON.stringify(entry ?? null)} ${text}`);
+      const bad = wrong(entry);
+      if (bad !== null) return say(bad);
+      const first = seen.get(withoutCase(entry));
+      if (first === undefined) seen.set(withoutCase(entry), entry);
+      else say(first === entry ? 'is listed twice' : `is listed twice, the first time as ${JSON.stringify(first)} (upper and lower case make no difference)`);
     });
     return list;
   };
-  const sections = ids('sections');
-  const statuses = ids('statuses');
-  const manualTabs = ids('manualTabs');
+  // A section or a status is only compared (whatever its case) and titled: any text will do.
+  const notText = (v) => (!isText(v) ? 'is not a non-empty text' : v !== v.trim() ? 'starts or ends with a space' : null);
+  const notId = (v) => (typeof v !== 'string' || !ID.test(v) ? 'is not an identifier (lower case letters, digits, - and _, starting with a letter)' : null);
+  const sections = entries('sections', 'texts', notText);
+  const statuses = entries('statuses', 'texts', notText);
+  const manualTabs = entries('manualTabs', 'identifiers', notId);
   const oneOf = (k, value, list, listKey) => {
     if (value !== undefined && !list.includes(value)) problems.push(`${k}: ${JSON.stringify(value)} is not one of ${listKey} (${list.join(', ')})`);
   };

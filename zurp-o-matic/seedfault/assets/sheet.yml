@@ -1,0 +1,149 @@
+name: seedfault
+tagline:
+  en: An automatic wild strawberry planter, for clearings that deserve better than a beaver.
+  fr: Un planteur automatique de fraises des bois, pour les clairières qui méritent mieux qu'un castor.
+slogan:
+  en: Fewer teeth, more strawberries.
+  fr: Moins de dents, plus de fraises.
+category:
+  en: Automatic planter
+  fr: Planteur automatique
+section: homologation
+kinds: [software]
+status: released
+basedOn:
+  en: Beaver
+  fr: Castor
+
+description:
+  en:
+    - seedfault is an automatic wild strawberry planter. It crosses a clearing, picks a spot, sets one
+      wild strawberry plant, and moves on to the next spot. It never fells a tree to get there.
+    - This product is fictional. The repository contains no code and no hardware, and no planter
+      exists. The figures on this page are test data, not measurements.
+  fr:
+    - seedfault est un planteur automatique de fraises des bois. Il traverse une clairière, choisit un
+      emplacement, y pose un plant de fraisier des bois, et passe à l'emplacement suivant. Il n'abat
+      jamais un arbre pour y arriver.
+    - Ce produit est fictif. Le dépôt ne contient ni code ni matériel, et aucun planteur n'existe. Les
+      chiffres de cette page sont des données de test, pas des mesures.
+
+poster: seedfault.webp
+posterAlt:
+  en: >-
+    Provisional poster: an engineering drawing of three gears meshed in a triangle, therefore
+    locked, stamped APPROVED, under the slogan “Trust me, I'm an engineer”.
+  fr: >-
+    Affiche provisoire : un plan d'ingénieur de trois engrenages engrenés en triangle, donc
+    bloqués, tamponné APPROVED, sous le slogan « Trust me, I'm an engineer ».
+accent: '#4a6fa5'
+
+# Données de TEST : la forme d'une mesure, pas une mesure. Le planteur est fictif, le castor aussi.
+# Chaque langue porte la donnée entière ; `illustrative: true` se répète donc dans chacune.
+measurements:
+  en:
+    illustrative: true
+    conditions:
+      machine: Paper planter (it does not exist), 1 ha test clearing, loamy soil, dry weather
+      runs: 3
+      statistic: median
+      date: 2026-12-05
+      commit: '5eed5ed'        # un commit en hexa, 7 à 40 chiffres, ENTRE GUILLEMETS
+    results:
+      - quantity: Wild strawberry plants set per hour
+        value: 240
+        unit: plants/h
+        protocol: BENCHMARKS.md#planting-rate
+        reference:
+          name: Beaver reseeding a clearing
+          value: 3
+          better: higher       # le planteur gagne
+      - quantity: Plants still alive after 30 days
+        value: 41
+        unit: '%'
+        protocol: BENCHMARKS.md#survival
+        reference:
+          name: Beaver reseeding a clearing
+          value: 88
+          better: higher       # le castor gagne : il sait où pousse une fraise
+      - quantity: Trees felled per hectare planted
+        value: 0.2
+        unit: trees/ha
+        protocol: BENCHMARKS.md#trees-felled
+        reference:
+          name: Beaver reseeding a clearing
+          value: 37
+          better: lower        # le planteur gagne
+      - quantity: Strawberries eaten by the operator during calibration
+        value: 1.2
+        unit: kg
+        protocol: BENCHMARKS.md#calibration
+  fr:
+    illustrative: true
+    conditions:
+      machine: Planteur sur le papier (il n'existe pas), clairière d'essai de 1 ha, sol limoneux, temps sec
+      runs: 3
+      statistic: médiane
+      date: 2026-12-05
+      commit: '5eed5ed'
+    results:
+      - quantity: Plants de fraisier des bois posés par heure
+        value: 240
+        unit: plants/h
+        protocol: BENCHMARKS.md#cadence-de-plantation
+        reference:
+          name: Castor qui repeuple une clairière
+          value: 3
+          better: higher
+      - quantity: Plants encore vivants après 30 jours
+        value: 41
+        unit: '%'
+        protocol: BENCHMARKS.md#survie-des-plants
+        reference:
+          name: Castor qui repeuple une clairière
+          value: 88
+          better: higher
+      - quantity: Arbres abattus par hectare planté
+        value: 0.2
+        unit: arbres/ha
+        protocol: BENCHMARKS.md#arbres-abattus
+        reference:
+          name: Castor qui repeuple une clairière
+          value: 37
+          better: lower
+      - quantity: Fraises mangées par l'opérateur pendant le calibrage
+        value: 1.2
+        unit: kg
+        protocol: BENCHMARKS.md#calibrage
+
+fileStatus:
+  en:
+    - state: done
+      text: The idea — a machine that sets wild strawberry plants in a clearing, one by one.
+    - state: done
+      text: The bench data, the protocol, and the beaver to measure against.
+    - state: done
+      text: The test plot. We replant the same strawberry there each time the method changes.
+    - state: in-progress
+      text: Settling with the beaver who owns the clearing.
+    - state: not-started
+      text: The planter itself — code, hardware, wheels.
+    - state: out-of-scope
+      text: Garden strawberries. Only wild ones.
+    - state: out-of-scope
+      text: The harvest. What grows belongs to the clearing.
+  fr:
+    - state: done
+      text: L'idée — une machine qui pose des plants de fraisier des bois dans une clairière, un par un.
+    - state: done
+      text: Les données de banc, le protocole, et le castor auquel se mesurer.
+    - state: done
+      text: La parcelle d'essai. Nous y replantons la même fraise chaque fois que la méthode change.
+    - state: in-progress
+      text: L'accord avec le castor à qui appartient la clairière.
+    - state: not-started
+      text: Le planteur lui-même — code, matériel, roues.
+    - state: out-of-scope
+      text: Les fraises de jardin. Seulement celles des bois.
+    - state: out-of-scope
+      text: La récolte. Ce qui pousse appartient à la clairière.

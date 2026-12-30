@@ -1,7 +1,7 @@
 # Mettre en place zurp-o-matic dans une organisation GitHub
 
 **Date** : 2026-12-05
-**Dernière révision** : 2026-12-07
+**Dernière révision** : 2026-12-30
 **Statut** : actif — la mise en place du moteur, d'une organisation GitHub vide à un site en ligne, en français
 **Référencé par** : `zurp-o-matic/setup/README.md` (sa version anglaise), le `README.md` du dépôt du moteur, son manuel français (`9_Assets/manual/setup.fr.md`)
 
@@ -85,10 +85,11 @@ son `package-lock.json` :
 |---|---|---|
 | `astro` | `^7.3.5` | la collection de contenu et son schéma (`astro/zod`) |
 | `esbuild` | `0.28.2` | le kit README emballe le contrôle d'un membre en un seul fichier (`zurp-o-matic/member-check/bundle.mjs`) |
+| `github-slugger` | `^2.0.0` | les ancres que GitHub donne aux titres des manuels (§ 4.4) |
 | `js-yaml` | `^4.3.2` | la configuration, les fiches, les textes du kit |
-| `markdown-it` | `^14.3.2` | les manuels des membres |
+| `markdown-it` | `^14.3.2` | les titres des manuels, lus et jamais rendus (§ 4.4) |
 | `mustache` | `4.2.0` | les gabarits du kit README — une version exacte, celle du fichier de verrou : la garde du kit s'appuie sur ses entrailles |
-| `sharp` | `^0.35.5` | les affiches et les images des manuels |
+| `sharp` | `^0.35.5` | les affiches et les images des manuels ; un texte posé dans une image, quand le site en dessine une (§ 4.3) |
 | `esp-web-tools` | `10.4.0` | l'outil d'installation (§ 4.1) : ESP Web Tools, emballé par le build dans une page qui propose une installation ESP — une version exacte, `ESP_WEB_TOOLS_VERSION` de `zurp-o-matic/install/install.mjs` : les manifestes des membres sont validés contre elle, et la suite du moteur vérifie l'épinglage |
 
 `esbuild` n'est pas facultatif : sans lui, le kit README s'arrête, et rien n'est publié. Le contrôle
@@ -97,6 +98,20 @@ contrôle à chaque déploiement.
 
 Le `package.json` du site a aussi un script `build` qui construit le site (`astro build`) : le
 déploiement lance `npm run build`.
+
+**La version de Node, `.node-version`.** Créez le fichier `.node-version` à la racine du site, à côté
+de `package.json`, et commitez-le. Il tient en une ligne, la version exacte de Node avec laquelle le
+site est construit et testé — majeur, mineur et correctif, par exemple :
+
+```
+24.22.3
+```
+
+Elle doit satisfaire le minimum du moteur, Node 24. Écrivez les trois nombres : `24` seul serait le
+dernier Node 24 au jour du déploiement, pas celui avec lequel vous avez testé. Le déploiement lit ce
+fichier (§ 6, l'étape « Setup Node ») et installe cette version ; aucune version n'est écrite dans le
+workflow, et sans le fichier le déploiement échoue avant de rien construire. Pour changer de Node,
+changez ce fichier.
 
 **Ce que git ignore.** Ajoutez au `.gitignore` du site : `dist/`, `.astro/`, `node_modules`, et
 `.zurp-catalog/` — le dossier où le build écrit ce qu'il a lu (le snapshot `remote.json`, les
@@ -121,9 +136,9 @@ members:
   manual: manual            # le manuel, dans ce dossier
 
 vocabulary:
-  sections: [tools, lamps, future]
-  statuses: [draft, future, done]
-  manualTabs: [intro, build, setup, howto]
+  sections: [tools, lamps, homologation, future]   # homologation : la section de seedfault (§ 8.1)
+  statuses: [draft, future, done, released]        # released : son statut
+  manualTabs: [overview, assembly, setup, usage]   # les quatre fichiers de son manuel (§ 8.3)
 
 sheetFields:
   tagline: { type: text }
@@ -426,6 +441,129 @@ place, l'aspect et les textes du bouton sont ceux du site. Ce que fait le site :
    requête — chaque langue est déjà dans la page —, pose `<html lang>` et le titre, et garde le
    choix ; un stockage bloqué (une fenêtre privée) ne casse rien : la page se replie sur la règle.
 
+### 4.3 Un texte dans une image (facultatif)
+
+Un site qui dessine une image au build — une carte de partage, une signature pour les README, une
+affiche provisoire — pose chaque ligne de son texte avec `textLine` du moteur,
+`zurp-o-matic/text-line.mjs` (son en-tête dit comment elle marche), et met le résultat dans son image.
+Ce qu'on dessine, et avec quelle police, est au site : le moteur ne livre aucune police.
+
+```js
+import sharp from 'sharp';
+import { textLine } from '../../zurp-o-matic/text-line.mjs';
+
+// `product.name` est un texte d'un membre : un caractère absent de la police ôte la ligne, pas le site.
+const name = await textLine(product.name, {
+  fontFile: 'src/assets/fonts/Title-Bold.ttf', // un fichier .ttf ou .otf du site, sa licence à côté
+  size: 64, // px
+  colour: '#f4ead0', // #rgb ou #rrggbb
+  maxWidth: 600, // px, facultatif : une ligne plus large est réduite, jamais coupée
+  spacing: 2, // px, facultatif : ajoutés entre les lettres
+}).catch((error) => {
+  if (!error.missingCharacters) throw error; // toute autre erreur arrête le build
+  console.warn(`card of ${product.slug}: drawn without its name — ${error.message}`);
+  return null;
+});
+const lines = name ? [{ input: name.data, left: 40, top: 40 }] : [];
+const card = await sharp(background).composite(lines).png().toBuffer();
+```
+
+Elle rend `data`, un PNG transparent coupé à l'encre du texte, avec sa largeur `width` et sa hauteur
+`height`. Le texte est pris tel qu'il est écrit, `&`, `<` et `>` compris ; une ligne par appel. Un chemin
+relatif part du répertoire courant, la racine du site pendant un build. Une police variable est dessinée
+dans son instance par défaut.
+
+**Le piège qu'elle évite.** Pour un texte, `sharp` trouve la police par son nom, pas par le fichier : un
+nom mal lu (« Condensed » ou « ExtraBold » pris pour un style) ne désigne aucune police, et la machine met
+une des siennes à la place, sans erreur. Sur une machine sans autre police, l'image est juste : le défaut
+ne se voit qu'une fois en ligne. `textLine` ne prend aucun nom, seulement le fichier, et elle échoue en
+nommant le fichier — donc, sauf si le site attrape l'erreur, le build s'arrête, et le site en ligne reste
+tel qu'il est — quand le fichier est absent ou n'est pas une police, quand il n'a pas de glyphe pour un
+caractère du texte, et quand le texte est sorti dans une autre police.
+
+**Un texte du site, un texte d'un membre.** Un texte que le site écrit lui-même se dessine sans `catch` : un
+caractère absent de sa police est une faute du site, à corriger avant de publier. Un texte qu'un membre
+écrit dans sa fiche, comme `product.name`, peut contenir n'importe quel caractère, un emoji compris, et ne
+doit pas empêcher la publication de toute l'organisation. L'erreur d'un caractère sans glyphe a une
+propriété `missingCharacters`, la liste de ces caractères ; aucune autre erreur de `textLine` ne l'a.
+L'exemple ci-dessus la lit : il dessine la carte sans la ligne, le dit dans le journal du build, et laisse
+toute autre erreur — une autre police, un fichier absent — arrêter le build. Ce que devient l'image est au
+choix du site : sans la ligne, avec un autre texte, ou pas d'image du tout.
+
+### 4.4 Les liens et les titres d'un manuel (facultatif)
+
+Un membre écrit les liens de son manuel pour GitHub, où il le relit : `setup.en.md#wiring`, `#wiring`,
+`../../README.md`. Sur vos pages, ils doivent mener au même endroit. Deux fonctions de
+`zurp-o-matic/catalog/manual-links.mjs` (son en-tête dit chaque règle) disent ce qu'ils désignent,
+depuis le catalogue déjà lu, sans requête ni lecture de fichier.
+
+**Ce que le moteur donne.** `manualLink(product, from, href)` dit ce que désigne le lien `href`, écrit
+dans le fichier `from` du manuel (son chemin, `files[].file`). Son `kind` est l'un de ces cinq :
+
+| `kind` | Ce que le lien désigne | Ce qui vient avec |
+|---|---|---|
+| `manual` | un fichier du manuel livré par le moteur ; le fichier où le lien est écrit, quand le lien n'a pas de chemin (`#wiring`, `?plain=1`, `#`, ou vide) | `name`, `lang`, `path`, `section`, `sectionFound`, `url` |
+| `manual-absent` | un fichier du manuel que le moteur n'a pas livré : un nom `<name>.<lang>.md`, directement dans le dossier du manuel | `name`, `lang`, `path`, `section`, `url` |
+| `repository` | tout autre fichier ou dossier du dépôt | `path` (vide pour la racine), `url` |
+| `outside` | un chemin qui sort du dépôt | rien |
+| `absolute` | une adresse : `https:`, `mailto:`, `//hôte` | `url`, inchangée |
+
+- `url` est l'adresse du lien sur GitHub, sa requête et son fragment conservés (`?plain=1#L3`).
+- `section` est la section voulue, décodée, ou `null` ; `sectionFound` dit si le fichier l'a (`null`
+  quand aucune n'est demandée). Une section que le fichier n'a pas est donnée quand même : `#install` ou
+  `#top` peut être une ancre de votre page, que le moteur ne connaît pas.
+- Un encodage mal formé (`%E0%A4`) est pris tel qu'il est écrit ; aucun lien ne lève d'erreur.
+
+`manualHeadings(markdown)` donne les titres d'un fichier dans l'ordre du texte, chacun avec son niveau
+`level` et son ancre `anchor`, celle que GitHub lui donne, ou `null` quand il n'en laisse aucune
+(ponctuation seule). Avec `markdown-it` et `html: false`, le n-ième titre de la liste est le n-ième
+titre de votre page.
+
+**La limite.** D'un chemin `repository`, le moteur ne dit pas s'il existe : du dépôt d'un membre, il ne
+liste que le dossier du manuel. Son adresse sur GitHub peut ne mener à rien.
+
+**Ce qui reste au site** : le rendu, l'`id` de chaque titre dans la page, les onglets, les images, quels
+fichiers du manuel sont montrés et dans quelle langue, et que faire d'un lien dont le fichier ou la
+section est absent. Une section existe dans le fichier d'une langue : `lang` dit laquelle, et le moteur
+n'apparie aucun titre d'une langue avec celui d'une autre.
+
+Dans cet exemple, la page tient chaque texte du manuel dans un élément dont l'`id` est `<name>.<lang>`
+(`setup.en`) :
+
+```js
+import MarkdownIt from 'markdown-it';
+import { manualHeadings, manualLink } from '../../zurp-o-matic/catalog/manual-links.mjs';
+
+const markdown = new MarkdownIt({ html: false });
+
+// Où mène un lien : au texte, quand la page le montre, sinon sur GitHub.
+function hrefOf(link, product, tabs) {
+  if (link.kind === 'outside') return product.repo;
+  if (link.kind !== 'manual' || !tabs.includes(link.name)) return link.url;
+  const text = `#${link.name}.${link.lang}`;
+  return link.sectionFound ? `${text}.${encodeURIComponent(link.section)}` : text;
+}
+
+// Le HTML de `file`, un des fichiers de l'onglet `name` ; `tabs` : les noms des onglets que montre la page.
+// Les images restent telles qu'écrites : les placer est au site.
+export function manualHtml(product, name, file, tabs) {
+  const tokens = markdown.parse(file.markdown, {});
+  const headings = manualHeadings(file.markdown);
+  tokens.filter((t) => t.type === 'heading_open').forEach((title, n) => {
+    const { anchor } = headings[n];
+    if (anchor) title.attrSet('id', `${name}.${file.lang}.${anchor}`);
+  });
+  for (const token of tokens.flatMap((t) => t.children ?? [])) {
+    if (token.type !== 'link_open') continue;
+    token.attrSet('href', hrefOf(manualLink(product, file.file, token.attrGet('href')), product, tabs));
+  }
+  return markdown.renderer.render(tokens, markdown.options, {});
+}
+```
+
+Un lien vers une section que le fichier n'a pas mène ici au début de ce texte. Une page qui a ses
+propres ancres regarde d'abord `link.section`.
+
 ## 5. Le build hors ligne, la porte de publication, le mode strict
 
 **L'endroit où le catalogue est lu** est toujours nommé, par la variable d'environnement
@@ -440,6 +578,11 @@ place, l'aspect et les textes du bouton sont ceux du site. Ce que fait le site :
   `zurp-o-matic/catalog/source.mjs`. Un fichier `repos/<orgReadmeRepo>/zurp-o-matic/snapshot.json`
   y joue le snapshot déjà publié.
 
+Un simulateur encore sans dépôt fait un catalogue vide, que le kit README refuse. La commande du § 8.1
+y met seedfault, un projet fictif complet, pour un build hors ligne qui n'est pas vide :
+`node zurp-o-matic/seedfault.mjs --out catalog-simulator/repos/seedfault`
+(`<files.simulator>/repos/seedfault`).
+
 Hors ligne, sur un clone du site :
 
 ```sh
@@ -451,6 +594,11 @@ node zurp-o-matic/publish-gate.mjs      # refuse : ce catalogue a été lu dans 
 node --test zurp-o-matic/test/*.test.mjs  # la suite propre du moteur, sur son organisation fictive
 ```
 
+**Quand jouer la suite du moteur** : quand `zurp-o-matic/`, la version de Node ou `package-lock.json`
+change, et pas à chaque CI. Elle ne lit rien du site : rien d'autre ne peut changer son verdict.
+`node zurp-o-matic/integrity.mjs` se joue à chaque fois, et tient le reste : le dossier est celui qui a
+été livré, et qui a passé cette suite.
+
 **La porte de publication**, `node zurp-o-matic/publish-gate.mjs`, lit le snapshot du build et ne
 laisse passer qu'un catalogue lu sur GitHub. Un catalogue du simulateur peut être construit
 n'importe où — dans votre propre CI aussi —, jamais publié : le déploiement passe la porte avant Pages
@@ -458,8 +606,9 @@ et avant le kit.
 
 **Le mode strict** (`strict: true`) : un problème de ce que le build a lu qui écarte quelque chose —
 un membre écarté, un champ d'une fiche écarté (mal formé) ou attendu et manquant, une affiche écartée
-(aucune déclarée, son fichier absent, ou des octets qui ne se décodent pas), une release ignorée, une
-partie d'un manuel écartée, ce que l'interprétation écarte —, ou une section ou un statut hors du
+(aucune déclarée, son fichier absent, ou des octets qui ne se décodent pas), une image d'en-tête de
+README (`readmeImage`) écartée (son fichier absent, ou des octets qui ne se décodent pas), une release
+ignorée, une partie d'un manuel écartée, ce que l'interprétation écarte —, ou une section ou un statut hors du
 vocabulaire, fait échouer le build, et rien n'est publié. Avec `strict: false`, la valeur par défaut,
 le site publie ce qu'il trouve, et le rapport dit ce qui a été écarté et pourquoi. Dans les deux cas,
 la comparaison avec le snapshot publié, les avis de l'interprétation, un champ d'une fiche ignoré
@@ -473,11 +622,13 @@ pas être une page ou que réserve `reservedSlugs`. Le reste est publié et rapp
 le danger, dit l'oubli, et publie tel qu'il est écrit ce qu'un membre a choisi : un champ qui n'est ni
 du moteur ni de `sheetFields` est ignoré, un champ qui n'est pas de son type est écarté du produit, un
 champ de `sheetFields` non `optional` que la fiche n'écrit pas est dit attendu (le produit publié sans
-lui), une section ou un statut hors du vocabulaire est publié tel qu'il est écrit — jamais remplacé :
-le site le rend comme il l'entend —, et un membre sans affiche — aucune déclarée, son fichier absent,
-hors du dossier des assets (jamais lu), d'une extension refusée ou qui ne se décode pas — est publié
-sans (`poster-left-out`). Le contrôle d'un membre, dans sa CI, échoue sur ce que le build écarte, et
-dit le reste en avertissements.
+lui), une section ou un statut hors du vocabulaire, casse mise à part, est publié tel qu'il est
+écrit — jamais remplacé : le site le rend comme il l'entend —, et un membre sans affiche — aucune
+déclarée, son fichier absent, hors du dossier des assets (jamais lu), d'une extension refusée ou qui
+ne se décode pas — est publié sans (`poster-left-out`). Un `readmeImage` qui a l'une des mêmes fautes
+est écarté aussi (`sheet-field-left-out` pour son chemin ou son extension, `readme-image-left-out`
+pour son fichier) ; l'absence de `readmeImage` n'est signalée par rien. Le contrôle d'un membre, dans
+sa CI, échoue sur ce que le build écarte, et dit le reste en avertissements.
 
 **Un produit hors de la norme** est au site de le rendre : sa `section` ou son `status` peut n'être
 aucun de ceux du vocabulaire, et n'importe quel champ de `sheetFields` peut lui manquer, `optional` ou
@@ -490,11 +641,29 @@ titres du site ne la titrent pas.
 **Un produit sans affiche** est au site de le rendre : la collection de contenu donne son `poster` à
 `null` (et le snapshot ses `posterPath` et `posterFile`), et chaque page, carte ou URL du site qui
 montre une affiche doit n'en montrer aucune pour lui — aucune image d'un fichier qui n'est pas là. Le
-kit README du moteur ne montre pas d'affiche pour lui non plus ; un gabarit de l'organisation qui
+kit README du moteur ne montre pas d'affiche pour lui non plus (l'en-tête de son README montre
+toujours son `readmeImage`, quand il en a un) ; un gabarit de l'organisation qui
 montre `posterPath` le tient dans `{{#posterPath}}…{{/posterPath}}`, et un gabarit qui cite une URL
 du site tirée de l'affiche (une copie que le site sert à une URL stable, par exemple) de la même façon,
 sauf si le site sert cette URL pour chaque produit (`zurp-o-matic/kit-urls.mjs` échoue sur une URL du
 site qui n'est pas un fichier de `dist/`).
+
+**L'image d'en-tête d'un README** est au choix du membre : sa fiche peut nommer, par `readmeImage`, une
+image que l'en-tête de son README montre à la place de l'affiche — un champ du moteur, que
+`sheetFields` ne peut pas déclarer. Le site garde l'affiche : `posterPath` est l'affiche partout, et
+l'image est donnée à côté comme `readmeImagePath`, son chemin dans le dépôt du membre, `null` sans
+image — jamais un fichier local du site. Le `product-header.md` du moteur la montre ; **une
+organisation qui a son propre `product-header.md` doit l'y employer**, l'affiche en son absence, sinon
+l'image n'est montrée à personne :
+
+```
+{{#readmeImagePath}}<img src="{{readmeImagePath}}" alt="Preview" width="800">{{/readmeImagePath}}
+{{^readmeImagePath}}{{#posterPath}}<img src="{{posterPath}}" alt="Poster" width="420">{{/posterPath}}{{/readmeImagePath}}
+```
+
+Son propre `projects-table.md` peut la montrer de la même façon (celui du moteur montre l'affiche), et
+son propre `guide.md` a à dire le champ, et que l'en-tête se recolle quand `readmeImage` est ajouté,
+changé ou retiré.
 
 ## 6. Le workflow de déploiement
 
@@ -520,6 +689,18 @@ Ce que vous ajoutez, et seulement cela :
   membres, à la main, et une fois par jour (`schedule`). Le rebuild quotidien est ce qui rattrape un
   signal perdu ; un site qui le retire n'est reconstruit que quand quelque chose le lui demande ;
 - **la garde du propriétaire**, quand il vous la faut (ci-dessous).
+
+**Des tests rapides pour vos propres contrôles.** Un contrôle de `dist/` s'éprouve en altérant un site
+construit et en voyant le contrôle le refuser. Ce qui coûte est de copier et de lire `dist/`, pas de le
+contrôler :
+
+- mettez plusieurs altérations dans une seule copie de `dist/`, lue une fois, chacune là où elle n'en
+  cache pas une autre, et reconnaissez chacune à son propre message ;
+- jouez un contrôle qui ne lit que le CSS une fois par CSS différent, pas une fois par page : les pages
+  partagent souvent le même ;
+- méfiez-vous du test qui reste vert parce qu'un autre contrôle dit la même chose : « le contrôle
+  échoue » ne prouve pas que la règle éprouvée échoue. Cherchez le message de cette règle, et voyez le
+  test échouer une fois, la règle retirée.
 
 **La garde du propriétaire.** Une copie du dépôt du site sous un autre propriétaire — un fork, ou un
 dépôt qui porte le site dans un de ses dossiers et le met un jour à sa racine — lancerait aussi ce
@@ -653,6 +834,49 @@ sur le même dépôt.
 
 ## 8. Le premier déploiement, et comment le vérifier
 
+### 8.1 Avant lui : seedfault, un membre pour homologuer l'installation
+
+Il faut un membre au premier déploiement : le kit README refuse un catalogue vide, et rien n'est
+déployé. Le moteur en porte un, **seedfault**, un projet fictif mais complet — une fiche, une affiche,
+un manuel en deux langues avec une image. Publié en entier, il homologue l'installation, avant qu'un
+de vos projets en dépende. Sa commande écrit son dépôt pour votre organisation : le dossier et la
+fiche aux noms de vos `members`, l'en-tête et le pied de page de son README et son workflow de signal
+tels que votre kit README les donne. Il ne lui faut ni build, ni réseau, ni jeton.
+
+1. **Écrivez-le**, depuis la racine du site, dans un dossier absent ou vide (tout autre est refusé,
+   sans y toucher) :
+
+   ```sh
+   node zurp-o-matic/seedfault.mjs --out ../seedfault
+   ```
+
+   Quand le dépôt du site est inconnu (`siteRepo`, § 11), elle n'écrit aucun workflow de signal, et le
+   dit.
+2. **Créez le dépôt** `Acme-Tools/seedfault` sur GitHub : **public**, vierge (ni README, ni licence,
+   ni `.gitignore`), et nommé exactement `seedfault` — l'adresse de sa page et les liens de son README
+   découlent de ce nom.
+3. **Poussez-le tel quel** :
+
+   ```sh
+   cd ../seedfault
+   git init -b main
+   git add .
+   git commit -m "seedfault, pour homologuer l'installation"
+   git remote add origin https://github.com/Acme-Tools/seedfault.git
+   git push -u origin main
+   ```
+
+   Ce push envoie le signal (§ 7.4) : quand le site est déjà sur `main` avec son workflow, il lance de
+   lui-même le premier déploiement.
+
+N'y modifiez rien, sa fiche moins que tout : c'est un témoin, que le moteur doit publier tel qu'il est
+écrit. La configuration du § 3 déclare sa section, `homologation`, et son statut, `released` : avec
+elle, il est publié en mode strict aussi. Sans eux, il est publié quand même, l'une et l'autre
+rapportés hors du vocabulaire — mais le mode strict fait alors échouer le build (§ 5), comme il le
+fait sur un champ que vos `sheetFields` exigent et que seedfault n'écrit pas.
+
+### 8.2 Le déploiement
+
 Poussez le site sur `main`, ou lancez le workflow à la main (**Actions → Deploy to GitHub Pages → Run
 workflow**).
 
@@ -685,6 +909,29 @@ cet endroit et ne peut pas être lu (pas du JSON, pas un snapshot, d'un autre co
 et, quand rien n'a changé, `org-readme` ne commite rien : « README kit, snapshot and report already up
 to date ».
 
+### 8.3 L'installation homologuée, et seedfault retiré
+
+**L'installation est homologuée** quand seedfault, poussé tel quel, se voit à trois endroits :
+
+- **sa page est en ligne** sur le site, avec son affiche, son manuel et l'image de son manuel, une vue
+  éclatée dans `assembly`. Son manuel a quatre fichiers, `overview`, `assembly`, `setup` et `usage`, et
+  le moteur livre les quatre : un site qui ne montre que les onglets de son `vocabulary.manualTabs` ne
+  montre que ceux qui y figurent — la liste du § 3 a les quatre ;
+- **le README de l'organisation le liste**, sur la page de l'organisation ;
+- **le rapport le compte parmi les projets publiés** : `1 product(s) published, 0 skipped` quand il est
+  le seul, et une ligne `seedfault` avec son dépôt et son manuel.
+
+**Des avertissements sont normaux, et ne bloquent rien** : seedfault écrit des champs que votre
+organisation ne déclare pas (avec la configuration du § 3 : `slogan`, `category`, `posterAlt`,
+`accent`, `measurements`, `fileStatus`), chacun dit ignoré ; et il n'a pas de CI, donc la ligne du
+contrôle y est dite absente. Le projet est publié malgré tout.
+
+**Pour le retirer**, supprimez son dépôt — **une fois au moins un autre membre publié**, jamais avant :
+avec seedfault seul, le catalogue serait vide, le kit README le refuserait, chaque déploiement
+échouerait, et le site en ligne garderait seedfault. La suppression n'envoie aucun signal : lancez le
+workflow à la main, ou attendez le rebuild quotidien. Le rapport de ce déploiement dit seedfault
+disparu (`product gone since the last deployment`), une fois : le suivant ne se compare plus à lui.
+
 ## 9. Les membres
 
 Ce que fait chaque dépôt membre se trouve dans le guide que le kit génère pour eux, à chaque
@@ -693,7 +940,7 @@ les membres. Il couvre :
 
 - **comment démarrer un projet** : l'exemple de fiche que le kit tire de votre configuration, à
   copier et remplir, et le squelette de README, à copier ;
-- **sa fiche**, dans son dossier d'assets, et son affiche et son manuel : les champs de votre
+- **sa fiche**, dans son dossier d'assets, et ses images et son manuel : les champs de votre
   configuration, requis ou non, les sections et les statuts, les formats ;
 - **ses natures** — ce que le projet dit être (`kinds` dans sa fiche) — et ce qu'exige chaque nature,
   tel que votre `natures` le déclare (§ 11 : les natures du moteur n'exigent rien) : une exigence non
@@ -704,7 +951,8 @@ les membres. Il couvre :
   récupère le contrôle depuis `Acme-Tools/.github` à chaque run (§ 7.2) ;
 - **ce qu'il joint à une release pour être installable**, quand le site se sert de l'outil
   d'installation (§ 4.1) : les fichiers, leurs noms, les règles du manifeste ESP Web Tools, le banc ;
-- l'en-tête et le pied de page de son README, collés une fois.
+- l'en-tête et le pied de page de son README, collés une fois — l'en-tête de nouveau quand sa fiche lui
+  nomme une autre image (`readmeImage`, sinon `poster`).
 
 À chaque build, le rapport nomme chaque membre en décalage avec le kit — jamais un échec ; le contrôle
 d'un membre dit les mêmes écarts, dans les mêmes mots, en avertissements dans la CI propre du membre.
@@ -724,9 +972,15 @@ dit.)
 
 Après une mise à jour, comparez `zurp-o-matic/setup/deploy.yml` à votre `.github/workflows/deploy.yml` :
 une étape du moteur ajoutée ou changée là est à ajouter ou à changer dans le vôtre, vos propres
-contrôles gardés à leur place. Relisez les dépendances du § 2 : une nouvelle version du moteur peut en
-demander une autre. `zurp-o-matic.yml` reste le vôtre ; une clé que la nouvelle version n'accepte plus,
-ou exige désormais, est nommée par le build.
+contrôles gardés à leur place. Relisez le § 2 : une nouvelle version du moteur peut demander une
+autre dépendance ou un Node plus récent, et l'étape « Setup Node » de la référence lit
+`.node-version` — créez le fichier si votre site n'en a pas. `zurp-o-matic.yml` reste le vôtre ; une
+clé que la nouvelle version n'accepte plus, ou exige désormais, est nommée par le build.
+
+Jouez ensuite la suite du moteur, `node --test zurp-o-matic/test/*.test.mjs`, depuis la racine du site,
+ses dépendances installées : elle prouve la nouvelle version sur votre Node et votre `package-lock.json`.
+Rejouez-la quand l'un de ces deux change, et pas à chaque CI (§ 5) ; `integrity.mjs`, lui, se joue à
+chaque fois.
 
 ## 11. Référence : chaque clé de la configuration
 
@@ -747,13 +1001,13 @@ sont relatifs au dossier de `zurp-o-matic.yml`.
 | `members.assets` | oui | — | Le dossier d'un dépôt membre que lit le moteur. |
 | `members.sheet` | oui | — | Le fichier de la fiche, dans `members.assets` : un dépôt qui ne l'a pas n'est pas un membre. |
 | `members.manual` | oui | — | Le dossier du manuel, dans `members.assets`. |
-| `vocabulary` | oui | — | Les identifiants du catalogue, chacun une liste non vide d'identifiants (lettres minuscules, chiffres, `-` et `_`, une lettre d'abord). Leurs titres sont ceux du site. |
-| `vocabulary.sections` | oui | — | Les sections du catalogue, dans leur ordre : la `section` d'une fiche est l'une d'elles — un autre texte est publié tel qu'il est écrit, après elles, et rapporté. |
-| `vocabulary.statuses` | oui | — | Les statuts que peut prendre le `status` d'une fiche — un autre texte est publié tel qu'il est écrit, et rapporté. |
-| `vocabulary.manualTabs` | oui | — | Les noms des fichiers d'un manuel que le site montre en onglets, dans leur ordre — pour le guide des membres ; le moteur livre chaque fichier d'un manuel, quel que soit son nom. |
+| `vocabulary` | oui | — | Les mots du catalogue : les trois listes ci-dessous, aucune vide. Leurs titres sont ceux du site. |
+| `vocabulary.sections` | oui | — | Les sections du catalogue, dans leur ordre, chacune écrite comme vous l'entendez (`Homologation`, `Bancs d'essai`) : tout texte sans espace au début ni à la fin, et jamais deux qui ne diffèrent que par la casse. La `section` d'une fiche est l'une d'elles, quelle que soit sa casse, et son produit la porte telle qu'elle est écrite ici — un autre texte est publié tel que la fiche l'écrit, après elles, et rapporté. |
+| `vocabulary.statuses` | oui | — | Les statuts que peut prendre le `status` d'une fiche, sous la même règle que `vocabulary.sections` : écrits comme vous l'entendez, reconnus quelle que soit la casse de la fiche, portés tels qu'ils sont écrits ici — un autre texte est publié tel que la fiche l'écrit, et rapporté. |
+| `vocabulary.manualTabs` | oui | — | Les noms des fichiers d'un manuel que le site montre en onglets, dans leur ordre, chacun un identifiant (lettres minuscules, chiffres, `-` et `_`, une lettre d'abord) : c'est un nom de fichier et une ancre — pour le guide des membres ; le moteur livre chaque fichier d'un manuel, quel que soit son nom. |
 | `readmeKit` | non | aucun : le README de l'organisation liste les produits par section | Comment le README de l'organisation regroupe les produits, à côté de sa liste par section : les deux clés ci-dessous. |
-| `readmeKit.releasedStatus` | non | aucun | Un statut de `vocabulary.statuses` : les produits de ce statut sont aussi listés à part, par section. |
-| `readmeKit.futureSection` | non | aucune | Une section de `vocabulary.sections`, aussi listée à part. |
+| `readmeKit.releasedStatus` | non | aucun | Un statut de `vocabulary.statuses`, écrit comme il l'est là : les produits de ce statut sont aussi listés à part, par section. |
+| `readmeKit.futureSection` | non | aucune | Une section de `vocabulary.sections`, écrite comme elle l'est là, aussi listée à part. |
 | `sheetFields` | oui | — | Les champs d'une fiche qui sont ceux de l'organisation, à côté de ceux du moteur (`{}` pour aucun), dans l'ordre d'un produit : `<name>: { type, optional?, … }` — ci-dessous. Une fiche qui tient un champ ni du moteur ni déclaré ici est publiée sans lui : le champ est ignoré, et rapporté. |
 | `artifacts` | non | aucun : aucun fichier joint à une release n'est lu | Les fichiers joints à une release que lit le moteur : les deux clés ci-dessous. |
 | `artifacts.kinds` | oui (quand `artifacts` est écrit) | — | Les sortes de fichier, `<kind>: { match, fetch }` — ci-dessous. |
@@ -819,13 +1073,13 @@ nomme la nature, le fichier et les onglets, et continue (la configuration est ac
 gardée). Les formes, et pourquoi le moteur n'exige rien, sont dans l'en-tête de
 `zurp-o-matic/catalog/natures.mjs`.
 
-Avec le vocabulaire du § 3 (`manualTabs: [intro, build, setup, howto]`) et `repoFiles: [NOTICE.txt]` :
+Avec le vocabulaire du § 3 (`manualTabs: [overview, assembly, setup, usage]`) et `repoFiles: [NOTICE.txt]` :
 
 ```yaml
 natures:
-  hardware: { requires: [{ manual: build }] }                                  # un fichier du manuel
+  hardware: { requires: [{ manual: assembly }] }                               # un fichier du manuel
   firmware: { requires: [{ manual: setup }, { field: basedOn }] }              # et un champ de la fiche
-  software: { requires: [{ anyOf: [{ manual: howto }, { field: docs }] }] }    # l'un des deux
+  software: { requires: [{ anyOf: [{ manual: usage }, { field: docs }] }] }    # l'un des deux
   web: { requires: [{ field: url }] }
   kit: { requires: [{ repoFile: NOTICE.txt }] }                                # la nature propre à l'organisation
 ```

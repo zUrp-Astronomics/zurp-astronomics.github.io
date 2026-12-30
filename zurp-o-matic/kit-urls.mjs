@@ -138,28 +138,38 @@ export function readKit(dir) {
   );
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/**
+ * The command: reads its arguments, checks the kit against dist/, says it. Returns its exit code.
+ * @param {string[]} argv the arguments after the script
+ * @param {{ log?: (line: string) => void, error?: (line: string) => void }} [io]
+ */
+export function main(argv, { log = console.log, error = console.error } = {}) {
   const arg = (name) => {
-    const i = process.argv.indexOf(name);
-    return i > -1 ? process.argv[i + 1] : undefined;
+    const i = argv.indexOf(name);
+    return i > -1 ? argv[i + 1] : undefined;
   };
   const config = readConfig(arg('--root') ? resolve(arg('--root')) : undefined);
   const kitDir = resolve(arg('--kit') ?? join(config.root, KIT_DIR));
   const distDir = resolve(arg('--dist') ?? config.files.dist);
   const fail = (lines) => {
-    console.error(`FAIL: ${lines.length} problem(s) of the README kit against the built site`);
-    for (const l of lines) console.error(`  - ${l}`);
-    process.exit(1);
+    error(`FAIL: ${lines.length} problem(s) of the README kit against the built site`);
+    for (const l of lines) error(`  - ${l}`);
+    return 1;
   };
-  if (!existsSync(kitDir) || !statSync(kitDir).isDirectory()) fail([`no README kit at ${kitDir} — generate the kit first (node zurp-o-matic/readme-kit.mjs)`]);
-  if (!existsSync(distDir) || !statSync(distDir).isDirectory()) fail([`no built site at ${distDir} — run the build first`]);
+  if (!existsSync(kitDir) || !statSync(kitDir).isDirectory()) return fail([`no README kit at ${kitDir} — generate the kit first (node zurp-o-matic/readme-kit.mjs)`]);
+  if (!existsSync(distDir) || !statSync(distDir).isDirectory()) return fail([`no built site at ${distDir} — run the build first`]);
   const kit = readKit(kitDir);
-  if (!kit.size) fail([`the README kit at ${kitDir} holds no file — generate the kit first (node zurp-o-matic/readme-kit.mjs)`]);
+  if (!kit.size) return fail([`the README kit at ${kitDir} holds no file — generate the kit first (node zurp-o-matic/readme-kit.mjs)`]);
   const { problems, checked, examples, files } = kitUrlProblems(kit, { site: config.site, distDir });
   if (!checked) problems.push(`no file of the kit cites a URL of the site ${config.site} — is it the site of this kit (\`site\` of ${relative(config.root, config.file)})?`);
-  if (problems.length) fail(problems);
-  console.log(
+  if (problems.length) return fail(problems);
+  log(
     `OK: ${checked} URL(s) of ${config.site} cited by ${files} of the ${kit.size} file(s) of the README kit, every one a file of ${relative(config.root, distDir) || distDir}` +
       (examples ? ` (${examples} example(s) with a placeholder left out)` : ''),
   );
+  return 0;
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = main(process.argv.slice(2));
 }

@@ -16,15 +16,17 @@ import { basename, join } from 'node:path';
 import { readConfig } from '../config.mjs';
 import { SNAPSHOT_CONTRACT, SNAPSHOT_FILE, readAndSnapshot } from '../catalog/loader.mjs';
 import { SOURCE_VAR, simulatorBackend } from '../catalog/source.mjs';
-import { publishableSnapshot } from '../publish-gate.mjs';
-import { ENGINE, SIMULATOR, SITE_MODULES, acmeRoot } from './support.mjs';
+import { main as gateMain, publishableSnapshot } from '../publish-gate.mjs';
+import { ENGINE, SIMULATOR, SITE_MODULES, acmeRoot, call, outcome } from './support.mjs';
 
 const GATE = join(ENGINE, 'publish-gate.mjs');
 /** The environment of a build that reads GitHub (here, the simulator's repositories behind it). */
 const GITHUB = { [SOURCE_VAR]: 'github' };
 
-/** The gate's command on the snapshot of `root` (or `--catalog file`). */
-const gate = (root, file) => spawnSync(process.execPath, [GATE, '--root', root, ...(file ? ['--catalog', file] : [])], { encoding: 'utf8' });
+/** The gate's command on the snapshot of `root` (or `--catalog file`), called in this process. */
+const gate = (root, file) => call(gateMain, ['--root', root, ...(file ? ['--catalog', file] : [])]);
+/** The same as a deployment runs it: a process. */
+const gateRun = (root, file) => outcome(spawnSync(process.execPath, [GATE, '--root', root, ...(file ? ['--catalog', file] : [])], { encoding: 'utf8' }));
 
 // 1 -------------------------------------------------------------------------------------------------
 test('1. a snapshot read from the simulator is not published, saying why; one read from GitHub is', async () => {
@@ -35,8 +37,9 @@ test('1. a snapshot read from the simulator is not published, saying why; one re
   // The simulator, on GitHub Actions: built (catalogSource accepts it), refused at the gate.
   await readAndSnapshot({ root, env: { ...SIMULATOR, GITHUB_SERVER_URL: 'https://github.com' } });
   assert.throws(() => publishableSnapshot(file, config), new RegExp(`a catalog read from "simulator" .*not from GitHub — not published\\. Only a catalog read from the organisation's repositories on GitHub is published: .*imitation.*${SOURCE_VAR}=github`));
-  const refused = gate(root);
+  const refused = gateRun(root);
   assert.equal(refused.status, 1, refused.stdout + refused.stderr);
+  assert.deepEqual(await gate(root), refused, 'the command and its call: the same');
   assert.match(refused.stderr, /^publish gate: REFUSED — .*remote\.json: a catalog read from "simulator"/);
 
   // The source GitHub (the simulator's repositories behind the GitHub source: the snapshot says
@@ -45,8 +48,9 @@ test('1. a snapshot read from the simulator is not published, saying why; one re
   const snapshot = publishableSnapshot(file, config);
   assert.equal(snapshot.source, 'github');
   assert.ok(snapshot.products.length > 0);
-  const passed = gate(root);
+  const passed = gateRun(root);
   assert.equal(passed.status, 0, passed.stdout + passed.stderr);
+  assert.deepEqual(await gate(root), passed, 'the command and its call: the same');
   assert.match(passed.stdout, new RegExp(`^publish gate: OK — the catalog of ${config.org} .*\\(${snapshot.products.length} product\\(s\\)\\) may be published`));
 
   // The same snapshot, its source edited: what the snapshot says decides.
@@ -54,7 +58,7 @@ test('1. a snapshot read from the simulator is not published, saying why; one re
   for (const source of ['simulator', 'gitea', undefined]) {
     writeFileSync(edited, JSON.stringify({ ...snapshot, source }));
     assert.throws(() => publishableSnapshot(edited, config), /not from GitHub — not published/, String(source));
-    assert.equal(gate(root, edited).status, 1, String(source));
+    assert.equal((await gate(root, edited)).status, 1, String(source));
   }
   rmSync(root, { recursive: true, force: true });
 });
@@ -67,7 +71,7 @@ test('2. no snapshot, an unreadable one, one of another contract or one without 
 
   // None: no build yet (or a build that failed reading).
   assert.throws(() => publishableSnapshot(file, config), /no catalog snapshot at .*remote\.json .*not published/);
-  const none = gate(root);
+  const none = await gate(root);
   assert.equal(none.status, 1);
   assert.match(none.stderr, /publish gate: REFUSED — no catalog snapshot at/);
 
@@ -85,7 +89,7 @@ test('2. no snapshot, an unreadable one, one of another contract or one without 
   ]) {
     writeFileSync(other, text);
     assert.throws(() => publishableSnapshot(other, config), error, text.slice(0, 40));
-    const run = gate(root, other);
+    const run = await gate(root, other);
     assert.equal(run.status, 1, text.slice(0, 40));
     assert.match(run.stderr, /^publish gate: REFUSED — /);
   }

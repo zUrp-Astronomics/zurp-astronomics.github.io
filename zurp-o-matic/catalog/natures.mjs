@@ -51,7 +51,7 @@
 // no page, no datum is false for it). REACTIVATE the check's red (../member-check/check.mjs) if a
 // requirement of a nature comes to protect what a page or an install would get wrong without it.
 
-import { BASE_SHEET_FIELDS } from './fields.mjs';
+import { BASE_SHEET_FIELDS, IMAGE_FIELDS } from './fields.mjs';
 import { MANUAL_NAME } from './manual.mjs';
 
 /** The nature without requirements, whose sheet carries a label: its meaning is the engine's, fixed. */
@@ -266,8 +266,8 @@ export const NATURE_SEVERITIES = /** @type {const} */ (['error', 'warning']);
  */
 export const NATURE_REASONS = /** @type {const} */ (['declaration', 'undeclared', 'requirement']);
 
-/** The product's key of a field of the sheet: the poster is carried as its path. */
-const productKey = (field) => (field === 'poster' ? 'posterPath' : field);
+/** The product's key of a field of the sheet: an image is carried as its path. */
+const productKey = (field) => (Object.hasOwn(IMAGE_FIELDS, field) ? IMAGE_FIELDS[field] : field);
 
 /**
  * Whether `product` (as the snapshot keeps it) meets requirement `req`.

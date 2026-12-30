@@ -44,14 +44,17 @@ const ENTRY = `import { main } from './check.mjs';\nprocess.exitCode = await mai
  * Writes the check of a member, one file, to `outfile`. Returns its size in bytes and the modules
  * it imports (Node's own only: anything else fails).
  * @param {string} outfile
+ * @param {{ from?: string }} [options] `from`: the folder the bundle names each module from, in a
+ *   comment (esbuild) — by default the current one: a site runs the command from its root
  * @returns {Promise<{ outfile: string, size: number, imports: string[] }>}
  */
-export async function bundleCheck(outfile) {
+export async function bundleCheck(outfile, { from = process.cwd() } = {}) {
   const out = resolve(outfile);
   mkdirSync(dirname(out), { recursive: true });
   const result = await build({
     stdin: { contents: ENTRY, resolveDir: HERE, sourcefile: 'member-check-entry.mjs', loader: 'js' },
     outfile: out,
+    absWorkingDir: from,
     bundle: true,
     platform: 'node',
     format: 'esm',

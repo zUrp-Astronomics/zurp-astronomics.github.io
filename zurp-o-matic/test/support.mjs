@@ -11,10 +11,10 @@
 // Other-Org and Gizmo-Works, written here. Of the site holding the engine, it reads only what the
 // engine itself needs to run: the npm dependencies its package.json declares.
 
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import yaml from 'js-yaml';
 
@@ -22,6 +22,7 @@ import { CONFIG_FILE, readConfig } from '../config.mjs';
 import { SOURCE_VAR, simulatorBackend } from '../catalog/source.mjs';
 import { SNAPSHOT_FILE, readAndSnapshot } from '../catalog/loader.mjs';
 import { loadBuiltCatalog } from '../catalog/built.mjs';
+import { main as kitMain } from '../readme-kit.mjs';
 
 /** The engine's folder: the one holding this suite. */
 export const ENGINE = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -96,6 +97,55 @@ export function makeSim(repos, { releases = {}, licenses = {} } = {}) {
 
 /** A release as GitHub lists it; `files`, what is attached to it (makeSim). */
 export const rel = (tag, at, more = {}) => ({ tag_name: tag, published_at: at, draft: false, prerelease: false, ...more });
+
+// --- The commands of the engine, called in this process ----------------------------------------------
+//
+// A process of node costs a start and the load of the engine's dependencies, many times what the
+// command itself does. A command is therefore run as a process where the process is what is tested,
+// at least once for each exit code it has, and called here, by its `main`, everywhere else: the same
+// code, on the same arguments.
+
+/**
+ * A command of the engine, its `main`, called with the arguments `args` in the environment `env`:
+ * its exit code, its output and its errors, as a run of it gives them. What it throws is an exit 1,
+ * the error in its errors, as node says it. `--root` is asked for: without it, a command reads the
+ * site holding the engine.
+ */
+export async function call(main, args, env = process.env) {
+  if (!args.includes('--root')) throw new Error(`a command called without --root reads the site holding the engine: ${args.join(' ')}`);
+  const said = { stdout: '', stderr: '' };
+  let status;
+  try {
+    status = await main(args, { log: (line) => (said.stdout += `${line}\n`), error: (line) => (said.stderr += `${line}\n`), env });
+  } catch (e) {
+    status = 1;
+    said.stderr += `${e.stack}\n`;
+  }
+  return { status, ...said };
+}
+/** What a process gave, as `call` gives it: to compare the two. */
+export const outcome = ({ status, stdout, stderr }) => ({ status, stdout, stderr });
+
+/** The README kit of the site root `root`, written by its command (readme-kit.mjs), called. */
+export const kitOf = (root, env) => call(kitMain, ['--root', root], env);
+
+/**
+ * The command of the check of a member bundled in `file` (member-check/bundle.mjs), to call: the
+ * bundle's own bytes but its last line, which runs the command, and here gives it.
+ */
+export async function bundledMain(file) {
+  const RUNS = 'process.exitCode = await main(process.argv.slice(2));\n';
+  const text = readFileSync(file, 'utf8');
+  if (!text.endsWith(`\n${RUNS}`)) throw new Error(`${file}: its last line does not run the check`);
+  const box = mkdtempSync(join(tmpdir(), 'engine-check-'));
+  try {
+    const module = join(box, 'check.mjs');
+    writeFileSync(module, `${text.slice(0, -RUNS.length)}export { main };\n`);
+    return (await import(pathToFileURL(module).href)).main;
+  } finally {
+    rmSync(box, { recursive: true, force: true });
+  }
+}
 
 // --- Acme-Tools, the data set ----------------------------------------------------------------------
 

@@ -6,7 +6,8 @@
 // member: its norm, what the site does out of it, what alone leaves a product out, the natures),
 // rendered from the configuration through the view of the engine, never from a copy —, and the
 // organisation README in English: the site's English texts, whose copies in content/readme-kit/ are
-// those of content/en.yml.
+// those of content/en.yml —, and the image a sheet names for its README (`readmeImage`), in the header
+// block of this site's template.
 // The engine's own properties of the kit — its templates, its guide, the signal workflow, the members
 // against the kit, the URLs in a text, the guard on any organisation's templates — are proved by
 // the engine's own suite (zurp-o-matic/test/, `node --test zurp-o-matic/test/*.test.mjs`); its
@@ -27,9 +28,10 @@ import { fileURLToPath } from 'node:url';
 import yaml from 'js-yaml';
 
 import { readConfig } from '../zurp-o-matic/config.mjs';
-import { readAndSnapshot } from '../zurp-o-matic/catalog/loader.mjs';
+import { readAndSnapshot, readSnapshot, SNAPSHOT_FILE } from '../zurp-o-matic/catalog/loader.mjs';
 import { KIT_DIR, kitUrlProblems, readKit, siteUrlsIn } from '../zurp-o-matic/kit-urls.mjs';
 import { CHECK_CONFIG, checkSource } from '../zurp-o-matic/catalog/member-kit.mjs';
+import { catalogReport } from '../zurp-o-matic/catalog/report.mjs';
 import { catalogContent, englishContent, readEnglishMarkdown, readMarkdown, siteContent } from '../src/lib/content.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -404,5 +406,59 @@ test('6. the organisation README is in English: the site\'s tagline, pitch, titl
       ...Object.keys(changed.sections).map((id) => `content/en.yml \`sections.${id}\` → content/readme-kit/sections.yml \`${id}\``),
     ],
   );
+  rmSync(root, { recursive: true, force: true });
+});
+
+// 7 -------------------------------------------------------------------------------------------------
+test('7. the image a sheet names for its README (`readmeImage`): the header block shows it in place of the poster, 800 px wide, its alt text, a link to the product\'s page, the badges unchanged; absent, undecodable or ill-named, the block with the poster, said by the report, nothing failing; every other file of the kit, and what the site receives of each product, the same', async () => {
+  const root = siteRoot();
+  const snapshot = () => readSnapshot(join(root, SNAPSHOT_FILE), readConfig(root));
+  const header = (slug) => `readme-kit/repos/${slug}.md`;
+  const before = await kitOf(root);
+  const read = snapshot();
+  assert.ok(read.products.every((p) => p.readmeImagePath === null), 'no sheet of the simulator names one');
+
+  const assets = (slug, ...path) => join(root, 'catalog-simulator', 'repos', slug, '9_Assets', ...path);
+  const name = (slug, value) => writeFileSync(assets(slug, 'zurp.yml'), `${readFileSync(assets(slug, 'zurp.yml'), 'utf8').trimEnd()}\nreadmeImage: ${value}\n`);
+  // There, an image: Kraken, which has a poster; Berserker, which has none.
+  for (const slug of ['kraken', 'berserker']) {
+    mkdirSync(assets(slug, 'photos'));
+    cpSync(assets('hydra', 'hydra.png'), assets(slug, 'photos', 'built.png'));
+    name(slug, 'photos/built.png');
+  }
+  // Left out: absent, not an image, out of 9_Assets/, of a format refused.
+  name('maelstrom', 'gone.webp');
+  writeFileSync(assets('wraith', 'text.png'), 'not an image');
+  name('wraith', 'text.png');
+  name('kaiju', '../kaiju.webp');
+  name('unicorn', 'built.gif');
+  const after = await kitOf(root);
+
+  // The block with the image: the one of before, its line of the poster (none for Berserker) replaced.
+  const IMAGE_LINE = /(<div align="center">\n\n)(<a [^\n]*<\/a>\n)?\n/;
+  assert.match(before.get(header('kraken')), /<img src="9_Assets\/kraken\.webp" /);
+  assert.ok(!before.get(header('berserker')).includes('<img'));
+  for (const slug of ['kraken', 'berserker']) {
+    const photo = `<a href="https://zurp-astronomics.github.io/${slug}/"><img src="9_Assets/photos/built.png" alt="zUrp Astronomics product photo" width="800"></a>\n`;
+    assert.match(before.get(header(slug)), IMAGE_LINE, slug);
+    assert.equal(after.get(header(slug)), before.get(header(slug)).replace(IMAGE_LINE, (_, open) => `${open}${photo}\n`), slug);
+  }
+  // Every other file — the blocks of the images left out and of the sheets without the field, the
+  // organisation README, the guide — is the one of before, byte for byte.
+  assert.deepEqual([...after.keys()], [...before.keys()], 'the same files');
+  for (const [file, text] of before) if (![header('kraken'), header('berserker')].includes(file)) assert.equal(after.get(file), text, file);
+
+  // The report says each image left out, by its kind; nothing of the two shown.
+  const now = snapshot();
+  const said = now.problems.filter((p) => p.field === 'readmeImage').map((p) => [p.repo.toLowerCase(), p.kind]);
+  assert.deepEqual(said.sort(), [['kaiju', 'sheet-field-left-out'], ['maelstrom', 'readme-image-left-out'], ['unicorn', 'sheet-field-left-out'], ['wraith', 'readme-image-left-out']]);
+  const { markdown } = catalogReport(now);
+  const section = markdown.split('\n### ').find((s) => s.startsWith('Images of a README header left out'));
+  assert.ok(section, markdown);
+  for (const file of ['9_Assets/gone.webp', '9_Assets/text.png']) assert.ok(section.includes(file), `${file}\n${section}`);
+
+  // The site receives the same products, their posters included: the path of the image is all that is added.
+  const PATHS = { kraken: '9_Assets/photos/built.png', berserker: '9_Assets/photos/built.png' };
+  assert.deepEqual(now.products, read.products.map((p) => ({ ...p, readmeImagePath: PATHS[p.slug] ?? null })));
   rmSync(root, { recursive: true, force: true });
 });

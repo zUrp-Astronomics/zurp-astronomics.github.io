@@ -15,11 +15,11 @@
 // zod is Astro's (astro/zod): the collection's schema is built with it, so there is one zod.
 
 import { z } from 'astro/zod';
-import { DEDUCED } from './fields.mjs';
+import { DEDUCED, IMAGE_FIELDS, listedAs } from './fields.mjs';
 import { LANG_TAG } from './languages.mjs';
 import { manualSchema } from './manual-schema.mjs';
 
-/** The file names a poster may have. */
+/** The file names a poster may have, and the image of a README header. */
 export const POSTER_EXT = /\.(png|jpe?g|webp|avif)$/i;
 
 const isMapping = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -113,8 +113,10 @@ export function sheetFieldSchema(spec) {
 }
 
 /**
- * A poster: a file of the assets folder, by a path inside it, of a format POSTER_EXT names.
- * Optional (sheetShape): a sheet without one, or whose `poster` is ill-formed, publishes its product
+ * An image a sheet names (IMAGE_FIELDS of fields.mjs), its poster or the image of its README header: a
+ * file of the assets folder, by a path inside it, of a format POSTER_EXT names.
+ * The image of the README header is optional like the poster, and one ill-formed is left out the same:
+ * the header then shows the poster. The poster is optional (sheetShape): a sheet without one, or whose `poster` is ill-formed, publishes its product
  * without a poster (readSheet, read.mjs) — the doctrine « blocking by danger only » (2026-12-02):
  * the pages and the README kit render a product without one. A path out of the assets folder (a
  * leading /, a `..`) stays refused, as it always was: it is never read (read.mjs reads only a
@@ -122,7 +124,7 @@ export function sheetFieldSchema(spec) {
  * `.optional()` in sheetShape) if a page or the README kit of a site comes to need a poster to be
  * true — today each renders a product without one.
  */
-function posterSchema(assets) {
+function imageSchema(assets) {
   return z.string({ error: missingOr(`must name a file of ${assets}/`) }).superRefine((p, ctx) => {
     if (!isText(p)) ctx.addIssue({ code: 'custom', message: `must name a file of ${assets}/` });
     else if (p.startsWith('/') || p.split('/').some((s) => s === '..' || s === '.' || s === '')) {
@@ -161,12 +163,13 @@ const kindsSchema = () =>
   z.array(z.string({ error: 'must be a non-empty text (a nature)' }).trim().min(1, { error: 'must be a non-empty text (a nature)' }), { error: 'must be a list of natures ([] for none)' }).optional();
 
 /**
- * The fields of a sheet: the base's a member writes (name, section, status; poster, kinds, custom,
- * url, docs, optional — fields.mjs), then the organisation's, in their order. Only the
+ * The fields of a sheet: the base's a member writes (name, section, status; poster, readmeImage,
+ * kinds, custom, url, docs, optional — fields.mjs), then the organisation's, in their order. Only the
  * organisation's may be written by language (sheetFieldSchema, languages.mjs): the base's are the
  * engine's — identifiers, a name, files, URLs —, each written once.
  *
- * WHAT A PRODUCT CARRIES, NOT WHAT THE ORGANISATION EXPECTS. `section` and `status` are any text: a
+ * WHAT A PRODUCT CARRIES, NOT WHAT THE ORGANISATION EXPECTS. `section` and `status` are any text: one
+ * of the vocabulary, whatever its case, is carried as the vocabulary writes it (readSheet); a
  * value out of the vocabulary (`vocabulary.sections`, `vocabulary.statuses`) is published as
  * written, said by a notice (readSheet), never rewritten — the human's principle of 2026-12-03, « le
  * moteur bloque le danger, signale l'inattention, respecte l'intention »: the engine cannot tell a
@@ -183,7 +186,8 @@ export function sheetShape({ members: { assets }, sheetFields }) {
     name: fieldSchema({ type: 'text' }),
     section: fieldSchema({ type: 'text' }),
     status: fieldSchema({ type: 'text' }),
-    poster: posterSchema(assets).optional(),
+    poster: imageSchema(assets).optional(),
+    readmeImage: imageSchema(assets).optional(),
     kinds: kindsSchema(),
     // The label of the nature `custom` (natures.mjs): a non-empty text — written empty, it is ill-typed.
     custom: z.string({ error: 'must be a non-empty text (the label of the nature custom)' }).trim().min(1, { error: 'must be a non-empty text (the label of the nature custom)' }).optional(),
@@ -230,7 +234,7 @@ const ignoredText = (key) =>
  *                 field unknown to the schema can change what a page or the README kit says — today
  *                 nothing reads a field the schema does not declare;
  *   leftOut       a field ill-formed (of the wrong type, empty, out of its pattern, an empty list, an
- *                 URL that is not https://, a poster out of the assets folder or of a format not
+ *                 URL that is not https://, an image out of the assets folder or of a format not
  *                 admitted) — an optional one of the base, or one of the organisation, `optional` or
  *                 not: left out of the product, never published as written;
  *   missing       a field of the organisation it declares required (not `optional`) and the sheet
@@ -238,13 +242,17 @@ const ignoredText = (key) =>
  *                 without it, the notice saying it is expected — the oversight a member wants to see.
  *                 An optional one not written is said by nothing;
  *   offVocabulary a section or a status written as a text out of the vocabulary
- *                 (`vocabulary.sections`, `vocabulary.statuses` of ../config.mjs): published as
- *                 written, the notice naming the value and the values expected. The engine never
- *                 rewrites it: the site renders it as it decides.
+ *                 (`vocabulary.sections`, `vocabulary.statuses` of ../config.mjs), its case aside:
+ *                 published as written, the notice naming the value and the values expected. The
+ *                 engine never rewrites it: the site renders it as it decides.
  * Each is a list of { field, text }: the field of the sheet (its first level), and the text
  * `field \`<field>\`: …` that says it. `fields`, when the product is not skipped: the fields as a
  * product carries them (texts trimmed; a field ill-formed, or an opaque one written `null`, left
  * out).
+ * A section or a status that differs from an entry of the vocabulary by its case alone names that
+ * entry: said by nothing, and `fields` holds it as the vocabulary writes it — the sites, the README
+ * kit and the natures compare the section and the status of a product with the configuration's by
+ * strict equality.
  * @param {unknown} sheet
  * @param {Parameters<typeof sheetShape>[0] & { vocabulary: { sections: readonly string[], statuses: readonly string[] } }} config
  *   the engine's configuration (../config.mjs)
@@ -265,11 +273,13 @@ export function readSheet(sheet, config) {
     const value = own && !own.optional && sheet[key] === null ? undefined : sheet[key];
     const parsed = schema.safeParse(value);
     if (parsed.success) {
+      // The entry of the vocabulary a section or a status names, whatever its case.
+      const listed = Object.hasOwn(vocabulary, key) ? listedAs(vocabulary[key], parsed.data) : undefined;
       // An opaque field written empty (`null`) is absent: left out, as when not written.
       const absent = parsed.data === undefined || (parsed.data === null && own?.type === 'opaque');
-      if (!absent) fields[key] = parsed.data;
+      if (!absent) fields[key] = listed ?? parsed.data;
       else if (own && !own.optional) notices.missing.push({ field: key, text: `field \`${key}\`: missing — expected by the organisation, the product is published without it` });
-      if (Object.hasOwn(vocabulary, key) && !vocabulary[key].includes(parsed.data)) {
+      if (Object.hasOwn(vocabulary, key) && listed === undefined) {
         notices.offVocabulary.push({ field: key, text: `field \`${key}\`: ${JSON.stringify(parsed.data)} is not ${key === 'section' ? 'a section' : 'a status'} of the vocabulary (expected one of: ${vocabulary[key].join(', ')}) — published as written` });
       }
       continue;
@@ -285,16 +295,16 @@ export function readSheet(sheet, config) {
 }
 
 /**
- * The fields of a product, in their order: its slug and origin, the sheet's fields but the poster,
+ * The fields of a product, in their order: its slug and origin, the sheet's fields but its images,
  * what the engine reads of its repository, the path of its poster there and the file of its poster
  * — both null for a product published without a poster (read.mjs), never a path to a file that is
- * not there.
+ * not there —, and the path of the image of its README header, null without one, the same.
  * @param {Parameters<typeof sheetShape>[0] & { artifacts: { kinds: Record<string, unknown> }, repoFiles: readonly string[] }} config
  * @param {import('astro/zod').ZodType} [image] the content collection's schema of a local image
  *   (Astro's image()), for the images of the manual
  */
 function productShape(config, image) {
-  const { poster: _, ...sheet } = sheetShape(config);
+  const sheet = Object.fromEntries(Object.entries(sheetShape(config)).filter(([name]) => !Object.hasOwn(IMAGE_FIELDS, name)));
   const kinds = Object.keys(config.artifacts.kinds);
   const artifact = z.object({
     kind: z.enum(/** @type {[string, ...string[]]} */ (kinds.length ? kinds : [''])),
@@ -318,6 +328,7 @@ function productShape(config, image) {
     manual: manualSchema(z, image),
     posterPath: z.string().nullable(),
     posterFile: z.string().nullable(),
+    readmeImagePath: z.string().nullable(),
   };
 }
 
@@ -333,7 +344,8 @@ export function productSchema(config) {
  * The schema of the site's content collection of products: the product, its poster given as
  * `poster` in place of the snapshot's file name (null for a product without a poster), and each
  * image of its manual given as `image` too, both local files of the snapshot through `image`
- * (Astro's image() of the collection).
+ * (Astro's image() of the collection). The image of its README header is its path in the repository
+ * only (`readmeImagePath`), as the snapshot has it: no local file.
  * @param {Parameters<typeof productShape>[0]} config
  * @param {import('astro/zod').ZodType} image
  */

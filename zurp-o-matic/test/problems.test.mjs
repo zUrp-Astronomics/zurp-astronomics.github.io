@@ -109,6 +109,7 @@ test('2. the severity is the kind\'s, from the one table: a product not publishe
     'product-skipped': 'unpublished',
     'sheet-field-left-out': 'partial',
     'poster-left-out': 'partial',
+    'readme-image-left-out': 'partial',
     'sheet-field-missing': 'partial',
     'sheet-field-ignored': 'notice',
     'sheet-off-vocabulary': 'notice',
@@ -283,8 +284,8 @@ test('6. the strict mode: the same catalog in fault is published and reported wh
 });
 
 // 7 --------------------------------------------------------------------------------------------------
-test('7. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, sheet-field-left-out, sheet-field-missing, poster-left-out, release-ignored, org-left-out, manual-left-out — and on a section or a status out of the vocabulary, sheet-off-vocabulary (STRICT_KINDS) — the others are only reported', async () => {
-  assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'poster-left-out', 'product-skipped', 'release-ignored', 'sheet-field-left-out', 'sheet-field-missing', 'sheet-off-vocabulary']);
+test('7. the strict mode fails on each kind of problem of the read that leaves something out, alone: product-skipped, sheet-field-left-out, sheet-field-missing, poster-left-out, readme-image-left-out, release-ignored, org-left-out, manual-left-out — and on a section or a status out of the vocabulary, sheet-off-vocabulary (STRICT_KINDS) — the others are only reported', async () => {
+  assert.deepEqual([...STRICT_KINDS].sort(), ['manual-left-out', 'org-left-out', 'poster-left-out', 'product-skipped', 'readme-image-left-out', 'release-ignored', 'sheet-field-left-out', 'sheet-field-missing', 'sheet-off-vocabulary']);
   assert.deepEqual(
     Object.keys(KINDS).filter((k) => !STRICT_KINDS.includes(k)).sort(),
     ['comparison-impossible', 'member-kit', 'nature-notice', 'nature-unmet', 'nature-unmet-blocking', 'org-notice', 'product-gone', 'release-receded', 'sheet-field-ignored'],
@@ -299,6 +300,7 @@ test('7. the strict mode fails on each kind of problem of the read that leaves s
     ['sheet-field-missing', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('tagline: A gizmo.\n', '') }) })],
     ['sheet-off-vocabulary', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('status: draft', 'status: beta') }) })],
     ['poster-left-out', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': SHEET.replace('poster: poster.png', 'poster: gone.png') }) })],
+    ['readme-image-left-out', makeSim({ alpha: gizmo(), bravo: gizmo({ 'hardware/product.yml': `${SHEET}readmeImage: gone.png\n` }) })],
     ['release-ignored', makeSim({ alpha: gizmo() }, { releases: { alpha: [rel('v1', '2026-09-01T00:00:00Z'), rel('v0', 'yesterday')] } })],
     [
       'org-left-out',

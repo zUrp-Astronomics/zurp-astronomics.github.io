@@ -157,6 +157,7 @@ const LABELS = [
   { kinds: ['sheet-field-left-out'], warning: 'field of the sheet left out, ill-formed (product published without it)', section: 'Fields of a sheet left out, ill-formed (the product is published without them)' },
   { kinds: ['sheet-field-missing'], warning: 'field of the sheet expected, missing (product published without it)', section: 'Fields of a sheet expected and missing (the product is published without them)' },
   { kinds: ['poster-left-out'], warning: 'no poster (product published without one)', section: 'Products without a poster (the product is published without one)' },
+  { kinds: ['readme-image-left-out'], warning: 'image of the README header left out (product published without it)', section: 'Images of a README header left out (the product is published without them)' },
   { kinds: ['sheet-field-ignored'], warning: 'field of the sheet ignored, unknown or deduced (product published)', section: 'Fields of a sheet ignored, unknown or deduced (the product is published)' },
   { kinds: ['sheet-off-vocabulary'], warning: 'section or status out of the vocabulary (product published as written)', section: 'Sections or statuses out of the vocabulary (the product is published with them as written)' },
   { kinds: ['release-ignored'], warning: null, section: 'Releases ignored' },

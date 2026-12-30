@@ -9,19 +9,27 @@
 /**
  * The fields of the base a member writes in its sheet, in their order: its name, its section, its
  * status (required); its poster (optional: without one, the product is published without a poster,
- * said — read.mjs), its natures, the label of its `custom` nature, the URL of its page and the URL
- * of its documentation (optional: natures.mjs says what they are for).
+ * said — read.mjs), the image the header of its README shows in place of the poster (optional: without
+ * one, the header shows the poster, said by nothing), its natures, the label of its `custom` nature,
+ * the URL of its page and the URL of its documentation (optional: natures.mjs says what they are for).
  */
-export const BASE_SHEET_FIELDS = ['name', 'section', 'status', 'poster', 'kinds', 'custom', 'url', 'docs'];
+export const BASE_SHEET_FIELDS = ['name', 'section', 'status', 'poster', 'readmeImage', 'kinds', 'custom', 'url', 'docs'];
 
 /**
  * The fields of the base the engine deduces, in their order in a product (beside the sheet's):
  * where it was read, its « Source » link, its latest release, its software licence (as GitHub
  * detects it), the artifacts of its release and the files of its repository's root the organisation
  * declares (`artifacts`, `repoFiles` of zurp-o-matic.yml), its manual, the path of its poster in its
- * repository, the file of its poster in the snapshot.
+ * repository, the file of its poster in the snapshot, the path of the image of its README header in
+ * its repository.
  */
-export const BASE_PRODUCT_FIELDS = ['slug', 'origin', 'repo', 'release', 'license', 'artifacts', 'repoFiles', 'manual', 'posterPath', 'posterFile'];
+export const BASE_PRODUCT_FIELDS = ['slug', 'origin', 'repo', 'release', 'license', 'artifacts', 'repoFiles', 'manual', 'posterPath', 'posterFile', 'readmeImagePath'];
+
+/**
+ * The fields of a sheet that name an image of the assets folder, each with the field of the product
+ * that carries it: its path in the repository, null for a product without it (read.mjs).
+ */
+export const IMAGE_FIELDS = Object.freeze({ poster: 'posterPath', readmeImage: 'readmeImagePath' });
 
 /** Why a field the engine deduces is never written in a sheet: every deduced field, and the old names of some. */
 export const DEDUCED = {
@@ -35,6 +43,7 @@ export const DEDUCED = {
   manual: "the manual is read from the files of the repository's manual folder",
   posterPath: 'the poster is the file named by `poster`',
   posterFile: 'the poster is the file named by `poster`',
+  readmeImagePath: 'the image of the README header is the file named by `readmeImage`',
   version: 'the version is the tag of the latest GitHub release',
   order: "the order inside a section is the engine's default (the release dates, then the names) or the one the organisation's interpretation declares (`compareInSection`)",
 };
@@ -49,6 +58,21 @@ export function engineField(name) {
   if (Object.hasOwn(DEDUCED, name)) return `a field the engine deduces (${DEDUCED[name]}), never declared by the organisation`;
   return null;
 }
+
+/**
+ * A section or a status without its case: two of one list are the same when this is the same. The
+ * case, and nothing else — accents and spaces make another word.
+ * @param {string} text
+ */
+export const withoutCase = (text) => text.toLowerCase();
+
+/**
+ * The entry of `list` (`vocabulary.sections` or `vocabulary.statuses` of zurp-o-matic.yml) that
+ * `text` names, as the list writes it, whatever the case of either; undefined when it names none.
+ * @param {readonly string[]} list
+ * @param {string} text
+ */
+export const listedAs = (list, text) => list.find((entry) => withoutCase(entry) === withoutCase(text));
 
 /** The types of a field of an organisation, and the keys each one takes beside `type` and `optional`. */
 export const FIELD_TYPES = {

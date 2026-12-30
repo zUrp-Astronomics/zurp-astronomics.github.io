@@ -345,6 +345,10 @@ test('4. a malformed configuration is refused, every problem named by its key; a
   assert.deepEqual(parse(() => {}).readmeKit, { releasedStatus: 'done', futureSection: 'tools' });
   // The vocabulary: its three lists, nothing else — no fallback (a sheet out of it is published as written, never rewritten).
   assert.deepEqual(parse(() => {}).vocabulary, { sections: ['tools'], statuses: ['draft', 'done'], manualTabs: ['intro', 'howto'] });
+  // Its sections and its statuses are written freely: capitals, spaces, accents, an apostrophe — kept
+  // as written. Two that differ by more than their case are two.
+  const free = parse((c) => Object.assign(c.vocabulary, { sections: ['tools', 'Homologation', "Bancs d'essai", 'Étagère', 'Etagere'], statuses: ['En cours', 'done', '2.0'] }));
+  assert.deepEqual([free.vocabulary.sections, free.vocabulary.statuses], [['tools', 'Homologation', "Bancs d'essai", 'Étagère', 'Etagere'], ['En cours', 'done', '2.0']]);
   const kinds = (k) => ({ crate: { match: '*.crate', fetch: 'download' }, ...k });
   for (const [edit, error] of [
     [(c) => (c.artifacts = []), /`artifacts`: must be a mapping of kinds, select/],
@@ -379,7 +383,21 @@ test('4. a malformed configuration is refused, every problem named by its key; a
     [(c) => (c.colour = 'red'), /`colour`: unknown key/],
     [(c) => delete c.vocabulary.statuses, /`vocabulary\.statuses`: missing/],
     [(c) => (c.vocabulary.sections = []), /`vocabulary\.sections`: must be a non-empty list/],
-    [(c) => (c.vocabulary.sections = ['Tools']), /`vocabulary\.sections\[0\]`: "Tools" is not an identifier/],
+    [(c) => (c.vocabulary.sections = ['tools', 12]), /`vocabulary\.sections\[1\]`: 12 is not a non-empty text/],
+    [(c) => (c.vocabulary.sections = ['tools', null]), /`vocabulary\.sections\[1\]`: null is not a non-empty text/],
+    [(c) => (c.vocabulary.sections = ['tools', '']), /`vocabulary\.sections\[1\]`: "" is not a non-empty text/],
+    [(c) => (c.vocabulary.sections = ['tools', '  ']), /`vocabulary\.sections\[1\]`: " {2}" is not a non-empty text/],
+    [(c) => (c.vocabulary.sections = ['tools', ' Lamps']), /`vocabulary\.sections\[1\]`: " Lamps" starts or ends with a space/],
+    [(c) => (c.vocabulary.sections = ['tools', 'tools']), /`vocabulary\.sections\[1\]`: "tools" is listed twice(;|$)/],
+    [(c) => (c.vocabulary.sections = ['tools', 'Tools']), /`vocabulary\.sections\[1\]`: "Tools" is listed twice, the first time as "tools" \(upper and lower case make no difference\)/],
+    [(c) => c.vocabulary.statuses.push(['late']), /`vocabulary\.statuses\[2\]`: \["late"\] is not a non-empty text/],
+    [(c) => c.vocabulary.statuses.push(' '), /`vocabulary\.statuses\[2\]`: " " is not a non-empty text/],
+    [(c) => c.vocabulary.statuses.push('En cours '), /`vocabulary\.statuses\[2\]`: "En cours " starts or ends with a space/],
+    [(c) => c.vocabulary.statuses.push('En Cours', 'EN COURS'), /`vocabulary\.statuses\[3\]`: "EN COURS" is listed twice, the first time as "En Cours"/],
+    // The tabs of the manual are names of files and anchors: identifiers, the strict rule.
+    [(c) => (c.vocabulary.manualTabs = ['intro', 'Howto']), /`vocabulary\.manualTabs\[1\]`: "Howto" is not an identifier \(lower case letters, digits, - and _, starting with a letter\)/],
+    [(c) => (c.vocabulary.manualTabs = ['how to']), /`vocabulary\.manualTabs\[0\]`: "how to" is not an identifier/],
+    [(c) => (c.vocabulary.manualTabs = ['intro', 'intro']), /`vocabulary\.manualTabs\[1\]`: "intro" is listed twice/],
     [(c) => (c.vocabulary.installTab = 'howto'), /`vocabulary\.installTab`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
     // The fallback section and status are gone (2026-12-03): refused as any key unknown, the key named.
     [(c) => (c.vocabulary.fallbackSection = 'tools'), /`vocabulary\.fallbackSection`: unknown key \(expected one of: sections, statuses, manualTabs\)/],
@@ -479,13 +497,15 @@ test('5. an organisation’s own fields (its `sheetFields`): a number, a list an
 // 6 ----------------------------------------------------------------------------------------------
 test('6. an organisation’s field that redeclares one of the engine’s — of its base, or deduced — is the organisation’s error: the build fails, naming the field', async () => {
   for (const [field, error] of [
-    ['name', /`sheetFields\.name`: a field of the engine's base \(name, section, status, poster, kinds, custom, url, docs\)/],
+    ['name', /`sheetFields\.name`: a field of the engine's base \(name, section, status, poster, readmeImage, kinds, custom, url, docs\)/],
     // The natures of a project and what they require (catalog/natures.mjs): the engine's base too.
     ['kinds', /`sheetFields\.kinds`: a field of the engine's base/],
     ['custom', /`sheetFields\.custom`: a field of the engine's base/],
     ['url', /`sheetFields\.url`: a field of the engine's base/],
     ['docs', /`sheetFields\.docs`: a field of the engine's base/],
     ['poster', /`sheetFields\.poster`: a field of the engine's base/],
+    ['readmeImage', /`sheetFields\.readmeImage`: a field of the engine's base/],
+    ['readmeImagePath', /`sheetFields\.readmeImagePath`: a field the engine deduces \(the image of the README header is the file named by `readmeImage`\)/],
     ['status', /`sheetFields\.status`: a field of the engine's base/],
     ['slug', /`sheetFields\.slug`: a field the engine deduces \(the slug is the repository name in lower case\)/],
     ['release', /`sheetFields\.release`: a field the engine deduces/],

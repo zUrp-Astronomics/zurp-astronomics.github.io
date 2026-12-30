@@ -183,11 +183,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   [--root <dépôt>] [--repo <nom>] [--kit <kit>]` — rouge (sortie 1) seulement sur ce que le build écarterait
   (`product-skipped` : la fiche, le slug) ; tout le reste en avertissement, la sortie à 0 : ce que le
   build publie sans, ou tel qu'écrit hors du vocabulaire (champ inconnu ou déduit, champ mal formé,
-  champ que l'org attend et que la fiche n'écrit pas, pas d'affiche, section ou statut hors du
-  vocabulaire publié tel qu'écrit), une affiche ou une image du manuel dont l'extension n'est pas le
-  format, une faute de déclaration des natures, une exigence non remplie à tout statut, aucune nature
-  déclarée, une part du manuel laissée de côté, un écart avec le kit README ; sortie 2 sur une
-  commande mal formée, une configuration absente ou refusée, ou un `--root` qui n'est pas un dossier.
+  champ que l'org attend et que la fiche n'écrit pas, pas d'affiche, image de `readmeImage`
+  écartée, section ou statut hors du vocabulaire publié tel qu'écrit), une affiche, une image de
+  `readmeImage` ou du manuel dont l'extension n'est pas le format, une faute de déclaration des
+  natures, une exigence non remplie à tout statut, aucune nature déclarée, une part du manuel laissée
+  de côté, un écart avec le kit README ; sortie 2 sur une commande mal formée, une configuration
+  absente ou refusée, ou un `--root` qui n'est pas un dossier.
   `node zurp-o-matic/member-check/check.mjs` (mêmes arguments) le joue sans l'emballer.
 - `node zurp-o-matic/integrity.mjs` — le dossier du moteur contre son manifeste
   (`zurp-o-matic/SHA256SUMS`, le SHA-256 de chacun de ses fichiers) : échoue sur un fichier modifié,
@@ -234,24 +235,25 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   qui n'est pas un mapping, un slug réservé ou impossible. Le reste est publié et signalé (le
   principe de l'humain du 2026-12-03 : le moteur bloque le danger, signale l'inattention, respecte
   l'intention) : un champ inconnu ou déduit est ignoré (`sheet-field-ignored`) ; tout autre champ mal
-  formé est retiré (`sheet-field-left-out`, une affiche hors de `9_Assets/` ou d'une extension
-  refusée comprise) ; un champ de `sheetFields` que l'org attend (sans `optional: true`) et que la
-  fiche n'écrit pas, ou écrit vide, est dit manquant (`sheet-field-missing`), le produit publié sans
-  lui ; une section ou un statut hors du vocabulaire est publié tel qu'écrit, jamais réécrit
+  formé est retiré (`sheet-field-left-out`, une affiche ou une image de `readmeImage` hors de
+  `9_Assets/` ou d'une extension refusée comprise) ; un champ de `sheetFields` que l'org attend (sans
+  `optional: true`) et que la fiche n'écrit pas, ou écrit vide, est dit manquant
+  (`sheet-field-missing`), le produit publié sans lui ; une section ou un statut hors du vocabulaire est publié tel qu'écrit, jamais réécrit
   (`sheet-off-vocabulary`) ; un produit sans affiche valide (aucune déclarée, fichier absent,
-  illisible ou d'un format non admis) est publié sans affiche (`poster-left-out`). Dans `vocabulary`,
-  la configuration n'accepte que `sections`, `statuses` et `manualTabs`. Le site rend ce qui sort de
-  sa base : une section hors vocabulaire sur sa propre étagère après les siennes, titrée par son
-  identifiant (`src/pages/index.astro`) ; un statut hors vocabulaire par son identifiant, sur
+  illisible ou d'un format non admis) est publié sans affiche (`poster-left-out`) ; une
+  image de `readmeImage` absente ou illisible est écartée (`readme-image-left-out`), et l'en-tête du
+  README montre l'affiche. Dans `vocabulary`, la configuration n'accepte que `sections`, `statuses` et
+  `manualTabs`. Le site rend ce qui sort de sa base : une section hors vocabulaire sur sa propre
+  étagère après les siennes, titrée par son identifiant (`src/pages/index.astro`) ; un statut hors vocabulaire par son identifiant, sur
   l'étiquette de « à venir » ; un champ absent par rien à sa place, sans `accent` le rouge du site,
   sans `posterAlt` le nom du produit pour `alt`
   (`src/pages/[slug]/index.astro`) — Chimera, Golem et Hydra l'exercent au simulateur. Seul le
   rapport du catalogue en fin de build le dit — sauf en mode strict (`strict: true` de
   `zurp-o-matic.yml`, désactivé chez Astronomics), où font échouer le build tout problème de la
   lecture qui retire quelque chose de la publication (produit sauté, champ mal formé retiré, champ
-  attendu manquant, affiche laissée de côté, release ignorée, part du manuel ou de l'interprétation
-  de l'org laissée de côté) et une section ou un statut hors du vocabulaire, bien qu'il soit publié
-  et ne retire rien ; un champ ignoré, ce que la comparaison avec le déploiement précédent trouve
+  attendu manquant, affiche ou image de `readmeImage` laissée de côté, release ignorée, part du manuel
+  ou de l'interprétation de l'org laissée de côté) et une section ou un statut hors du vocabulaire,
+  bien qu'il soit publié et ne retire rien ; un champ ignoré, ce que la comparaison avec le déploiement précédent trouve
   (produit disparu, release reculée, snapshot publié illisible), une simple remarque de
   l'interprétation (`org-notice`), un écart d'un membre avec le kit README (`member-kit`), une faute
   de déclaration des natures d'un produit (`nature-notice` : nature inconnue ou listée deux fois,
@@ -278,6 +280,12 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   (test 9), par `scripts/check-dist.mjs` (`installArtifactProblems`) et par le kit README, qui
   échoue sur un désaccord (`usesInstall`). Un fichier que le manifeste ESP nomme hors des sortes
   téléchargées n'est pas livré : le manifeste est rejeté.
+- `readmeImage`, un champ du moteur, est l'image que le bloc d'en-tête du README d'un projet montre à la
+  place de l'affiche (`content/readme-kit/product-header.md`, `readmeImagePath`) ; le site ne la montre
+  jamais, exprès. Le bloc est déjà collé dans les README des projets, et comparé à l'identique : sans
+  `readmeImage`, il ne change pas d'un octet, commentaire d'ouverture (`header.notice` de `kit.yml`)
+  compris — il dit « never again », exprès, et le § 2 du guide dit la seule exception : la fiche nomme
+  une autre image. `test/kit.test.mjs` (7) et `test/catalog.test.mjs` (7) le vérifient.
 - Le moteur (`zurp-o-matic/`) ne se modifie pas ici : il est identique à celui de zurp-o-matic, et
   se remplace en entier. Ce qu'il ne sait pas fournir se demande à zurp-o-matic.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
@@ -421,5 +429,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual-links.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/seedfault.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/text-line.test.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

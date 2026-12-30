@@ -1,7 +1,7 @@
 // What an image of a member repository is, read from its structure in plain Node: no sharp, no
 // native module, nothing installed — the check of a member (check.mjs) runs where nothing is. The
-// engine decodes a poster and an image of a manual with sharp during the build (../catalog/read.mjs
-// posterImageProblem, ../catalog/manual.mjs manualImageOf); the check runs that same code, sharp
+// engine decodes an image a sheet names and an image of a manual with sharp during the build (../catalog/read.mjs
+// sheetImageProblem, ../catalog/manual.mjs manualImageOf); the check runs that same code, sharp
 // replaced by `sharp` below (the bundle, bundle.mjs).
 //
 // WHAT IS READ, WITHOUT DECODING A PIXEL (the human's decision of 2026-11-30: « on teste que c'est

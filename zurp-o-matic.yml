@@ -72,6 +72,10 @@ sheetFields:
   basedOn: { type: text, optional: true }
   posterAlt: { type: text }
   accent: { type: text, pattern: '^#[0-9a-fA-F]{6}$', means: 'a #rrggbb colour' }
+  # The image of the project in the organisation README; without it, its poster. The engine passes the
+  # path on: the site checks it, reads the image and refuses a table of languages
+  # (src/lib/project-icon.mjs).
+  icon: { type: text, optional: true, means: 'the image the organisation README shows for the project, by its path in 9_Assets/: the same file as poster, by the norm; written once, never by language' }
 
 # The files attached to a member's releases the engine reads (zurp-o-matic/catalog/artifacts.mjs),
 # by kind: `match`, a file name where `*` stands for one character or more (case included), and

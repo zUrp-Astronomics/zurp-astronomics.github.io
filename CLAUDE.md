@@ -293,6 +293,17 @@ l'organisation GitHub **zUrp-Astronomics** par `zurp-o-matic.yml`.
   `readmeImage`, il ne change pas d'un octet, commentaire d'ouverture (`header.notice` de `kit.yml`)
   compris — il dit « never again », exprès, et le § 2 du guide dit la seule exception : la fiche nomme
   une autre image. `test/kit.test.mjs` (7) et `test/catalog.test.mjs` (7) le vérifient.
+- `icon`, un champ de l'org (`sheetFields`), est l'image d'un projet dans le README de l'organisation
+  (`content/readme-kit/projects-table.md`), à la place de la miniature de son affiche. Les projets y
+  nomment leur affiche, le même fichier que `poster` : c'est la norme (§ 1 du guide), pas un doublon à
+  signaler ni à simplifier. Le moteur n'en lit rien : le site lit l'image pendant le build, seule étape
+  qui a le jeton GitHub, juste après le loader du moteur (`src/lib/project-icon.mjs`, branché dans
+  `src/content.config.ts`), et la sert à `/brand/icons/<slug>.webp`. Inutilisable (fichier absent ou
+  illisible, chemin ou extension refusés, écrite par langue), elle est retirée du snapshot, la ligne
+  montre l'affiche, et un `org-notice` le dit : jamais un échec, même en mode strict. Une panne de
+  GitHub, elle, fait échouer le build. Le contrôle d'un membre ne lit pas cette image, limite acceptée.
+  Le champ ne change rien d'autre : ni les pages, ni `/brand/posters/<slug>.webp`, ni les blocs
+  d'en-tête. `test/project-icon.test.mjs` le vérifie.
 - Le moteur (`zurp-o-matic/`) ne se modifie pas ici : il est identique à celui de zurp-o-matic, et
   se remplace en entier. Ce qu'il ne sait pas fournir se demande à zurp-o-matic.
 - Chaque job de `deploy.yml` porte la garde `if: github.repository_owner == 'zUrp-Astronomics'` :
@@ -436,5 +447,5 @@ node --test zurp-o-matic/test/*.test.mjs
 ## Harness
 
 ```
-scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual-links.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/packages.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/seedfault.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/text-line.test.mjs zurp-o-matic/test/data/lib/reading.mjs
+scripts/check-dist.mjs scripts/lib/check-fab.mjs scripts/lib/check-icons.mjs scripts/lib/check-install.mjs scripts/lib/check-languages.mjs scripts/lib/check-manual.mjs scripts/lib/check-style.mjs test/breakpoint.test.mjs test/catalog.test.mjs test/contrast.test.mjs test/display-font.test.mjs test/engine.test.mjs test/fab.test.mjs test/header.test.mjs test/home.test.mjs test/icons.test.mjs test/install.test.mjs test/kit.test.mjs test/languages.test.mjs test/long-words.test.mjs test/manual-band.test.mjs test/manual-tabs.test.mjs test/manual.test.mjs test/not-found.test.mjs test/posters.test.mjs test/problems.test.mjs test/project-icon.test.mjs test/publish.test.mjs test/social-card.test.mjs test/style.test.mjs test/support.mjs zurp-o-matic/test/artifacts.test.mjs zurp-o-matic/test/catalog.test.mjs zurp-o-matic/test/config.test.mjs zurp-o-matic/test/frontier.test.mjs zurp-o-matic/test/integrity.test.mjs zurp-o-matic/test/kit.test.mjs zurp-o-matic/test/languages.test.mjs zurp-o-matic/test/manual-links.test.mjs zurp-o-matic/test/manual.test.mjs zurp-o-matic/test/member-check.test.mjs zurp-o-matic/test/natures.test.mjs zurp-o-matic/test/packages.test.mjs zurp-o-matic/test/problems.test.mjs zurp-o-matic/test/publish.test.mjs zurp-o-matic/test/seedfault.test.mjs zurp-o-matic/test/snapshot.test.mjs zurp-o-matic/test/stamp.test.mjs zurp-o-matic/test/support.mjs zurp-o-matic/test/text-line.test.mjs zurp-o-matic/test/data/lib/reading.mjs
 ```

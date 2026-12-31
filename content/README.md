@@ -1,7 +1,7 @@
 # content/ — les textes et les ressources du site
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-30
+**Dernière révision** : 2027-01-01
 **Statut** : actif — tout texte destiné au lecteur vit ici ; le code (`src/`, `scripts/`) ne fait que le placer
 **Référencé par** : `src/lib/content.mjs`, `src/lib/status-badge.mjs`, `src/lib/license-stamp.mjs`, `src/lib/license-badge.mjs`, `src/lib/signature-image.mjs`, `zurp-o-matic/readme-kit.mjs`, `CLAUDE.md`
 
@@ -21,10 +21,10 @@ changement part au déploiement suivant (push sur `main`).
 | `home/manifesto.md` | le manifeste | accueil |
 | `home/pitch.en.md`, `home/manifesto.en.md` | l'anglais de chacun des deux fichiers ci-dessus, à côté de son français (`<nom>.en.md`) ; chacun est exigé | accueil, en anglais ; le pitch aussi dans le README de l'org (« Hi here ») |
 | `readme-kit/org-readme.md` | le gabarit du README de l'organisation, tout en anglais | `zUrp-Astronomics/.github` → `profile/README.md` |
-| `readme-kit/projects-table.md` | le tableau d'une liste de projets de ce README : l'accroche de chaque produit en anglais, ou dans la première langue de sa fiche s'il n'y en a pas | idem |
+| `readme-kit/projects-table.md` | le tableau d'une liste de projets de ce README : l'accroche de chaque produit en anglais, ou dans la première langue de sa fiche s'il n'y en a pas, et son image : celle que nomme le champ `icon` de sa fiche, sinon son affiche | idem |
 | `readme-kit/product-header.md` | le gabarit de l'en-tête de README d'un produit, collé une fois, et recollé seulement quand la fiche nomme une autre image pour lui (§ 2 du guide) : le chemin de cette image (`readmeImage`, sinon l'affiche) et des URL (badge de statut, badges de licence logicielle et matérielle), aucun texte de la fiche | `…/.github` → `readme-kit/repos/<slug>.md` |
 | `readme-kit/product-footer.md` | le gabarit du pied de page des README produit, le même pour tous, collé une fois à la fin à la place de la signature écrite à la main : la plaque émaillée et la signature (images servies par le site), les liens vers le site et l'org | `…/.github` → `readme-kit/footer.md` |
-| `readme-kit/guide.md` | le gabarit du mode d'emploi du kit (en français), dont les normes des dépôts produit : README (§ 2), arborescence (§ 5), publication d'un logiciel (§ 6), manuel d'un produit (§ 7) | `…/.github` → `readme-kit/README.md` |
+| `readme-kit/guide.md` | le gabarit du mode d'emploi du kit (en français), dont les normes des dépôts produit : image du projet dans le README de l'organisation (§ 1), README (§ 2), arborescence (§ 5), publication d'un logiciel (§ 6), manuel d'un produit (§ 7) | `…/.github` → `readme-kit/README.md` |
 | `readme-kit/kit.yml` | les textes courts partagés par ces gabarits (dont `header` : marqueurs, commentaire et textes alternatifs de l'en-tête produit ; `footer` : ceux du pied de page, et les libellés de ses liens ; `orgReadme` : l'accroche et l'affiliation anglaises du README de l'org, copies de `en.yml`) | idem |
 | `readme-kit/sections.yml` | les titres anglais des sections, copie de `en.yml` dans la forme que lit le moteur (une liste `id`, `title`) | README de l'org, liste des sections du mode d'emploi (§ 9) |
 

@@ -1,7 +1,7 @@
 # Simulateur du catalogue
 
 **Date** : 2026-10-06
-**Dernière révision** : 2026-12-30
+**Dernière révision** : 2027-01-01
 **Statut** : actif — source `ZURP_CATALOG=simulator` du build (tests, CI Gitea)
 **Référencé par** : `zurp-o-matic/catalog/source.mjs`, `zurp-o-matic/catalog/loader.mjs`, `CLAUDE.md` (`## Test`)
 
@@ -36,6 +36,10 @@ le rend.
   alternatif, sur sa tuile et sur sa page.
 
 Chimera et Golem n'ont pas d'affiche, comme Berserker.
+
+**Aucune fiche d'ici n'écrit `icon`**, l'image d'un projet dans le README de l'organisation : chaque
+ligne y montre l'affiche. `test/project-icon.test.mjs` construit son propre simulateur pour ce champ,
+l'affiche nommée dans `icon` comprise.
 
 **Les langues d'une fiche** (le mécanisme de langue du moteur, `zurp-o-matic/lang/page.mjs`, par
 `src/lib/languages.mjs`) : chaque page porte chaque texte dans toutes ses langues, et le lecteur en

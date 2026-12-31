@@ -12,6 +12,11 @@
 //                                                                     600 × 600 px, <slug> = the
 //                                                                     product's `slug` in the catalog
 //                                                                     (src/data/catalog.ts)
+//   https://zurp-astronomics.github.io/brand/icons/<slug>.webp        the image of one project in the
+//                                                                     organisation README, 300 px wide at
+//                                                                     most: the file `icon` of its sheet
+//                                                                     names (often the poster's), only
+//                                                                     when it can be shown
 //   https://zurp-astronomics.github.io/brand/social/<slug>.jpg        GitHub "Social preview" card of
 //                                                                     one product's repository,
 //                                                                     1280 × 640 px JPEG (GitHub's
@@ -45,15 +50,18 @@
 //                                                                     with a red stripe along the bottom,
 //                                                                     1200 × 630 px JPEG
 //
-// Panel and posters are WebP; the social cards are JPEG (GitHub's upload form takes PNG, JPG or
+// Panel, posters and icons are WebP; the social cards are JPEG (GitHub's upload form takes PNG, JPG or
 // GIF). All under the 614 400-byte ceiling of scripts/check-dist.mjs: a poster too heavy at its size
-// is served lighter, then narrower (brandPoster, src/lib/poster-images.ts).
+// is served lighter, then narrower (brandPoster, src/lib/poster-images.ts), and so is an icon.
 //
 // HOW. Static endpoints write them at build time, from the SAME sources as the site, so they
 // follow the next poster change on their own (nothing is copied by hand, but the site's card):
 //   src/pages/brand/low-tech-diy.webp.ts        ← src/assets/header/low-tech-diy-poster.webp
 //   src/pages/brand/posters/[slug].webp.ts      ← each catalog product's `poster` (src/data/catalog.ts:
 //                                                 the product repository's sheet)
+//   src/pages/brand/icons/[slug].webp.ts        ← the file `icon` names in the product's repository,
+//                                                 read and encoded with the catalog, outside Astro's
+//                                                 image service (src/lib/project-icon.mjs)
 //   src/pages/brand/social/[slug].jpg.ts        ← each product's `poster`, `name`, `slogan`
 //                                                 (composition: src/lib/social-card.ts)
 //   src/pages/brand/zurp-plate.webp.ts          ← src/assets/header/zurp-astronomics-plate.webp
@@ -66,7 +74,7 @@
 // The README kit (zurp-o-matic/readme-kit.mjs → readme-kit/) links these URLs: its templates,
 // content/readme-kit/*.md, write out in full those they cite — change the path of an endpoint above and
 // there together, or never.
-// The pixels go through Astro's own configured image service (sharp), the one the pages use.
+// The other pixels go through Astro's own configured image service (sharp), the one the pages use.
 // zurp-o-matic/kit-urls.mjs, run after the build and the kit (CI and deployment), fails when a URL of
 // the site the README kit cites is not a file of dist/: a broken README link turns CI red. A file the
 // kit does not cite is not checked there.

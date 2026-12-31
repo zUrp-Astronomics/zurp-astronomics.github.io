@@ -130,6 +130,7 @@ test('3. the site’s configuration holds the organisation’s current values, a
     basedOn: { type: 'text', optional: true },
     posterAlt: { type: 'text', optional: false },
     accent: { type: 'text', optional: false, pattern: '^#[0-9a-fA-F]{6}$', means: 'a #rrggbb colour' },
+    icon: { type: 'text', optional: true, means: 'the image the organisation README shows for the project, by its path in 9_Assets/: the same file as poster, by the norm; written once, never by language' },
   });
   // The same identifiers on both sides (they live in both during this lot): the sections and their
   // order, the statuses, the tabs and their order, the Install tab.

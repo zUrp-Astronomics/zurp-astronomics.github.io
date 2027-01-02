@@ -337,8 +337,20 @@ test('7. the README kit is generated from the built catalog: one header per prod
   for (const t of tabs) assert.ok(!template.includes(`\`${t.id}.en.md\``) && !template.includes(`#${t.id}\``), `${t.id}: not written by hand in the template`);
   const org = readFileSync(join(out, 'profile', 'README.md'), 'utf8');
   for (const p of products) assert.ok(org.includes(`>${p.name}</a>`), `${p.name} in the organisation README`);
-  // Every product has its repository (ticket #92): its GitHub badge links it, none is left without.
-  for (const p of products) assert.ok(org.includes(`<a href="${p.repo}"><img src="https://img.shields.io/badge/-GitHub-`), `${p.slug}: GitHub badge in the organisation README`);
+  // Ticket #323: in a product's row, the thumbnail and the name lead to its repository; the badge after
+  // the tagline, and it alone, to its page on the site, and says so in English.
+  for (const p of products) {
+    const row = org.split('<tr>').find((r) => r.includes(`>${p.name}</a></b>`)).split('</tr>')[0];
+    const links = [...row.matchAll(/<a href="([^"]*)">(.*?)<\/a>/g)].map(([, href, shown]) => [href, shown]);
+    assert.equal(links.length, row.split('<a ').length - 1, `${p.slug}: every link of its row is read`);
+    const badge = links.pop();
+    assert.deepEqual(links, [
+      ...(p.posterPath === null ? [] : [[p.repo, `<img src="${config.site}/brand/posters/${p.slug}.webp" alt="${p.name} poster" width="100">`]]),
+      [p.repo, p.name],
+    ], `${p.slug}: its thumbnail, with a poster only, and its name lead to its repository`);
+    assert.equal(badge[0], `${config.site}/${p.slug}/`, `${p.slug}: its badge leads to its page on the site`);
+    assert.match(badge[1], /^<img src="https:\/\/img\.shields\.io\/badge\/-Website-[0-9a-f]{6}" alt="Website">$/, `${p.slug}: its badge names the site`);
+  }
   // The org README lives in another repository: its posters keep their absolute URLs (ticket #83) —
   // none for a product without a poster, whose URL the site does not serve.
   assert.ok(products.some((p) => p.posterPath === null), 'a product without a poster in the built catalog (Berserker)');
@@ -421,7 +433,7 @@ test('11. a field absent from a product is empty in the README kit: never the va
   const shownTagline = englishContent(ROOT).tagline.trim();
   assert.ok(org.includes(`*${shownTagline}*`), 'the site’s tagline, in English, at the top of the org README');
   const row = (p) => org.split('<tr>').find((r) => r.includes(`>${p.name}</a></b>`));
-  assert.ok(row(kraken).includes(`>Kraken</a></b> —  <a href="${kraken.repo}">`), 'Kraken’s tagline: empty');
+  assert.ok(row(kraken).includes(`>Kraken</a></b> —  <a href="${config.site}/kraken/">`), 'Kraken’s tagline: empty');
   for (const t of [siteTagline, shownTagline]) assert.ok(!row(kraken).includes(t), 'not the site’s');
   const html = (t) => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
   // Hydra writes no tagline either (the simulator's product without the fields of the site): empty too.

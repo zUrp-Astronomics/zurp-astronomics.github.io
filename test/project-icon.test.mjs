@@ -23,7 +23,7 @@ import { SNAPSHOT_DIR, SNAPSHOT_FILE, repoProductsLoader } from '../zurp-o-matic
 import { readConfig } from '../zurp-o-matic/config.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
-const SITE = readConfig(ROOT).site;
+const { org: ORG, site: SITE } = readConfig(ROOT);
 const MAX_BYTES = 614_400; // scripts/check-dist.mjs
 
 const plain = (width, height, background) => sharp({ create: { width, height, channels: 3, background } }).png().toBuffer();
@@ -122,18 +122,18 @@ after(() => {
 const kitFile = (root, path) => readFileSync(join(root, SNAPSHOT_DIR, 'readme-kit', path), 'utf8');
 /** The cell of the image of a project, in the organisation README. */
 const cellOf = (root, name) => {
-  const row = kitFile(root, 'profile/README.md').split('<tr>\n').find((r) => r.includes(`/">${name}</a></b>`));
+  const row = kitFile(root, 'profile/README.md').split('<tr>\n').find((r) => r.includes(`">${name}</a></b>`));
   assert.ok(row, `${name}: its row`);
   return row.split('\n')[0];
 };
-const cell = (slug, src, alt) => `<td width="112"><a href="${SITE}/${slug}/"><img src="${SITE}/brand/${src}" alt="${alt}" width="100"></a></td>`;
-const posterCell = (name) => (PROJECTS[name].poster ? cell(slugOf(name), `posters/${slugOf(name)}.webp`, `${name} poster`) : '<td width="112"></td>');
+const cell = (name, src, alt) => `<td width="112"><a href="https://github.com/${ORG}/${name}"><img src="${SITE}/brand/${src}" alt="${alt}" width="100"></a></td>`;
+const posterCell = (name) => (PROJECTS[name].poster ? cell(name, `posters/${slugOf(name)}.webp`, `${name} poster`) : '<td width="112"></td>');
 const servedFile = (name) => join(site, 'dist', 'brand', 'icons', `${slugOf(name)}.webp`);
 const snapshotOf = (root) => JSON.parse(readFileSync(join(root, SNAPSHOT_FILE), 'utf8'));
 
 // 1 -------------------------------------------------------------------------------------------------
-test('1. an image that can be shown is the one of the project’s row, 100 px wide, a link to its page, its alt text the name of the project, with a poster or without', () => {
-  for (const name of SHOWN) assert.equal(cellOf(site, name), cell(slugOf(name), `icons/${slugOf(name)}.webp`, name), name);
+test('1. an image that can be shown is the one of the project’s row, 100 px wide, a link to its repository, its alt text the name of the project, with a poster or without', () => {
+  for (const name of SHOWN) assert.equal(cellOf(site, name), cell(name, `icons/${slugOf(name)}.webp`, name), name);
 });
 
 // 2 -------------------------------------------------------------------------------------------------
